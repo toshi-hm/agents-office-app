@@ -2,6 +2,40 @@ import type { WindowMode } from '@agents-office-app/domain';
 
 export type TrayAction = 'new-task' | 'toggle-mini' | 'refresh';
 
+export type TraySummary = Readonly<{
+  slotsUsed: number;
+  slotsTotal: number;
+  runningCount: number;
+  pendingApprovals: number;
+  errorCount: number;
+  runningTasks: number;
+  queuedTasks: number;
+  waitingApprovalTasks: number;
+}>;
+
+export type TrayTaskItem = Readonly<{
+  agentName: string;
+  title: string;
+  statusLabel: string;
+}>;
+
+export type TrayAgentItem = Readonly<{
+  displayName: string;
+  activityLabel: string;
+}>;
+
+export type TrayState =
+  | Readonly<{ status: 'loading' }>
+  | Readonly<{ status: 'reconnecting' }>
+  | Readonly<{ status: 'offline' }>
+  | Readonly<{
+      status: 'ready';
+      summary: TraySummary;
+      activeTasks: readonly TrayTaskItem[];
+      hiddenActiveTaskCount: number;
+      agents: readonly TrayAgentItem[];
+    }>;
+
 export type BackendConfig = Readonly<{ baseUrl: string; token: string }>;
 
 export type InvokeFn = (command: string, args?: Record<string, unknown>) => Promise<unknown>;
@@ -28,7 +62,7 @@ export type BridgeCommands = {
   openPathInFinder(path: string): Promise<boolean>;
   openPathInTerminal(path: string): Promise<boolean>;
   pickWorkspaceDirectory(defaultPath?: string): Promise<string | null>;
-  updateTraySummary(runningCount: number, pendingApprovals: number): Promise<void>;
+  updateTrayState(state: TrayState): Promise<void>;
   onWindowModeChanged(handler: (mode: WindowMode) => void): () => void;
   onTrayAction(handler: (action: TrayAction) => void): () => void;
 };

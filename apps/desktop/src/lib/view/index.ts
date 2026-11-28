@@ -8,3 +8,4 @@ export * from './agent-input.ts';
 export * from './format-utils.ts';
 export * from './log-segments.ts';
 export * from './connection-labels.ts';
+export * from './tray-state.ts';

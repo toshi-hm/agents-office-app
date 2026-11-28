@@ -1,0 +1,128 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-11-28T06:30:00.000Z",
+  "serverRunning": true,
+  "slots": {
+    "used": 2,
+    "total": 4
+  },
+  "taskTotals": {
+    "queued": 2,
+    "running": 1,
+    "waiting_approval": 1,
+    "succeeded": 12,
+    "failed": 1,
+    "cancelled": 1
+  },
+  "agents": [
+    {
+      "id": "agent-1",
+      "displayName": "社長エージェント",
+      "teamName": "経営",
+      "activity": "idle",
+      "currentTaskTitle": null
+    },
+    {
+      "id": "agent-2",
+      "displayName": "開発部長",
+      "teamName": "開発部",
+      "activity": "working",
+      "currentTaskTitle": "ウィジェットの表示を実装する"
+    },
+    {
+      "id": "agent-3",
+      "displayName": "開発社員",
+      "teamName": "開発部",
+      "activity": "waiting_approval",
+      "currentTaskTitle": "テストを実行して結果をまとめる"
+    },
+    {
+      "id": "agent-4",
+      "displayName": "note担当",
+      "teamName": "note部",
+      "activity": "error",
+      "currentTaskTitle": null
+    },
+    {
+      "id": "agent-5",
+      "displayName": "YouTube担当",
+      "teamName": "YouTube部",
+      "activity": "external",
+      "currentTaskTitle": null
+    },
+    {
+      "id": "agent-6",
+      "displayName": "デモ社員",
+      "teamName": "開発部",
+      "activity": "starting",
+      "currentTaskTitle": null
+    }
+  ],
+  "tasks": [
+    {
+      "id": "task-1",
+      "title": "ウィジェットの表示を実装する",
+      "status": "running",
+      "agentName": "開発部長",
+      "updatedAt": "2026-11-28T06:29:00.000Z"
+    },
+    {
+      "id": "task-2",
+      "title": "テストを実行して結果をまとめる",
+      "status": "waiting_approval",
+      "agentName": "開発社員",
+      "updatedAt": "2026-11-28T06:28:00.000Z"
+    },
+    {
+      "id": "task-3",
+      "title": "記事の下書きを作成する",
+      "status": "failed",
+      "agentName": "note担当",
+      "updatedAt": "2026-11-28T06:27:00.000Z"
+    },
+    {
+      "id": "task-4",
+      "title": "リリースノートを書く",
+      "status": "queued",
+      "agentName": "開発部長",
+      "updatedAt": "2026-11-28T06:26:00.000Z"
+    },
+    {
+      "id": "task-5",
+      "title": "依存パッケージを確認する",
+      "status": "queued",
+      "agentName": "開発社員",
+      "updatedAt": "2026-11-28T06:25:00.000Z"
+    },
+    {
+      "id": "task-6",
+      "title": "メニューバーの表示内容を整理する",
+      "status": "succeeded",
+      "agentName": "開発部長",
+      "updatedAt": "2026-11-28T06:20:00.000Z"
+    },
+    {
+      "id": "task-7",
+      "title": "動画の構成案を出す",
+      "status": "cancelled",
+      "agentName": "YouTube担当",
+      "updatedAt": "2026-11-28T06:18:00.000Z"
+    },
+    {
+      "id": "task-8",
+      "title": "README を更新する",
+      "status": "succeeded",
+      "agentName": "デモ社員",
+      "updatedAt": "2026-11-28T06:10:00.000Z"
+    }
+  ],
+  "approvals": [
+    {
+      "id": "approval-1",
+      "agentName": "開発社員",
+      "summary": "bun test の実行",
+      "createdAt": "2026-11-28T06:28:00.000Z"
+    }
+  ],
+  "pendingApprovalCount": 1
+}

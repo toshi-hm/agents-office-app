@@ -5,6 +5,10 @@ export type {
   ListenFn,
   TauriBridge,
   TrayAction,
+  TrayAgentItem,
+  TrayState,
+  TraySummary,
+  TrayTaskItem,
 } from './types.ts';
 export { isTauriRuntime } from './detect-runtime.ts';
 export { DEFAULT_BACKEND_URL, getBrowserBackendConfig } from './browser-bridge.ts';
