@@ -50,11 +50,11 @@ const signApp = (identity: string) => {
       ? readdirSync(path).filter((name) => name.endsWith(extension)).map((name) => join(path, name))
       : [];
   };
-  const sign = (path: string) =>
-    run(['codesign', '--force', '--sign', identity, '--preserve-metadata=entitlements', path]);
-  for (const library of nested('Frameworks', '.dylib')) sign(library);
-  for (const extension of nested('PlugIns', '.appex')) sign(extension);
-  sign(built);
+  // One codesign run signs the paths in order and asks for keychain access only once.
+  run([
+    'codesign', '--force', '--sign', identity, '--preserve-metadata=entitlements',
+    ...nested('Frameworks', '.dylib'), ...nested('PlugIns', '.appex'), built,
+  ]);
   run(['codesign', '--verify', '--deep', '--strict', built]);
 };
 
