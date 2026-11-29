@@ -8,6 +8,7 @@
 - Auth: `Authorization: Bearer <token>` (or `?token=<token>` for `EventSource` on `/api/events`)
 - Startup stdout handshake (JSON line):
   `{"type":"ready","port":4318,"baseUrl":"http://127.0.0.1:4318","pid":12345}`
+- Widget reload (stdout, after the handshake): `{"type":"widget-reload"}` when the data in `widget-feed.json` changed; the Tauri host asks WidgetKit to redraw (shape: `WidgetFeed` in `packages/domain`)
 - CORS: allow `http://localhost:*`, `http://127.0.0.1:*`, `tauri://localhost`, `http://tauri.localhost`
 
 ### Endpoints
@@ -47,7 +48,17 @@ Tasks handed over by another task carry `parentTaskId` (clients cannot set it). 
 | `open_path_in_finder` | `{ path: string }` | `void` |
 | `open_path_in_terminal` | `{ path: string }` | `void` |
 | `pick_workspace_directory` | `{ defaultPath?: string }` | `string \| null` |
-| `update_tray_summary` | `{ runningCount: number, pendingApprovals: number }` | `void` |
+| `update_tray_state` | `{ state: TrayState }` | `void` |
+
+#### `TrayState` Payload
+
+- `{ status: "loading" }`（起動直後・初回スナップショット未取得時）
+- `{ status: "reconnecting" }` / `{ status: "offline" }`（サーバー未接続時）
+- `{ status: "ready", summary, activeTasks, hiddenActiveTaskCount, agents }`
+  - `summary`: `{ slotsUsed, slotsTotal, runningCount, pendingApprovals, errorCount, runningTasks, queuedTasks, waitingApprovalTasks }`
+  - `activeTasks`: 最大 5 件の `{ agentName, title, statusLabel }`（`waiting_approval` 優先ののち `running`）
+  - `hiddenActiveTaskCount`: 表示上限を超えた進行中タスクの件数
+  - `agents`: 全員の `{ displayName, activityLabel }`（`ACTIVITY_LABELS` の文字列）
 
 ### Tauri Events (Rust -> WebView)
 - `office:window-mode-changed`: payload `"full" | "mini"`

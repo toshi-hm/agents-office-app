@@ -3,6 +3,7 @@ import { OfficeError, now, openOfficeDb } from '../db.ts';
 import { createProcessObserver, type ObserverOptions } from '../observer.ts';
 import { createProfileStore } from '../profiles/profile-store.ts';
 import { createRunner } from '../runner.ts';
+import { createWidgetFeedWriter, type WidgetFeedWriterOptions } from '../widget/create-widget-feed-writer.ts';
 import { applyCorsHeaders } from './cors.ts';
 import { handleRequest } from './handle-request.ts';
 import { createSseHub } from './sse-hub.ts';
@@ -16,6 +17,8 @@ export type OfficeServerOptions = {
   demoStepMs?: number;
   heartbeatMs?: number;
   observer?: Pick<ObserverOptions, 'intervalMs' | 'readProcesses'>;
+  /** Omit to skip writing data for the macOS widgets. */
+  widgetFeed?: Omit<WidgetFeedWriterOptions, 'snapshot'>;
 };
 
 export function createOfficeServer(options: OfficeServerOptions) {
@@ -43,8 +46,10 @@ export function createOfficeServer(options: OfficeServerOptions) {
       agents: current.agents.map((agent) => ({ ...agent, profilePath: profiles.pathOf(agent.id) })),
     };
   };
+  let widgets: ReturnType<typeof createWidgetFeedWriter> | undefined;
 
   function changed() {
+    widgets?.schedule();
     if (sse.hasSubscribers()) publish({ type: 'snapshot', snapshot: snapshot() });
   }
 
@@ -76,9 +81,15 @@ export function createOfficeServer(options: OfficeServerOptions) {
     db.close();
     throw error;
   }
+  if (options.widgetFeed) widgets = createWidgetFeedWriter({ ...options.widgetFeed, snapshot });
   runner.dispatch();
+  widgets?.schedule();
 
-  const heartbeat = setInterval(() => publish({ type: 'heartbeat', timestamp: now() }), options.heartbeatMs ?? 20_000);
+  // The widget feed is rewritten on each beat so a stale timestamp means the backend is gone.
+  const heartbeat = setInterval(() => {
+    publish({ type: 'heartbeat', timestamp: now() });
+    widgets?.schedule();
+  }, options.heartbeatMs ?? 20_000);
   const port = server.port!;
   return {
     server, port, baseUrl: 'http://127.0.0.1:' + port,
@@ -90,6 +101,7 @@ export function createOfficeServer(options: OfficeServerOptions) {
         try {
           await Promise.all([observer.close(), runner.close(), stopped]);
         } finally {
+          widgets?.close();
           db.close();
         }
       });

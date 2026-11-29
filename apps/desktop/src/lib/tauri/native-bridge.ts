@@ -50,8 +50,8 @@ export function createNativeBridge(invoke: InvokeFn, listen: ListenFn): BridgeCo
       return typeof picked === 'string' && picked ? picked : null;
     },
 
-    async updateTraySummary(runningCount, pendingApprovals) {
-      await invoke('update_tray_summary', { runningCount, pendingApprovals });
+    updateTrayState: async (state) => {
+      await invoke('update_tray_state', { state });
     },
 
     onWindowModeChanged(handler) {

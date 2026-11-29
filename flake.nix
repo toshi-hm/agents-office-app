@@ -18,6 +18,7 @@
             rustc
             cargo
             pkg-config
+            xcodegen
           ];
         };
       });

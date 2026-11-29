@@ -11,7 +11,16 @@ const dir = Bun.env.AGENTS_OFFICE_DATA_DIR || join(homedir(), 'Library', 'Applic
 mkdirSync(dir, { recursive: true, mode: 0o700 });
 const rawDemoStepMs = Bun.env.AGENTS_OFFICE_DEMO_STEP_MS;
 const demoStepMs = rawDemoStepMs && /^\d+$/.test(rawDemoStepMs) ? Number(rawDemoStepMs) : 2200;
-const office = createOfficeServer({ token, port, dbPath: join(dir, 'office.sqlite'), demoStepMs });
+const office = createOfficeServer({
+  token,
+  port,
+  dbPath: join(dir, 'office.sqlite'),
+  demoStepMs,
+  widgetFeed: {
+    path: join(dir, 'widget-feed.json'),
+    reload: () => console.log(JSON.stringify({ type: 'widget-reload' })),
+  },
+});
 
 function shutdown() {
   void office.close().catch((error) => {

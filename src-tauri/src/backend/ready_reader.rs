@@ -4,9 +4,11 @@ use std::process::{Child, ChildStdout};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError};
 use std::time::{Duration, Instant};
 
+use super::widget_reload::reload_widgets;
+
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
-struct ReadyLine {
+struct BackendLine {
     #[serde(rename = "type")]
     kind: String,
     base_url: Option<String>,
@@ -20,35 +22,65 @@ fn kill_and_reap(child: &mut Child) {
 pub fn spawn_ready_reader(stdout: ChildStdout) -> Receiver<Result<String, String>> {
     let (tx, rx) = mpsc::channel::<Result<String, String>>();
     std::thread::spawn(move || {
-        let reader = BufReader::new(stdout);
-        let mut announced = false;
-        for line_result in reader.lines() {
-            match line_result {
-                Ok(line) => {
-                    if !announced {
-                        if let Ok(parsed) = serde_json::from_str::<ReadyLine>(&line) {
-                            if parsed.kind == "ready" {
-                                if let Some(url) = parsed.base_url {
-                                    announced = true;
-                                    let _ = tx.send(Ok(url));
-                                }
-                            }
-                        }
-                    }
-                }
-                Err(err) => {
-                    if !announced {
-                        let _ = tx.send(Err(format!("error reading backend stdout: {err}")));
-                    }
-                    break;
-                }
-            }
-        }
-        if !announced {
-            let _ = tx.send(Err("Bun backend exited before announcing readiness".to_string()));
-        }
+        read_stdout(BufReader::new(stdout), tx, || {
+            reload_widgets();
+        })
     });
     rx
+}
+
+fn read_stdout(reader: impl BufRead, tx: mpsc::Sender<Result<String, String>>, reload: impl Fn()) {
+    let mut announced = false;
+    for line_result in reader.split(b'\n') {
+        match line_result {
+            Ok(line) => {
+                if let Ok(parsed) = serde_json::from_slice::<BackendLine>(&line) {
+                    match parsed.kind.as_str() {
+                        "ready" if !announced => {
+                            if let Some(url) = parsed.base_url {
+                                announced = true;
+                                let _ = tx.send(Ok(url));
+                            }
+                        }
+                        "widget-reload" if announced => {
+                            reload();
+                        }
+                        _ => {}
+                    }
+                }
+            }
+            Err(err) => {
+                if !announced {
+                    let _ = tx.send(Err(format!("error reading backend stdout: {err}")));
+                }
+                break;
+            }
+        }
+    }
+    if !announced {
+        let _ = tx.send(Err(
+            "Bun backend exited before announcing readiness".to_string()
+        ));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::cell::Cell;
+
+    #[test]
+    fn reads_reload_events_after_ready_until_eof() {
+        let stdout = b"startup log\n{\"type\":\"widget-reload\"}\n\
+            {\"type\":\"ready\",\"baseUrl\":\"http://localhost:1234\"}\n\
+            {\"type\":\"widget-reload\"}\nunrelated log\xFF\n{\"type\":\"widget-reload\"}\n";
+        let (tx, rx) = mpsc::channel();
+        let reloads = Cell::new(0);
+        read_stdout(&stdout[..], tx, || reloads.set(reloads.get() + 1));
+        assert_eq!(rx.recv().unwrap().unwrap(), "http://localhost:1234");
+        assert!(rx.try_recv().is_err());
+        assert_eq!(reloads.get(), 2);
+    }
 }
 
 pub fn wait_for_ready_url(

@@ -52,7 +52,23 @@ describe('native bridge', () => {
     expect(await bridge.openFullDiskAccessSettings()).toBe(true);
     expect(await bridge.pickWorkspaceDirectory('/c')).toBe('/picked');
     await bridge.pickWorkspaceDirectory();
-    await bridge.updateTraySummary(2, 1);
+    const trayState = {
+      status: 'ready' as const,
+      summary: {
+        slotsUsed: 2,
+        slotsTotal: 4,
+        runningCount: 2,
+        pendingApprovals: 1,
+        errorCount: 0,
+        runningTasks: 1,
+        queuedTasks: 1,
+        waitingApprovalTasks: 1,
+      },
+      activeTasks: [{ agentName: '社員a1', title: '仕事t1', statusLabel: '承認待ち' }],
+      hiddenActiveTaskCount: 0,
+      agents: [{ displayName: '社員a1', activityLabel: '承認待ち' }],
+    };
+    await bridge.updateTrayState(trayState);
     expect(calls).toEqual([
       ['get_backend_config', {}],
       ['set_window_mode', { mode: 'mini' }],
@@ -63,7 +79,7 @@ describe('native bridge', () => {
       ['open_full_disk_access_settings', {}],
       ['pick_workspace_directory', { defaultPath: '/c' }],
       ['pick_workspace_directory', {}],
-      ['update_tray_summary', { runningCount: 2, pendingApprovals: 1 }],
+      ['update_tray_state', { state: trayState }],
     ]);
   });
 
@@ -124,7 +140,7 @@ describe('browser fallback', () => {
     expect(await bridge.openPathInFinder('/a')).toBe(false);
     expect(await bridge.openPathInTerminal('/a')).toBe(false);
     expect(await bridge.pickWorkspaceDirectory()).toBeNull();
-    await bridge.updateTraySummary(1, 1);
+    await bridge.updateTrayState({ status: 'loading' });
     await bridge.sendNativeNotification('a', 'b');
     bridge.onTrayAction(() => {})();
   });

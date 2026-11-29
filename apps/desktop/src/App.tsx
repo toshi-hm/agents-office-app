@@ -51,7 +51,7 @@ export function App({ bridge = defaultBridge }: { bridge?: TauriBridge }) {
       openTaskModal: () => openTaskModal(),
     }),
   );
-  useTraySync(bridge, snapshot);
+  useTraySync(bridge, snapshot, connection);
 
   const context = { api, store, bridge, run, push, select, visitDesk };
   const actions = useOfficeActions({

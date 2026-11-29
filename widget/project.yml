@@ -1,0 +1,42 @@
+name: AgentsOfficeWidget
+options:
+  deploymentTarget:
+    macOS: "14.0"
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+targets:
+  AgentsOfficeWidget:
+    type: app-extension
+    platform: macOS
+    sources:
+      - Shared
+      - path: Extension
+        excludes: [Widget.entitlements]
+    info:
+      path: build/Widget-Info.plist
+      properties:
+        CFBundleDisplayName: Agents Office
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: jp.toshihm.agents-office.widget
+        CODE_SIGN_ENTITLEMENTS: Extension/Widget.entitlements
+        APPLICATION_EXTENSION_API_ONLY: YES
+  AgentsOfficeWidgetReload:
+    type: library.dynamic
+    platform: macOS
+    deploymentTarget: "13.0"
+    sources: [Reload]
+    settings:
+      base:
+        EXECUTABLE_PREFIX: lib
+schemes:
+  WidgetProducts:
+    build:
+      targets:
+        AgentsOfficeWidget: all
+        AgentsOfficeWidgetReload: all

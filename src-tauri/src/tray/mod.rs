@@ -1,0 +1,105 @@
+mod format;
+mod model;
+
+use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
+use tauri::tray::TrayIconBuilder;
+use tauri::{AppHandle, Emitter, Manager, State, Wry};
+
+use format::{is_info_menu_id, render_tray};
+use model::TrayMenuEntry;
+pub use model::{TrayRenderCache, TrayState};
+
+fn focus_main_window(app: &AppHandle) {
+    if let Some(win) = app.get_webview_window("main") {
+        let _ = win.show();
+        let _ = win.unminimize();
+        let _ = win.set_focus();
+    }
+}
+
+fn build_menu(app: &AppHandle, entries: &[TrayMenuEntry]) -> Result<Menu<Wry>, tauri::Error> {
+    let menu = Menu::new(app)?;
+    for entry in entries {
+        match entry {
+            TrayMenuEntry::Separator => {
+                let separator = PredefinedMenuItem::separator(app)?;
+                menu.append(&separator)?;
+            }
+            TrayMenuEntry::Item { id, label, enabled } => {
+                let item = MenuItem::with_id(app, id, label, *enabled, None::<&str>)?;
+                menu.append(&item)?;
+            }
+        }
+    }
+    Ok(menu)
+}
+
+#[tauri::command]
+pub fn update_tray_state(
+    app: AppHandle,
+    cache: State<'_, TrayRenderCache>,
+    state: TrayState,
+) -> Result<(), String> {
+    let rendered = render_tray(&state);
+    let diff = cache.diff(&rendered);
+    if !diff.any_changed() {
+        return Ok(());
+    }
+
+    if let Some(tray) = app.tray_by_id("main-tray") {
+        if diff.title_changed {
+            tray.set_title(Some(&rendered.title))
+                .map_err(|err| err.to_string())?;
+        }
+        if diff.tooltip_changed {
+            tray.set_tooltip(Some(&rendered.tooltip))
+                .map_err(|err| err.to_string())?;
+        }
+        if diff.menu_changed {
+            let menu = build_menu(&app, &rendered.entries).map_err(|err| err.to_string())?;
+            tray.set_menu(Some(menu)).map_err(|err| err.to_string())?;
+        }
+    }
+
+    cache.store(rendered);
+    Ok(())
+}
+
+pub fn setup_tray(app: &AppHandle) -> Result<(), tauri::Error> {
+    let initial = render_tray(&TrayState::Loading);
+    let menu = build_menu(app, &initial.entries)?;
+
+    let mut builder = TrayIconBuilder::with_id("main-tray")
+        .menu(&menu)
+        .tooltip(&initial.tooltip)
+        .show_menu_on_left_click(true)
+        .on_menu_event(|app, event| match event.id().as_ref() {
+            "show" => focus_main_window(app),
+            id if is_info_menu_id(id) => focus_main_window(app),
+            "toggle-mini" => {
+                focus_main_window(app);
+                let _ = app.emit("office:tray-action", "toggle-mini");
+            }
+            "new-task" => {
+                focus_main_window(app);
+                let _ = app.emit("office:tray-action", "new-task");
+            }
+            "refresh" => {
+                let _ = app.emit("office:tray-action", "refresh");
+            }
+            "quit" => app.exit(0),
+            _ => {}
+        });
+
+    if let Some(icon) = app.default_window_icon().cloned() {
+        builder = builder.icon(icon);
+    }
+
+    builder.build(app)?;
+
+    if let Some(cache) = app.try_state::<TrayRenderCache>() {
+        cache.store(initial);
+    }
+
+    Ok(())
+}

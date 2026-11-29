@@ -25,7 +25,7 @@ export function createBrowserBridge(env: Readonly<Record<string, unknown>>): Bri
     openPathInTerminal: async () => false,
     pickWorkspaceDirectory: async () => null,
     openFullDiskAccessSettings: async () => false,
-    updateTraySummary: async () => {},
+    updateTrayState: async () => {},
     onWindowModeChanged: () => () => {},
     onTrayAction: () => () => {},
   };

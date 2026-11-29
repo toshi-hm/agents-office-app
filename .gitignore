@@ -12,3 +12,6 @@ src-tauri/gen/
 .env
 .env.local
 coverage/
+graphify-out/
+widget/build/
+widget/*.xcodeproj/
