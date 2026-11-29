@@ -20,6 +20,9 @@ describe('agent report', () => {
   test('reports unusable blocks instead of acting on them', () => {
     expect(parseReport(fenced('{oops')).error).toContain('JSON');
     expect(parseReport(fenced('{"delegate":[{"to":"a"}]}')).error).toContain('instructions');
+    expect(parseReport(fenced('{"office":{"type":"delete_agent"}}')).error).toContain('office');
+    expect(parseReport(fenced('{"office":[{"agentId":"a"}]}')).error).toContain('type');
+    expect(parseReport(fenced('{"delegate":"a"}')).error).toContain('delegate');
     expect(parseReport('普通の回答').delegate).toEqual([]);
   });
 });

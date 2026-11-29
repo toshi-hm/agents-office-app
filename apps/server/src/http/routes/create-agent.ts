@@ -1,4 +1,5 @@
 import type { CreateAgentInput } from '@agents-office-app/domain';
+import { createAgentWithProfile } from '../../runner/orchestration/office-actions.ts';
 import { agentFields, readJsonBody } from '../parse-body.ts';
 import type { JsonResponse, RouteServices } from './types.ts';
 
@@ -7,8 +8,7 @@ export async function createAgent(
 ) {
   const input = await readJsonBody<CreateAgentInput>(request, agentFields, ['displayName', 'role', 'teamId', 'provider']);
   requireOpen();
-  const agent = db.createAgent(input);
-  profiles?.ensure(agent);
+  const agent = createAgentWithProfile(db, profiles, input);
   changed();
   return json({ agent }, 201);
 }

@@ -3,7 +3,7 @@ import type { ApprovalDecision, CreateTaskInput, Execution, OfficeSseEvent, Task
 import { OfficeError, type OfficeDb } from '../db.ts';
 import type { ProfileStore } from '../profiles/profile-store.ts';
 import { buildTaskPrompt } from './orchestration/prompt.ts';
-import { settleRun } from './orchestration/settle.ts';
+import { getOfficeApproval, settleRun } from './orchestration/settle.ts';
 import { runCliExecution } from './run-cli.ts';
 import { runDemoExecution } from './run-demo.ts';
 import { stopTask } from './stop-task.ts';
@@ -43,9 +43,11 @@ export function createRunner(
       if (!abort.signal.aborted) context.log(execution, 'system', summary + '\n');
       result = { status: 'failed', summary, exitCode: null };
     }
-    if (abort.signal.aborted) result = { ...result, status: 'cancelled', summary: null };
     try {
-      finish(execution, task, result);
+      const request = abort.signal.aborted ? null : getOfficeApproval(context, execution, task, result);
+      const decision = request ? await askUser(run, request) : undefined;
+      if (abort.signal.aborted) result = { ...result, status: 'cancelled', summary: null };
+      finish(execution, task, result, decision);
     } catch (error) {
       // A failure while applying the result must not leave the task and its slot occupied.
       const summary = error instanceof Error ? error.message : String(error);
@@ -58,8 +60,19 @@ export function createRunner(
     dispatch();
   }
 
-  function finish(execution: Execution, task: Task, result: ExecutionResult) {
-    const settled = settleRun(context, profiles, execution, task, result);
+  /** Holds the run until the user decides. Stopping the task answers with no decision. */
+  function askUser(run: Run, request: Parameters<OfficeDb['requestApproval']>[1]) {
+    return new Promise<ApprovalDecision | undefined>((resolve) => {
+      run.abort.signal.addEventListener('abort', () => resolve(undefined), { once: true });
+      const approval = db.requestApproval(run.execution, request);
+      run.resolveApproval = resolve;
+      publish({ type: 'approval_requested', approval });
+      changed();
+    });
+  }
+
+  function finish(execution: Execution, task: Task, result: ExecutionResult, decision?: ApprovalDecision) {
+    const settled = settleRun(context, profiles, execution, task, result, decision);
     if (settled.done) {
       const finished = db.finishExecution(execution, settled.status, settled.summary, result.exitCode);
       for (const approval of finished.approvals) publish({ type: 'approval_decided', approval });

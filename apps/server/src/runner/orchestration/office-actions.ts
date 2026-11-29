@@ -30,6 +30,31 @@ const requireKnownModel = ({ provider, model }: Pick<Agent, 'provider' | 'model'
   }
 };
 
+/** An agent exists only together with its profile folder. */
+export const createAgentWithProfile = (
+  db: OfficeDb,
+  profiles: ProfileStore | undefined,
+  input: CreateAgentInput,
+): Agent =>
+  db.sql.transaction(() => {
+    const agent = db.createAgent(input);
+    profiles?.ensure(agent);
+    return agent;
+  })();
+
+/** Everything the changes would write, so the user can judge them before allowing. */
+export const describeOfficeActions = (db: OfficeDb, actions: readonly OfficeAction[]): string => {
+  const names = new Map(db.snapshot().agents.map((agent) => [agent.id, agent.displayName]));
+  return actions
+    .map(({ type, agentId, text: prompt, content, ...rest }, index) => {
+      const target = typeof agentId === 'string' ? ` ${names.get(agentId) ?? agentId}` : '';
+      const fields = Object.keys(rest).length ? `\n${JSON.stringify(rest, null, 2)}` : '';
+      const body = [prompt, content].filter((value) => typeof value === 'string').join('\n');
+      return `${index + 1}. ${type}${target}${fields}${body ? `\n${body}` : ''}`;
+    })
+    .join('\n\n');
+};
+
 /** Applies the president's changes to the user's own office. Each action succeeds or fails alone. */
 export const applyOfficeActions = (
   db: OfficeDb,
@@ -48,8 +73,7 @@ export const applyOfficeActions = (
       }
       if (input.role === 'president' && presidents().length) throw new Error('社長は1人だけです');
       requireKnownModel({ provider: input.provider, model: input.model ?? '' });
-      const agent = db.createAgent(input);
-      profiles?.ensure(agent);
+      const agent = createAgentWithProfile(db, profiles, input);
       return `社員を追加: ${agent.displayName}（id: ${agent.id}）`;
     }
     if (type === 'set_common_prompt') {

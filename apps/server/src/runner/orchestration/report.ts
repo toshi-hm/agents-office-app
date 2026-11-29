@@ -43,12 +43,19 @@ export const parseReport = (answer: string): Report => {
     parsed.delegate,
     (item) => filled(item.to) && filled(item.title) && filled(item.instructions),
   );
-  const dropped = Array.isArray(parsed.delegate) && parsed.delegate.length !== delegate.length;
+  const office = listOf<OfficeAction>(parsed.office, (item) => filled(item.type));
+  /** Whether something the agent asked for would silently disappear. */
+  const lost = (value: unknown, kept: readonly unknown[]): boolean =>
+    value !== undefined && (!Array.isArray(value) || value.length !== kept.length);
+  const errors = [
+    lost(parsed.delegate, delegate) ? 'delegate は配列で、各項目に to、title、instructions が必要です' : '',
+    lost(parsed.office, office) ? 'office は配列で、各項目に type が必要です' : '',
+  ].filter(Boolean);
   return {
     text,
     delegate,
-    office: listOf<OfficeAction>(parsed.office, (item) => filled(item.type)),
+    office,
     notes: listOf<ProfileNote>(parsed.notes, (item) => filled(item.file) && filled(item.text)),
-    error: dropped ? 'delegate の各項目には to、title、instructions が必要です' : null,
+    error: errors.join(' / ') || null,
   };
 };

@@ -5,6 +5,8 @@ import { join } from 'node:path';
 import type { OfficeSseEvent, Task } from '@agents-office-app/domain';
 import { openOfficeDb, type OfficeDb } from './db.ts';
 import { createProfileStore, type ProfileStore } from './profiles/profile-store.ts';
+import { createAgentWithProfile } from './runner/orchestration/office-actions.ts';
+import { buildTaskPrompt, PROMPT_BYTE_LIMIT } from './runner/orchestration/prompt.ts';
 import { createRunner } from './runner.ts';
 
 /**
@@ -117,14 +119,64 @@ describe('orchestration', () => {
     expect(logText(task.id)).toContain('切り替えて続けます');
   });
 
-  test('applies office changes asked of the president', async () => {
+  const pendingApproval = (taskId: string) =>
+    db.snapshot().approvals.find((a) => a.taskId === taskId && a.status === 'pending');
+
+  test('applies office changes only after the user allows them', async () => {
     const task = ask('HIRE してください');
+    await waitUntil(() => pendingApproval(task.id) !== undefined);
+    const approval = pendingApproval(task.id)!;
+    expect(approval.detail).toContain('新人');
+    expect(approval.detail).toContain('丁寧に');
+    expect(db.getSettings().commonPrompt).toBe('');
+    runner.decide(approval.id, 'allow');
     await waitUntil(() => ended(task.id));
     const hired = db.snapshot().agents.find((a) => a.displayName === '新人')!;
     expect(hired).toMatchObject({ teamId: 'team-note', provider: 'agy', model: 'gemini-4-carbon' });
     expect(db.getSettings().commonPrompt).toBe('丁寧に');
     expect(readFileSync(join(directory, 'agents', hired.id, 'AGENTS.md'), 'utf8')).toContain('新人');
     expect(db.requireTask(task.id).resultSummary).toContain('社員を追加: 新人');
+  });
+
+  test('leaves the office untouched when the user refuses, without asking again', async () => {
+    const task = ask('HIRE してください');
+    await waitUntil(() => pendingApproval(task.id) !== undefined);
+    runner.decide(pendingApproval(task.id)!.id, 'deny');
+    await waitUntil(() => ended(task.id));
+    expect(db.snapshot().agents.some((a) => a.displayName === '新人')).toBe(false);
+    expect(db.requireTask(task.id)).toMatchObject({ status: 'succeeded' });
+    expect(db.requireTask(task.id).resultSummary).toContain('承認されなかった');
+    expect(db.snapshot().approvals).toHaveLength(1);
+  });
+
+  test('can be stopped while it waits for approval', async () => {
+    const task = ask('HIRE してください');
+    await waitUntil(() => pendingApproval(task.id) !== undefined);
+    await runner.stop(task.id);
+    expect(db.requireTask(task.id).status).toBe('cancelled');
+    expect(db.snapshot().health).toMatchObject({ slotsUsed: 0, pendingApprovals: 0 });
+    expect(db.getSettings().commonPrompt).toBe('');
+  });
+
+  test('creates no agent when its profile cannot be written', () => {
+    const broken = { ...profiles, ensure: () => { throw new Error('disk full'); } };
+    expect(() => createAgentWithProfile(db, broken, {
+      displayName: '幻', role: 'employee', teamId: 'team-note', provider: 'claude',
+    })).toThrow('disk full');
+    expect(db.snapshot().agents.some((a) => a.displayName === '幻')).toBe(false);
+  });
+
+  test('fits large reports into one argument', async () => {
+    const root = db.createTask({ agentId: 'agent-president', title: 'まとめ', prompt: 'まとめる' });
+    for (let index = 0; index < 8; index++) {
+      const child = db.createTask({ agentId: 'agent-note-lead', title: `調査${index}`, prompt: 'x' }, root.id);
+      db.saveResult(child.id, `${'長い報告'.repeat(25_000)}末尾${index}`);
+    }
+    const prompt = buildTaskPrompt(db, profiles, root);
+    expect(Buffer.byteLength(prompt)).toBeLessThanOrEqual(PROMPT_BYTE_LIMIT);
+    for (let index = 0; index < 8; index++) expect(prompt).toContain(`末尾${index}`);
+    expect(prompt).not.toContain('\uFFFD');
+    for (const task of [...db.listChildren(root.id), root]) db.finishTask(task.id, 'cancelled', null);
   });
 
   test('refuses office changes from anyone but a direct request to the president', async () => {

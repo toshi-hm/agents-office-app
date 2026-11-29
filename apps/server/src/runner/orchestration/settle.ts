@@ -1,9 +1,9 @@
 import { getDelegates, getNextFallback } from '@agents-office-app/domain';
-import type { Execution, Task } from '@agents-office-app/domain';
+import type { ApprovalDecision, ApprovalRequest, Execution, Task } from '@agents-office-app/domain';
 import type { ProfileStore } from '../../profiles/profile-store.ts';
 import { isModelUnavailable } from '../detect-unavailable.ts';
 import type { ExecutionResult, RunContext } from '../types.ts';
-import { applyOfficeActions } from './office-actions.ts';
+import { applyOfficeActions, describeOfficeActions } from './office-actions.ts';
 import { canDelegate, canManageOffice, MAX_DELEGATIONS, MAX_ROUNDS } from './policy.ts';
 import { parseReport, type Report } from './report.ts';
 
@@ -75,6 +75,23 @@ const delegate = (context: RunContext, execution: Execution, task: Task, report:
   return { created, errors };
 };
 
+/** The approval to ask for before a finished run may change the office, if it wants to. */
+export const getOfficeApproval = (
+  context: RunContext,
+  execution: Execution,
+  task: Task,
+  result: ExecutionResult,
+): Pick<ApprovalRequest, 'toolName' | 'summary' | 'detail'> | null => {
+  if (result.status !== 'succeeded' || execution.provider === 'demo') return null;
+  const { office } = parseReport(result.answer || result.summary || '');
+  if (!office.length || !canManageOffice(context.db, task)) return null;
+  return {
+    toolName: 'office.update',
+    summary: `設定の変更 ${office.length}件`,
+    detail: describeOfficeActions(context.db, office),
+  };
+};
+
 /** Decides what a finished run means for its task. */
 export const settleRun = (
   context: RunContext,
@@ -82,6 +99,8 @@ export const settleRun = (
   execution: Execution,
   task: Task,
   result: ExecutionResult,
+  /** The user's answer to `getOfficeApproval`. */
+  officeDecision?: ApprovalDecision,
 ): Settlement => {
   const { db, log } = context;
   if (result.status === 'cancelled') return { done: true, status: 'cancelled', summary: null };
@@ -108,13 +127,18 @@ export const settleRun = (
 
   const errors = report.error ? [report.error] : [];
   let applied: readonly string[] = [];
+  // A refusal is the user's decision, not something for the agent to retry.
+  let refused = '';
   if (report.office.length) {
-    if (canManageOffice(db, task)) {
+    if (!canManageOffice(db, task)) {
+      errors.push('この仕事では設定を変更できません。利用者が社長に直接依頼する必要があります');
+    } else if (officeDecision === 'allow') {
       const outcome = applyOfficeActions(db, profiles, report.office);
       applied = outcome.applied;
       errors.push(...outcome.errors);
     } else {
-      errors.push('この仕事では設定を変更できません。利用者が社長に直接依頼する必要があります');
+      refused = '設定の変更は承認されなかったため、反映していません。';
+      log(execution, 'system', `◆ ${refused}\n`);
     }
   }
   for (const line of applied) log(execution, 'system', `◆ ${line}\n`);
@@ -123,7 +147,7 @@ export const settleRun = (
   errors.push(...handed.errors);
   for (const line of errors) log(execution, 'system', `◆ 反映できませんでした: ${line}\n`);
 
-  const answer = [report.text, applied.length ? `反映した変更:\n${applied.map((l) => `- ${l}`).join('\n')}` : '']
+  const answer = [report.text, refused, applied.length ? `反映した変更:\n${applied.map((l) => `- ${l}`).join('\n')}` : '']
     .filter(Boolean).join('\n\n');
   db.saveResult(task.id, answer);
   const summary = answer.slice(-SUMMARY_LIMIT) || 'Completed successfully.';
@@ -133,6 +157,7 @@ export const settleRun = (
     db.addContext(task.id, [
       `第${round}回のあなたの返答:\n${report.text.slice(-6_000) || '（本文なし）'}`,
       applied.length ? `反映した変更（再実行しないこと）:\n${applied.join('\n')}` : '',
+      refused ? `${refused}同じ変更を再度提案しないこと。` : '',
       errors.length ? `反映できなかったこと:\n${errors.join('\n')}` : '',
     ].filter(Boolean).join('\n'));
   };

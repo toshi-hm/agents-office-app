@@ -66,6 +66,8 @@ export const createProfileStore = (root: string) => {
     const changed: string[] = [];
     for (const { file, text, mode } of notes.slice(0, 12)) {
       if (typeof file !== 'string' || typeof text !== 'string' || !GROWABLE.test(file)) continue;
+      // The journal is the server's record of runs.
+      if (file === 'memory/journal.md') continue;
       if (!text.trim() || text.length > NOTE_LIMIT) continue;
       if (mode === 'replace') write(agent, file, text);
       else append(agent, file, text);

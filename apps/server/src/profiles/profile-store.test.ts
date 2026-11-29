@@ -47,6 +47,7 @@ describe('agent profiles', () => {
         { file: 'AGENTS.md', text: '指示を書き換える', mode: 'replace' },
         { file: 'memory/../../escape.md', text: 'x' },
         { file: '/etc/hosts', text: 'x' },
+        { file: 'memory/journal.md', text: '記録を消す', mode: 'replace' },
       ]),
     ).toEqual([]);
     expect(file('AGENTS.md')).toBe(before);

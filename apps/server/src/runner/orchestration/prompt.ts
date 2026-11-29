@@ -6,8 +6,23 @@ import { composePrompt } from '../compose-prompt.ts';
 import { canDelegate, canManageOffice } from './policy.ts';
 import { REPORT_FENCE } from './report.ts';
 
-const CHILD_RESULT_LIMIT = 30_000;
-const CHILDREN_LIMIT = 150_000;
+/**
+ * The prompt is one process argument. macOS allows about 1 MB for all arguments and the
+ * environment; Linux allows 128 KiB for a single one.
+ */
+export const PROMPT_BYTE_LIMIT = process.platform === 'darwin' ? 600_000 : 120_000;
+const CHILD_RESULT_BYTES = 90_000;
+/** Headings, names and separators around the reports. */
+const MARGIN_BYTES = 8_000;
+
+const bytes = (text: string): number => Buffer.byteLength(text, 'utf8');
+
+/** The end of `text` within `limit` bytes, without splitting a character. */
+export const tailBytes = (text: string, limit: number): string => {
+  if (bytes(text) <= limit) return text;
+  if (limit <= 0) return '';
+  return Buffer.from(text, 'utf8').subarray(-limit).toString('utf8').replace(/^\uFFFD+/, '');
+};
 
 const describeAgent = (agent: Agent): string =>
   `- id: ${agent.id} / ${agent.displayName}（${agent.teamName}・${ROLE_LABELS[agent.role]}） / ${agent.provider} ${agent.model || '既定'}`;
@@ -41,7 +56,7 @@ ${block({ office: [
 - モデル: ${(['claude', 'codex', 'agy'] as const).map((p) => `${p} = ${PROVIDER_MODELS[p].map((m) => m.value).join(', ')}`).join(' / ')}
 - 現在の社員:
 ${agents.map(describeAgent).join('\n')}
-- 反映は返答のあとにシステムが行い、結果を返答の末尾に追記する。反映できなかった場合だけ、もう一度呼び出される`;
+- 返答のあと、利用者が承認するとシステムが反映し、結果を返答の末尾に追記する。反映できなかった場合だけ、もう一度呼び出される`;
 
 const NOTES_GUIDE = `## 作業のあとの記録
 次の仕事に役立つ学び（つまずきと対処、利用者の指示や助言、業務の知識、合っていた進め方）があれば、最後の返答の ${REPORT_FENCE} ブロックの notes に書く。ほかの項目があるときは同じブロックにまとめる。学びがなければ書かない。
@@ -49,14 +64,22 @@ ${block({ notes: [{ file: 'memory/lessons.md', text: '- 事象と対処を1項�
 - file は memory/ か soul/ 配下の .md。通常は追記する。長くなったら "mode":"replace" を付け、整理した全文で置き換える
 - 秘密情報（鍵、トークン、個人情報）は書かない`;
 
-/** The agent's earlier rounds on this task and what the subtasks returned. */
-const history = (db: OfficeDb, task: Task, agents: ReadonlyMap<string, Agent>): string => {
+/**
+ * The agent's earlier rounds on this task and what the subtasks returned. The reports share the
+ * `budget` bytes equally.
+ */
+const history = (
+  db: OfficeDb,
+  task: Task,
+  agents: ReadonlyMap<string, Agent>,
+  budget: number,
+): string => {
   const context = db.listContext(task.id);
-  let budget = CHILDREN_LIMIT;
-  const children = db.listChildren(task.id).map((child) => {
-    const result = db.getResult(child.id) || child.errorMessage || '（結果なし）';
-    const part = result.slice(-Math.min(CHILD_RESULT_LIMIT, Math.max(2_000, budget)));
-    budget -= part.length;
+  const tasks = db.listChildren(task.id);
+  const available = budget - bytes(context.join('\n\n'));
+  const share = Math.max(0, Math.min(CHILD_RESULT_BYTES, Math.floor(available / (tasks.length || 1))));
+  const children = tasks.map((child) => {
+    const part = tailBytes(db.getResult(child.id) || child.errorMessage || '（結果なし）', share);
     const name = agents.get(child.agentId)?.displayName ?? child.agentId;
     return `### ${child.title}（担当: ${name} / id: ${child.agentId} / 状態: ${child.status}）\n${part}`;
   });
@@ -88,11 +111,21 @@ export const buildTaskPrompt = (
   if (sections.length) {
     sections.unshift(`あなたは「${agent.displayName}」（${agent.teamName}・${ROLE_LABELS[agent.role]}）です。`);
   }
+  const from = parent
+    ? `依頼元: ${agents.get(parent.agentId)?.displayName ?? parent.agentId}（元の依頼: ${parent.title}）`
+    : '';
+  const guide = sections.join('\n\n');
+  const { commonPrompt } = db.getSettings();
+  const fixed = bytes([guide, commonPrompt, from, task.prompt].join(''));
   const request = [
-    parent ? `依頼元: ${agents.get(parent.agentId)?.displayName ?? parent.agentId}（元の依頼: ${parent.title}）` : '',
+    from,
     task.prompt,
-    history(db, task, agents),
+    history(db, task, agents, PROMPT_BYTE_LIMIT - fixed - MARGIN_BYTES),
   ].filter(Boolean).join('\n\n');
 
-  return composePrompt(sections.join('\n\n'), db.getSettings().commonPrompt, request);
+  const prompt = composePrompt(guide, commonPrompt, request);
+  if (bytes(prompt) > PROMPT_BYTE_LIMIT) {
+    throw new Error('依頼が長すぎて CLI に渡せません。依頼内容か共通の事前プロンプトを短くしてください。');
+  }
+  return prompt;
 };
