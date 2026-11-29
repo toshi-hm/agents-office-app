@@ -2,6 +2,7 @@ import { AGY_MODEL_EFFORTS } from '@agents-office-app/domain';
 import { describe, expect, test } from 'bun:test';
 import { isSubmitKey, matchShortcut } from './lib/shortcuts.ts';
 import { nextTheme, parseThemePreference, resolveTheme } from './lib/theme.ts';
+import { buildSettingsInput } from './lib/view/settings-input.ts';
 import {
   DEFAULT_MODELS,
   PROVIDER_MODELS,
@@ -266,6 +267,18 @@ describe('theme', () => {
       'system',
       'light',
     ]);
+  });
+});
+
+describe('settings input', () => {
+  const opened = { commonPrompt: 'a', macFileAccess: true };
+
+  test('sends only what changed, so a revoked access is not restored', () => {
+    expect(buildSettingsInput(opened, { ...opened, commonPrompt: 'b' })).toEqual({ commonPrompt: 'b' });
+    expect(buildSettingsInput(opened, { ...opened, macFileAccess: false })).toEqual({
+      macFileAccess: false,
+    });
+    expect(buildSettingsInput(opened, opened)).toEqual({});
   });
 });
 

@@ -20,7 +20,8 @@
 | `POST` | `/api/agents` | Yes | `CreateAgentInput` | `201 { agent: Agent }` |
 | `PATCH` | `/api/agents/:id` | Yes | `UpdateAgentInput` | `200 { agent: Agent }` |
 | `DELETE` | `/api/agents/:id` | Yes | - | `200 { ok: true }` / `409` if busy |
-| `PATCH` | `/api/settings` | Yes | `OfficeSettings` (`commonPrompt` up to 20,000 characters) | `200 { settings: OfficeSettings }` |
+| `PATCH` | `/api/settings` | Yes | `UpdateSettingsInput` (`commonPrompt` up to 20,000 characters, `macFileAccess`) | `200 { settings: OfficeSettings }` |
+| `GET` | `/api/system/file-access` | Yes | - | `200 { areas: FileAccessArea[] }` (macOS may ask the user first) |
 
 Tasks handed over by another task carry `parentTaskId` (clients cannot set it). A task in status
 `delegated` waits for those subtasks and holds no slot; stopping it stops them. Agents carry

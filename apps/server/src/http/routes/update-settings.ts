@@ -1,5 +1,6 @@
 import { COMMON_PROMPT_LIMIT } from '@agents-office-app/domain';
-import type { OfficeSettings } from '@agents-office-app/domain';
+import type { UpdateSettingsInput } from '@agents-office-app/domain';
+import { OfficeError } from '../../db/error.ts';
 import { readJsonBody, text } from '../parse-body.ts';
 import type { JsonResponse, RouteServices } from './types.ts';
 
@@ -8,13 +9,11 @@ export const updateSettings = async (
   json: JsonResponse,
   { db, changed, requireOpen }: Pick<RouteServices, 'db' | 'changed' | 'requireOpen'>,
 ) => {
-  const input = await readJsonBody<OfficeSettings>(
-    request,
-    {
-      commonPrompt: (value) => text(value) && (value as string).length <= COMMON_PROMPT_LIMIT,
-    },
-    ['commonPrompt'],
-  );
+  const input = await readJsonBody<UpdateSettingsInput>(request, {
+    commonPrompt: (value) => text(value) && (value as string).length <= COMMON_PROMPT_LIMIT,
+    macFileAccess: (value) => typeof value === 'boolean',
+  });
+  if (!Object.keys(input).length) throw new OfficeError(400, 'No setting to change');
   requireOpen();
   const settings = db.updateSettings(input);
   changed();

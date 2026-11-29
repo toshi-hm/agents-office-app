@@ -9,7 +9,8 @@ use tauri::{Manager, RunEvent};
 
 use backend::{get_backend_config, shutdown_backend, spawn_bun_backend, ManagedBackend};
 use native_ops::{
-    open_path_in_finder, open_path_in_terminal, pick_workspace_directory, send_native_notification,
+    open_full_disk_access_settings, open_path_in_finder, open_path_in_terminal,
+    pick_workspace_directory, send_native_notification,
 };
 use tray::{setup_tray, update_tray_summary};
 use window::{set_always_on_top, set_window_mode, WindowLayoutState};
@@ -50,6 +51,7 @@ pub fn run() {
             send_native_notification,
             open_path_in_finder,
             open_path_in_terminal,
+            open_full_disk_access_settings,
             pick_workspace_directory,
             update_tray_summary,
         ])

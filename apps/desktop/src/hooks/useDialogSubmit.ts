@@ -1,4 +1,4 @@
-import type { Agent, CreateTaskInput, OfficeSettings } from '@agents-office-app/domain';
+import type { Agent, CreateTaskInput, UpdateSettingsInput } from '@agents-office-app/domain';
 import type { ApiClient } from '../lib/api/http-client.ts';
 import type { OfficeStore } from '../lib/api/office-store.ts';
 import type { AgentForm } from '../lib/view/agent-form.ts';
@@ -16,8 +16,9 @@ export type DialogSubmitContext = Readonly<{
 /** Saves what a form dialog collected, then selects the agent it concerned. */
 export function useDialogSubmit({ api, store, push, select, close }: DialogSubmitContext) {
   return {
-    submitSettings: async (settings: OfficeSettings) => {
-      await api.updateSettings(settings);
+    submitSettings: async (changes: UpdateSettingsInput) => {
+      if (!Object.keys(changes).length) return close();
+      await api.updateSettings(changes);
       await store.refresh();
       close();
       push({ tone: 'success', title: '設定を保存しました' });

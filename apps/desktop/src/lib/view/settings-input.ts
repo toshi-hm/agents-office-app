@@ -1,0 +1,13 @@
+import type { OfficeSettings, UpdateSettingsInput } from '@agents-office-app/domain';
+
+/**
+ * Only what the user changed in this dialog is sent, so saving one setting never restores an old
+ * value of another that was changed elsewhere meanwhile.
+ */
+export const buildSettingsInput = (
+  opened: OfficeSettings,
+  form: OfficeSettings,
+): UpdateSettingsInput => ({
+  ...(form.commonPrompt !== opened.commonPrompt ? { commonPrompt: form.commonPrompt } : {}),
+  ...(form.macFileAccess !== opened.macFileAccess ? { macFileAccess: form.macFileAccess } : {}),
+});

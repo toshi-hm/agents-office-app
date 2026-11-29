@@ -1,4 +1,5 @@
 import { OfficeError } from '../db/error.ts';
+import { checkFileAccess } from '../system/file-access.ts';
 import { isAuthorized } from './auth.ts';
 import { createAgent } from './routes/create-agent.ts';
 import { createTask } from './routes/create-task.ts';
@@ -34,6 +35,11 @@ export async function handleRequest(
   if (method === 'GET' && path === '/api/events') return streamEvents(headers, disableIdleTimeout, services);
   if (method === 'POST' && path === '/api/agents') return createAgent(request, json, services);
   if (method === 'POST' && path === '/api/tasks') return createTask(request, json, services);
+  if (method === 'GET' && path === '/api/system/file-access') {
+    // macOS may wait for the user to answer its permission dialog.
+    disableIdleTimeout();
+    return json({ areas: await checkFileAccess() });
+  }
   if (method === 'PATCH' && path === '/api/settings') return updateSettings(request, json, services);
   if (method === 'POST' && path === '/api/demo/scenario') return launchDemoScenario(request, json, services);
 

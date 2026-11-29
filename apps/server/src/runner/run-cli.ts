@@ -15,7 +15,7 @@ export async function runCliExecution(
   const agyHint = ' Check that agy is installed, signed in, and supports --print in this workspace.';
   let child: Child;
   try {
-    const args = buildCliCommand(execution, prompt);
+    const args = buildCliCommand(execution, prompt, db.getSettings());
     const executable = Bun.which(execution.provider, { PATH: process.env.PATH });
     if (!executable) throw new Error('Executable not found on PATH');
     args[0] = executable;

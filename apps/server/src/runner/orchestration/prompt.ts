@@ -50,6 +50,14 @@ ${block({ office: [
 ${agents.map(describeAgent).join('\n')}
 - 返答のあと、利用者が承認するとシステムが反映し、結果を返答の末尾に追記する。反映できなかった場合だけ、もう一度呼び出される`;
 
+const FILES_GUIDE = `## Mac のファイル操作
+利用者は、作業フォルダの外にあるファイルの操作も許可しています。
+- 依頼に必要なファイルだけを扱う。頼まれていないファイルは読み書きしない
+- 削除は rm を使わず、mv で ~/.Trash へ移動する。移動先に同じ名前があれば別の名前にする
+- 上書きや大量の移動・改名は、対象を一覧にして確かめてから行い、実行した内容を報告する
+- 鍵、パスワード、トークンなどの秘密情報を含むファイルは、読まない・外部に送らない
+- サンドボックスで失敗した場合は、権限の承認を申請する。macOS に拒否された場合は、回避せず報告する`;
+
 const NOTES_GUIDE = `## 作業のあとの記録
 次の仕事に役立つ学び（つまずきと対処、利用者の指示や助言、業務の知識、合っていた進め方）があれば、最後の返答の ${REPORT_FENCE} ブロックの notes に書く。ほかの項目があるときは同じブロックにまとめる。学びがなければ書かない。
 ${block({ notes: [{ file: 'memory/lessons.md', text: '- 事象と対処を1項目で' }] })}
@@ -94,7 +102,9 @@ export const buildTaskPrompt = (
   const parent = task.parentTaskId ? db.requireTask(task.parentTaskId) : null;
   const delegates = canDelegate(db, task) ? getDelegates(agent, snapshot.agents) : [];
 
+  const { commonPrompt, macFileAccess } = db.getSettings();
   const guides = [
+    macFileAccess ? FILES_GUIDE : '',
     delegates.length ? delegationGuide(delegates) : '',
     canManageOffice(db, task) ? officeGuide(snapshot.agents, snapshot.teams) : '',
     profiles ? NOTES_GUIDE : '',
@@ -102,7 +112,6 @@ export const buildTaskPrompt = (
   const from = parent
     ? `依頼元: ${agents.get(parent.agentId)?.displayName ?? parent.agentId}（元の依頼: ${parent.title}）`
     : '';
-  const { commonPrompt } = db.getSettings();
   const fixed = byteLength([...guides, commonPrompt, from, task.prompt].join(''));
   const room = PROMPT_BYTE_LIMIT - fixed - MARGIN_BYTES;
   // Reports from subtasks need space too, so the profile takes at most half of the room then.
