@@ -5,10 +5,12 @@ import type {
   CreateAgentInput,
   CreateTaskInput,
   ExecutionLog,
+  FileAccessArea,
   OfficeSettings,
   OfficeSnapshot,
   Task,
   UpdateAgentInput,
+  UpdateSettingsInput,
 } from '@agents-office-app/domain';
 import type { RequestFn } from './transport.ts';
 
@@ -35,7 +37,9 @@ export function createEndpoints(request: RequestFn) {
     deleteAgent: async (agentId: string) => {
       await request<{ ok: true }>('DELETE', `/api/agents/${id(agentId)}`);
     },
-    updateSettings: async (input: OfficeSettings) =>
+    getFileAccess: async () =>
+      (await request<{ areas: FileAccessArea[] }>('GET', '/api/system/file-access')).areas,
+    updateSettings: async (input: UpdateSettingsInput) =>
       (await request<{ settings: OfficeSettings }>('PATCH', '/api/settings', input)).settings,
     createTask: async (input: CreateTaskInput) =>
       (await request<{ task: Task }>('POST', '/api/tasks', input)).task,

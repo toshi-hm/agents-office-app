@@ -55,3 +55,30 @@
   color: var(--muted);
   font-size: 11px;
 }
+.file-access {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+.file-access legend {
+  padding: 0 4px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+}
+.file-access__switch {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+}
+.file-access__area {
+  display: contents;
+}
+.file-access__area dd[data-readable='false'] {
+  color: var(--danger);
+}

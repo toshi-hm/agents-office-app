@@ -87,7 +87,7 @@ export function log(id: number, patch: Partial<ExecutionLog> = {}): ExecutionLog
 export function snapshot(patch: Partial<OfficeSnapshot> = {}): OfficeSnapshot {
   return {
     observedAt: AT,
-    settings: { commonPrompt: '' },
+    settings: { commonPrompt: '', macFileAccess: false },
     health: {
       operatingState: 'normal',
       slotsUsed: 2,

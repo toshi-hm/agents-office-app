@@ -40,6 +40,9 @@ export function OfficeDialogs({
     return (
       <SettingsModal
         settings={snapshot.settings}
+        canOpenSystemSettings={bridge.isNative}
+        onCheckFileAccess={context.api.getFileAccess}
+        onOpenSystemSettings={() => bridge.openFullDiskAccessSettings()}
         onClose={context.close}
         onSubmit={submitSettings}
       />

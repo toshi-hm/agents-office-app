@@ -28,6 +28,8 @@ export type BridgeCommands = {
   openPathInFinder(path: string): Promise<boolean>;
   openPathInTerminal(path: string): Promise<boolean>;
   pickWorkspaceDirectory(defaultPath?: string): Promise<string | null>;
+  /** Resolves false when the host cannot open System Settings (browser preview). */
+  openFullDiskAccessSettings(): Promise<boolean>;
   updateTraySummary(runningCount: number, pendingApprovals: number): Promise<void>;
   onWindowModeChanged(handler: (mode: WindowMode) => void): () => void;
   onTrayAction(handler: (action: TrayAction) => void): () => void;

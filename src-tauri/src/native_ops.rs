@@ -5,6 +5,8 @@ use tauri_plugin_dialog::DialogExt;
 use tauri_plugin_notification::NotificationExt;
 
 const MACOS_OPEN_BIN: &str = "/usr/bin/open";
+const FULL_DISK_ACCESS_PANE: &str =
+    "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles";
 
 fn require_directory(path: &str) -> Result<PathBuf, String> {
     let target = PathBuf::from(path);
@@ -41,6 +43,16 @@ pub fn open_path_in_terminal(path: String) -> Result<(), String> {
     Command::new(MACOS_OPEN_BIN)
         .args(["-a", "Terminal", "--"])
         .arg(&target)
+        .spawn()
+        .map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+/// Opens the System Settings pane where the user grants Full Disk Access. The app cannot grant it.
+#[tauri::command]
+pub fn open_full_disk_access_settings() -> Result<(), String> {
+    Command::new(MACOS_OPEN_BIN)
+        .arg(FULL_DISK_ACCESS_PANE)
         .spawn()
         .map_err(|e| e.to_string())?;
     Ok(())

@@ -1,21 +1,29 @@
 import { useState } from 'react';
 import { COMMON_PROMPT_LIMIT } from '@agents-office-app/domain';
-import type { OfficeSettings } from '@agents-office-app/domain';
+import type { FileAccessArea, OfficeSettings } from '@agents-office-app/domain';
 import { useDialogForm } from '../../hooks/useDialogForm.ts';
 import { TextAreaField } from '../atoms/TextAreaField.tsx';
+import { FileAccessFields } from '../molecules/FileAccessFields.tsx';
 import { ModalDialog } from '../molecules/ModalDialog.tsx';
 
 export const SettingsModal = ({
   settings,
+  canOpenSystemSettings,
+  onCheckFileAccess,
+  onOpenSystemSettings,
   onSubmit,
   onClose,
 }: {
   settings: OfficeSettings;
+  canOpenSystemSettings: boolean;
+  onCheckFileAccess: () => Promise<readonly FileAccessArea[]>;
+  onOpenSystemSettings: () => Promise<unknown>;
   onSubmit: (settings: OfficeSettings) => Promise<void>;
   onClose: () => void;
 }) => {
   // Captured once: snapshot refreshes must never overwrite what is being typed.
   const [commonPrompt, setCommonPrompt] = useState(settings.commonPrompt);
+  const [macFileAccess, setMacFileAccess] = useState(settings.macFileAccess);
   const { busy, error, submit } = useDialogForm(async () => null);
 
   return (
@@ -24,7 +32,7 @@ export const SettingsModal = ({
       submitLabel={busy ? '保存中…' : '保存する'}
       canSubmit={!busy}
       error={error}
-      onSubmit={() => void submit(() => onSubmit({ commonPrompt }))}
+      onSubmit={() => void submit(() => onSubmit({ commonPrompt, macFileAccess }))}
       onClose={onClose}
     >
       <TextAreaField
@@ -39,6 +47,13 @@ export const SettingsModal = ({
       <p className="field-hint">
         すべての社員への依頼で、依頼内容の前に付けて渡します。保存後に開始する仕事から反映します。
       </p>
+      <FileAccessFields
+        enabled={macFileAccess}
+        canOpenSettings={canOpenSystemSettings}
+        onChange={setMacFileAccess}
+        onCheck={onCheckFileAccess}
+        onOpenSettings={onOpenSystemSettings}
+      />
     </ModalDialog>
   );
 };
