@@ -46,7 +46,8 @@ export const createOutputReader = (provider: ProviderKind, emit: Emit) => {
   let buffer = '';
   let report: CliReport | null = null;
   let atLineStart = true;
-  let answered = false;
+  /** What the main agent has already said, to avoid printing the final answer twice. */
+  let shown = '';
   let thinking = false;
   let partial = '';
 
@@ -74,7 +75,7 @@ export const createOutputReader = (provider: ProviderKind, emit: Emit) => {
   const finish = (text: string, failed: boolean) => {
     report = { text, failed };
     if (failed) line('system', `エラー: ${oneLine(text) || '詳細なし'}`);
-    else if (!answered && text) line('stdout', text);
+    else if (!shown.includes(text.trim())) line('stdout', text);
   };
 
   const readClaude = (event: Json): boolean => {
@@ -89,7 +90,7 @@ export const createOutputReader = (provider: ProviderKind, emit: Emit) => {
     } else if (event.type === 'assistant') {
       for (const block of content) {
         if (block.type === 'text') {
-          answered = true;
+          if (!indent) shown += `${asText(block.text)}\n`;
           line('stdout', indent + asText(block.text));
         } else if (block.type === 'tool_use') {
           line('system', indent + describeTool(asText(block.name), block.input));
@@ -118,7 +119,7 @@ export const createOutputReader = (provider: ProviderKind, emit: Emit) => {
         line('system', describeTool(asText(step.tool_name), asObject(step.tool_info).parameters));
       } else if (step.step_type === 'agent_response') {
         const delta = asText(step.text_delta);
-        if (delta) answered = true;
+        shown += delta;
         append(delta);
         if (step.state === 'DONE') {
           flushPartial();

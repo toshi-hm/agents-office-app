@@ -23,8 +23,9 @@ export function CurrentTaskCard({
   actions: OfficeActions;
 }) {
   const taskLogs = task ? getTaskLogs(logs, task.id) : [];
-  // The summary is only the tail of the answer, so it stands in when the output is not loaded.
-  const summary = taskLogs.some((log) => log.stream === 'stdout') ? null : task?.resultSummary;
+  const answers = taskLogs.filter((log) => log.stream === 'stdout').map((log) => log.text);
+  // The summary is only the tail of the answer, so it stands in when the output lacks it.
+  const summary = answers.join('').includes(task?.resultSummary ?? '') ? null : task?.resultSummary;
   return (
     <section className="card">
       <h3 className="section-title">

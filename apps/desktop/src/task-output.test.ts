@@ -58,6 +58,20 @@ describe('agent output', () => {
     expect(render('[x](javascript:alert(1))')).not.toContain('javascript:');
   });
 
+  test('keeps a table whole when diagnostics arrive in the middle of it', () => {
+    const html = renderToStaticMarkup(
+      createElement(LogContent, {
+        logs: [
+          log(1, { text: '| a |\n|---|\n' }),
+          log(2, { stream: 'stderr', text: 'warning\n' }),
+          log(3, { text: '| b |\n' }),
+        ],
+      }),
+    );
+    expect(html).toContain('<td>b</td>');
+    expect(html.indexOf('warning')).toBeGreaterThan(html.indexOf('<td>b</td>'));
+  });
+
   test('formats answers and leaves progress lines as typed', () => {
     const html = renderToStaticMarkup(
       createElement(LogContent, {

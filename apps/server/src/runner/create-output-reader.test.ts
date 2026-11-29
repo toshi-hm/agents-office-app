@@ -44,6 +44,16 @@ describe('claude events', () => {
     expect(reader.report()).toEqual({ text: '完了', failed: false });
   });
 
+  test('shows a final answer that differs from the progress messages', () => {
+    const { send, text } = collect('claude');
+    send(
+      assistant({ type: 'text', text: '調べます。' }),
+      { ...assistant({ type: 'text', text: '結論' }), parent_tool_use_id: 'x' },
+      { type: 'result', result: '結論', is_error: false },
+    );
+    expect(text()).toBe('調べます。\n  ↳ 結論\n結論\n');
+  });
+
   test('marks an error result as failed', () => {
     const { send, reader, text } = collect('claude');
     send({ type: 'result', result: 'limit reached', is_error: true });

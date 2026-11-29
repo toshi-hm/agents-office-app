@@ -14,12 +14,16 @@ export type LogSegment = Readonly<{ key: string; stream: ExecutionLog['stream'];
 /**
  * The backend forwards CLI output in arbitrary chunks, so lines (and escape sequences) may be split.
  * Neighbouring chunks of one stream are joined; switching stream or run starts a new line.
+ * Diagnostics (stderr) do not split an answer: they are listed after it.
  */
 export function toLogSegments(logs: readonly ExecutionLog[]): readonly LogSegment[] {
   const runs: { key: string; group: string; stream: ExecutionLog['stream']; raw: string }[] = [];
   for (const log of logs) {
     const group = `${log.executionId}:${log.stream}`;
-    const last = runs.at(-1);
+    const last =
+      log.stream === 'stdout'
+        ? runs.filter((run) => run.stream !== 'stderr').at(-1)
+        : runs.at(-1);
     if (last?.group === group) last.raw += log.text;
     else runs.push({ key: `${log.executionId}:${log.id}`, group, stream: log.stream, raw: log.text });
   }
