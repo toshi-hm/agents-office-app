@@ -17,6 +17,8 @@
   color: var(--accent);
 }
 .chip[data-status='succeeded'] {
+  color: light-dark(#5e5e5e, #c3c3c3);
+  background: light-dark(#e8e8e8, #424242);
   display: inline-flex;
   align-items: center;
   gap: 4px;
