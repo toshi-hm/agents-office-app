@@ -44,8 +44,8 @@ test('launches each CLI in the task workspace, captures both streams, and escala
     }
 
     const expected = {
-      claude: ['-p', '--output-format', 'text', '--model', 'test-model', '--', '-example'],
-      codex: ['exec', '-m', 'test-model', '--', '-example'],
+      claude: ['-p', '--output-format', 'text', '--model', 'test-model', '--effort', 'medium', '--', '-example'],
+      codex: ['exec', '-m', 'test-model', '-c', 'model_reasoning_effort="medium"', '--', '-example'],
       agy: ['--output-format', 'text', '--model', 'test-model', '--print=-example'],
     };
     for (const provider of providers) {

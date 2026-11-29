@@ -4,6 +4,7 @@ import type {
   ProviderKind,
   ReasoningEffort,
 } from '@agents-office-app/domain';
+import { getModelForProvider } from './models.ts';
 
 export const TITLE_LIMIT = 40;
 
@@ -46,13 +47,13 @@ export function retargetTaskForm(form: TaskForm, agent: Agent | undefined): Task
   return { ...createTaskForm(agent), title: form.title, prompt: form.prompt };
 }
 
-/** A model name belongs to one provider, so changing provider clears (or restores) it. */
+/** Changing provider selects that provider's default model, or restores the agent's own. */
 export function changeTaskProvider(
   form: TaskForm,
   provider: ProviderKind,
   agent: Agent | undefined,
 ): TaskForm {
-  return { ...form, provider, model: agent?.provider === provider ? agent.model : '' };
+  return { ...form, provider, model: getModelForProvider(provider, agent) };
 }
 
 /** Empty overrides are omitted so the backend applies the agent's defaults. */
