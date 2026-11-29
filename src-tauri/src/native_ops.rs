@@ -50,12 +50,20 @@ pub fn open_path_in_terminal(path: String) -> Result<(), String> {
 
 /// Opens the System Settings pane where the user grants Full Disk Access. The app cannot grant it.
 #[tauri::command]
-pub fn open_full_disk_access_settings() -> Result<(), String> {
-    Command::new(MACOS_OPEN_BIN)
-        .arg(FULL_DISK_ACCESS_PANE)
-        .spawn()
-        .map_err(|e| e.to_string())?;
-    Ok(())
+pub async fn open_full_disk_access_settings() -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(|| {
+        let status = Command::new(MACOS_OPEN_BIN)
+            .arg(FULL_DISK_ACCESS_PANE)
+            .status()
+            .map_err(|e| e.to_string())?;
+        if status.success() {
+            Ok(())
+        } else {
+            Err(format!("open exited with {status}"))
+        }
+    })
+    .await
+    .map_err(|e| format!("opening System Settings failed: {e}"))?
 }
 
 #[tauri::command]

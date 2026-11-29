@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { COMMON_PROMPT_LIMIT } from '@agents-office-app/domain';
-import type { FileAccessArea, OfficeSettings } from '@agents-office-app/domain';
+import type { FileAccessArea, OfficeSettings, UpdateSettingsInput } from '@agents-office-app/domain';
 import { useDialogForm } from '../../hooks/useDialogForm.ts';
+import { buildSettingsInput } from '../../lib/view/settings-input.ts';
 import { TextAreaField } from '../atoms/TextAreaField.tsx';
 import { FileAccessFields } from '../molecules/FileAccessFields.tsx';
 import { ModalDialog } from '../molecules/ModalDialog.tsx';
@@ -18,12 +19,13 @@ export const SettingsModal = ({
   canOpenSystemSettings: boolean;
   onCheckFileAccess: () => Promise<readonly FileAccessArea[]>;
   onOpenSystemSettings: () => Promise<unknown>;
-  onSubmit: (settings: OfficeSettings) => Promise<void>;
+  onSubmit: (changes: UpdateSettingsInput) => Promise<void>;
   onClose: () => void;
 }) => {
   // Captured once: snapshot refreshes must never overwrite what is being typed.
-  const [commonPrompt, setCommonPrompt] = useState(settings.commonPrompt);
-  const [macFileAccess, setMacFileAccess] = useState(settings.macFileAccess);
+  const [opened] = useState(settings);
+  const [commonPrompt, setCommonPrompt] = useState(opened.commonPrompt);
+  const [macFileAccess, setMacFileAccess] = useState(opened.macFileAccess);
   const { busy, error, submit } = useDialogForm(async () => null);
 
   return (
@@ -32,7 +34,9 @@ export const SettingsModal = ({
       submitLabel={busy ? '保存中…' : '保存する'}
       canSubmit={!busy}
       error={error}
-      onSubmit={() => void submit(() => onSubmit({ commonPrompt, macFileAccess }))}
+      onSubmit={() =>
+        void submit(() => onSubmit(buildSettingsInput(opened, { commonPrompt, macFileAccess })))
+      }
       onClose={onClose}
     >
       <TextAreaField

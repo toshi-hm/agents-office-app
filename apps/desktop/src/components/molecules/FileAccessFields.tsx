@@ -22,6 +22,16 @@ export const FileAccessFields = ({
   const [areas, setAreas] = useState<readonly FileAccessArea[] | null>(null);
   const [checking, setChecking] = useState(false);
   const [failure, setFailure] = useState('');
+  const openSettings = async () => {
+    setFailure('');
+    try {
+      await onOpenSettings();
+    } catch (error) {
+      setFailure(
+        `システム設定を開けませんでした。「プライバシーとセキュリティ」を手動で開いてください。（${describeError(error)}）`,
+      );
+    }
+  };
   const check = async () => {
     setChecking(true);
     setFailure('');
@@ -51,7 +61,7 @@ export const FileAccessFields = ({
           {checking ? '確認中…' : 'macOS の許可状況を確認'}
         </button>
         {canOpenSettings && (
-          <button type="button" className="button" onClick={() => void onOpenSettings()}>
+          <button type="button" className="button" onClick={() => void openSettings()}>
             フルディスクアクセスの設定を開く
           </button>
         )}
