@@ -2,16 +2,17 @@ import Foundation
 import Darwin
 
 enum TaskStatus: String, CaseIterable, Decodable {
-    case queued, running, waitingApproval = "waiting_approval", succeeded, failed, cancelled
+    case queued, running, waitingApproval = "waiting_approval", delegated, succeeded, failed, cancelled
 
     var displayPriority: Int {
         switch self {
         case .waitingApproval: 0
         case .running: 1
         case .failed: 2
-        case .queued: 3
-        case .succeeded: 4
-        case .cancelled: 5
+        case .delegated: 3
+        case .queued: 4
+        case .succeeded: 5
+        case .cancelled: 6
         }
     }
 
@@ -20,6 +21,7 @@ enum TaskStatus: String, CaseIterable, Decodable {
         case .queued: "待機中"
         case .running: "実行中"
         case .waitingApproval: "承認待ち"
+        case .delegated: "部下の作業待ち"
         case .succeeded: "完了"
         case .failed: "失敗"
         case .cancelled: "停止済み"
@@ -33,8 +35,8 @@ enum TaskFilter: String, CaseIterable, Sendable {
     var statuses: Set<TaskStatus> {
         switch self {
         case .completed: [.succeeded]
-        case .inProgress: [.running, .waitingApproval]
-        case .incomplete: [.queued, .running, .waitingApproval]
+        case .inProgress: [.running, .waitingApproval, .delegated]
+        case .incomplete: [.queued, .running, .waitingApproval, .delegated]
         case .failedOrCancelled: [.failed, .cancelled]
         }
     }

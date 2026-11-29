@@ -215,6 +215,7 @@ private extension TaskStatus {
         case .queued: "circle"
         case .running: "play.circle.fill"
         case .waitingApproval: "clock"
+        case .delegated: "person.2.circle"
         case .succeeded: "checkmark.circle"
         case .failed: "xmark.circle"
         case .cancelled: "stop.circle"
@@ -224,7 +225,7 @@ private extension TaskStatus {
     var tint: Color {
         switch self {
         case .queued, .cancelled: .secondary
-        case .running: .blue
+        case .running, .delegated: .blue
         case .waitingApproval: .orange
         case .succeeded: .green
         case .failed: .red

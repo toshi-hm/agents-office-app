@@ -49,6 +49,7 @@ export const buildTrayState = (
   const active: Task[] = [];
 
   for (const task of snapshot.tasks) {
+    if (task.archivedAt) continue;
     if (task.status === 'running') {
       runningTasks += 1;
     } else if (task.status === 'queued') {

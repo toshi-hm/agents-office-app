@@ -10,6 +10,7 @@
     "queued": 2,
     "running": 1,
     "waiting_approval": 1,
+    "delegated": 0,
     "succeeded": 12,
     "failed": 1,
     "cancelled": 1

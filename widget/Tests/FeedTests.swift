@@ -8,8 +8,8 @@ struct FeedTests {
         let feed = try FeedState.decode(data)
 
         precondition(TaskFilter.statuses(for: [.completed]) == [.succeeded])
-        precondition(TaskFilter.statuses(for: [.inProgress]) == [.running, .waitingApproval])
-        precondition(TaskFilter.statuses(for: [.incomplete]) == [.queued, .running, .waitingApproval])
+        precondition(TaskFilter.statuses(for: [.inProgress]) == [.running, .waitingApproval, .delegated])
+        precondition(TaskFilter.statuses(for: [.incomplete]) == [.queued, .running, .waitingApproval, .delegated])
         precondition(TaskFilter.statuses(for: [.failedOrCancelled]) == [.failed, .cancelled])
         precondition(TaskFilter.statuses(for: []) == TaskFilter.incomplete.statuses)
         let overlap = TaskFilter.statuses(for: [.inProgress, .incomplete, .inProgress])

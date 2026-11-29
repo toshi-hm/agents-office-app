@@ -134,6 +134,22 @@ describe('buildTrayState', () => {
     ]);
   });
 
+  test('leaves archived tasks out of counts and the active list', () => {
+    const tasks = [
+      task('r1', { status: 'running', title: '実行1' }),
+      task('r2', { status: 'running', title: '片付け済み', archivedAt: '2026-11-26T11:00:00.000Z' }),
+      task('q1', { status: 'queued', archivedAt: '2026-11-26T11:00:00.000Z' }),
+    ];
+
+    const state = buildTrayState(snapshot({ tasks }), 'live');
+    expect(state.status).toBe('ready');
+    if (state.status !== 'ready') return;
+
+    expect(state.summary.runningTasks).toBe(1);
+    expect(state.summary.queuedTasks).toBe(0);
+    expect(state.activeTasks.map((item) => item.title)).toEqual(['実行1']);
+  });
+
   test('maps every domain AgentActivity using ACTIVITY_LABELS and handles fallbacks', () => {
     const activities: readonly AgentActivity[] = [
       'idle',

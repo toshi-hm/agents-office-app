@@ -13,7 +13,7 @@ const clip = (text: string): string => {
 };
 
 /** Tasks that occupy an agent right now, most urgent first. */
-const CURRENT_TASK_PRIORITY: readonly TaskStatus[] = ['waiting_approval', 'running'];
+const CURRENT_TASK_PRIORITY: readonly TaskStatus[] = ['waiting_approval', 'running', 'delegated'];
 
 const findCurrentTask = (tasks: readonly Task[], agentId: string): Task | undefined =>
   CURRENT_TASK_PRIORITY.map((status) =>
@@ -29,11 +29,13 @@ export const buildWidgetFeed = (snapshot: OfficeSnapshot, serverRunning = true):
     queued: 0,
     running: 0,
     waiting_approval: 0,
+    delegated: 0,
     succeeded: 0,
     failed: 0,
     cancelled: 0,
   };
-  const newestFirst = [...snapshot.tasks].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+  // Archived tasks are hidden in the app, so the widgets leave them out too.
+  const newestFirst = snapshot.tasks.filter((task) => !task.archivedAt).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
   const listed = newestFirst.filter((task) => {
     taskTotals[task.status] += 1;
     return taskTotals[task.status] <= WIDGET_TASKS_PER_STATUS;

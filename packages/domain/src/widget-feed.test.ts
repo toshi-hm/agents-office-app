@@ -39,6 +39,7 @@ const task = (index: number, status: TaskStatus): Task => ({
 
 const snapshot = (tasks: readonly Task[]): OfficeSnapshot => ({
   observedAt: '2026-01-02T00:00:00.000Z',
+  settings: { commonPrompt: '', macFileAccess: false },
   health: {
     operatingState: 'normal',
     slotsUsed: 1,
@@ -76,6 +77,16 @@ describe('buildWidgetFeed', () => {
     expect(feed.agents[0]).toMatchObject({ activity: 'working', currentTaskTitle: '仕事 2' });
     expect(JSON.stringify(feed)).not.toContain('secret prompt');
     expect(JSON.stringify(feed)).not.toContain('/private/workspace');
+  });
+
+  test('counts delegated tasks and leaves archived tasks out', () => {
+    const archived = { ...task(1, 'succeeded'), archivedAt: '2026-01-02T00:00:00.000Z' };
+    const feed = buildWidgetFeed(snapshot([archived, task(2, 'delegated')]));
+
+    expect(feed.taskTotals.delegated).toBe(1);
+    expect(feed.taskTotals.succeeded).toBe(0);
+    expect(feed.tasks.map((item) => item.id)).toEqual(['delegated-2']);
+    expect(feed.agents[0]?.currentTaskTitle).toBe('仕事 2');
   });
 
   test('marks a stopped backend', () => {
