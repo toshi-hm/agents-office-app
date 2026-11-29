@@ -17,6 +17,7 @@ export type TitleBarProps = {
   onDemo: () => void;
   onNewTask: () => void;
   onNewAgent: () => void;
+  onSettings: () => void;
   onTogglePin: () => void;
   onMini: () => void;
   onThemeChange: (theme: ThemePreference) => void;
@@ -44,6 +45,7 @@ export function TitleBar(props: TitleBarProps) {
         onDemo={props.onDemo}
         onNewTask={props.onNewTask}
         onNewAgent={props.onNewAgent}
+        onSettings={props.onSettings}
       />
       <PinButton pinned={pinned} iconSize={15} onToggle={props.onTogglePin} />
       <button

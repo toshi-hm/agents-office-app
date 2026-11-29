@@ -39,6 +39,7 @@ export function FullOfficeLayout(props: {
         onDemo={() => actions.runDemo('kickoff')}
         onNewTask={() => actions.openTaskModal()}
         onNewAgent={() => actions.openAgentModal()}
+        onSettings={actions.openSettingsModal}
         onTogglePin={props.onTogglePin}
         onMini={props.onMini}
         onThemeChange={props.onThemeChange}

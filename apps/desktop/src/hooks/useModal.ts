@@ -4,6 +4,7 @@ import type { OfficeSnapshot } from '@agents-office-app/domain';
 export type ModalState =
   | Readonly<{ type: 'task'; agentId?: string | undefined }>
   | Readonly<{ type: 'agent'; agentId?: string | undefined }>
+  | Readonly<{ type: 'settings' }>
   | null;
 
 /** Which form dialog is open. */
@@ -20,6 +21,7 @@ export function useModal(snapshot: OfficeSnapshot | null) {
     (agentId?: string) => setModal({ type: 'agent', agentId }),
     [],
   );
+  const openSettingsModal = useCallback(() => setModal({ type: 'settings' }), []);
   const closeModal = useCallback(() => setModal(null), []);
-  return { modal, openTaskModal, openAgentModal, closeModal };
+  return { modal, openTaskModal, openAgentModal, openSettingsModal, closeModal };
 }

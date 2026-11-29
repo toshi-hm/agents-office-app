@@ -50,3 +50,8 @@
   border: 0;
   background: none;
 }
+.field-hint {
+  margin: 0;
+  color: var(--muted);
+  font-size: 11px;
+}

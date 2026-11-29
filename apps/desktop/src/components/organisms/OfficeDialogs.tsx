@@ -5,6 +5,7 @@ import type { ModalState } from '../../hooks/useModal.ts';
 import type { TauriBridge } from '../../lib/tauri/types.ts';
 import { getDefaultTargetAgentId } from '../../lib/view/group-agents.ts';
 import { AgentModal } from './AgentModal.tsx';
+import { SettingsModal } from './SettingsModal.tsx';
 import { TaskModal } from './TaskModal.tsx';
 
 /** The form dialog that is currently open, wired to the backend. */
@@ -20,7 +21,7 @@ export function OfficeDialogs({
   selectedId: string | null;
   bridge: TauriBridge;
 }) {
-  const { submitTask, submitAgent } = useDialogSubmit(context);
+  const { submitTask, submitAgent, submitSettings } = useDialogSubmit(context);
   const pickDirectory = (current: string) =>
     bridge.pickWorkspaceDirectory(current || undefined);
 
@@ -33,6 +34,15 @@ export function OfficeDialogs({
         onPickDirectory={pickDirectory}
         onClose={context.close}
         onSubmit={submitTask}
+      />
+    );
+  }
+  if (modal.type === 'settings') {
+    return (
+      <SettingsModal
+        settings={snapshot.settings}
+        onClose={context.close}
+        onSubmit={submitSettings}
       />
     );
   }

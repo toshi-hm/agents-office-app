@@ -27,7 +27,8 @@ export function App({ bridge = defaultBridge }: { bridge?: TauriBridge }) {
   const { api, store, state } = useOffice(bridge, notify);
   const { snapshot, connection, error } = state;
   const { busy, run, fail } = useActionRunner(push);
-  const { modal, openTaskModal, openAgentModal, closeModal } = useModal(snapshot);
+  const { modal, openTaskModal, openAgentModal, openSettingsModal, closeModal } =
+    useModal(snapshot);
   const { mode, pinned, togglePin, changeMode } = useWindowMode({
     bridge,
     run,
@@ -53,7 +54,13 @@ export function App({ bridge = defaultBridge }: { bridge?: TauriBridge }) {
   useTraySync(bridge, snapshot);
 
   const context = { api, store, bridge, run, push, select };
-  const actions = useOfficeActions({ ...context, busy, openTaskModal, openAgentModal });
+  const actions = useOfficeActions({
+    ...context,
+    busy,
+    openTaskModal,
+    openAgentModal,
+    openSettingsModal,
+  });
   const office = { snapshot, connection, error, theme, pinned, actions };
 
   return (

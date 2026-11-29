@@ -44,8 +44,8 @@ test('launches each CLI in the task workspace, captures both streams, and escala
     }
 
     const expected = {
-      claude: ['-p', '--output-format', 'stream-json', '--verbose', '--model', 'test-model', '--allowedTools=WebSearch,WebFetch', '--effort', 'medium', '--', '-example'],
-      codex: ['exec', '-m', 'test-model', '-c', 'model_reasoning_effort="medium"', '-c', 'web_search="live"', '--', '-example'],
+      claude: ['-p', '--output-format', 'stream-json', '--verbose', '--model', 'test-model', '--permission-mode', 'auto', '--allowedTools=WebSearch,WebFetch', '--effort', 'medium', '--', '-example'],
+      codex: ['exec', '--approve-for-me', '--skip-git-repo-check', '-m', 'test-model', '-c', 'model_reasoning_effort="medium"', '-c', 'web_search="live"', '--', '-example'],
       agy: ['--output-format', 'stream-json', '--model', 'test-model', '--print=-example'],
     };
     for (const provider of providers) {
@@ -59,6 +59,14 @@ test('launches each CLI in the task workspace, captures both streams, and escala
       );
       expect(events.some((event) => event.type === 'log' && event.log.taskId === task.id && event.log.stream === 'stderr')).toBe(true);
     }
+
+    db.updateSettings({ commonPrompt: 'shared rule' });
+    const guided = enqueue('codex', 'do it');
+    await waitUntil(() => db.requireTask(guided.id).status === 'succeeded');
+    expect(db.listLogs('task', guided.id).map(({ text }) => text).join('')).toContain(
+      JSON.stringify('【共通の指示】\nshared rule\n\n【依頼内容】\ndo it'),
+    );
+    db.updateSettings({ commonPrompt: '' });
 
     const failed = enqueue('agy', 'fail');
     await waitUntil(() => db.requireTask(failed.id).status === 'failed');
