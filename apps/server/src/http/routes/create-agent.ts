@@ -3,11 +3,12 @@ import { agentFields, readJsonBody } from '../parse-body.ts';
 import type { JsonResponse, RouteServices } from './types.ts';
 
 export async function createAgent(
-  request: Request, json: JsonResponse, { db, changed, requireOpen }: Pick<RouteServices, 'db' | 'changed' | 'requireOpen'>,
+  request: Request, json: JsonResponse, { db, changed, requireOpen, profiles }: Pick<RouteServices, 'db' | 'changed' | 'requireOpen' | 'profiles'>,
 ) {
   const input = await readJsonBody<CreateAgentInput>(request, agentFields, ['displayName', 'role', 'teamId', 'provider']);
   requireOpen();
   const agent = db.createAgent(input);
+  profiles?.ensure(agent);
   changed();
   return json({ agent }, 201);
 }

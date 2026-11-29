@@ -1,5 +1,7 @@
+import { dirname, join } from 'node:path';
 import { OfficeError, now, openOfficeDb } from '../db.ts';
 import { createProcessObserver, type ObserverOptions } from '../observer.ts';
+import { createProfileStore } from '../profiles/profile-store.ts';
 import { createRunner } from '../runner.ts';
 import { applyCorsHeaders } from './cors.ts';
 import { handleRequest } from './handle-request.ts';
@@ -9,6 +11,8 @@ export type OfficeServerOptions = {
   token: string;
   port?: number;
   dbPath?: string;
+  /** Where agent profiles live. Defaults to `agents/` beside the database; none for in-memory. */
+  profileRoot?: string;
   demoStepMs?: number;
   heartbeatMs?: number;
   observer?: Pick<ObserverOptions, 'intervalMs' | 'readProcesses'>;
@@ -21,13 +25,24 @@ export function createOfficeServer(options: OfficeServerOptions) {
   const { publish } = sse;
   let closing: Promise<void> | undefined;
 
-  const runner = createRunner(db, publish, changed, options.demoStepMs);
+  const profileRoot = options.profileRoot ??
+    (options.dbPath && options.dbPath !== ':memory:' ? join(dirname(options.dbPath), 'agents') : undefined);
+  const profiles = profileRoot ? createProfileStore(profileRoot) : undefined;
+  for (const agent of db.snapshot().agents) profiles?.ensure(agent);
+  const runner = createRunner(db, publish, changed, options.demoStepMs, profiles);
   const observer = createProcessObserver({
     ...options.observer,
     managedPids: runner.managedPids,
     onChange: changed,
   });
-  const snapshot = () => db.snapshot(observer.sessions());
+  const snapshot = () => {
+    const current = db.snapshot(observer.sessions());
+    if (!profiles) return current;
+    return {
+      ...current,
+      agents: current.agents.map((agent) => ({ ...agent, profilePath: profiles.pathOf(agent.id) })),
+    };
+  };
 
   function changed() {
     if (sse.hasSubscribers()) publish({ type: 'snapshot', snapshot: snapshot() });
@@ -37,7 +52,7 @@ export function createOfficeServer(options: OfficeServerOptions) {
     if (closing) throw new OfficeError(503, 'Server is shutting down');
   }
 
-  const services = { db, runner, snapshot, sse, changed, requireOpen };
+  const services = { db, runner, snapshot, sse, changed, requireOpen, profiles };
 
   let server;
   try {
