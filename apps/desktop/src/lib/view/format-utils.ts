@@ -10,6 +10,15 @@ export function formatRelativeTime(iso: string, now: number = Date.now()): strin
   return `${Math.floor(seconds / 86_400)}日前`;
 }
 
+export const formatDuration = (milliseconds: number): string => {
+  const total = Math.max(0, Math.floor(milliseconds / 1000));
+  const hours = Math.floor(total / 3600);
+  const minutes = Math.floor((total % 3600) / 60);
+  const seconds = total % 60;
+  if (hours) return `${hours}時間${minutes}分`;
+  return minutes ? `${minutes}分${seconds}秒` : `${seconds}秒`;
+};
+
 export function shortenPath(path: string): string {
   return path.replace(/^\/(?:Users|home)\/[^/]+(?=\/|$)/, '~');
 }

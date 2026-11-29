@@ -1,22 +1,30 @@
-import type { ExecutionLog, Task } from '@agents-office-app/domain';
+import type { Execution, ExecutionLog, Task } from '@agents-office-app/domain';
 import { getTaskLogs } from '../../lib/view/log-segments.ts';
 import { isTaskActive } from '../../lib/view/task-helpers.ts';
 import type { OfficeActions } from '../actions.ts';
+import { Markdown } from '../atoms/Markdown.tsx';
 import { LogView } from './LogView.tsx';
 import { TaskSummary } from './TaskSummary.tsx';
+import { TaskTiming } from './TaskTiming.tsx';
 
 /** The agent's live task, or the latest one, with its output. */
 export function CurrentTaskCard({
   task,
+  execution,
   queuedCount,
   logs,
   actions,
 }: {
   task: Task | null;
+  /** The latest run of `task`. */
+  execution: Execution | undefined;
   queuedCount: number;
   logs: readonly ExecutionLog[];
   actions: OfficeActions;
 }) {
+  const taskLogs = task ? getTaskLogs(logs, task.id) : [];
+  // The summary is only the tail of the answer, so it stands in when the output is not loaded.
+  const summary = taskLogs.some((log) => log.stream === 'stdout') ? null : task?.resultSummary;
   return (
     <section className="card">
       <h3 className="section-title">
@@ -25,9 +33,10 @@ export function CurrentTaskCard({
       {task ? (
         <>
           <TaskSummary task={task} queuedCount={queuedCount} actions={actions} />
+          <TaskTiming task={task} execution={execution} logs={taskLogs} />
           {task.errorMessage && <p className="notice notice--error">{task.errorMessage}</p>}
-          {task.resultSummary && <p className="notice">{task.resultSummary}</p>}
-          <LogView key={task.id} logs={getTaskLogs(logs, task.id)} />
+          {summary && <Markdown text={summary} />}
+          <LogView key={task.id} logs={taskLogs} live={isTaskActive(task.status)} />
         </>
       ) : (
         <p className="empty">まだ仕事はありません</p>

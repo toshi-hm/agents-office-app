@@ -1,14 +1,19 @@
 import { useLayoutEffect, useRef, useState } from 'react';
-import { ArrowDown } from 'lucide-react';
+import { ArrowDown, Maximize2 } from 'lucide-react';
 import type { ExecutionLog } from '@agents-office-app/domain';
-import { toLogSegments } from '../../lib/view/log-segments.ts';
+import { LogContent } from './LogContent.tsx';
+import { LogDialog } from './LogDialog.tsx';
 
 const BOTTOM_SLACK_PX = 24;
 
-/** Terminal-like output that follows new lines until the reader scrolls up. */
-export function LogView({ logs }: { logs: readonly ExecutionLog[] }) {
+/**
+ * Agent output. While the task is live it follows new lines until the reader scrolls up;
+ * a finished one opens at the top, ready to read.
+ */
+export const LogView = ({ logs, live }: { logs: readonly ExecutionLog[]; live: boolean }) => {
   const container = useRef<HTMLDivElement>(null);
-  const [following, setFollowing] = useState(true);
+  const [following, setFollowing] = useState(live);
+  const [expanded, setExpanded] = useState(false);
   const lastKey = logs.at(-1)?.id;
 
   useLayoutEffect(() => {
@@ -18,6 +23,12 @@ export function LogView({ logs }: { logs: readonly ExecutionLog[] }) {
 
   return (
     <div className="log">
+      {logs.length > 0 && (
+        <button type="button" className="link log__expand" onClick={() => setExpanded(true)}>
+          <Maximize2 size={11} aria-hidden="true" />
+          大きく表示
+        </button>
+      )}
       <div
         ref={container}
         className="log__scroll"
@@ -31,24 +42,15 @@ export function LogView({ logs }: { logs: readonly ExecutionLog[] }) {
           );
         }}
       >
-        {logs.length === 0 ? (
-          <p className="log__empty">まだ出力はありません</p>
-        ) : (
-          <pre className="log__output">
-            {toLogSegments(logs).map((segment) => (
-              <span key={segment.key} data-stream={segment.stream}>
-                {segment.text}
-              </span>
-            ))}
-          </pre>
-        )}
+        <LogContent logs={logs} />
       </div>
-      {!following && (
+      {live && !following && (
         <button type="button" className="log__latest" onClick={() => setFollowing(true)}>
           <ArrowDown size={12} aria-hidden="true" />
           最新へ
         </button>
       )}
+      {expanded && <LogDialog logs={logs} onClose={() => setExpanded(false)} />}
     </div>
   );
-}
+};

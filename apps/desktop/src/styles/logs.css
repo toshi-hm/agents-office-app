@@ -1,31 +1,74 @@
 .log {
   position: relative;
 }
-.log__scroll {
-  height: 220px;
+.log__expand {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0 0 4px auto;
+  font-size: 11px;
+}
+.log__scroll,
+.log-dialog__body {
   overflow: auto;
   padding: 8px 10px;
-  border-radius: 9px;
-  background: #221f24;
-  color: #e6dfd2;
-  font: 11px/1.6 ui-monospace, 'SF Mono', Menlo, monospace;
   user-select: text;
   -webkit-user-select: text;
 }
-.log__output {
-  margin: 0;
-  font: inherit;
+.log__scroll {
+  height: 320px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--surface);
+}
+.log__line {
+  margin: 4px 0;
+  color: var(--muted);
+  font: 10.5px/1.6 ui-monospace, 'SF Mono', Menlo, monospace;
   overflow-wrap: anywhere;
   white-space: pre-wrap;
 }
-.log__output [data-stream='stderr'] {
-  color: #ffa198;
-}
-.log__output [data-stream='system'] {
-  color: #9fd3b0;
+.log__line[data-stream='stderr'] {
+  padding-left: 7px;
+  border-left: 2px solid var(--amber);
 }
 .log__empty {
-  color: #948b80;
+  color: var(--muted);
+}
+.log-dialog {
+  width: min(860px, calc(100vw - 32px));
+  max-height: calc(100vh - 64px);
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow);
+}
+.log-dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+.log-dialog::backdrop {
+  background: rgba(40, 30, 18, 0.28);
+}
+.log-dialog__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--border);
+}
+.log-dialog__header h2 {
+  margin: 0;
+  font-size: 14px;
+}
+.log-dialog__body {
+  min-height: 0;
+  padding: 12px 22px 20px;
+}
+.log-dialog__body .markdown {
+  font-size: 14px;
 }
 .log__latest {
   position: absolute;
@@ -37,8 +80,8 @@
   padding: 2px 9px;
   border: 0;
   border-radius: 999px;
-  background: #f1eadf;
-  color: #221f24;
+  background: var(--accent);
+  color: var(--accent-text);
   font-size: 10px;
   font-weight: 700;
 }
