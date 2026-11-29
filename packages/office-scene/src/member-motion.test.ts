@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
-import { Box3, Object3D, Vector3 } from 'three';
+import { Box3, Mesh, Object3D, SkinnedMesh, Vector3 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import {
   SEAT_DROP,
@@ -13,7 +13,8 @@ import {
   sampleActivityEffect,
   sampleMemberMotion,
 } from './motion/index.ts';
-import { CHARACTER_HEIGHT, prepareCharacter } from './model/index.ts';
+import { CHARACTER_HEIGHT, fitClone, prepareCharacter } from './model/index.ts';
+import { CHAIR_SETBACK, CHAIR_WIDTH } from './station/constants.ts';
 import { buildOfficeLayout } from './layout/index.ts';
 import { ROSTER, TEAMS } from './test-fixtures.ts';
 
@@ -122,9 +123,9 @@ describe('sampleActivityEffect', () => {
   });
 });
 
-/** Loads the shipped rig without its texture, which needs a browser image decoder. */
-async function loadCharacter() {
-  const file = readFileSync(new URL('../assets/character.glb', import.meta.url));
+/** Loads a shipped model without its texture, which needs a browser image decoder. */
+async function loadAsset(name: string) {
+  const file = readFileSync(new URL(`../assets/${name}`, import.meta.url));
   const jsonLength = file.readUInt32LE(12);
   const json = JSON.parse(file.subarray(20, 20 + jsonLength).toString('utf8'));
   delete json.images;
@@ -143,6 +144,8 @@ async function loadCharacter() {
   const buffer = merged.buffer.slice(merged.byteOffset, merged.byteOffset + merged.byteLength);
   return new GLTFLoader().parseAsync(buffer as ArrayBuffer, '');
 }
+
+const loadCharacter = () => loadAsset('character.glb');
 
 describe('the bundled character rig', () => {
   test('is grounded at the target height', async () => {
@@ -199,5 +202,48 @@ describe('the bundled character rig', () => {
 
     pose.apply(0, 0);
     expect(direction('LeftUpLeg', 'LeftLeg').distanceTo(standingThigh)).toBeLessThan(1e-6);
+  });
+
+  test('sits clear of the chair backrest', async () => {
+    // The chair as DeskSetup places it: turned to face the desk (-Z) and set back from the seat.
+    const chair = new Object3D();
+    chair.add(fitClone((await loadAsset('chairDesk.glb')).scene, CHAIR_WIDTH));
+    chair.rotation.y = Math.PI;
+    chair.position.z = CHAIR_SETBACK;
+    chair.updateMatrixWorld(true);
+    let backrestFront = Infinity;
+    chair.traverse((object) => {
+      if (!(object instanceof Mesh)) return;
+      const positions = object.geometry.attributes.position!;
+      for (let i = 0; i < positions.count; i += 1) {
+        const vertex = new Vector3().fromBufferAttribute(positions, i).applyMatrix4(object.matrixWorld);
+        if (vertex.y > 0.6) backrestFront = Math.min(backrestFront, vertex.z);
+      }
+    });
+
+    const gltf = await loadCharacter();
+    const { model } = prepareCharacter(
+      gltf.scene,
+      gltf.animations.find((clip) => clip.name.toLowerCase() === 'idle'),
+    );
+    const pose = prepareMemberPose(model);
+    const seated = new Object3D();
+    seated.add(model);
+    const motion = sampleMemberMotion(placement, 1);
+    seated.rotation.y = motion.heading! - pose.heading;
+    seated.position.y = motion.y;
+    pose.apply(1, 0);
+    seated.updateMatrixWorld(true);
+    let torsoBack = -Infinity;
+    model.traverse((object) => {
+      if (!(object instanceof SkinnedMesh)) return;
+      const positions = object.geometry.attributes.position!;
+      for (let i = 0; i < positions.count; i += 1) {
+        const vertex = new Vector3().fromBufferAttribute(positions, i);
+        object.applyBoneTransform(i, vertex).applyMatrix4(object.matrixWorld);
+        if (vertex.y > 0.5 && vertex.y < 1) torsoBack = Math.max(torsoBack, vertex.z);
+      }
+    });
+    expect(torsoBack).toBeLessThan(backrestFront - 0.02);
   });
 });
