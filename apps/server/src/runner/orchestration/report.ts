@@ -58,10 +58,10 @@ const filled = (value: unknown): boolean => typeof value === 'string' && value.t
 export const parseReport = (answer: string): Report => {
   const { text, blocks, unclosed } = splitBlocks(answer);
   const empty = { text, delegate: [], office: [], notes: [], error: null };
+  // An unfinished last block may be a correction of an earlier one, so none of them is used.
+  if (unclosed) return { ...empty, error: 'agents-office ブロックが閉じられていません' };
   const source = blocks.at(-1);
-  if (source === undefined) {
-    return unclosed ? { ...empty, error: 'agents-office ブロックが閉じられていません' } : empty;
-  }
+  if (source === undefined) return empty;
   let parsed: unknown;
   try {
     parsed = JSON.parse(source);

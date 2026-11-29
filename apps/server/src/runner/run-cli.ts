@@ -70,6 +70,8 @@ export async function runCliExecution(
       ].filter(Boolean).join('\n'),
     };
   }
-  const answer = (report?.text ?? output).trim();
-  return { status: 'succeeded', summary: answer.slice(-2000) || 'Completed successfully.', answer, exitCode: exit.value };
+  // Leading indentation stays: it tells a quoted example from a real agents-office block.
+  const answer = (report?.text ?? output).trimEnd();
+  const summary = answer.slice(-2000).trim() || 'Completed successfully.';
+  return { status: 'succeeded', summary, answer, exitCode: exit.value };
 }

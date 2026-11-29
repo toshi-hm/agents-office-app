@@ -27,6 +27,9 @@ describe('agent report', () => {
     }
     expect(parseReport(`    ${example.replaceAll('\n', '\n    ')}`).delegate).toEqual([]);
     expect(parseReport('```agents-office\n{}').error).toContain('閉じられていません');
+    const corrected = parseReport(`${example}\n訂正します。\n\`\`\`agents-office\n{}`);
+    expect(corrected.delegate).toEqual([]);
+    expect(corrected.error).toContain('閉じられていません');
   });
 
   test('reports unusable blocks instead of acting on them', () => {

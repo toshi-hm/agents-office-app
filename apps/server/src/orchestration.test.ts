@@ -24,6 +24,10 @@ if (request.includes('## 部下の報告')) {
   reply('FINAL ' + (request.match(/done by \\w+/g) ?? []).join(' / '), {
     notes: [{ file: 'memory/knowledge.md', text: '- 統合の学び' }],
   });
+} else if (request.includes('EXAMPLE')) {
+  const block = ['\`\`\`agents-office', JSON.stringify({ delegate: [
+    { to: 'agent-note-lead', title: '例', instructions: '例' }] }), '\`\`\`'];
+  console.log(block.map((line) => '    ' + line).join('\\n'));
 } else if (request.includes('BIGPROFILES')) {
   reply('更新します。', { office: Array.from({ length: 6 }, (_, i) => (
     { type: 'write_profile', agentId: 'agent-president', file: 'memory/big-' + i + '.md', content: 'x'.repeat(18000) })) });
@@ -126,6 +130,16 @@ describe('orchestration', () => {
     const task = ask('PLAINLIMIT の確認', 'agent-note-lead');
     await waitUntil(() => ended(task.id));
     expect(db.requireTask(task.id)).toMatchObject({ status: 'succeeded', provider: 'codex' });
+  });
+
+  test('does not act on an indented example a CLI answers with', async () => {
+    for (const provider of ['claude', 'codex'] as const) {
+      db.updateAgent('agent-president', { provider });
+      const task = ask('EXAMPLE を見せて');
+      await waitUntil(() => ended(task.id));
+      expect(db.listChildren(task.id)).toEqual([]);
+      expect(db.requireTask(task.id).status).toBe('succeeded');
+    }
   });
 
   test('tells the parent what a subtask could not do', async () => {
