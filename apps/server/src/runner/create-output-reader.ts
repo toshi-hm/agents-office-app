@@ -111,7 +111,12 @@ export const createOutputReader = (
     } else if (event.type === 'result') {
       const denied = [...new Set(asList(event.permission_denials).map((d) => asText(d.tool_name)))];
       if (denied.length) line('system', `権限がなく実行できなかったツール: ${denied.join(', ')}`);
-      finish(asText(event.result) || asText(event.subtype), event.is_error === true);
+      const failed = event.is_error === true;
+      // Some failures carry their reason only in `errors`; it decides whether to switch models.
+      const reasons = failed && Array.isArray(event.errors)
+        ? event.errors.map((e) => (typeof e === 'string' ? e : JSON.stringify(e))).join('; ')
+        : '';
+      finish([asText(event.result), reasons].filter(Boolean).join('; ') || asText(event.subtype), failed);
     }
     return true;
   };

@@ -1,4 +1,4 @@
-import { getDelegates, getNextFallback } from '@agents-office-app/domain';
+import { OFFICE_APPROVAL_TOOL, getDelegates, getNextFallback } from '@agents-office-app/domain';
 import type { ApprovalDecision, ApprovalRequest, Execution, Task } from '@agents-office-app/domain';
 import type { ProfileStore } from '../../profiles/profile-store.ts';
 import { isModelUnavailable } from '../detect-unavailable.ts';
@@ -97,7 +97,7 @@ export const getOfficeApproval = (
   const { office } = parseReport(result.answer || result.summary || '');
   if (!office.length || !canManageOffice(context.db, task)) return null;
   return {
-    toolName: 'office.update',
+    toolName: OFFICE_APPROVAL_TOOL,
     summary: `設定の変更 ${office.length}件`,
     detail: describeOfficeActions(context.db, office),
   };
@@ -132,12 +132,6 @@ export const settleRun = (
   if (execution.provider === 'demo') return { done: true, status: 'succeeded', summary: result.summary };
 
   const report = parseReport(result.answer || result.summary || '');
-  const agent = db.requireAgent(execution.agentId);
-  record(context, execution, () => {
-    const learned = profiles?.applyNotes(agent, report.notes) ?? [];
-    if (learned.length) log(execution, 'system', `学びを記録しました: ${learned.join(', ')}\n`);
-  });
-
   const errors = report.error ? [report.error] : [];
   let applied: readonly string[] = [];
   if (report.office.length) {
@@ -158,6 +152,10 @@ export const settleRun = (
     }
   }
   for (const line of applied) log(execution, 'system', `◆ ${line}\n`);
+  record(context, execution, () => {
+    const learned = profiles?.applyNotes(db.requireAgent(execution.agentId), report.notes) ?? [];
+    if (learned.length) log(execution, 'system', `学びを記録しました: ${learned.join(', ')}\n`);
+  });
 
   const handed = delegate(context, execution, task, report);
   errors.push(...handed.errors);

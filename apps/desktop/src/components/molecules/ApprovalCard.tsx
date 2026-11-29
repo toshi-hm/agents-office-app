@@ -15,7 +15,11 @@ export function ApprovalCard({
 }) {
   const busy = actions.isBusy(`approval:${approval.id}`);
   return (
-    <article className="approval" aria-label={`承認依頼: ${approval.summary}`}>
+    <article
+      className="approval"
+      data-tool={approval.toolName}
+      aria-label={`承認依頼: ${approval.summary}`}
+    >
       <header className="approval__header">
         <ShieldAlert size={15} aria-hidden="true" />
         <span className="approval__tool">{approval.toolName}</span>

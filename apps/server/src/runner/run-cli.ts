@@ -3,7 +3,8 @@ import { createOutputReader } from './create-output-reader.ts';
 import { consumeProcessStream } from './stream-output.ts';
 import type { Child, ExecutionResult, Run, RunContext } from './types.ts';
 
-const ANSWER_LIMIT = 100_000;
+/** Large enough for the biggest valid agents-office block (40 actions of 20,000 characters). */
+const ANSWER_LIMIT = 1_000_000;
 const ERROR_LIMIT = 4_000;
 
 export async function runCliExecution(

@@ -24,8 +24,12 @@ if (request.includes('## 部下の報告')) {
   reply('FINAL ' + (request.match(/done by \\w+/g) ?? []).join(' / '), {
     notes: [{ file: 'memory/knowledge.md', text: '- 統合の学び' }],
   });
+} else if (request.includes('BIGPROFILES')) {
+  reply('更新します。', { office: Array.from({ length: 6 }, (_, i) => (
+    { type: 'write_profile', agentId: 'agent-president', file: 'memory/big-' + i + '.md', content: 'x'.repeat(18000) })) });
 } else if (request.includes('HIREDELEGATE')) {
   reply('両方します。', {
+    notes: [{ file: 'memory/knowledge.md', text: '却下される記録' }],
     office: [{ type: 'set_common_prompt', text: 'x' }],
     delegate: [{ to: 'agent-note-lead', title: '調査', instructions: '調べる' }],
   });
@@ -162,6 +166,16 @@ describe('orchestration', () => {
     await Bun.sleep(30);
     expect(db.requireTask(task.id).status).toBe('succeeded');
     expect(db.listChildren(task.id)).toEqual([]);
+    expect(profiles.read(db.requireAgent('agent-president'))).not.toContain('却下される記録');
+  });
+
+  test('reads a settings block longer than the usual output', async () => {
+    db.updateAgent('agent-president', { provider: 'codex' });
+    const task = ask('BIGPROFILES', 'agent-president');
+    await waitUntil(() => pendingApproval(task.id) !== undefined);
+    expect(pendingApproval(task.id)!.detail.length).toBeGreaterThan(108_000);
+    runner.decide(pendingApproval(task.id)!.id, 'deny');
+    await waitUntil(() => ended(task.id));
   });
 
   test('still hands work over when the profile cannot be written', async () => {
