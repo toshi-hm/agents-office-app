@@ -33,6 +33,8 @@ export function useDialogSubmit({ api, store, push, select, close }: DialogSubmi
       const saved = editing
         ? await api.updateAgent(editing.id, buildUpdateAgentInput(editing, form))
         : await api.createAgent(buildCreateAgentInput(form));
+      if (form.avatar.kind === 'set') await api.setAgentAvatar(saved.id, form.avatar.image);
+      if (form.avatar.kind === 'remove') await api.clearAgentAvatar(saved.id);
       await store.refresh();
       close();
       select(saved.id);

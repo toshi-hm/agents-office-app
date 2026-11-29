@@ -1,4 +1,4 @@
-import { useCallback } from 'react';
+import { useCallback, useMemo } from 'react';
 import { ToastStack } from './components/molecules/ToastStack.tsx';
 import { OfficeDialogs } from './components/organisms/OfficeDialogs.tsx';
 import { FullOfficeLayout } from './components/templates/FullOfficeLayout.tsx';
@@ -14,6 +14,8 @@ import { useTheme } from './hooks/useTheme.ts';
 import { useToasts } from './hooks/useToasts.ts';
 import { useTraySync } from './hooks/useTraySync.ts';
 import { useWindowMode } from './hooks/useWindowMode.ts';
+import { createAvatarSource } from './lib/avatar/avatar-cache.ts';
+import { AvatarSourceContext } from './lib/avatar/avatar-context.ts';
 import { runCommand } from './lib/commands.ts';
 import { createTauriBridge } from './lib/tauri/create-bridge.ts';
 import type { TauriBridge } from './lib/tauri/types.ts';
@@ -26,6 +28,7 @@ export function App({ bridge = defaultBridge }: { bridge?: TauriBridge }) {
   const notify = useNotifications(bridge, push);
   const { api, store, state } = useOffice(bridge, notify);
   const { snapshot, connection, error } = state;
+  const avatarSource = useMemo(() => createAvatarSource(api.getAgentAvatar), [api]);
   const { busy, run, fail } = useActionRunner(push);
   const { modal, openTaskModal, openAgentModal, openSettingsModal, closeModal } =
     useModal(snapshot);
@@ -64,6 +67,7 @@ export function App({ bridge = defaultBridge }: { bridge?: TauriBridge }) {
   const office = { snapshot, connection, error, theme, pinned, actions };
 
   return (
+    <AvatarSourceContext.Provider value={avatarSource}>
     <div className="app" data-mode={mode} data-native={bridge.isNative}>
       {mode === 'mini' ? (
         <MiniOfficeLayout
@@ -96,5 +100,6 @@ export function App({ bridge = defaultBridge }: { bridge?: TauriBridge }) {
       )}
       <ToastStack toasts={toasts} onSelectAgent={select} onDismiss={dismiss} />
     </div>
+    </AvatarSourceContext.Provider>
   );
 }

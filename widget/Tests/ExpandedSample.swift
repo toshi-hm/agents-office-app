@@ -2,10 +2,10 @@ import Foundation
 
 func expandedSample(from feed: WidgetFeed) -> WidgetFeed {
     let additionalAgents = [
-        FeedAgent(id: "agent-7", displayName: "設計担当", teamName: "開発部", activity: .idle, currentTaskTitle: nil),
-        FeedAgent(id: "agent-8", displayName: "広報担当", teamName: "広報部", activity: .working,
+        FeedAgent(id: "agent-7", displayName: "設計担当", teamName: "開発部", roleLabel: "社員", activity: .idle, currentTaskTitle: nil),
+        FeedAgent(id: "agent-8", displayName: "広報担当", teamName: "広報部", roleLabel: "社員", activity: .working,
                   currentTaskTitle: "公開前の案内を確認する"),
-        FeedAgent(id: "agent-9", displayName: "運用担当", teamName: "運用部", activity: .idle, currentTaskTitle: nil),
+        FeedAgent(id: "agent-9", displayName: "運用担当", teamName: "運用部", roleLabel: "社員", activity: .idle, currentTaskTitle: nil),
     ]
     let completed = (1...12).map { index in
         FeedTask(id: "completed-\(index)", title: "動作確認 \(index)", status: .succeeded,

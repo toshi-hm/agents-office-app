@@ -38,6 +38,8 @@ export type Agent = Readonly<{
   statusNote: string | null;
   /** Folder holding the agent's AGENTS.md, soul/ and memory/. */
   profilePath?: string;
+  /** When the face picture last changed; null or absent when none is set. */
+  avatarUpdatedAt?: string | null;
   createdAt: string;
   updatedAt: string;
 }>;

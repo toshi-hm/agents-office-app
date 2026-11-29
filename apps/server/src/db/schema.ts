@@ -42,6 +42,10 @@ export function initializeSchema(sql: Database) {
       taskId TEXT NOT NULL REFERENCES tasks(id), agentId TEXT NOT NULL REFERENCES agents(id),
       stream TEXT NOT NULL, text TEXT NOT NULL, timestamp TEXT NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS agent_avatars (
+      agentId TEXT PRIMARY KEY REFERENCES agents(id), mime TEXT NOT NULL, data BLOB NOT NULL,
+      updatedAt TEXT NOT NULL
+    );
     CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS task_results (taskId TEXT PRIMARY KEY REFERENCES tasks(id), text TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS task_context (

@@ -20,6 +20,7 @@
       "id": "agent-1",
       "displayName": "社長エージェント",
       "teamName": "経営",
+      "roleLabel": "社長",
       "activity": "idle",
       "currentTaskTitle": null
     },
@@ -27,6 +28,7 @@
       "id": "agent-2",
       "displayName": "開発部長",
       "teamName": "開発部",
+      "roleLabel": "部長",
       "activity": "working",
       "currentTaskTitle": "ウィジェットの表示を実装する"
     },
@@ -34,6 +36,7 @@
       "id": "agent-3",
       "displayName": "開発社員",
       "teamName": "開発部",
+      "roleLabel": "社員",
       "activity": "waiting_approval",
       "currentTaskTitle": "テストを実行して結果をまとめる"
     },
@@ -41,6 +44,7 @@
       "id": "agent-4",
       "displayName": "note担当",
       "teamName": "note部",
+      "roleLabel": "社員",
       "activity": "error",
       "currentTaskTitle": null
     },
@@ -48,6 +52,7 @@
       "id": "agent-5",
       "displayName": "YouTube担当",
       "teamName": "YouTube部",
+      "roleLabel": "社員",
       "activity": "external",
       "currentTaskTitle": null
     },
@@ -55,6 +60,7 @@
       "id": "agent-6",
       "displayName": "デモ社員",
       "teamName": "開発部",
+      "roleLabel": "社員",
       "activity": "starting",
       "currentTaskTitle": null
     }

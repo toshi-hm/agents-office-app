@@ -5,6 +5,7 @@ import { getModelForProvider } from '../../lib/view/models.ts';
 import { ColorSwatches } from '../atoms/ColorSwatches.tsx';
 import { TextField } from '../atoms/TextField.tsx';
 import { WorkspaceField } from '../atoms/WorkspaceField.tsx';
+import { AvatarField } from './AvatarField.tsx';
 import { ProviderModelFields } from './ProviderModelFields.tsx';
 import { RoleTeamFields } from './RoleTeamFields.tsx';
 
@@ -32,6 +33,13 @@ export function AgentFormFields({
         maxLength={40}
         placeholder="例: 佐藤 みどり"
         onChange={(displayName) => onPatch({ displayName })}
+      />
+      <AvatarField
+        agent={agent}
+        displayName={form.displayName}
+        avatarColor={form.avatarColor}
+        value={form.avatar}
+        onChange={(avatar) => onPatch({ avatar })}
       />
       <RoleTeamFields
         role={form.role}

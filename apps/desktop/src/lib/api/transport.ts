@@ -5,6 +5,9 @@ export type FetchLike = (url: string, init?: RequestInit) => Promise<Response>;
 
 export type RequestFn = <T>(method: string, path: string, body?: unknown) => Promise<T>;
 
+/** Sends or receives raw bytes (face pictures) instead of JSON. */
+export type BinaryRequestFn = (method: 'GET' | 'POST', path: string, body?: Blob) => Promise<Response>;
+
 async function readErrorDetail(response: Response): Promise<string> {
   try {
     const payload = (await response.json()) as { error?: unknown; message?: unknown };
@@ -57,5 +60,25 @@ export function createTransport(
     return (await response.json()) as T;
   };
 
-  return { config, resetConfig, request };
+  const requestBinary: BinaryRequestFn = async (method, path, body) => {
+    const { baseUrl, token } = await config();
+    const headers: Record<string, string> = {};
+    if (token) headers['Authorization'] = `Bearer ${token}`;
+    if (body) headers['Content-Type'] = body.type || 'application/octet-stream';
+    let response: Response;
+    try {
+      response = await fetchImpl(`${baseUrl}${path}`, { method, headers, ...(body ? { body } : {}) });
+    } catch {
+      resetConfig();
+      throw new ApiError('バックエンドに接続できません', 0);
+    }
+    if (!response.ok) {
+      if (response.status === 401) resetConfig();
+      const detail = await readErrorDetail(response);
+      throw new ApiError(formatApiError(response.status, detail), response.status);
+    }
+    return response;
+  };
+
+  return { config, resetConfig, request, requestBinary };
 }
