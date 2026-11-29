@@ -1,0 +1,129 @@
+import { describe, expect, test } from 'bun:test';
+import type { Execution } from '@agents-office-app/domain';
+import { buildConversation } from './lib/view/conversation.ts';
+import { latestSpeech, speechDurationMs } from './lib/view/speech.ts';
+import { log, task } from './test-fixtures.ts';
+
+const run = (id: string, patch: Partial<Execution> = {}): Execution => ({
+  id,
+  taskId: 't1',
+  agentId: 'a1',
+  slotNo: null,
+  provider: 'demo',
+  model: '',
+  effort: 'medium',
+  pid: null,
+  status: 'succeeded',
+  workspacePath: '/tmp/work',
+  startedAt: '2026-11-30T00:00:00.000Z',
+  finishedAt: '2026-11-30T00:01:00.000Z',
+  exitCode: 0,
+  summary: null,
+  ...patch,
+});
+
+describe('buildConversation', () => {
+  test('alternates the request, answers and follow-up instructions with their speakers', () => {
+    const entries = buildConversation({
+      task: task('t1', {
+        prompt: '調べて',
+        status: 'running',
+        messages: [
+          { id: 1, kind: 'reply', text: '古い返答' },
+          { id: 2, kind: 'instruction', text: 'もっと詳しく' },
+        ],
+      }),
+      executions: [
+        run('e2', { status: 'active', startedAt: '2026-11-30T00:02:00.000Z', finishedAt: null }),
+        run('e1'),
+      ],
+      logs: [
+        log(1, { executionId: 'e1', text: '結果です' }),
+        log(2, { executionId: 'e1', stream: 'stderr', text: 'npm test' }),
+        log(3, { executionId: 'e2', stream: 'system', text: '起動' }),
+      ],
+      subtasks: [],
+    });
+
+    expect(entries.map((entry) => entry.kind)).toEqual(['message', 'message', 'message', 'typing']);
+    const [request, answer, instruction] = entries;
+    expect(request).toMatchObject({ speaker: { kind: 'user' }, text: '調べて' });
+    expect(answer).toMatchObject({ speaker: { kind: 'agent', agentId: 'a1' }, text: '結果です' });
+    expect(answer?.kind === 'message' && answer.workLogs.map((line) => line.text)).toEqual(['npm test']);
+    expect(instruction).toMatchObject({ speaker: { kind: 'user' }, text: 'もっと詳しく' });
+    expect(entries[3]).toMatchObject({ kind: 'typing', agentId: 'a1' });
+  });
+
+  test('falls back to stored replies and the summary when logs are gone', () => {
+    const entries = buildConversation({
+      task: task('t1', {
+        status: 'succeeded',
+        resultSummary: '最終結果',
+        messages: [
+          { id: 1, kind: 'reply', text: '一回目の返答' },
+          { id: 2, kind: 'instruction', text: '直して' },
+        ],
+      }),
+      executions: [run('e1'), run('e2', { startedAt: '2026-11-30T00:02:00.000Z' })],
+      logs: [],
+      subtasks: [],
+    });
+    expect(entries.map((entry) => (entry.kind === 'message' ? entry.text : entry.kind))).toEqual([
+      'やること',
+      '一回目の返答',
+      '直して',
+      '最終結果',
+    ]);
+  });
+
+  test('shows a handed-over request from the agent who asked, and requests it handed out', () => {
+    const child = task('t2', { agentId: 'a2', parentTaskId: 't1', createdAt: '2026-11-30T00:00:30.000Z' });
+    const entries = buildConversation({
+      task: task('t1', { status: 'succeeded', resultSummary: '完了', parentTaskId: 't0' }),
+      requesterId: 'boss',
+      executions: [run('e1')],
+      logs: [],
+      subtasks: [child],
+    });
+    expect(entries[0]).toMatchObject({ speaker: { kind: 'agent', agentId: 'boss' } });
+    expect(entries[1]).toMatchObject({ kind: 'handoff', from: 'a1', task: { id: 't2' } });
+    expect(entries[2]).toMatchObject({ kind: 'message', text: '完了' });
+  });
+
+  test('adds a notice for a failed or stopped request', () => {
+    const failed = buildConversation({
+      task: task('t1', { status: 'failed', errorMessage: '失敗しました' }),
+      executions: [],
+      logs: [],
+      subtasks: [],
+    });
+    expect(failed.at(-1)).toMatchObject({ kind: 'notice', tone: 'error', text: '失敗しました' });
+  });
+});
+
+describe('speech bubbles', () => {
+  test('say the latest run answer as plain text while the agent works', () => {
+    const logs = [
+      log(1, { executionId: 'e1', text: '古い' }),
+      log(2, { executionId: 'e2', text: '## 見出し\n**大事**な' }),
+      log(3, { executionId: 'e2', text: '点です' }),
+      log(4, { executionId: 'e2', stream: 'stderr', text: 'noise' }),
+    ];
+    const speech = latestSpeech(logs, 'working');
+    expect(speech).toMatchObject({ key: 'e2:3', text: '見出し\n大事な点です' });
+    expect(latestSpeech(logs, 'idle')).toBeNull();
+    expect(latestSpeech([log(1, { stream: 'stderr' })], 'working')).toBeNull();
+  });
+
+  test('stay up longer for longer remarks, within limits', () => {
+    expect(speechDurationMs('はい')).toBe(4000);
+    expect(speechDurationMs('あ'.repeat(100))).toBe(10_000);
+    expect(speechDurationMs('あ'.repeat(1000))).toBe(20_000);
+  });
+
+  test('keep only the end of a very long remark', () => {
+    const speech = latestSpeech([log(1, { text: 'あ'.repeat(700) + '終わり' })], 'working');
+    expect(speech?.text.startsWith('…')).toBe(true);
+    expect(speech?.text.endsWith('終わり')).toBe(true);
+  });
+});

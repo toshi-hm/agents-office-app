@@ -68,6 +68,7 @@ export function OfficeViewport(props: OfficeViewportProps) {
           recovery={recovery}
           layout={layout}
           labelMode={labelMode}
+          speeches={props.speeches}
           reducedMotion={motion.reducedMotion}
           theme={theme}
           mode={mode}

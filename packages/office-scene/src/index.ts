@@ -11,6 +11,8 @@ export type {
   OfficeLayout,
   SceneActivities,
   SceneMember,
+  SceneSpeech,
+  SceneSpeeches,
   ScenePlacement,
   ScenePosition,
   SceneTeam,

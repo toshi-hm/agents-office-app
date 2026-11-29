@@ -9,6 +9,20 @@ export type SceneMember = Pick<
 /** A domain `Team` satisfies this as-is. */
 export type SceneTeam = Pick<Team, 'id' | 'name' | 'kind' | 'color' | 'sortOrder'>;
 
+/** A member's latest remark, shown as a speech bubble above them. */
+export type SceneSpeech = Readonly<{
+  /** Changes with each new remark, so the bubble shows again. */
+  key: string;
+  text: string;
+  /** How long the bubble stays up, in milliseconds. */
+  durationMs: number;
+  /** Grows with each remark across the office; the newest remark is shown in full. */
+  order: number;
+}>;
+
+/** Remarks by member id. Members without one show no bubble. */
+export type SceneSpeeches = Readonly<Record<string, SceneSpeech>>;
+
 /** Same shape as `OfficeSnapshot.agentActivities`. */
 export type SceneActivities = Readonly<Record<string, AgentActivity>>;
 

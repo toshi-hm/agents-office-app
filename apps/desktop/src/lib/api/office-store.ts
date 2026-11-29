@@ -85,6 +85,14 @@ export function createOfficeStore({
       }
       await refresh();
     },
+    /** Older output of one request, for its conversation. */
+    async loadTaskLogs(taskId: string) {
+      try {
+        addLogs(await api.getTaskLogs(taskId, 1000));
+      } catch (error) {
+        console.error('[office] task log history unavailable', error);
+      }
+    },
     async loadAgentLogs(agentId: string) {
       try {
         addLogs(await api.getAgentLogs(agentId, 300));

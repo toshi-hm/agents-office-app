@@ -1,0 +1,104 @@
+/* Speech bubbles of members who are working. */
+.ao-speech-layer {
+  pointer-events: none;
+}
+.ao-speech-anchor {
+  display: flex;
+  justify-content: center;
+  padding-bottom: 8px;
+}
+.ao-speech {
+  position: relative;
+  display: grid;
+  gap: 4px;
+  width: max-content;
+  max-width: 240px;
+  padding: 7px 10px 6px;
+  border: 1px solid var(--ao-pill-border);
+  border-radius: 12px;
+  background: var(--ao-speech-bg, var(--ao-pill-bg));
+  box-shadow: var(--ao-pill-shadow);
+  color: var(--ao-pill-fg);
+  font-size: 11px;
+  line-height: 1.45;
+  pointer-events: auto;
+  animation: ao-speech-in 0.18s ease-out;
+}
+.ao-speech[hidden] {
+  display: none;
+}
+/* The tail points down at the member. */
+.ao-speech::after {
+  content: '';
+  position: absolute;
+  bottom: -6px;
+  left: 50%;
+  width: 10px;
+  height: 10px;
+  border-right: 1px solid var(--ao-pill-border);
+  border-bottom: 1px solid var(--ao-pill-border);
+  background: var(--ao-speech-bg, var(--ao-pill-bg));
+  transform: translateX(-50%) rotate(45deg);
+}
+.ao-speech__name {
+  color: var(--ao-pill-muted, #776a5b);
+  font-size: 10px;
+  font-weight: 700;
+}
+.ao-speech[data-expanded='false'] {
+  max-width: 150px;
+  padding: 4px 8px;
+  gap: 1px;
+  opacity: 0.88;
+}
+.ao-speech[data-expanded='false'] .ao-speech__text {
+  max-height: none;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ao-speech__text {
+  max-height: 5.8em;
+  overflow-y: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.ao-speech__text:focus-visible {
+  outline: 2px solid var(--ao-focus, #46744e);
+  outline-offset: 2px;
+}
+.ao-speech__open {
+  justify-self: end;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ao-pill-muted, #776a5b);
+  font: inherit;
+  font-size: 10px;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.ao-speech-anchor[data-compact='true'] .ao-speech {
+  max-width: 170px;
+  font-size: 10px;
+}
+.ao-speech-anchor[data-compact='true'] .ao-speech__text {
+  max-height: 4.4em;
+}
+@keyframes ao-speech-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ao-speech {
+    animation: none;
+  }
+}

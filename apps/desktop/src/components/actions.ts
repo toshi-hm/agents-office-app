@@ -4,6 +4,8 @@ import type { DemoKind } from '../lib/api/endpoints.ts';
 /** User intents shared by the full and mini layouts. `isBusy` guards double submission. */
 export type OfficeActions = Readonly<{
   select: (agentId: string | null) => void;
+  /** Shows one request's conversation in the inspector, selecting its agent. */
+  openTask: (taskId: string) => void;
   decide: (approvalId: string, decision: ApprovalDecision) => void;
   archiveTask: (taskId: string, archived: boolean) => void;
   instructTask: (taskId: string, prompt: string) => Promise<boolean>;

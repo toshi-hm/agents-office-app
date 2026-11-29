@@ -10,6 +10,7 @@ import { useOffice } from './hooks/useOffice.ts';
 import { useOfficeActions } from './hooks/useOfficeActions.ts';
 import { useOfficeSelection } from './hooks/useOfficeSelection.ts';
 import { useShortcuts } from './hooks/useShortcuts.ts';
+import { useSpeeches } from './hooks/useSpeeches.ts';
 import { useTheme } from './hooks/useTheme.ts';
 import { useToasts } from './hooks/useToasts.ts';
 import { useTraySync } from './hooks/useTraySync.ts';
@@ -28,6 +29,7 @@ export function App({ bridge = defaultBridge }: { bridge?: TauriBridge }) {
   const notify = useNotifications(bridge, push);
   const { api, store, state } = useOffice(bridge, notify);
   const { snapshot, connection, error } = state;
+  const speeches = useSpeeches(snapshot, state.logs);
   const avatarSource = useMemo(() => createAvatarSource(api.getAgentAvatar), [api]);
   const { busy, run, fail } = useActionRunner(push);
   const { modal, openTaskModal, openAgentModal, openSettingsModal, closeModal } =
@@ -63,8 +65,9 @@ export function App({ bridge = defaultBridge }: { bridge?: TauriBridge }) {
     openTaskModal,
     openAgentModal,
     openSettingsModal,
+    openTask: selection.openTask,
   });
-  const office = { snapshot, connection, error, theme, pinned, actions };
+  const office = { snapshot, connection, error, theme, pinned, actions, speeches };
 
   return (
     <AvatarSourceContext.Provider value={avatarSource}>

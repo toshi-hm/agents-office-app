@@ -5,13 +5,14 @@ import { isAnimatedActivity } from '../motion/seating-rules.ts';
 import { shouldShowMemberLabel } from '../scene-labels.ts';
 import type { LabelMode } from '../scene-labels.ts';
 import { MemberStation } from '../station/MemberStation.tsx';
-import type { OfficeLayout, SceneActivities } from '../types.ts';
+import type { OfficeLayout, SceneActivities, SceneSpeeches } from '../types.ts';
 import { SceneLights } from './SceneLights.tsx';
 import { useSceneFrames } from './use-scene-frames.ts';
 
 export type OfficeSceneProps = Readonly<{
   layout: OfficeLayout;
   activities: SceneActivities;
+  speeches?: SceneSpeeches | undefined;
   selectedId: string | null;
   onSelect: (id: string) => void;
   onReady?: () => void;
@@ -27,6 +28,13 @@ export function OfficeScene(props: OfficeSceneProps) {
     !reducedMotion &&
     layout.members.some(({ member }) => isAnimatedActivity(activities[member.id] ?? 'idle'));
   useSceneFrames({ ...props, animated, onReady: props.onReady });
+
+  // Bubbles overlap when many talk at once: only the selected member and the newest speaker
+  // are shown in full, the rest as a single line that opens on hover.
+  const newest = Object.entries(props.speeches ?? {}).reduce<[string, number] | null>(
+    (best, [id, speech]) => (!best || speech.order > best[1] ? [id, speech.order] : best),
+    null,
+  )?.[0];
 
   return (
     <group>
@@ -46,6 +54,8 @@ export function OfficeScene(props: OfficeSceneProps) {
             key={id}
             placement={placement}
             activity={activity}
+            speech={props.speeches?.[id]}
+            speechExpanded={id === selectedId || id === newest}
             selected={id === selectedId}
             showLabel={shouldShowMemberLabel(labelMode, id, selectedId)}
             compact={compact}

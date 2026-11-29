@@ -7,11 +7,13 @@ import { OfficeOverviewPanel } from './OfficeOverviewPanel.tsx';
 export function AgentInspector({
   snapshot,
   agent,
+  taskId,
   logs,
   actions,
 }: {
   snapshot: OfficeSnapshot | null;
   agent: Agent | null;
+  taskId: string | null;
   logs: readonly ExecutionLog[];
   actions: OfficeActions;
 }) {
@@ -27,7 +29,7 @@ export function AgentInspector({
             activity={snapshot.agentActivities[agent.id] ?? 'idle'}
             onClose={() => actions.select(null)}
           />
-          <AgentInspectorBody snapshot={snapshot} agent={agent} logs={logs} actions={actions} />
+          <AgentInspectorBody snapshot={snapshot} agent={agent} taskId={taskId} logs={logs} actions={actions} />
         </div>
       ) : (
         <OfficeOverviewPanel snapshot={snapshot} actions={actions} />

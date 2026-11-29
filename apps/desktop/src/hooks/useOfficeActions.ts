@@ -11,8 +11,10 @@ export function useOfficeActions({
   openTaskModal,
   openAgentModal,
   openSettingsModal,
+  openTask,
   ...context
 }: ActionContext & {
+  openTask: OfficeActions['openTask'];
   busy: ReadonlySet<string>;
   openTaskModal: OfficeActions['openTaskModal'];
   openAgentModal: OfficeActions['openAgentModal'];
@@ -23,6 +25,7 @@ export function useOfficeActions({
     const shared = { api, store, bridge, run, push, select, visitDesk };
     return {
       select,
+      openTask,
       ...createTaskActions(shared),
       ...createOfficeAdminActions(shared),
       ...createWorkspaceActions(shared),
@@ -43,5 +46,6 @@ export function useOfficeActions({
     openTaskModal,
     openAgentModal,
     openSettingsModal,
+    openTask,
   ]);
 }

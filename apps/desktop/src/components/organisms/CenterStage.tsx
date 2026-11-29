@@ -1,4 +1,4 @@
-import { OfficeViewport } from '@agents-office-app/office-scene';
+import { OfficeViewport, type SceneSpeeches } from '@agents-office-app/office-scene';
 import type { OfficeSnapshot } from '@agents-office-app/domain';
 import type { ConnectionState } from '../../lib/api/store-state.ts';
 import type { ResolvedTheme } from '../../lib/theme.ts';
@@ -7,6 +7,7 @@ import { StatusBar } from '../molecules/StatusBar.tsx';
 
 export function CenterStage({
   snapshot,
+  speeches,
   connection,
   error,
   selectedId,
@@ -16,6 +17,7 @@ export function CenterStage({
   onRetry,
 }: {
   snapshot: OfficeSnapshot | null;
+  speeches: SceneSpeeches;
   connection: ConnectionState;
   error: string | null;
   selectedId: string | null;
@@ -31,6 +33,7 @@ export function CenterStage({
           members={snapshot.agents}
           teams={snapshot.teams}
           activities={snapshot.agentActivities}
+          speeches={speeches}
           selectedId={selectedId}
           deskVisit={deskVisit ?? null}
           onSelect={onSelect}
