@@ -82,6 +82,14 @@ bun run tauri:dev
 
 > `cargo` / `rustc` が PATH にない場合でも、`scripts/tauri.ts` が Nix 経由で自動提供します。`nix develop` でシェルに入って実行することも可能です。
 
+### このMacへの配置
+
+```sh
+bun run install:mac
+```
+
+ビルドして固定の証明書で署名し、`~/Applications` に配置します。証明書の作り方は [Mac 全体のファイル操作](docs/architecture/mac-file-access.md#macos-の権限) を参照してください。
+
 ### 3. Mac アプリバンドル（`.app` / `.dmg`）のビルド
 
 ```sh
