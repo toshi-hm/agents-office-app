@@ -28,7 +28,17 @@ export function AgentInspectorBody({
         <ApprovalCard key={approval.id} approval={approval} actions={actions} />
       ))}
       <QuickTaskForm agent={agent} actions={actions} />
-      <CurrentTaskCard task={task} queuedCount={queued.length} logs={logs} actions={actions} />
+      <CurrentTaskCard
+        task={task}
+        // Executions are listed newest first.
+        execution={snapshot.executions.find((run) => run.taskId === task?.id)}
+        // Tasks are listed newest first; subtasks read best in the order they were handed out.
+        subtasks={snapshot.tasks.filter((t) => task && t.parentTaskId === task.id).reverse()}
+        agents={snapshot.agents}
+        queuedCount={queued.length}
+        logs={logs}
+        actions={actions}
+      />
       <AgentSettingsCard agent={agent} actions={actions} />
     </>
   );

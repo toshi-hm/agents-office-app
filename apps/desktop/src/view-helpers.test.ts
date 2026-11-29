@@ -1,6 +1,14 @@
+import { AGY_MODEL_EFFORTS } from '@agents-office-app/domain';
 import { describe, expect, test } from 'bun:test';
 import { isSubmitKey, matchShortcut } from './lib/shortcuts.ts';
 import { nextTheme, parseThemePreference, resolveTheme } from './lib/theme.ts';
+import { buildSettingsInput } from './lib/view/settings-input.ts';
+import {
+  DEFAULT_MODELS,
+  PROVIDER_MODELS,
+  getModelForProvider,
+  getModelOptions,
+} from './lib/view/models.ts';
 import {
   buildCreateAgentInput,
   buildTaskInput,
@@ -65,6 +73,16 @@ describe('task helpers', () => {
     expect(filterTasks(tasks, 'all')).toHaveLength(4);
   });
 
+  test('archives a delegated tree with its parent and restores it together', () => {
+    const parent = tasks.find(({ id }) => id === 'done')!;
+    const child = { ...parent, id: 'child', parentTaskId: parent.id };
+    const grandchild = { ...parent, id: 'grandchild', parentTaskId: child.id };
+    const tree = [{ ...parent, archivedAt: parent.updatedAt }, child, grandchild];
+    expect(filterTasks(tree, 'all')).toEqual([]);
+    expect(filterTasks(tree, 'archived').map(({ id }) => id)).toEqual(['done', 'child', 'grandchild']);
+    expect(filterTasks([parent, child, grandchild], 'all')).toHaveLength(3);
+  });
+
   test('derives a short title from the first line', () => {
     expect(deriveTaskTitle('\n  最初の行  \n次')).toBe('最初の行');
     const long = deriveTaskTitle('あ'.repeat(80));
@@ -97,13 +115,13 @@ describe('task form', () => {
     });
   });
 
-  test('clears the model for another provider and restores it on return', () => {
+  test('selects the default model for another provider and restores the saved one on return', () => {
     const switched = changeTaskProvider(createTaskForm(claude), 'codex', claude);
-    expect(switched.model).toBe('');
+    expect(switched.model).toBe(DEFAULT_MODELS[switched.provider]);
     expect(changeTaskProvider(switched, 'claude', claude).model).toBe('opus');
   });
 
-  test('omits empty overrides', () => {
+  test('omits an empty workspace but sends an empty model', () => {
     const input = buildTaskInput({
       ...createTaskForm(agent('d', { workspacePath: '' })),
       prompt: '  調べて  ',
@@ -114,8 +132,14 @@ describe('task form', () => {
       agentId: 'd',
       kind: 'task',
       provider: 'demo',
+      model: '',
       effort: 'medium',
     });
+  });
+
+  test('sends the CLI default choice instead of falling back to the agent model', () => {
+    const input = buildTaskInput({ ...createTaskForm(claude), prompt: '調べて', model: '' });
+    expect(input.model).toBe('');
   });
 });
 
@@ -131,6 +155,7 @@ describe('agent form', () => {
     const input = buildCreateAgentInput({
       ...createAgentForm(undefined, TEAMS),
       displayName: ' 新人 ',
+      model: '',
     });
     expect(input.displayName).toBe('新人');
     expect(input).not.toHaveProperty('model');
@@ -252,5 +277,71 @@ describe('theme', () => {
       'system',
       'light',
     ]);
+  });
+});
+
+describe('settings input', () => {
+  const opened = { commonPrompt: 'a', macFileAccess: true };
+
+  test('sends only what changed, so a revoked access is not restored', () => {
+    expect(buildSettingsInput(opened, { ...opened, commonPrompt: 'b' })).toEqual({ commonPrompt: 'b' });
+    expect(buildSettingsInput(opened, { ...opened, macFileAccess: false })).toEqual({
+      macFileAccess: false,
+    });
+    expect(buildSettingsInput(opened, opened)).toEqual({});
+  });
+});
+
+describe('model options', () => {
+  const values = (...args: Parameters<typeof getModelOptions>) =>
+    getModelOptions(...args).map((option) => option.value);
+
+  test('offers the CLI default first, then only the provider models', () => {
+    expect(values('claude', '')).toEqual([
+      '',
+      ...PROVIDER_MODELS.claude.map((option) => option.value),
+    ]);
+    expect(values('codex', 'gpt-6.2-sol')).not.toContain('claude-opus-5-5');
+    expect(values('demo', '')).toEqual(['']);
+  });
+
+  test('keeps a saved model that is not in the catalogue', () => {
+    expect(getModelOptions('codex', 'gpt-5.4').at(-1)).toEqual({
+      value: 'gpt-5.4',
+      label: 'gpt-5.4（一覧外）',
+    });
+  });
+
+  test('knows the efforts of every Antigravity model it offers', () => {
+    expect(PROVIDER_MODELS.agy.map((option) => option.value).sort()).toEqual(
+      Object.keys(AGY_MODEL_EFFORTS).sort(),
+    );
+  });
+
+  test('preselects a listed default for new agents and provider changes', () => {
+    expect(createAgentForm(undefined, TEAMS).model).toBe('claude-opus-5-5');
+    expect(getModelForProvider('codex', undefined)).toBe('gpt-6.1-terra');
+    expect(getModelForProvider('agy', agent('c', { provider: 'claude' }))).toBe('gemini-4-neon');
+    expect(getModelForProvider('demo', undefined)).toBe('');
+    for (const provider of ['claude', 'codex', 'agy'] as const) {
+      expect(values(provider, '')).toContain(DEFAULT_MODELS[provider]);
+    }
+  });
+
+  test('keeps a saved "no model" choice for the agent own provider', () => {
+    const saved = agent('c', { provider: 'codex', model: '' });
+    expect(getModelForProvider('codex', saved)).toBe('');
+    expect(createAgentForm(saved, TEAMS).model).toBe('');
+  });
+
+  test('keeps the saved unlisted model after another one is chosen', () => {
+    expect(values('codex', 'gpt-6.2-sol', 'gpt-5.4')).toContain('gpt-5.4');
+    expect(values('codex', 'gpt-5.4', 'gpt-5.4').filter((v) => v === 'gpt-5.4')).toHaveLength(1);
+  });
+
+  test('has no duplicate model within a provider', () => {
+    for (const options of Object.values(PROVIDER_MODELS)) {
+      expect(new Set(options.map((option) => option.value)).size).toBe(options.length);
+    }
   });
 });

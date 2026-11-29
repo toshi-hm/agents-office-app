@@ -27,7 +27,8 @@ export function App({ bridge = defaultBridge }: { bridge?: TauriBridge }) {
   const { api, store, state } = useOffice(bridge, notify);
   const { snapshot, connection, error } = state;
   const { busy, run, fail } = useActionRunner(push);
-  const { modal, openTaskModal, openAgentModal, closeModal } = useModal(snapshot);
+  const { modal, openTaskModal, openAgentModal, openSettingsModal, closeModal } =
+    useModal(snapshot);
   const { mode, pinned, togglePin, changeMode } = useWindowMode({
     bridge,
     run,
@@ -35,7 +36,7 @@ export function App({ bridge = defaultBridge }: { bridge?: TauriBridge }) {
     closeModal,
   });
   const selection = useOfficeSelection(store, state);
-  const { selectedId, setSelectedId: select } = selection;
+  const { selectedId, setSelectedId: select, visitDesk } = selection;
   const refresh = useCallback(() => void store.refresh(), [store]);
 
   useShortcuts(bridge, (command) =>
@@ -52,8 +53,14 @@ export function App({ bridge = defaultBridge }: { bridge?: TauriBridge }) {
   );
   useTraySync(bridge, snapshot, connection);
 
-  const context = { api, store, bridge, run, push, select };
-  const actions = useOfficeActions({ ...context, busy, openTaskModal, openAgentModal });
+  const context = { api, store, bridge, run, push, select, visitDesk };
+  const actions = useOfficeActions({
+    ...context,
+    busy,
+    openTaskModal,
+    openAgentModal,
+    openSettingsModal,
+  });
   const office = { snapshot, connection, error, theme, pinned, actions };
 
   return (
@@ -62,6 +69,7 @@ export function App({ bridge = defaultBridge }: { bridge?: TauriBridge }) {
         <MiniOfficeLayout
           {...office}
           selectedId={selectedId}
+          deskVisit={selection.deskVisit}
           native={bridge.isNative}
           onTogglePin={togglePin}
           onExpand={() => changeMode('full', closeModal)}
@@ -83,7 +91,6 @@ export function App({ bridge = defaultBridge }: { bridge?: TauriBridge }) {
           {...context}
           snapshot={snapshot}
           modal={modal}
-          selectedId={selectedId}
           close={closeModal}
         />
       )}

@@ -47,8 +47,9 @@ export function TeamLabels({
 export function MemberLabel({
   position,
   visible,
+  interactive = true,
   ...props
-}: NameplateProps & { position: ScenePosition; visible: boolean }) {
+}: NameplateProps & { position: ScenePosition; visible: boolean; interactive?: boolean }) {
   return (
     <Html
       position={[...position]}
@@ -57,7 +58,7 @@ export function MemberLabel({
       wrapperClass="ao-label-layer"
       style={{ pointerEvents: 'none' }}
     >
-      <div hidden={!visible}>
+      <div hidden={!visible} data-interactive={interactive} inert={!interactive}>
         <Nameplate {...props} />
       </div>
     </Html>

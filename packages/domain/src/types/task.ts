@@ -6,9 +6,13 @@ export type TaskStatus =
   | 'queued'
   | 'running'
   | 'waiting_approval'
+  /** Waiting for the subtasks it handed to other agents. It holds no slot meanwhile. */
+  | 'delegated'
   | 'succeeded'
   | 'failed'
   | 'cancelled';
+
+export type TaskMessage = Readonly<{ id: number; kind: 'instruction' | 'reply'; text: string }>;
 
 export type Task = Readonly<{
   id: string;
@@ -26,4 +30,8 @@ export type Task = Readonly<{
   completedAt: string | null;
   resultSummary: string | null;
   errorMessage: string | null;
+  /** The task whose agent handed this one over; absent or null for the user's own requests. */
+  parentTaskId?: string | null;
+  archivedAt?: string | null;
+  messages?: readonly TaskMessage[];
 }>;

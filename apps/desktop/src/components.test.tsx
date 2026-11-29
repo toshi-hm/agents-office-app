@@ -14,9 +14,12 @@ const actions: OfficeActions = {
   select: noop,
   decide: noop,
   stopTask: noop,
+  archiveTask: noop,
+  instructTask: async () => true,
   assign: async () => true,
   openTaskModal: noop,
   openAgentModal: noop,
+  openSettingsModal: noop,
   deleteAgent: noop,
   openInFinder: noop,
   openInTerminal: noop,
@@ -52,6 +55,7 @@ describe('desktop screens', () => {
         onDemo: noop,
         onNewTask: noop,
         onNewAgent: noop,
+        onSettings: noop,
         onTogglePin: noop,
         onMini: noop,
         onThemeChange: noop,
@@ -63,6 +67,7 @@ describe('desktop screens', () => {
       'デモ実行',
       '仕事を依頼',
       '社員追加',
+      '設定',
       '小さなオフィス',
       '常に手前に表示',
       'data-tauri-drag-region',
@@ -110,6 +115,26 @@ describe('desktop screens', () => {
     expect(html).toContain('承認の順番待ち');
     expect(html).toContain('社員a1からの依頼');
     expect(html).toContain('デモで試す');
+  });
+
+  test('mini office never allows a settings change without showing it', () => {
+    const html = renderToStaticMarkup(
+      createElement(MiniOfficeLayout, {
+        snapshot: snapshot({ approvals: [approval('ap1', { toolName: 'office.update' })] }),
+        connection: 'live',
+        error: null,
+        selectedId: 'a1',
+        theme: 'light',
+        native: false,
+        pinned: false,
+        actions,
+        onTogglePin: noop,
+        onExpand: noop,
+        onRetry: noop,
+      }),
+    );
+    expect(html).toContain('内容を確認');
+    expect(html).not.toContain('許可');
   });
 
   test('mini office offers approval and expand from the popover', () => {

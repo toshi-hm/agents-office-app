@@ -29,7 +29,7 @@ export function ViewportControls({
       <button
         type="button"
         aria-pressed={labelMode === 'all'}
-        title="オフにすると、選択中・作業中・要対応の社員の名札だけを表示します"
+        title="オフにすると、選択中またはポインターを合わせた社員の名札だけを表示します"
         onClick={() => onLabelMode(labelMode === 'all' ? 'focus' : 'all')}
       >
         名札をすべて表示

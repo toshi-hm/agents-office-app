@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import type { AgentActivity } from '@agents-office-app/domain';
 import { MemberLabel } from '../OfficeLabels.tsx';
 import { sampleActivityEffect } from '../motion/activity-effect.ts';
@@ -23,12 +24,13 @@ export type MemberStationProps = Readonly<{
 }>;
 
 /** One member's desk, figure, floor markers and nameplate. */
-export function MemberStation(props: MemberStationProps) {
+export const MemberStation = (props: MemberStationProps) => {
   const { placement, activity, selected, onSelect } = props;
   const { member } = placement;
   const { model, pose } = useCharacter(member.avatarColor);
   const refs = useStationMotion({ ...props, pose });
-  const pointer = useStationPointer(member.id, onSelect);
+  const [hovered, setHovered] = useState(false);
+  const pointer = useStationPointer(member.id, onSelect, setHovered);
   const { beacon, screenGlow } = sampleActivityEffect(activity, 0, true);
   const destination = getDestination(placement, activity);
   const labelHeight = getLabelHeight(
@@ -38,7 +40,7 @@ export function MemberStation(props: MemberStationProps) {
   );
 
   return (
-    <group name={`office-member-${member.id}`} {...pointer}>
+    <group name={`office-member-${member.id}`} onClick={pointer.onClick}>
       <DeskSetup placement={placement} screenGlow={screenGlow} />
       <StatusRing
         ref={refs.footing}
@@ -52,20 +54,25 @@ export function MemberStation(props: MemberStationProps) {
         <ActivityBeacon ref={refs.beacon} kind={beacon} destination={destination} />
       )}
       <AnimatedCharacter
+        onPointerOver={pointer.onPointerOver}
+        onPointerOut={pointer.onPointerOut}
         ref={refs.figure}
         memberId={member.id}
         position={destination}
         model={model}
       />
-      <MemberLabel
-        visible={props.showLabel}
-        position={[destination[0], labelHeight, destination[2]]}
-        member={member}
-        activity={activity}
-        selected={selected}
-        compact={props.compact}
-        onSelect={onSelect}
-      />
+      <group ref={refs.labelAnchor} position={[destination[0], 0, destination[2]]}>
+        <MemberLabel
+          visible={hovered || props.showLabel}
+          interactive={props.showLabel}
+          position={[0, labelHeight, 0]}
+          member={member}
+          activity={activity}
+          selected={selected}
+          compact={props.compact}
+          onSelect={onSelect}
+        />
+      </group>
     </group>
   );
-}
+};

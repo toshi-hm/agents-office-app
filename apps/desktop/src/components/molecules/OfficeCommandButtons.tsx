@@ -1,4 +1,4 @@
-import { Play, Plus, UserPlus } from 'lucide-react';
+import { Play, Plus, Settings, UserPlus } from 'lucide-react';
 
 /** The title bar's ways to put the office to work. */
 export function OfficeCommandButtons({
@@ -7,12 +7,14 @@ export function OfficeCommandButtons({
   onDemo,
   onNewTask,
   onNewAgent,
+  onSettings,
 }: {
   ready: boolean;
   demoBusy: boolean;
   onDemo: () => void;
   onNewTask: () => void;
   onNewAgent: () => void;
+  onSettings: () => void;
 }) {
   return (
     <>
@@ -46,6 +48,16 @@ export function OfficeCommandButtons({
       >
         <UserPlus size={14} aria-hidden="true" />
         <span className="titlebar__label">社員追加</span>
+      </button>
+      <button
+        type="button"
+        className="button button--quiet"
+        disabled={!ready}
+        onClick={onSettings}
+        title="設定"
+      >
+        <Settings size={14} aria-hidden="true" />
+        <span className="titlebar__label">設定</span>
       </button>
     </>
   );

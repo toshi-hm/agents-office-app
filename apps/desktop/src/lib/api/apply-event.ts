@@ -42,11 +42,17 @@ export function applyEvent(event: OfficeSseEvent, context: EventContext): void {
     }
     case 'task_finished': {
       const { task } = event;
-      if (snapshot) context.setSnapshot({ ...snapshot, tasks: upsert(snapshot.tasks, task) });
-      context.notifyOnce(
-        `task:${task.id}:${task.completedAt ?? task.updatedAt}`,
-        taskNotification(task, agentName(task.agentId)),
-      );
+      if (snapshot) {
+        const previous = snapshot.tasks.find((item) => item.id === task.id);
+        context.setSnapshot({ ...snapshot, tasks: upsert(snapshot.tasks, { ...previous, ...task }) });
+      }
+      // Subtasks report to their parent; the user hears once the whole request is over.
+      if (!task.parentTaskId) {
+        context.notifyOnce(
+          `task:${task.id}:${task.completedAt ?? task.updatedAt}`,
+          taskNotification(task, agentName(task.agentId)),
+        );
+      }
       context.scheduleRefresh();
       break;
     }

@@ -39,6 +39,12 @@
   - `Bun.serve` によるローカル REST API + SSE リアルタイム更新。
   - 4 枠同時実行スロット制御（`SlotLedger`）と `Bun.spawn` による `claude` / `codex` / `agy` / `demo` 実行・プロセス停止。
   - macOS ローカルで稼働中の外部 `claude` / `codex` / `agy` プロセス観測。
+- **社員への権限**: 依頼を受けた CLI は、コードの編集・テスト・Git の操作を実行できます。`claude` は `--permission-mode auto`、`codex` は `--approve-for-me` で、操作を CLI の自動審査にかけます（全許可は使いません）。`claude` は Web の検索と取得、`codex` は Web 検索も使えます。`agy` は追加の指定なしで実行します。確認した版は Claude Code 2.1.330、codex-cli 0.172.0、agy 1.5.18 です（`--approve-for-me` に対応していない古い codex は起動に失敗します）。
+- **共通の事前プロンプト**: 「設定」で入力した指示を、すべての依頼の前に付けて CLI に渡します。
+- **社長を起点にした分担**: 担当を指定しない依頼は社長に届き、社長が部長へ、部長が社員へ割り当てて、結果を確認してまとめます。社長に頼むと、承認を経て社員の追加や設定の変更もできます。
+- **社員のプロフィール**: 社員ごとの `AGENTS.md`・`soul/`・`memory/` を実行前に読み込み、実行後に学びを追記します。
+- **Mac のファイル操作**: 作業フォルダの外も操作できます。条件と macOS の許可は [Mac 全体のファイル操作](docs/architecture/mac-file-access.md) を参照してください。
+- **モデルの切り替え**: 利用制限などで使えない場合は、別のモデルで続けます。詳細は [分担の仕組み](docs/architecture/orchestration.md) を参照してください。
 
 ---
 
@@ -76,6 +82,14 @@ bun run tauri:dev
 ```
 
 > `cargo` / `rustc` が PATH にない場合でも、`scripts/tauri.ts` が Nix 経由で自動提供します。`nix develop` でシェルに入って実行することも可能です。
+
+### このMacへの配置
+
+```sh
+bun run install:mac
+```
+
+ビルドして固定の証明書で署名し、`~/Applications` に配置します。証明書の作り方は [Mac 全体のファイル操作](docs/architecture/mac-file-access.md#macos-の権限) を参照してください。
 
 ### 3. Mac アプリバンドル（`.app` / `.dmg`）のビルド
 

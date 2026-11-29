@@ -39,6 +39,7 @@ export function FullOfficeLayout(props: {
         onDemo={() => actions.runDemo('kickoff')}
         onNewTask={() => actions.openTaskModal()}
         onNewAgent={() => actions.openAgentModal()}
+        onSettings={actions.openSettingsModal}
         onTogglePin={props.onTogglePin}
         onMini={props.onMini}
         onThemeChange={props.onThemeChange}
@@ -57,6 +58,7 @@ export function FullOfficeLayout(props: {
           error={props.error}
           selectedId={selectedId}
           theme={props.theme}
+          deskVisit={selection.deskVisit}
           onSelect={actions.select}
           onRetry={props.onRetry}
         />

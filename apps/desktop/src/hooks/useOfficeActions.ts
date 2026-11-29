@@ -10,15 +10,17 @@ export function useOfficeActions({
   busy,
   openTaskModal,
   openAgentModal,
+  openSettingsModal,
   ...context
 }: ActionContext & {
   busy: ReadonlySet<string>;
   openTaskModal: OfficeActions['openTaskModal'];
   openAgentModal: OfficeActions['openAgentModal'];
+  openSettingsModal: OfficeActions['openSettingsModal'];
 }): OfficeActions {
-  const { api, store, bridge, run, push, select } = context;
+  const { api, store, bridge, run, push, select, visitDesk } = context;
   return useMemo<OfficeActions>(() => {
-    const shared = { api, store, bridge, run, push, select };
+    const shared = { api, store, bridge, run, push, select, visitDesk };
     return {
       select,
       ...createTaskActions(shared),
@@ -26,7 +28,20 @@ export function useOfficeActions({
       ...createWorkspaceActions(shared),
       openTaskModal,
       openAgentModal,
+      openSettingsModal,
       isBusy: (key) => busy.has(key),
     };
-  }, [api, store, bridge, run, push, select, busy, openTaskModal, openAgentModal]);
+  }, [
+    api,
+    store,
+    bridge,
+    run,
+    push,
+    select,
+    visitDesk,
+    busy,
+    openTaskModal,
+    openAgentModal,
+    openSettingsModal,
+  ]);
 }

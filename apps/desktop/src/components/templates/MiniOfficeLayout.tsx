@@ -15,6 +15,7 @@ export function MiniOfficeLayout(props: {
   connection: ConnectionState;
   error: string | null;
   selectedId: string | null;
+  deskVisit?: { agentId: string } | null;
   theme: ResolvedTheme;
   /** Native windows keep the traffic lights, so the bar starts to their right. */
   native: boolean;
@@ -38,6 +39,7 @@ export function MiniOfficeLayout(props: {
             teams={snapshot.teams}
             activities={snapshot.agentActivities}
             selectedId={selectedId}
+            deskVisit={props.deskVisit ?? null}
             onSelect={actions.select}
             theme={props.theme}
             labelMode={labelMode}

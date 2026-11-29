@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>NSDesktopFolderUsageDescription</key>
+  <string>社員（AI エージェント）が、依頼されたファイル操作をデスクトップで行います。</string>
+  <key>NSDocumentsFolderUsageDescription</key>
+  <string>社員（AI エージェント）が、依頼されたファイル操作を書類フォルダで行います。</string>
+  <key>NSDownloadsFolderUsageDescription</key>
+  <string>社員（AI エージェント）が、依頼されたファイル操作をダウンロードフォルダで行います。</string>
+  <key>NSRemovableVolumesUsageDescription</key>
+  <string>社員（AI エージェント）が、依頼されたファイル操作を外付けディスクで行います。</string>
+  <key>NSNetworkVolumesUsageDescription</key>
+  <string>社員（AI エージェント）が、依頼されたファイル操作をネットワークディスクで行います。</string>
+</dict>
+</plist>

@@ -10,12 +10,13 @@ export type OfficeViewportProps = Readonly<{
   teams?: readonly SceneTeam[] | undefined;
   activities?: SceneActivities | undefined;
   selectedId: string | null;
+  deskVisit?: Readonly<{ agentId: string }> | null;
   /** `null` means the selection was cleared by clicking empty floor. */
   onSelect: (id: string | null) => void;
   /** Mini Office: full-bleed diorama with tighter framing and no floating controls. */
   compact?: boolean | undefined;
   theme?: SceneTheme | undefined;
-  /** Controlled nameplate mode. Defaults to all (full) or selected/active only (compact). */
+  /** Controlled nameplate mode. Defaults to selected and hovered employees. */
   labelMode?: LabelMode | undefined;
   onLabelModeChange?: ((mode: LabelMode) => void) | undefined;
   graphicsEnabled?: boolean | undefined;

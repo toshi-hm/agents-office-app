@@ -7,14 +7,14 @@ import type { createTaskQueries } from './tasks.ts';
 
 export function createExecutionQueries(
   sql: Database,
-  { setTaskStatus, finishTask }: Pick<ReturnType<typeof createTaskQueries>, 'setTaskStatus' | 'finishTask'>,
+  { setTaskStatus, finishTask, reopenTask, getInstructionRevision }: ReturnType<typeof createTaskQueries>,
 ) {
   const getExecution = (id: string) => sql.query<Execution, [string]>('SELECT * FROM executions WHERE id = ?').get(id)!;
 
   const beginExecution = sql.transaction((id: string, task: Task, slot: number) => {
     sql.run(`INSERT INTO executions (id, taskId, agentId, slotNo, provider, model, effort, status,
-      workspacePath, startedAt) VALUES (?, ?, ?, ?, ?, ?, ?, 'starting', ?, ?)`,
-    [id, task.id, task.agentId, slot, task.provider, task.model, task.effort, task.workspacePath, now()]);
+      workspacePath, startedAt, instructionRevision) VALUES (?, ?, ?, ?, ?, ?, ?, 'starting', ?, ?, ?)`,
+    [id, task.id, task.agentId, slot, task.provider, task.model, task.effort, task.workspacePath, now(), getInstructionRevision(task.id)]);
     setTaskStatus(task.id, 'running');
     return getExecution(id);
   });
@@ -33,10 +33,24 @@ export function createExecutionQueries(
     return { task: finishTask(execution.taskId, status, summary), approvals };
   });
 
-  const recover = sql.transaction(() => {
-    const stale = sql.query<Execution, []>(`SELECT * FROM executions WHERE status IN (${activeStatuses})`).all();
-    for (const execution of stale) finishExecution(execution, 'failed', 'server_restarted', null);
+  /** Ends a run whose task goes on: it waits for subtasks or is queued for another run. */
+  const continueTask = sql.transaction((execution: Execution, status: 'succeeded' | 'failed',
+    taskStatus: 'queued' | 'delegated', summary: string | null, exitCode: number | null) => {
+    const timestamp = now();
+    sql.run('UPDATE executions SET status = ?, finishedAt = ?, summary = ?, exitCode = ? WHERE id = ?',
+      [status, timestamp, summary, exitCode, execution.id]);
+    const approvals = expireApprovals(sql, execution.id, timestamp);
+    setTaskStatus(execution.taskId, taskStatus);
+    return { approvals };
   });
 
-  return { getExecution, beginExecution, setExecutionStatus, finishExecution, recover };
+  const recover = sql.transaction(() => {
+    const stale = sql.query<Execution & { instructionRevision: number }, []>(`SELECT * FROM executions WHERE status IN (${activeStatuses})`).all();
+    for (const execution of stale) {
+      finishExecution(execution, 'failed', 'server_restarted', null);
+      if (execution.instructionRevision !== getInstructionRevision(execution.taskId)) reopenTask(execution.taskId);
+    }
+  });
+
+  return { getExecution, beginExecution, setExecutionStatus, finishExecution, continueTask, recover };
 }

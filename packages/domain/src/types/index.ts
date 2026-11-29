@@ -6,3 +6,4 @@ export * from './inputs.ts';
 export * from './events.ts';
 export * from './labels.ts';
 export * from './widget-feed.ts';
+export * from './settings.ts';

@@ -27,6 +27,7 @@ export const TASK_STATUS_LABELS: Readonly<Record<TaskStatus, string>> = Object.f
   queued: '待機中',
   running: '実行中',
   waiting_approval: '承認待ち',
+  delegated: '部下の作業待ち',
   succeeded: '完了',
   failed: '失敗',
   cancelled: '停止済み',

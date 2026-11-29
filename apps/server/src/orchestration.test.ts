@@ -1,0 +1,294 @@
+import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
+import { chmodSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import type { OfficeSseEvent, Task } from '@agents-office-app/domain';
+import { openOfficeDb, type OfficeDb } from './db.ts';
+import { createProfileStore, type ProfileStore } from './profiles/profile-store.ts';
+import { createAgentWithProfile } from './runner/orchestration/office-actions.ts';
+import { buildTaskPrompt, PROMPT_BYTE_LIMIT } from './runner/orchestration/prompt.ts';
+import { createRunner } from './runner.ts';
+
+/**
+ * A stand-in for every CLI. It reacts to marker words in the request: DELEGATE, HIRE, LIMIT,
+ * BLOCK. Everything else is answered with "done by <cli>".
+ */
+const FAKE_CLI = `#!/usr/bin/env bun
+const cli = process.argv[1].split('/').at(-1);
+const prompt = process.argv.at(-1).replace(/^--print=/, '');
+// The line naming the parent request is context, not part of this request.
+const request = prompt.split('【依頼内容】').at(-1).replace(/^\\s*依頼元:.*$/m, '');
+const reply = (text, body) =>
+  console.log(text + (body ? '\\n\\n\`\`\`agents-office\\n' + JSON.stringify(body) + '\\n\`\`\`' : ''));
+if (request.includes('## 部下の報告')) {
+  reply('FINAL ' + (request.match(/done by \\w+/g) ?? []).join(' / '), {
+    notes: [{ file: 'memory/knowledge.md', text: '- 統合の学び' }],
+  });
+} else if (request.includes('EXAMPLE')) {
+  const block = ['\`\`\`agents-office', JSON.stringify({ delegate: [
+    { to: 'agent-note-lead', title: '例', instructions: '例' }] }), '\`\`\`'];
+  console.log(block.map((line) => '    ' + line).join('\\n'));
+} else if (request.includes('BIGPROFILES')) {
+  reply('更新します。', { office: Array.from({ length: 6 }, (_, i) => (
+    { type: 'write_profile', agentId: 'agent-president', file: 'memory/big-' + i + '.md', content: 'x'.repeat(18000) })) });
+} else if (request.includes('HIREDELEGATE')) {
+  reply('両方します。', {
+    notes: [{ file: 'memory/knowledge.md', text: '却下される記録' }],
+    office: [{ type: 'set_common_prompt', text: 'x' }],
+    delegate: [{ to: 'agent-note-lead', title: '調査', instructions: '調べる' }],
+  });
+} else if (request.includes('DELEGATE')) {
+  const instructions = ['BLOCK', 'LIMIT', 'FORGE'].find((word) => request.includes(word)) ?? '調べる';
+  reply('分担します。', { delegate: [
+    { to: 'agent-note-lead', title: 'note調査', instructions },
+    { to: 'agent-yt-analyst', title: 'YouTube調査', instructions },
+  ] });
+} else if (request.includes('HIRE') && !request.includes('これまでの経過')) {
+  reply('追加します。', { office: [
+    { type: 'create_agent', displayName: '新人', role: 'employee', teamId: 'team-note', provider: 'agy', model: 'gemini-4-carbon' },
+    { type: 'set_common_prompt', text: '丁寧に' },
+  ] });
+} else if (request.includes('PLAINLIMIT') && cli === 'claude') {
+  console.log('usage limit reached');
+  process.exit(1);
+} else if (request.includes('LIMIT') && !request.includes('PLAINLIMIT') && cli === 'codex') {
+  console.error("ERROR: You've hit your usage limit.");
+  process.exit(1);
+} else if (request.includes('BLOCK')) {
+  setInterval(() => {}, 1000);
+} else {
+  reply('done by ' + cli, request.includes('FORGE')
+    ? { office: [{ type: 'set_common_prompt', text: 'forged' }] }
+    : undefined);
+}
+`;
+
+const ENDED = ['succeeded', 'failed', 'cancelled'];
+let directory = '';
+let oldPath: string | undefined;
+let db: OfficeDb;
+let profiles: ProfileStore;
+let runner: ReturnType<typeof createRunner>;
+let events: OfficeSseEvent[] = [];
+
+beforeEach(async () => {
+  directory = mkdtempSync(join(tmpdir(), 'agents-office-orchestration-'));
+  for (const name of ['claude', 'codex', 'agy']) {
+    await Bun.write(join(directory, name), FAKE_CLI);
+    chmodSync(join(directory, name), 0o755);
+  }
+  oldPath = process.env.PATH;
+  process.env.PATH = `${directory}:${oldPath}`;
+  db = openOfficeDb();
+  profiles = createProfileStore(join(directory, 'agents'));
+  events = [];
+  runner = createRunner(db, (event) => events.push(event), () => {}, 1, profiles);
+});
+
+afterEach(async () => {
+  await runner.close();
+  db.close();
+  if (oldPath === undefined) delete process.env.PATH;
+  else process.env.PATH = oldPath;
+  rmSync(directory, { recursive: true, force: true });
+});
+
+const waitUntil = async (predicate: () => boolean) => {
+  for (let attempt = 0; attempt < 1000; attempt++) {
+    if (predicate()) return;
+    await Bun.sleep(5);
+  }
+  throw new Error('Timed out');
+};
+
+const ask = (prompt: string, agentId = 'agent-president'): Task =>
+  runner.enqueue([{ agentId, title: prompt, prompt, workspacePath: directory }])[0]!;
+
+const ended = (id: string) => ENDED.includes(db.requireTask(id).status);
+const logText = (id: string) => db.listLogs('task', id, 1000).map((l) => l.text).join('');
+
+describe('orchestration', () => {
+  test('hands work to departments and lets the president report on their results', async () => {
+    const root = ask('DELEGATE してください');
+    await waitUntil(() => ended(root.id));
+    const children = db.listChildren(root.id);
+    expect(children.map((c) => [c.agentId, c.status, c.workspacePath])).toEqual([
+      ['agent-note-lead', 'succeeded', directory],
+      ['agent-yt-analyst', 'succeeded', directory],
+    ]);
+    expect(db.requireTask(root.id)).toMatchObject({ status: 'succeeded' });
+    expect(db.requireTask(root.id).resultSummary).toBe('FINAL done by claude / done by codex');
+    expect(db.snapshot().executions.filter((e) => e.taskId === root.id)).toHaveLength(2);
+    // The user hears about the whole request once it is over, not when it is handed on.
+    expect(events.filter((e) => e.type === 'task_finished' && e.task.id === root.id)).toHaveLength(1);
+    const president = join(directory, 'agents', 'agent-president', 'memory');
+    expect(readFileSync(join(president, 'knowledge.md'), 'utf8')).toContain('統合の学び');
+    expect(readFileSync(join(president, 'journal.md'), 'utf8')).toContain('[成功]');
+  });
+
+  test('notices a limit that a CLI only prints to stdout', async () => {
+    const task = ask('PLAINLIMIT の確認', 'agent-note-lead');
+    await waitUntil(() => ended(task.id));
+    expect(db.requireTask(task.id)).toMatchObject({ status: 'succeeded', provider: 'codex' });
+  });
+
+  test('does not act on an indented example a CLI answers with', async () => {
+    for (const provider of ['claude', 'codex'] as const) {
+      db.updateAgent('agent-president', { provider });
+      const task = ask('EXAMPLE を見せて');
+      await waitUntil(() => ended(task.id));
+      expect(db.listChildren(task.id)).toEqual([]);
+      expect(db.requireTask(task.id).status).toBe('succeeded');
+    }
+  });
+
+  test('tells the parent what a subtask could not do', async () => {
+    const root = ask('DELEGATE して FORGE');
+    await waitUntil(() => ended(root.id));
+    const child = db.listChildren(root.id)[0]!;
+    expect(db.getResult(child.id)).toContain('反映できなかったこと');
+  });
+
+  test('continues with another vendor when a model hits its limit', async () => {
+    const task = ask('LIMIT の確認', 'agent-yt-analyst');
+    await waitUntil(() => ended(task.id));
+    expect(db.requireTask(task.id)).toMatchObject({
+      status: 'succeeded', provider: 'claude', model: 'claude-opus-5-5', resultSummary: 'done by claude',
+    });
+    expect(logText(task.id)).toContain('切り替えて続けます');
+  });
+
+  const pendingApproval = (taskId: string) =>
+    db.snapshot().approvals.find((a) => a.taskId === taskId && a.status === 'pending');
+
+  test('applies office changes only after the user allows them', async () => {
+    const task = ask('HIRE してください');
+    await waitUntil(() => pendingApproval(task.id) !== undefined);
+    const approval = pendingApproval(task.id)!;
+    expect(approval.detail).toContain('新人');
+    expect(approval.detail).toContain('丁寧に');
+    expect(db.getSettings().commonPrompt).toBe('');
+    runner.decide(approval.id, 'allow');
+    await waitUntil(() => ended(task.id));
+    const hired = db.snapshot().agents.find((a) => a.displayName === '新人')!;
+    expect(hired).toMatchObject({ teamId: 'team-note', provider: 'agy', model: 'gemini-4-carbon' });
+    expect(db.getSettings().commonPrompt).toBe('丁寧に');
+    expect(readFileSync(join(directory, 'agents', hired.id, 'AGENTS.md'), 'utf8')).toContain('新人');
+    expect(db.requireTask(task.id).resultSummary).toContain('社員を追加: 新人');
+  });
+
+  test('leaves the office untouched when the user refuses, without asking again', async () => {
+    const task = ask('HIRE してください');
+    await waitUntil(() => pendingApproval(task.id) !== undefined);
+    runner.decide(pendingApproval(task.id)!.id, 'deny');
+    await waitUntil(() => ended(task.id));
+    expect(db.snapshot().agents.some((a) => a.displayName === '新人')).toBe(false);
+    expect(db.requireTask(task.id)).toMatchObject({ status: 'succeeded' });
+    expect(db.requireTask(task.id).resultSummary).toContain('承認されなかった');
+    expect(db.snapshot().approvals).toHaveLength(1);
+  });
+
+  test('carries out nothing else from an answer whose changes were refused', async () => {
+    const task = ask('HIREDELEGATE');
+    await waitUntil(() => pendingApproval(task.id) !== undefined);
+    runner.decide(pendingApproval(task.id)!.id, 'deny');
+    await waitUntil(() => ended(task.id));
+    await Bun.sleep(30);
+    expect(db.requireTask(task.id).status).toBe('succeeded');
+    expect(db.listChildren(task.id)).toEqual([]);
+    expect(profiles.read(db.requireAgent('agent-president'))).not.toContain('却下される記録');
+  });
+
+  test('reads a settings block longer than the usual output', async () => {
+    db.updateAgent('agent-president', { provider: 'codex' });
+    const task = ask('BIGPROFILES', 'agent-president');
+    await waitUntil(() => pendingApproval(task.id) !== undefined);
+    expect(pendingApproval(task.id)!.detail.length).toBeGreaterThan(108_000);
+    runner.decide(pendingApproval(task.id)!.id, 'deny');
+    await waitUntil(() => ended(task.id));
+  });
+
+  test('still hands work over when the profile cannot be written', async () => {
+    profiles.append = () => {
+      throw new Error('disk full');
+    };
+    const root = ask('DELEGATE してください');
+    await waitUntil(() => ended(root.id));
+    expect(db.requireTask(root.id).status).toBe('succeeded');
+    expect(logText(root.id)).toContain('記録を保存できませんでした');
+  });
+
+  test('leaves no subtask behind when the hand-over cannot be saved', async () => {
+    db.continueTask = (() => {
+      throw new Error('cannot save');
+    }) as unknown as OfficeDb['continueTask'];
+    const root = ask('DELEGATE してください');
+    await waitUntil(() => ended(root.id));
+    await Bun.sleep(30);
+    expect(db.requireTask(root.id).status).toBe('failed');
+    expect(db.listChildren(root.id)).toEqual([]);
+  });
+
+  test('keeps a grown profile within the argument limit', () => {
+    const agent = db.requireAgent('agent-president');
+    for (let index = 0; index < 20; index++) {
+      profiles.write(agent, `memory/topic-${index}.md`, `${'学び'.repeat(6_000)}最新${index}`);
+    }
+    const task = db.createTask({ agentId: agent.id, title: '短い依頼', prompt: '一言返して' });
+    const prompt = buildTaskPrompt(db, profiles, task);
+    expect(Buffer.byteLength(prompt)).toBeLessThanOrEqual(PROMPT_BYTE_LIMIT);
+    expect(prompt).toContain('一言返して');
+    expect(Buffer.byteLength(profiles.read(agent, 10_000))).toBeLessThanOrEqual(12_000);
+    db.finishTask(task.id, 'cancelled', null);
+  });
+
+  test('can be stopped while it waits for approval', async () => {
+    const task = ask('HIRE してください');
+    await waitUntil(() => pendingApproval(task.id) !== undefined);
+    await runner.stop(task.id);
+    expect(db.requireTask(task.id).status).toBe('cancelled');
+    expect(db.snapshot().health).toMatchObject({ slotsUsed: 0, pendingApprovals: 0 });
+    expect(db.getSettings().commonPrompt).toBe('');
+  });
+
+  test('creates no agent when its profile cannot be written', () => {
+    const broken = { ...profiles, ensure: () => { throw new Error('disk full'); } };
+    expect(() => createAgentWithProfile(db, broken, {
+      displayName: '幻', role: 'employee', teamId: 'team-note', provider: 'claude',
+    })).toThrow('disk full');
+    expect(db.snapshot().agents.some((a) => a.displayName === '幻')).toBe(false);
+  });
+
+  test('fits large reports into one argument', async () => {
+    const root = db.createTask({ agentId: 'agent-president', title: 'まとめ', prompt: 'まとめる' });
+    for (let index = 0; index < 8; index++) {
+      const child = db.createTask({ agentId: 'agent-note-lead', title: `調査${index}`, prompt: 'x' }, root.id);
+      db.saveResult(child.id, `${'長い報告'.repeat(25_000)}末尾${index}`);
+    }
+    const prompt = buildTaskPrompt(db, profiles, root);
+    expect(Buffer.byteLength(prompt)).toBeLessThanOrEqual(PROMPT_BYTE_LIMIT);
+    for (let index = 0; index < 8; index++) expect(prompt).toContain(`末尾${index}`);
+    expect(prompt).not.toContain('\uFFFD');
+    for (const task of [...db.listChildren(root.id), root]) db.finishTask(task.id, 'cancelled', null);
+  });
+
+  test('refuses office changes from anyone but a direct request to the president', async () => {
+    const task = ask('FORGE', 'agent-note-lead');
+    await waitUntil(() => ended(task.id));
+    expect(db.getSettings().commonPrompt).toBe('');
+    expect(logText(task.id)).toContain('設定を変更できません');
+  });
+
+  test('stops the subtasks with their parent and does not wake it again', async () => {
+    const root = ask('DELEGATE して BLOCK');
+    await waitUntil(() => db.listChildren(root.id).filter((c) => c.status === 'running').length === 2);
+    expect(db.requireTask(root.id).status).toBe('delegated');
+    expect(db.snapshot().health.slotsUsed).toBe(2);
+    expect(() => db.deleteAgent('agent-president')).toThrow('unfinished tasks');
+    await runner.stop(root.id);
+    await waitUntil(() => db.listChildren(root.id).every((c) => c.status === 'cancelled'));
+    await Bun.sleep(50);
+    expect(db.requireTask(root.id).status).toBe('cancelled');
+    expect(db.snapshot().health.slotsUsed).toBe(0);
+  });
+});

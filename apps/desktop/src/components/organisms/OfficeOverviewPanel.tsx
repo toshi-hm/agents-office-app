@@ -4,6 +4,7 @@ import type { OfficeActions } from '../actions.ts';
 import { ApprovalQueue } from '../molecules/ApprovalQueue.tsx';
 import { DemoCard } from '../molecules/DemoCard.tsx';
 import { OfficeStats } from '../molecules/OfficeStats.tsx';
+import { QuickTaskForm } from '../molecules/QuickTaskForm.tsx';
 
 /** Shown in the inspector while no agent is selected. */
 export function OfficeOverviewPanel({
@@ -14,6 +15,7 @@ export function OfficeOverviewPanel({
   actions: OfficeActions;
 }) {
   const approvals = getPendingApprovals(snapshot.approvals);
+  const president = snapshot.agents.find((agent) => agent.role === 'president');
   return (
     <div className="inspector__scroll">
       <header className="summary">
@@ -23,6 +25,7 @@ export function OfficeOverviewPanel({
           <p className="notice notice--error">バックエンドが縮退運転中です。</p>
         )}
       </header>
+      {president && <QuickTaskForm agent={president} actions={actions} title="社長に依頼" />}
       <OfficeStats snapshot={snapshot} pendingApprovals={approvals.length} />
       <ApprovalQueue approvals={approvals} agents={snapshot.agents} actions={actions} />
       <DemoCard actions={actions} />

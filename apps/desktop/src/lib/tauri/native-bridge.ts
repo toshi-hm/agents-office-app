@@ -37,6 +37,11 @@ export function createNativeBridge(invoke: InvokeFn, listen: ListenFn): BridgeCo
       return true;
     },
 
+    async openFullDiskAccessSettings() {
+      await invoke('open_full_disk_access_settings', {});
+      return true;
+    },
+
     async pickWorkspaceDirectory(defaultPath) {
       const picked = await invoke(
         'pick_workspace_directory',

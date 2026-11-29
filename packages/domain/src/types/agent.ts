@@ -36,6 +36,8 @@ export type Agent = Readonly<{
   workspacePath: string;
   avatarColor: string;
   statusNote: string | null;
+  /** Folder holding the agent's AGENTS.md, soul/ and memory/. */
+  profilePath?: string;
   createdAt: string;
   updatedAt: string;
 }>;

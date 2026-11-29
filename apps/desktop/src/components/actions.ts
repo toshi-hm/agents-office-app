@@ -5,10 +5,13 @@ import type { DemoKind } from '../lib/api/endpoints.ts';
 export type OfficeActions = Readonly<{
   select: (agentId: string | null) => void;
   decide: (approvalId: string, decision: ApprovalDecision) => void;
+  archiveTask: (taskId: string, archived: boolean) => void;
+  instructTask: (taskId: string, prompt: string) => Promise<boolean>;
   stopTask: (taskId: string) => void;
   assign: (agentId: string, prompt: string) => Promise<boolean>;
   openTaskModal: (agentId?: string) => void;
   openAgentModal: (agentId?: string) => void;
+  openSettingsModal: () => void;
   deleteAgent: (agentId: string) => void;
   openInFinder: (path: string) => void;
   openInTerminal: (path: string) => void;

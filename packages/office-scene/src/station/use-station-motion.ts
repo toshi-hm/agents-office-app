@@ -24,6 +24,7 @@ export function useStationMotion(options: {
   // Agents already busy when the office opens start at their desk; later changes walk.
   const progress = useRef(seated ? 1 : 0);
   const figure = useRef<Group>(null);
+  const labelAnchor = useRef<Group>(null);
   const footing = useRef<Group>(null);
   const beacon = useRef<Group>(null);
   const pulseRing = useRef<Mesh>(null);
@@ -42,13 +43,14 @@ export function useStationMotion(options: {
     // A demand-driven canvas can report a long first delta; clamp it so nobody teleports.
     const step = Math.min(delta, 0.05);
     progress.current = advanceMemberMotion(progress.current, seated, reducedMotion, step);
-    const motion = sampleMemberMotion(placement, progress.current);
+    const motion = sampleMemberMotion(placement, progress.current, seated);
     const effect = sampleActivityEffect(activity, clock.elapsedTime, reducedMotion, phase);
     const atDesk = progress.current === 1;
 
     character.position.set(motion.x, motion.y + (atDesk ? effect.bob : 0), motion.z);
     character.rotation.y = motion.heading === null ? 0 : motion.heading - pose.heading;
     pose.apply(motion.seat, motion.stride, atDesk ? effect.typing : 0);
+    labelAnchor.current?.position.set(motion.x, 0, motion.z);
     footing.current?.position.set(motion.x, 0, motion.z);
 
     if (beacon.current) {
@@ -58,5 +60,5 @@ export function useStationMotion(options: {
     if (progress.current !== goal) invalidate();
   });
 
-  return { figure, footing, beacon, pulseRing };
+  return { figure, labelAnchor, footing, beacon, pulseRing };
 }

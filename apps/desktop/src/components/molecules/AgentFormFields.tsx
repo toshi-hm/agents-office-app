@@ -1,6 +1,7 @@
 import type { Agent, Team } from '@agents-office-app/domain';
 import { AVATAR_COLORS } from '../../lib/view/agent-form.ts';
 import type { AgentForm } from '../../lib/view/agent-form.ts';
+import { getModelForProvider } from '../../lib/view/models.ts';
 import { ColorSwatches } from '../atoms/ColorSwatches.tsx';
 import { TextField } from '../atoms/TextField.tsx';
 import { WorkspaceField } from '../atoms/WorkspaceField.tsx';
@@ -43,9 +44,9 @@ export function AgentFormFields({
         provider={form.provider}
         model={form.model}
         effort={form.effort}
+        agent={agent}
         onProvider={(provider) =>
-          // A model name belongs to one provider.
-          onPatch({ provider, model: agent?.provider === provider ? agent.model : '' })
+          onPatch({ provider, model: getModelForProvider(provider, agent) })
         }
         onModel={(model) => onPatch({ model })}
         onEffort={(effort) => onPatch({ effort })}

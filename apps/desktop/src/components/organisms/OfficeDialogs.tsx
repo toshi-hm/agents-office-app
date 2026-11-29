@@ -5,22 +5,23 @@ import type { ModalState } from '../../hooks/useModal.ts';
 import type { TauriBridge } from '../../lib/tauri/types.ts';
 import { getDefaultTargetAgentId } from '../../lib/view/group-agents.ts';
 import { AgentModal } from './AgentModal.tsx';
+import { SettingsModal } from './SettingsModal.tsx';
 import { TaskModal } from './TaskModal.tsx';
 
 /** The form dialog that is currently open, wired to the backend. */
 export function OfficeDialogs({
   snapshot,
   modal,
-  selectedId,
   bridge,
+  visitDesk,
   ...context
 }: DialogSubmitContext & {
   snapshot: OfficeSnapshot;
   modal: NonNullable<ModalState>;
-  selectedId: string | null;
   bridge: TauriBridge;
+  visitDesk: (agentId: string) => void;
 }) {
-  const { submitTask, submitAgent } = useDialogSubmit(context);
+  const { submitTask, submitAgent, submitSettings } = useDialogSubmit(context);
   const pickDirectory = (current: string) =>
     bridge.pickWorkspaceDirectory(current || undefined);
 
@@ -28,11 +29,25 @@ export function OfficeDialogs({
     return (
       <TaskModal
         snapshot={snapshot}
-        agentId={getDefaultTargetAgentId(snapshot.agents, modal.agentId ?? selectedId)}
+        // Merely looking at an agent does not address it: only an explicit choice does.
+        agentId={getDefaultTargetAgentId(snapshot.agents, modal.agentId ?? null)}
         canBrowse={bridge.isNative}
         onPickDirectory={pickDirectory}
         onClose={context.close}
         onSubmit={submitTask}
+        onVisitDesk={visitDesk}
+      />
+    );
+  }
+  if (modal.type === 'settings') {
+    return (
+      <SettingsModal
+        settings={snapshot.settings}
+        canOpenSystemSettings={bridge.isNative}
+        onCheckFileAccess={context.api.getFileAccess}
+        onOpenSystemSettings={() => bridge.openFullDiskAccessSettings()}
+        onClose={context.close}
+        onSubmit={submitSettings}
       />
     );
   }

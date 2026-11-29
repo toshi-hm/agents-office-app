@@ -2,7 +2,11 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { CameraMode } from '../camera/plan-goal.ts';
 
 /** The requested camera mode, following selections made anywhere in the app. */
-export function useCameraState(selectedId: string | null, onSelect: (id: string | null) => void) {
+export const useCameraState = (
+  selectedId: string | null,
+  onSelect: (id: string | null) => void,
+  deskVisit?: Readonly<{ agentId: string }> | null,
+) => {
   const [camera, setCamera] = useState<{ mode: CameraMode; sequence: number }>(() => ({
     mode: selectedId ? 'follow' : 'overview',
     sequence: 0,
@@ -16,11 +20,14 @@ export function useCameraState(selectedId: string | null, onSelect: (id: string 
 
   // A selection made anywhere (3D, sidebar, inspector) focuses the camera on that agent.
   const previousSelection = useRef(selectedId);
+  const previousVisit = useRef(deskVisit);
   useEffect(() => {
-    if (previousSelection.current === selectedId) return;
+    const visiting = previousVisit.current !== deskVisit && deskVisit?.agentId === selectedId;
+    previousVisit.current = deskVisit;
+    if (!visiting && previousSelection.current === selectedId) return;
     previousSelection.current = selectedId;
     moveCamera(selectedId ? 'follow' : 'overview');
-  }, [selectedId, moveCamera]);
+  }, [selectedId, deskVisit, moveCamera]);
 
   const select = useCallback(
     (id: string) => {
@@ -32,4 +39,4 @@ export function useCameraState(selectedId: string | null, onSelect: (id: string 
   );
 
   return { ...camera, moveCamera, select };
-}
+};

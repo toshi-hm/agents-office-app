@@ -49,6 +49,7 @@ describe('native bridge', () => {
     await bridge.sendNativeNotification('題', '本文');
     expect(await bridge.openPathInFinder('/a')).toBe(true);
     expect(await bridge.openPathInTerminal('/b')).toBe(true);
+    expect(await bridge.openFullDiskAccessSettings()).toBe(true);
     expect(await bridge.pickWorkspaceDirectory('/c')).toBe('/picked');
     await bridge.pickWorkspaceDirectory();
     const trayState = {
@@ -75,6 +76,7 @@ describe('native bridge', () => {
       ['send_native_notification', { title: '題', body: '本文' }],
       ['open_path_in_finder', { path: '/a' }],
       ['open_path_in_terminal', { path: '/b' }],
+      ['open_full_disk_access_settings', {}],
       ['pick_workspace_directory', { defaultPath: '/c' }],
       ['pick_workspace_directory', {}],
       ['update_tray_state', { state: trayState }],

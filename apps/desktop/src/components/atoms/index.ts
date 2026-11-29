@@ -5,6 +5,7 @@ export { ColorSwatches } from './ColorSwatches.tsx';
 export { ConfirmButton } from './ConfirmButton.tsx';
 export { FieldGroup } from './FieldGroup.tsx';
 export { IconButton } from './IconButton.tsx';
+export { Markdown } from './Markdown.tsx';
 export { PinButton } from './PinButton.tsx';
 export { ProviderBadge } from './ProviderBadge.tsx';
 export { SelectField } from './SelectField.tsx';

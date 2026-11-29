@@ -4,6 +4,7 @@ const FILTERS: readonly (readonly [TaskFilter, string])[] = [
   ['all', 'すべて'],
   ['active', '進行中'],
   ['finished', '終了'],
+  ['archived', 'アーカイブ'],
 ];
 
 export function TaskFilterBar({

@@ -3,6 +3,12 @@ import type { ApprovalDecision, ApprovalRequest, Execution, Task } from '@agents
 import { OfficeError, now } from './error.ts';
 import type { createExecutionQueries } from './executions.ts';
 
+const DEMO_REQUEST: Pick<ApprovalRequest, 'toolName' | 'summary' | 'detail'> = {
+  toolName: 'demo.publish',
+  summary: 'デモ成果物の公開',
+  detail: 'シミュレーション内で成果物の公開を承認してください。',
+};
+
 export function createApprovalQueries(
   sql: Database,
   { getExecution, setExecutionStatus }: Pick<ReturnType<typeof createExecutionQueries>, 'getExecution' | 'setExecutionStatus'>,
@@ -10,12 +16,12 @@ export function createApprovalQueries(
 ) {
   const getApproval = (id: string) => sql.query<ApprovalRequest, [string]>('SELECT * FROM approvals WHERE id = ?').get(id);
 
-  const requestApproval = sql.transaction((execution: Execution) => {
+  const requestApproval = sql.transaction((execution: Execution, request = DEMO_REQUEST) => {
     const id = crypto.randomUUID();
     sql.run(`INSERT INTO approvals (id, executionId, taskId, agentId, toolName, summary, detail, status, createdAt)
       VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', ?)`,
-    [id, execution.id, execution.taskId, execution.agentId, 'demo.publish', 'デモ成果物の公開',
-      'シミュレーション内で成果物の公開を承認してください。', now()]);
+    [id, execution.id, execution.taskId, execution.agentId, request.toolName, request.summary,
+      request.detail, now()]);
     setExecutionStatus(execution.id, 'waiting_approval');
     setTaskStatus(execution.taskId, 'waiting_approval');
     return getApproval(id)!;
