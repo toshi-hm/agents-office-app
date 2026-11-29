@@ -1,6 +1,11 @@
 export const DESK_WIDTH = 1.38;
 export const PRESIDENT_DESK_WIDTH = 1.52;
 export const CHAIR_WIDTH = 0.5;
+/**
+ * The chair sits this far behind the seated character (+Z, away from the desk) so the backrest
+ * clears the torso instead of cutting through it.
+ */
+export const CHAIR_SETBACK = 0.06;
 export const SCREEN_WIDTH = 0.52;
 export const KEYBOARD_WIDTH = 0.43;
 export const LAPTOP_WIDTH = 0.46;
