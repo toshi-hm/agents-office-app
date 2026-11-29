@@ -12,12 +12,14 @@ export function TaskListItem({
   selected,
   actions,
   onOpen,
+  inArchive,
 }: {
   task: Task;
   agentName: string;
   selected: boolean;
   actions: OfficeActions;
   onOpen: () => void;
+  inArchive: boolean;
 }) {
   return (
     <div className="task-item">
@@ -46,7 +48,7 @@ export function TaskListItem({
           <Square size={12} aria-hidden="true" />
         </IconButton>
       )}
-      {!isTaskActive(task.status) && (
+      {!isTaskActive(task.status) && (!inArchive || task.archivedAt) && (
         <IconButton
           aria-label={task.archivedAt ? '復元' : 'アーカイブ'}
           title={task.archivedAt ? '復元' : 'アーカイブ'}

@@ -28,10 +28,15 @@ export function getCurrentTask(tasks: readonly Task[], agentId: string): Task | 
 export type TaskFilter = 'all' | 'active' | 'finished' | 'archived';
 
 export function filterTasks(tasks: readonly Task[], filter: TaskFilter): readonly Task[] {
+  const byId = new Map(tasks.map((task) => [task.id, task]));
+  const isArchived = (task: Task): boolean => {
+    if (task.archivedAt) return true;
+    const parent = task.parentTaskId ? byId.get(task.parentTaskId) : undefined;
+    return parent ? isArchived(parent) : false;
+  };
   return tasks
-    .filter(
-      (task) => filter === 'archived' ? Boolean(task.archivedAt) :
-        !task.archivedAt && (filter === 'all' || isTaskActive(task.status) === (filter === 'active')),
-    )
+    .filter((task) => filter === 'archived'
+      ? isArchived(task)
+      : !isArchived(task) && (filter === 'all' || isTaskActive(task.status) === (filter === 'active')))
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 }

@@ -46,6 +46,7 @@ export function TaskListPanel({
           task={task}
           agentName={names.get(task.agentId) ?? '退職した社員'}
           selected={openId === task.id}
+          inArchive={filter === 'archived'}
           onOpen={() => setOpenId(openId === task.id ? null : task.id)}
           actions={actions}
         />

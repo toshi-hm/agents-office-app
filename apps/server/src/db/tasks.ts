@@ -47,6 +47,7 @@ export function createTaskQueries(sql: Database, requireAgent: (id: string) => A
   });
 
   const addTaskReply = (task: Task) => {
+    if (task.status === 'cancelled') return;
     const previous = sql.query<{ text: string }, [string]>('SELECT text FROM task_results WHERE taskId = ?').get(task.id);
     const reply = previous?.text || task.resultSummary || task.errorMessage;
     if (reply) {
@@ -74,6 +75,7 @@ export function createTaskQueries(sql: Database, requireAgent: (id: string) => A
   const reopenTask = (id: string) => {
     sql.run(`UPDATE tasks SET status = 'queued', rounds = 0, updatedAt = ?, completedAt = NULL,
       resultSummary = NULL, errorMessage = NULL WHERE id = ?`, [now(), id]);
+    sql.run('DELETE FROM task_results WHERE taskId = ?', [id]);
   };
 
   return { createTask, requireTask, listQueued, setTaskStatus, finishTask,
