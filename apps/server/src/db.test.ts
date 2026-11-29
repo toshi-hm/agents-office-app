@@ -17,6 +17,15 @@ test('seeds the office once and enables SQLite pragmas', () => {
       expect(snapshot.teams.map(({ name }) => name)).toEqual(['経営', '開発部', 'note部', 'YouTube部']);
       expect(new Set(snapshot.agents.map(({ provider }) => provider))).toEqual(new Set(['claude', 'codex', 'agy', 'demo']));
       expect(snapshot.agents.every(({ workspacePath }) => workspacePath === defaultWorkspace)).toBe(true);
+      expect(Object.fromEntries(snapshot.agents.map(({ id, model }) => [id, model]))).toEqual({
+        'agent-president': 'claude-opus-5-5',
+        'agent-dev-lead': 'gpt-6.1-terra',
+        'agent-dev-claude': 'claude-opus-5-5',
+        'agent-dev-agy': 'gemini-4-neon',
+        'agent-note-lead': 'claude-opus-5-5',
+        'agent-yt-analyst': 'gpt-6.1-terra',
+        'agent-demo': '',
+      });
       db.deleteAgent('agent-demo');
     } finally {
       db.close();
@@ -30,6 +39,17 @@ test('seeds the office once and enables SQLite pragmas', () => {
     }
   } finally {
     rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test('inherits the agent model only when a task omits it', () => {
+  const db = openOfficeDb();
+  try {
+    const base = { agentId: 'agent-president', title: 'Default', prompt: 'Run' };
+    expect(db.createTask(base).model).toBe('claude-opus-5-5');
+    expect(db.createTask({ ...base, model: '' }).model).toBe('');
+  } finally {
+    db.close();
   }
 });
 

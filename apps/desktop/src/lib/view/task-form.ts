@@ -4,6 +4,7 @@ import type {
   ProviderKind,
   ReasoningEffort,
 } from '@agents-office-app/domain';
+import { getModelForProvider } from './models.ts';
 
 export const TITLE_LIMIT = 40;
 
@@ -46,16 +47,19 @@ export function retargetTaskForm(form: TaskForm, agent: Agent | undefined): Task
   return { ...createTaskForm(agent), title: form.title, prompt: form.prompt };
 }
 
-/** A model name belongs to one provider, so changing provider clears (or restores) it. */
+/** Changing provider selects that provider's default model, or restores the agent's own. */
 export function changeTaskProvider(
   form: TaskForm,
   provider: ProviderKind,
   agent: Agent | undefined,
 ): TaskForm {
-  return { ...form, provider, model: agent?.provider === provider ? agent.model : '' };
+  return { ...form, provider, model: getModelForProvider(provider, agent) };
 }
 
-/** Empty overrides are omitted so the backend applies the agent's defaults. */
+/**
+ * The model is always sent: an empty one means the CLI default, while omitting it would restore
+ * the agent's model. An empty workspace path is omitted so the agent's folder applies.
+ */
 export function buildTaskInput(form: TaskForm): CreateTaskInput {
   const prompt = form.prompt.trim();
   const model = form.model.trim();
@@ -66,8 +70,8 @@ export function buildTaskInput(form: TaskForm): CreateTaskInput {
     agentId: form.agentId,
     kind: 'task',
     provider: form.provider,
+    model,
     effort: form.effort,
-    ...(model ? { model } : {}),
     ...(workspacePath ? { workspacePath } : {}),
   };
 }

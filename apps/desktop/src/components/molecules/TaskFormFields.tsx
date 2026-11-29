@@ -42,6 +42,7 @@ export function TaskFormFields({
         provider={form.provider}
         model={form.model}
         effort={form.effort}
+        agent={agent}
         onProvider={(provider) =>
           onUpdate((current) => changeTaskProvider(current, provider, agent))
         }

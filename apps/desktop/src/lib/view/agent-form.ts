@@ -5,6 +5,7 @@ import type {
   ReasoningEffort,
   Team,
 } from '@agents-office-app/domain';
+import { DEFAULT_MODELS } from './models.ts';
 
 export const AVATAR_COLORS: readonly string[] = [
   '#c58b4e',
@@ -49,7 +50,7 @@ export function createAgentForm(agent: Agent | undefined, teams: readonly Team[]
     role: 'employee',
     teamId: team?.id ?? '',
     provider: 'claude',
-    model: '',
+    model: DEFAULT_MODELS.claude,
     effort: 'medium',
     workspacePath: '',
     avatarColor: team?.color ?? AVATAR_COLORS[1]!,
