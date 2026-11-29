@@ -46,6 +46,9 @@
   user-select: text;
   -webkit-user-select: text;
 }
+.approval[data-tool='office.update'] .approval__detail {
+  max-height: 320px;
+}
 .approval__actions {
   display: grid;
   grid-template-columns: 1fr 1.4fr;

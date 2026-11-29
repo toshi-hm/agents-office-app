@@ -10,10 +10,10 @@ test('stores the common prompt and puts it in front of a task', () => {
     db.updateSettings({ commonPrompt: '  日本語で答える  ' });
     db.updateSettings({ commonPrompt: 'main に直接コミットしない' });
     expect(db.snapshot().settings).toEqual({ commonPrompt: 'main に直接コミットしない' });
-    expect(composePrompt(db.getSettings().commonPrompt, '直して')).toBe(
+    expect(composePrompt('', db.getSettings().commonPrompt, '直して')).toBe(
       '【共通の指示】\nmain に直接コミットしない\n\n【依頼内容】\n直して',
     );
-    expect(composePrompt('', '直して')).toBe('直して');
+    expect(composePrompt('', '', '直して')).toBe('直して');
   } finally {
     db.close();
   }

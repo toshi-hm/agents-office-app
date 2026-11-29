@@ -115,6 +115,26 @@ describe('desktop screens', () => {
     expect(html).toContain('デモで試す');
   });
 
+  test('mini office never allows a settings change without showing it', () => {
+    const html = renderToStaticMarkup(
+      createElement(MiniOfficeLayout, {
+        snapshot: snapshot({ approvals: [approval('ap1', { toolName: 'office.update' })] }),
+        connection: 'live',
+        error: null,
+        selectedId: 'a1',
+        theme: 'light',
+        native: false,
+        pinned: false,
+        actions,
+        onTogglePin: noop,
+        onExpand: noop,
+        onRetry: noop,
+      }),
+    );
+    expect(html).toContain('内容を確認');
+    expect(html).not.toContain('許可');
+  });
+
   test('mini office offers approval and expand from the popover', () => {
     const html = renderToStaticMarkup(
       createElement(MiniOfficeLayout, {

@@ -26,7 +26,10 @@ export function TaskListItem({
         onClick={() => actions.select(task.agentId)}
       >
         <span className="row__main">
-          <span className="row__title">{task.title}</span>
+          <span className="row__title">
+            {task.parentTaskId && <span aria-label="部下への依頼">↳ </span>}
+            {task.title}
+          </span>
           <span className="row__meta">
             <TaskStatusBadge status={task.status} />
             {agentName}・{formatRelativeTime(task.createdAt)}

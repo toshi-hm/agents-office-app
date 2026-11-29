@@ -33,10 +33,21 @@ export function createExecutionQueries(
     return { task: finishTask(execution.taskId, status, summary), approvals };
   });
 
+  /** Ends a run whose task goes on: it waits for subtasks or is queued for another run. */
+  const continueTask = sql.transaction((execution: Execution, status: 'succeeded' | 'failed',
+    taskStatus: 'queued' | 'delegated', summary: string | null, exitCode: number | null) => {
+    const timestamp = now();
+    sql.run('UPDATE executions SET status = ?, finishedAt = ?, summary = ?, exitCode = ? WHERE id = ?',
+      [status, timestamp, summary, exitCode, execution.id]);
+    const approvals = expireApprovals(sql, execution.id, timestamp);
+    setTaskStatus(execution.taskId, taskStatus);
+    return { approvals };
+  });
+
   const recover = sql.transaction(() => {
     const stale = sql.query<Execution, []>(`SELECT * FROM executions WHERE status IN (${activeStatuses})`).all();
     for (const execution of stale) finishExecution(execution, 'failed', 'server_restarted', null);
   });
 
-  return { getExecution, beginExecution, setExecutionStatus, finishExecution, recover };
+  return { getExecution, beginExecution, setExecutionStatus, finishExecution, continueTask, recover };
 }

@@ -14,6 +14,18 @@ const COMPONENTS: Components = {
     </span>
   ),
   img: ({ alt }) => <span>［画像: {alt || '説明なし'}］</span>,
+  pre: ({ children, node }) => {
+    const code = node?.children[0];
+    const classes = code?.type === 'element' ? code.properties.className : undefined;
+    return Array.isArray(classes) && classes.includes('language-agents-office') ? (
+      <details className="markdown__block">
+        <summary>社員からシステムへの指示</summary>
+        <pre>{children}</pre>
+      </details>
+    ) : (
+      <pre>{children}</pre>
+    );
+  },
   table: ({ children }) => (
     <div className="markdown__table">
       <table>{children}</table>

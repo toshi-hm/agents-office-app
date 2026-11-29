@@ -18,7 +18,8 @@
   color: var(--accent);
 }
 .chip[data-activity='waiting_approval'],
-.chip[data-status='waiting_approval'] {
+.chip[data-status='waiting_approval'],
+.chip[data-status='delegated'] {
   background: var(--amber-soft);
   color: var(--amber);
 }

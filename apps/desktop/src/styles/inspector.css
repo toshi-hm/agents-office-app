@@ -92,3 +92,16 @@
   user-select: text;
   -webkit-user-select: text;
 }
+.subtasks {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0 0 0 8px;
+  border-left: 2px solid var(--border);
+  list-style: none;
+}
+.subtasks .row {
+  width: 100%;
+  text-align: left;
+}

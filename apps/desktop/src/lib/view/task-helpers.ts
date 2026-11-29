@@ -3,7 +3,8 @@ import type { Task, TaskStatus } from '@agents-office-app/domain';
 const ACTIVE_TASK_ORDER: Partial<Record<TaskStatus, number>> = {
   running: 0,
   waiting_approval: 1,
-  queued: 2,
+  delegated: 2,
+  queued: 3,
 };
 
 export function isTaskActive(status: TaskStatus): boolean {

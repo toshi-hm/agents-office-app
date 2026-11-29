@@ -21,4 +21,8 @@ export type ExecutionResult = {
   status: 'succeeded' | 'failed' | 'cancelled';
   summary: string | null;
   exitCode: number | null;
+  /** The final answer in full; `summary` is only its end. */
+  answer?: string;
+  /** What a failed CLI said about the failure. */
+  error?: string;
 };

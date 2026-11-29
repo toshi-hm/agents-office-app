@@ -9,16 +9,17 @@ export function createTaskQueries(sql: Database, requireAgent: (id: string) => A
     if (!row) throw new OfficeError(404, 'Task not found');
     return row;
   }
-  function createTask(input: CreateTaskInput): Task {
+  /** `parentTaskId` is set by orchestration only; the HTTP API cannot supply it. */
+  function createTask(input: CreateTaskInput, parentTaskId: string | null = null): Task {
     const assigned = requireAgent(input.agentId);
     const id = crypto.randomUUID();
     const timestamp = now();
     const provider = input.provider ?? assigned.provider;
     sql.run(`INSERT INTO tasks (id, title, prompt, kind, status, agentId, provider, model, effort, workspacePath,
-      createdAt, updatedAt) VALUES (?, ?, ?, ?, 'queued', ?, ?, ?, ?, ?, ?, ?)`,
+      createdAt, updatedAt, parentTaskId) VALUES (?, ?, ?, ?, 'queued', ?, ?, ?, ?, ?, ?, ?, ?)`,
     [id, input.title, input.prompt, input.kind ?? 'task', assigned.id, provider,
       input.model ?? (provider === assigned.provider ? assigned.model : ''), input.effort ?? assigned.effort,
-      input.workspacePath ?? assigned.workspacePath, timestamp, timestamp]);
+      input.workspacePath ?? assigned.workspacePath, timestamp, timestamp, parentTaskId]);
     return requireTask(id);
   }
 

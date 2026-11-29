@@ -33,6 +33,9 @@ export type Execution = Readonly<{
   summary: string | null;
 }>;
 
+/** `toolName` of a request to change agents or settings. Its detail must be read before allowing. */
+export const OFFICE_APPROVAL_TOOL = 'office.update';
+
 export type ApprovalRequest = Readonly<{
   id: string;
   executionId: string;

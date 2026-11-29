@@ -1,6 +1,9 @@
 import { acquireSlot, createSlotLedger, releaseSlot } from '@agents-office-app/domain';
-import type { ApprovalDecision, CreateTaskInput, OfficeSseEvent, Task } from '@agents-office-app/domain';
+import type { ApprovalDecision, CreateTaskInput, Execution, OfficeSseEvent, Task } from '@agents-office-app/domain';
 import { OfficeError, type OfficeDb } from '../db.ts';
+import type { ProfileStore } from '../profiles/profile-store.ts';
+import { buildTaskPrompt } from './orchestration/prompt.ts';
+import { getOfficeApproval, settleRun } from './orchestration/settle.ts';
 import { runCliExecution } from './run-cli.ts';
 import { runDemoExecution } from './run-demo.ts';
 import { stopTask } from './stop-task.ts';
@@ -11,6 +14,7 @@ export function createRunner(
   publish: (event: OfficeSseEvent) => void,
   changed: () => void,
   demoStepMs = 450,
+  profiles?: ProfileStore,
 ) {
   let ledger = createSlotLedger();
   const running = new Map<string, Run>();
@@ -33,24 +37,63 @@ export function createRunner(
       abort.signal.throwIfAborted();
       result = execution.provider === 'demo'
         ? await runDemoExecution(run, task, context, demoStepMs)
-        : await runCliExecution(run, task, context);
+        : await runCliExecution(run, buildTaskPrompt(db, profiles, task), context);
     } catch (error) {
       const summary = error instanceof Error ? error.message : String(error);
       if (!abort.signal.aborted) context.log(execution, 'system', summary + '\n');
       result = { status: 'failed', summary, exitCode: null };
     }
-    if (abort.signal.aborted) result = { ...result, status: 'cancelled', summary: null };
-    const finished = db.finishExecution(execution, result.status, result.summary, result.exitCode);
+    try {
+      const request = abort.signal.aborted ? null : getOfficeApproval(context, execution, task, result);
+      const decision = request ? await askUser(run, request) : undefined;
+      if (abort.signal.aborted) result = { ...result, status: 'cancelled', summary: null };
+      finish(execution, task, result, decision);
+    } catch (error) {
+      // A failure while applying the result must not leave the task and its slot occupied.
+      const summary = error instanceof Error ? error.message : String(error);
+      context.log(execution, 'system', summary + '\n');
+      publish({ type: 'task_finished', task: db.finishExecution(execution, 'failed', summary, null).task });
+    }
     running.delete(task.id);
     ledger = releaseSlot(ledger, execution.id);
-    for (const approval of finished.approvals) publish({ type: 'approval_decided', approval });
-    publish({ type: 'task_finished', task: finished.task });
     changed();
     dispatch();
   }
 
+  /** Holds the run until the user decides. Stopping the task answers with no decision. */
+  function askUser(run: Run, request: Parameters<OfficeDb['requestApproval']>[1]) {
+    return new Promise<ApprovalDecision | undefined>((resolve) => {
+      run.abort.signal.addEventListener('abort', () => resolve(undefined), { once: true });
+      const approval = db.requestApproval(run.execution, request);
+      run.resolveApproval = resolve;
+      publish({ type: 'approval_requested', approval });
+      changed();
+    });
+  }
+
+  function finish(execution: Execution, task: Task, result: ExecutionResult, decision?: ApprovalDecision) {
+    // Subtasks and the parent's new state are committed together or not at all.
+    db.sql.transaction(() => apply(execution, task, result, decision))();
+  }
+
+  function apply(execution: Execution, task: Task, result: ExecutionResult, decision?: ApprovalDecision) {
+    const settled = settleRun(context, profiles, execution, task, result, decision);
+    if (settled.done) {
+      const finished = db.finishExecution(execution, settled.status, settled.summary, result.exitCode);
+      for (const approval of finished.approvals) publish({ type: 'approval_decided', approval });
+      publish({ type: 'task_finished', task: finished.task });
+      return;
+    }
+    const { approvals } = db.continueTask(
+      execution, settled.status, settled.taskStatus, settled.summary, result.exitCode,
+    );
+    for (const approval of approvals) publish({ type: 'approval_decided', approval });
+  }
+
   function dispatch() {
     if (closing || stopAllCalls > 0) return;
+    // Parents whose subtasks have all ended run again to review and report.
+    for (const parent of db.listReadyToResume()) db.setTaskStatus(parent.id, 'queued');
     for (const task of db.listQueued()) {
       const executionId = crypto.randomUUID();
       const claimed = acquireSlot(ledger, { executionId, agentId: task.agentId, taskId: task.id });
@@ -72,7 +115,7 @@ export function createRunner(
 
   function enqueue(inputs: readonly CreateTaskInput[]) {
     if (closing) throw new OfficeError(409, 'Server is shutting down');
-    const tasks = db.sql.transaction(() => inputs.map(db.createTask))();
+    const tasks = db.sql.transaction(() => inputs.map((input) => db.createTask(input)))();
     if (tasks.length) changed();
     dispatch();
     return tasks;
@@ -83,7 +126,8 @@ export function createRunner(
   async function stopAll() {
     stopAllCalls++;
     try {
-      const ids = [...db.listQueued().map((task) => task.id), ...running.keys()];
+      const waiting = [...db.listDelegated(), ...db.listQueued()].map((task) => task.id);
+      const ids = [...new Set([...waiting, ...running.keys()])];
       await Promise.all(ids.map(stop));
     } finally {
       stopAllCalls--;

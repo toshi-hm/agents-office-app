@@ -56,6 +56,8 @@ export const createOutputReader = (
   let thinking = false;
   let partial = '';
   let flushedAt = 0;
+  /** Lines that were not events, such as a bare error message. */
+  let unparsed = '';
 
   const write = (stream: LogStream, text: string) => {
     if (!text) return;
@@ -111,7 +113,12 @@ export const createOutputReader = (
     } else if (event.type === 'result') {
       const denied = [...new Set(asList(event.permission_denials).map((d) => asText(d.tool_name)))];
       if (denied.length) line('system', `権限がなく実行できなかったツール: ${denied.join(', ')}`);
-      finish(asText(event.result) || asText(event.subtype), event.is_error === true);
+      const failed = event.is_error === true;
+      // Some failures carry their reason only in `errors`; it decides whether to switch models.
+      const reasons = failed && Array.isArray(event.errors)
+        ? event.errors.map((e) => (typeof e === 'string' ? e : JSON.stringify(e))).join('; ')
+        : '';
+      finish([asText(event.result), reasons].filter(Boolean).join('; ') || asText(event.subtype), failed);
     }
     return true;
   };
@@ -145,7 +152,9 @@ export const createOutputReader = (
   const readLine = (raw: string) => {
     const event = parseLine(raw);
     // Anything that is not an event (warnings, plain errors) is shown as it came.
-    if (!event || !read?.(event)) write('stdout', `${raw}\n`);
+    if (event && read?.(event)) return;
+    unparsed = `${unparsed}${raw}\n`.slice(-4_000);
+    write('stdout', `${raw}\n`);
   };
 
   return {
@@ -161,5 +170,6 @@ export const createOutputReader = (
       flushPartial();
     },
     report: (): CliReport | null => report,
+    unparsed: (): string => unparsed,
   };
 };

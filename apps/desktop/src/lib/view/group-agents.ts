@@ -33,7 +33,7 @@ export function groupAgentsByTeam(
   }));
 }
 
-/** New work goes to the selected agent, otherwise to the president. */
+/** New work goes to the agent the user named, otherwise to the president. */
 export function getDefaultTargetAgentId(
   agents: readonly Agent[],
   selectedId: string | null,

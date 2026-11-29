@@ -32,6 +32,9 @@ export function AgentInspectorBody({
         task={task}
         // Executions are listed newest first.
         execution={snapshot.executions.find((run) => run.taskId === task?.id)}
+        // Tasks are listed newest first; subtasks read best in the order they were handed out.
+        subtasks={snapshot.tasks.filter((t) => task && t.parentTaskId === task.id).reverse()}
+        agents={snapshot.agents}
         queuedCount={queued.length}
         logs={logs}
         actions={actions}

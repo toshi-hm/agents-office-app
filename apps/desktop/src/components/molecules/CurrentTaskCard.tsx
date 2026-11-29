@@ -1,9 +1,10 @@
-import type { Execution, ExecutionLog, Task } from '@agents-office-app/domain';
+import type { Agent, Execution, ExecutionLog, Task } from '@agents-office-app/domain';
 import { getTaskLogs } from '../../lib/view/log-segments.ts';
 import { isTaskActive } from '../../lib/view/task-helpers.ts';
 import type { OfficeActions } from '../actions.ts';
 import { Markdown } from '../atoms/Markdown.tsx';
 import { LogView } from './LogView.tsx';
+import { SubtaskList } from './SubtaskList.tsx';
 import { TaskSummary } from './TaskSummary.tsx';
 import { TaskTiming } from './TaskTiming.tsx';
 
@@ -11,6 +12,8 @@ import { TaskTiming } from './TaskTiming.tsx';
 export function CurrentTaskCard({
   task,
   execution,
+  subtasks,
+  agents,
   queuedCount,
   logs,
   actions,
@@ -18,6 +21,8 @@ export function CurrentTaskCard({
   task: Task | null;
   /** The latest run of `task`. */
   execution: Execution | undefined;
+  subtasks: readonly Task[];
+  agents: readonly Agent[];
   queuedCount: number;
   logs: readonly ExecutionLog[];
   actions: OfficeActions;
@@ -35,6 +40,7 @@ export function CurrentTaskCard({
         <>
           <TaskSummary task={task} queuedCount={queuedCount} actions={actions} />
           <TaskTiming task={task} execution={execution} logs={taskLogs} />
+          <SubtaskList subtasks={subtasks} agents={agents} actions={actions} />
           {task.errorMessage && <p className="notice notice--error">{task.errorMessage}</p>}
           {summary && <Markdown text={summary} />}
           <LogView key={task.id} logs={taskLogs} live={isTaskActive(task.status)} />

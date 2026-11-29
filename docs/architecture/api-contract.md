@@ -21,6 +21,10 @@
 | `PATCH` | `/api/agents/:id` | Yes | `UpdateAgentInput` | `200 { agent: Agent }` |
 | `DELETE` | `/api/agents/:id` | Yes | - | `200 { ok: true }` / `409` if busy |
 | `PATCH` | `/api/settings` | Yes | `OfficeSettings` (`commonPrompt` up to 20,000 characters) | `200 { settings: OfficeSettings }` |
+
+Tasks handed over by another task carry `parentTaskId` (clients cannot set it). A task in status
+`delegated` waits for those subtasks and holds no slot; stopping it stops them. Agents carry
+`profilePath`. See [orchestration.md](orchestration.md).
 | `POST` | `/api/tasks` | Yes | `CreateTaskInput` | `201 { task: Task }` |
 | `POST` | `/api/tasks/:id/stop` | Yes | - | `200 { task: Task }` |
 | `GET` | `/api/tasks/:id/logs` | Yes | `?limit=200` | `200 { logs: ExecutionLog[] }` |

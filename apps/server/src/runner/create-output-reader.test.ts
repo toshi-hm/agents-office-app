@@ -66,6 +66,12 @@ describe('claude events', () => {
     expect(reader.report()?.failed).toBe(true);
   });
 
+  test('keeps the reasons an error result lists', () => {
+    const { send, reader } = collect('claude');
+    send({ type: 'result', subtype: 'error_during_execution', is_error: true, errors: ['usage limit reached'] });
+    expect(reader.report()).toEqual({ text: 'usage limit reached', failed: true });
+  });
+
   test('joins split chunks and keeps lines that are not events', () => {
     const { reader, text } = collect('claude');
     reader.push('{"type":"assistant","message":{"content":[{"type":"te');
