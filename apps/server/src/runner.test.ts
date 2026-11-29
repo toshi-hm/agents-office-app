@@ -44,9 +44,9 @@ test('launches each CLI in the task workspace, captures both streams, and escala
     }
 
     const expected = {
-      claude: ['-p', '--output-format', 'text', '--model', 'test-model', '--effort', 'medium', '--', '-example'],
-      codex: ['exec', '-m', 'test-model', '-c', 'model_reasoning_effort="medium"', '--', '-example'],
-      agy: ['--output-format', 'text', '--model', 'test-model', '--print=-example'],
+      claude: ['-p', '--output-format', 'stream-json', '--verbose', '--model', 'test-model', '--allowedTools=WebSearch,WebFetch', '--effort', 'medium', '--', '-example'],
+      codex: ['exec', '-m', 'test-model', '-c', 'model_reasoning_effort="medium"', '-c', 'web_search="live"', '--', '-example'],
+      agy: ['--output-format', 'stream-json', '--model', 'test-model', '--print=-example'],
     };
     for (const provider of providers) {
       const task = enqueue(provider, '-example');

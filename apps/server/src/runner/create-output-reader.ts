@@ -1,0 +1,165 @@
+import type { LogStream, ProviderKind } from '@agents-office-app/domain';
+
+type Json = Readonly<Record<string, unknown>>;
+type Emit = (stream: LogStream, text: string) => void;
+
+/** The final answer reported by a CLI event stream. */
+export type CliReport = Readonly<{ text: string; failed: boolean }>;
+
+const DETAIL_LIMIT = 160;
+const DELTA_FLUSH_MS = 1000;
+const DETAIL_KEYS = [
+  'command', 'CommandLine', 'file_path', 'Path', 'path', 'pattern', 'query', 'url', 'description',
+];
+
+const isObject = (value: unknown): value is Json =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+const asObject = (value: unknown): Json => (isObject(value) ? value : {});
+const asText = (value: unknown): string => (typeof value === 'string' ? value : '');
+const asList = (value: unknown): readonly Json[] =>
+  Array.isArray(value) ? value.filter(isObject) : [];
+
+const oneLine = (value: string): string => {
+  const line = value.replace(/\s+/g, ' ').trim();
+  return line.length > DETAIL_LIMIT ? `${line.slice(0, DETAIL_LIMIT - 1)}…` : line;
+};
+
+const parseLine = (line: string): Json | null => {
+  try {
+    const value: unknown = JSON.parse(line);
+    return isObject(value) ? value : null;
+  } catch {
+    return null;
+  }
+};
+
+const describeTool = (name: string, input: unknown): string => {
+  const fields = asObject(input);
+  const detail = DETAIL_KEYS.map((key) => asText(fields[key])).find(Boolean) ?? '';
+  return `▶ ${name}${detail ? `: ${oneLine(detail)}` : ''}`;
+};
+
+/**
+ * Turns CLI stdout into readable progress. claude and agy report JSON events line by line;
+ * codex already prints its progress as text, which passes through untouched.
+ */
+export const createOutputReader = (
+  provider: ProviderKind,
+  emit: Emit,
+  now: () => number = Date.now,
+) => {
+  let buffer = '';
+  let report: CliReport | null = null;
+  let atLineStart = true;
+  /** What the main agent has already said, to avoid printing the final answer twice. */
+  let shown = '';
+  let thinking = false;
+  let partial = '';
+  let flushedAt = 0;
+
+  const write = (stream: LogStream, text: string) => {
+    if (!text) return;
+    emit(stream, text);
+    atLineStart = text.endsWith('\n');
+  };
+  const flushPartial = () => {
+    if (!partial) return;
+    write('stdout', partial);
+    partial = '';
+    flushedAt = now();
+  };
+  // Deltas arrive a few characters at a time. Batching them by time keeps the output live
+  // without filling the bounded log history with tiny rows.
+  const append = (delta: string) => {
+    partial += delta;
+    if (now() - flushedAt >= DELTA_FLUSH_MS) flushPartial();
+  };
+  const line = (stream: LogStream, text: string) => {
+    flushPartial();
+    write(stream, `${atLineStart ? '' : '\n'}${text.replace(/\n$/, '')}\n`);
+    thinking = false;
+  };
+  const finish = (text: string, failed: boolean) => {
+    report = { text, failed };
+    if (failed) line('system', `エラー: ${oneLine(text) || '詳細なし'}`);
+    else if (!shown.includes(text.trim())) line('stdout', text);
+  };
+
+  const readClaude = (event: Json): boolean => {
+    if (typeof event.type !== 'string') return false;
+    const indent = event.parent_tool_use_id ? '  ↳ ' : '';
+    const content = asList(asObject(event.message).content);
+    if (event.type === 'system' && event.subtype === 'init') {
+      line('system', `開始しました（モデル: ${asText(event.model)}）`);
+    } else if (event.type === 'system' && event.subtype === 'thinking_tokens' && !thinking) {
+      line('system', '考えています…');
+      thinking = true;
+    } else if (event.type === 'assistant') {
+      for (const block of content) {
+        if (block.type === 'text') {
+          if (!indent) shown += `${asText(block.text)}\n`;
+          line('stdout', indent + asText(block.text));
+        } else if (block.type === 'tool_use') {
+          line('system', indent + describeTool(asText(block.name), block.input));
+        }
+      }
+    } else if (event.type === 'user') {
+      for (const block of content.filter((item) => item.is_error === true)) {
+        const reason = typeof block.content === 'string' ? block.content : JSON.stringify(block.content);
+        line('system', `${indent}✗ ツールが失敗しました: ${oneLine(reason ?? '')}`);
+      }
+    } else if (event.type === 'result') {
+      const denied = [...new Set(asList(event.permission_denials).map((d) => asText(d.tool_name)))];
+      if (denied.length) line('system', `権限がなく実行できなかったツール: ${denied.join(', ')}`);
+      finish(asText(event.result) || asText(event.subtype), event.is_error === true);
+    }
+    return true;
+  };
+
+  const readAgy = (event: Json): boolean => {
+    if (typeof event.event !== 'string') return false;
+    if (event.event === 'init') {
+      line('system', `開始しました（モデル: ${asText(asObject(event.init).model)}）`);
+    } else if (event.event === 'step_update') {
+      const step = asObject(event.step_update);
+      if (step.step_type === 'tool' && step.state === 'ACTIVE') {
+        line('system', describeTool(asText(step.tool_name), asObject(step.tool_info).parameters));
+      } else if (step.step_type === 'agent_response') {
+        const delta = asText(step.text_delta);
+        shown += delta;
+        append(delta);
+        if (step.state === 'DONE') {
+          flushPartial();
+          if (!atLineStart) write('stdout', '\n');
+        }
+      }
+    } else if (event.event === 'result') {
+      const result = asObject(event.result);
+      const failed = result.status !== 'SUCCESS';
+      finish(asText(result.response) || asText(result.error) || asText(result.status), failed);
+    }
+    return true;
+  };
+
+  const read = provider === 'claude' ? readClaude : provider === 'agy' ? readAgy : null;
+  const readLine = (raw: string) => {
+    const event = parseLine(raw);
+    // Anything that is not an event (warnings, plain errors) is shown as it came.
+    if (!event || !read?.(event)) write('stdout', `${raw}\n`);
+  };
+
+  return {
+    push: (chunk: string) => {
+      if (!read) return write('stdout', chunk);
+      const lines = (buffer + chunk).split('\n');
+      buffer = lines.pop() ?? '';
+      for (const raw of lines) if (raw.trim()) readLine(raw);
+    },
+    end: () => {
+      if (buffer.trim()) readLine(buffer);
+      buffer = '';
+      flushPartial();
+    },
+    report: (): CliReport | null => report,
+  };
+};

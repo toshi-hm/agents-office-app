@@ -10,10 +10,12 @@ const agyFlags = (model: string, effort: ReasoningEffort) => command('agy', mode
 describe('reasoning effort', () => {
   test('reaches claude and codex, with or without a model', () => {
     expect(command('claude', '', 'xhigh')).toEqual([
-      'claude', '-p', '--output-format', 'text', '--effort', 'xhigh', '--', 'prompt',
+      'claude', '-p', '--output-format', 'stream-json', '--verbose',
+      '--allowedTools=WebSearch,WebFetch', '--effort', 'xhigh', '--', 'prompt',
     ]);
     expect(command('codex', 'gpt-6.1-terra', 'high')).toEqual([
-      'codex', 'exec', '-m', 'gpt-6.1-terra', '-c', 'model_reasoning_effort="high"', '--', 'prompt',
+      'codex', 'exec', '-m', 'gpt-6.1-terra', '-c', 'model_reasoning_effort="high"',
+      '-c', 'web_search="live"', '--', 'prompt',
     ]);
   });
 
