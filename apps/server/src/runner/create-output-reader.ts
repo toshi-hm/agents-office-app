@@ -7,6 +7,7 @@ type Emit = (stream: LogStream, text: string) => void;
 export type CliReport = Readonly<{ text: string; failed: boolean }>;
 
 const DETAIL_LIMIT = 160;
+const DELTA_FLUSH_MS = 1000;
 const DETAIL_KEYS = [
   'command', 'CommandLine', 'file_path', 'Path', 'path', 'pattern', 'query', 'url', 'description',
 ];
@@ -42,7 +43,11 @@ const describeTool = (name: string, input: unknown): string => {
  * Turns CLI stdout into readable progress. claude and agy report JSON events line by line;
  * codex already prints its progress as text, which passes through untouched.
  */
-export const createOutputReader = (provider: ProviderKind, emit: Emit) => {
+export const createOutputReader = (
+  provider: ProviderKind,
+  emit: Emit,
+  now: () => number = Date.now,
+) => {
   let buffer = '';
   let report: CliReport | null = null;
   let atLineStart = true;
@@ -50,6 +55,7 @@ export const createOutputReader = (provider: ProviderKind, emit: Emit) => {
   let shown = '';
   let thinking = false;
   let partial = '';
+  let flushedAt = 0;
 
   const write = (stream: LogStream, text: string) => {
     if (!text) return;
@@ -57,15 +63,16 @@ export const createOutputReader = (provider: ProviderKind, emit: Emit) => {
     atLineStart = text.endsWith('\n');
   };
   const flushPartial = () => {
+    if (!partial) return;
     write('stdout', partial);
     partial = '';
+    flushedAt = now();
   };
-  // Deltas arrive a few characters at a time; each log row should hold whole lines.
+  // Deltas arrive a few characters at a time. Batching them by time keeps the output live
+  // without filling the bounded log history with tiny rows.
   const append = (delta: string) => {
     partial += delta;
-    const end = partial.lastIndexOf('\n') + 1;
-    write('stdout', partial.slice(0, end));
-    partial = partial.slice(end);
+    if (now() - flushedAt >= DELTA_FLUSH_MS) flushPartial();
   };
   const line = (stream: LogStream, text: string) => {
     flushPartial();

@@ -4,12 +4,17 @@ import { createOutputReader } from './create-output-reader.ts';
 
 const collect = (provider: ProviderKind) => {
   const logs: [LogStream, string][] = [];
-  const reader = createOutputReader(provider, (stream, text) => logs.push([stream, text]));
+  const clock = { now: 10_000 };
+  const reader = createOutputReader(
+    provider,
+    (stream, text) => logs.push([stream, text]),
+    () => clock.now,
+  );
   const send = (...events: object[]) => {
     for (const event of events) reader.push(`${JSON.stringify(event)}\n`);
   };
   const text = () => logs.map(([, value]) => value).join('');
-  return { reader, logs, send, text };
+  return { reader, logs, send, text, clock };
 };
 
 const assistant = (...content: object[]) => ({ type: 'assistant', message: { content } });
@@ -74,27 +79,37 @@ describe('claude events', () => {
 describe('agy events', () => {
   const step = (fields: object) => ({ event: 'step_update', step_update: fields });
 
-  test('streams text line by line and announces tools', () => {
-    const { send, reader, text } = collect('agy');
+  const delta = (text_delta: string) =>
+    step({ step_type: 'agent_response', state: 'ACTIVE', text_delta });
+
+  test('streams text and announces tools', () => {
+    const { send, reader, text, clock } = collect('agy');
     send(
       step({ step_type: 'tool', state: 'ACTIVE', tool_name: 'run_command', tool_info: { parameters: { CommandLine: 'ls' } } }),
-      step({ step_type: 'agent_response', state: 'ACTIVE', text_delta: '挨拶\nこん' }),
+      delta('こん'),
     );
-    expect(text()).toBe('▶ run_command: ls\n挨拶\n');
+    expect(text()).toBe('▶ run_command: ls\nこん');
+    clock.now += 100;
+    send(delta('にち'));
+    expect(text()).toBe('▶ run_command: ls\nこん');
+    // A paragraph without a newline still appears once a second has passed.
+    clock.now += 1000;
+    send(delta('は'));
+    expect(text()).toBe('▶ run_command: ls\nこんにちは');
     send(
-      step({ step_type: 'agent_response', state: 'DONE', text_delta: 'にちは' }),
-      { event: 'result', result: { status: 'SUCCESS', response: 'こんにちは' } },
+      step({ step_type: 'agent_response', state: 'DONE', text_delta: '。' }),
+      { event: 'result', result: { status: 'SUCCESS', response: 'こんにちは。' } },
     );
-    expect(text()).toBe('▶ run_command: ls\n挨拶\nこんにちは\n');
-    expect(reader.report()).toEqual({ text: 'こんにちは', failed: false });
+    expect(text()).toBe('▶ run_command: ls\nこんにちは。\n');
+    expect(reader.report()).toEqual({ text: 'こんにちは。', failed: false });
   });
-});
 
-test('keeps an unfinished agy line when the process ends', () => {
-  const { reader, send, text } = collect('agy');
-  send({ event: 'step_update', step_update: { step_type: 'agent_response', state: 'ACTIVE', text_delta: '途中' } });
-  reader.end();
-  expect(text()).toBe('途中');
+  test('keeps buffered text when the process ends', () => {
+    const { reader, send, text } = collect('agy');
+    send(delta('途'), delta('中'));
+    reader.end();
+    expect(text()).toBe('途中');
+  });
 });
 
 test('passes codex text through unchanged', () => {
