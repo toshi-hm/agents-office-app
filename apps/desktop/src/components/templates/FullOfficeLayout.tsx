@@ -58,6 +58,7 @@ export function FullOfficeLayout(props: {
           error={props.error}
           selectedId={selectedId}
           theme={props.theme}
+          deskVisit={selection.deskVisit}
           onSelect={actions.select}
           onRetry={props.onRetry}
         />

@@ -20,7 +20,8 @@
 .row:hover {
   background: var(--surface-sunken);
 }
-.row[aria-current='true'] {
+.row[aria-current='true'],
+.task-row[aria-expanded='true'] {
   border-color: color-mix(in srgb, var(--accent) 35%, transparent);
   background: var(--accent-soft);
 }

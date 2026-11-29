@@ -13,7 +13,7 @@ export function isTaskActive(status: TaskStatus): boolean {
 
 /** The task the inspector shows: live work first, otherwise the most recently touched one. */
 export function getCurrentTask(tasks: readonly Task[], agentId: string): Task | null {
-  const mine = tasks.filter((task) => task.agentId === agentId);
+  const mine = tasks.filter((task) => task.agentId === agentId && !task.archivedAt);
   const active = mine
     .filter((task) => isTaskActive(task.status))
     .sort(
@@ -25,12 +25,13 @@ export function getCurrentTask(tasks: readonly Task[], agentId: string): Task | 
   return [...mine].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0] ?? null;
 }
 
-export type TaskFilter = 'all' | 'active' | 'finished';
+export type TaskFilter = 'all' | 'active' | 'finished' | 'archived';
 
 export function filterTasks(tasks: readonly Task[], filter: TaskFilter): readonly Task[] {
   return tasks
     .filter(
-      (task) => filter === 'all' || isTaskActive(task.status) === (filter === 'active'),
+      (task) => filter === 'archived' ? Boolean(task.archivedAt) :
+        !task.archivedAt && (filter === 'all' || isTaskActive(task.status) === (filter === 'active')),
     )
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 }

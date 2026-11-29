@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import type { ExecutionLog } from '@agents-office-app/domain';
 import type { SidebarTab } from '../components/molecules/SidebarTabs.tsx';
 import type { OfficeStore } from '../lib/api/office-store.ts';
@@ -11,6 +11,15 @@ const NO_LOGS: readonly ExecutionLog[] = [];
 export function useOfficeSelection(store: OfficeStore, state: OfficeState) {
   const { snapshot, connection } = state;
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [deskVisit, setDeskVisit] = useState<{ agentId: string } | null>(null);
+  const select = useCallback((id: string | null) => {
+    setDeskVisit(null);
+    setSelectedId(id);
+  }, []);
+  const visitDesk = useCallback((agentId: string) => {
+    setDeskVisit({ agentId });
+    setSelectedId(agentId);
+  }, []);
   const [tab, setTab] = useState<SidebarTab>('agents');
 
   const selected = snapshot?.agents.find((agent) => agent.id === selectedId) ?? null;
@@ -26,12 +35,14 @@ export function useOfficeSelection(store: OfficeStore, state: OfficeState) {
 
   const showNextApproval = () => {
     const next = snapshot ? getPendingApprovals(snapshot.approvals)[0] : undefined;
-    setSelectedId(next?.agentId ?? null);
+    select(next?.agentId ?? null);
   };
 
   return {
     selectedId,
-    setSelectedId,
+    setSelectedId: select,
+    deskVisit,
+    visitDesk,
     selected,
     selectedLogs: (selectedId ? state.logs[selectedId] : undefined) ?? NO_LOGS,
     tab,

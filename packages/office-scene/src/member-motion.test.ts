@@ -73,6 +73,12 @@ describe('sampleMemberMotion', () => {
     expect(state.x).toBeLessThan(placement.chairPosition[0]);
   });
 
+  test('faces the direction of travel on the way back', () => {
+    const inbound = sampleMemberMotion(placement, 0.2, true);
+    const outbound = sampleMemberMotion(placement, 0.2, false);
+    expect(outbound.heading! - inbound.heading!).toBeCloseTo(Math.PI);
+  });
+
   test('ends seated at the chair facing the desk', () => {
     const state = sampleMemberMotion(placement, 1);
     expect(state.x).toBeCloseTo(placement.chairPosition[0], 9);

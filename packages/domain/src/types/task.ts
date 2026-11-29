@@ -12,6 +12,8 @@ export type TaskStatus =
   | 'failed'
   | 'cancelled';
 
+export type TaskMessage = Readonly<{ id: number; kind: 'instruction' | 'reply'; text: string }>;
+
 export type Task = Readonly<{
   id: string;
   title: string;
@@ -30,4 +32,6 @@ export type Task = Readonly<{
   errorMessage: string | null;
   /** The task whose agent handed this one over; absent or null for the user's own requests. */
   parentTaskId?: string | null;
+  archivedAt?: string | null;
+  messages?: readonly TaskMessage[];
 }>;

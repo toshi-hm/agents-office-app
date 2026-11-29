@@ -32,8 +32,13 @@ export const createTaskFlowQueries = (sql: Database) => ({
     sql.run('INSERT INTO task_context (taskId, text) VALUES (?, ?)', [taskId, text]);
   },
   listContext: (taskId: string) =>
-    sql.query<{ text: string }, [string]>('SELECT text FROM task_context WHERE taskId = ? ORDER BY id')
-      .all(taskId).map((row) => row.text),
+    sql.query<{ heading: string; text: string }, [string]>(`SELECT CASE kind WHEN 'instruction' THEN '利用者からの追加指示:'
+      WHEN 'reply' THEN '前回の返答:' ELSE '' END AS heading, text FROM task_context WHERE taskId = ? ORDER BY id`)
+      .all(taskId).map(({ heading, text }) => heading ? `${heading}\n${text}` : text),
+  getLatestInstruction: (taskId: string) =>
+    sql.query<{ text: string }, [string]>(
+      "SELECT text FROM task_context WHERE taskId = ? AND kind = 'instruction' ORDER BY id DESC LIMIT 1",
+    ).get(taskId)?.text ?? '',
   markUnavailable: (executionId: string) => {
     sql.run("UPDATE executions SET failureReason = 'unavailable' WHERE id = ?", [executionId]);
   },

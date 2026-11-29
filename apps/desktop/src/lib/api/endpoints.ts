@@ -43,6 +43,10 @@ export function createEndpoints(request: RequestFn) {
       (await request<{ settings: OfficeSettings }>('PATCH', '/api/settings', input)).settings,
     createTask: async (input: CreateTaskInput) =>
       (await request<{ task: Task }>('POST', '/api/tasks', input)).task,
+    archiveTask: (taskId: string, archived: boolean) =>
+      request('POST', `/api/tasks/${id(taskId)}/${archived ? 'archive' : 'restore'}`),
+    instructTask: (taskId: string, prompt: string) =>
+      request('POST', `/api/tasks/${id(taskId)}/instruct`, { prompt }),
     stopTask: async (taskId: string) =>
       (await request<{ task: Task }>('POST', `/api/tasks/${id(taskId)}/stop`)).task,
     getTaskLogs: (taskId: string, limit = 200) => getLogs('tasks', taskId, limit),

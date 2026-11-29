@@ -96,12 +96,42 @@
   display: flex;
   flex-direction: column;
   gap: 2px;
-  margin: 0;
-  padding: 0 0 0 8px;
+  margin: 0 0 0 16px;
+  padding: 0 0 0 12px;
   border-left: 2px solid var(--border);
   list-style: none;
 }
 .subtasks .row {
   width: 100%;
   text-align: left;
+}
+.task-instruction {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+}
+.task-instruction label,
+.task-instruction textarea {
+  width: 100%;
+}
+.task-instruction textarea {
+  display: block;
+  margin-top: 4px;
+}
+.task-detail {
+  margin-block: 4px 8px;
+  overflow-wrap: anywhere;
+}
+.task-messages {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.task-messages li {
+  padding-inline-start: 8px;
+  border-inline-start: 2px solid var(--border);
+  overflow-wrap: anywhere;
 }

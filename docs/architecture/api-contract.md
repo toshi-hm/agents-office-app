@@ -27,6 +27,9 @@ Tasks handed over by another task carry `parentTaskId` (clients cannot set it). 
 `delegated` waits for those subtasks and holds no slot; stopping it stops them. Agents carry
 `profilePath`. See [orchestration.md](orchestration.md).
 | `POST` | `/api/tasks` | Yes | `CreateTaskInput` | `201 { task: Task }` |
+| `POST` | `/api/tasks/:id/archive` | Yes | - | `200 { task: Task }` (finished tasks) |
+| `POST` | `/api/tasks/:id/restore` | Yes | - | `200 { task: Task }` |
+| `POST` | `/api/tasks/:id/instruct` | Yes | `{ prompt: string }` | `200 { task: Task }` (same task ID) |
 | `POST` | `/api/tasks/:id/stop` | Yes | - | `200 { task: Task }` |
 | `GET` | `/api/tasks/:id/logs` | Yes | `?limit=200` | `200 { logs: ExecutionLog[] }` |
 | `GET` | `/api/agents/:id/logs` | Yes | `?limit=200` | `200 { logs: ExecutionLog[] }` |

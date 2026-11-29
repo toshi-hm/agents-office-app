@@ -2,14 +2,18 @@ import { useEffect } from 'react';
 import type { ThreeEvent } from '@react-three/fiber';
 
 /** Click selects the member; hovering shows a pointer cursor. */
-export function useStationPointer(memberId: string, onSelect: (id: string) => void) {
+export const useStationPointer = (
+  memberId: string, onSelect: (id: string) => void, onHover: (active: boolean) => void,
+) => {
   useEffect(
     () => () => {
       document.body.style.cursor = '';
     },
     [],
   );
-  const hover = (active: boolean) => () => {
+  const hover = (active: boolean) => (event: ThreeEvent<PointerEvent>) => {
+    if (active) event.stopPropagation();
+    onHover(active);
     document.body.style.cursor = active ? 'pointer' : '';
   };
   return {
@@ -21,4 +25,4 @@ export function useStationPointer(memberId: string, onSelect: (id: string) => vo
     onPointerOver: hover(true),
     onPointerOut: hover(false),
   };
-}
+};

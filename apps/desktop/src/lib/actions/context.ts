@@ -11,5 +11,6 @@ export type ActionContext = Readonly<{
   bridge: TauriBridge;
   run: RunAction;
   push: PushToast;
+  visitDesk: (agentId: string) => void;
   select: (agentId: string | null) => void;
 }>;

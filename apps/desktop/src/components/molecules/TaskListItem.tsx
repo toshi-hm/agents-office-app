@@ -1,4 +1,4 @@
-import { Square } from 'lucide-react';
+import { Archive, ArchiveRestore, Square } from 'lucide-react';
 import type { Task } from '@agents-office-app/domain';
 import { formatRelativeTime } from '../../lib/view/format-utils.ts';
 import { isTaskActive } from '../../lib/view/task-helpers.ts';
@@ -11,25 +11,24 @@ export function TaskListItem({
   agentName,
   selected,
   actions,
+  onOpen,
 }: {
   task: Task;
   agentName: string;
   selected: boolean;
   actions: OfficeActions;
+  onOpen: () => void;
 }) {
   return (
-    <li className="task-item">
+    <div className="task-item">
       <button
         type="button"
         className="row task-row"
-        aria-current={selected}
-        onClick={() => actions.select(task.agentId)}
+        aria-expanded={selected}
+        onClick={onOpen}
       >
         <span className="row__main">
-          <span className="row__title">
-            {task.parentTaskId && <span aria-label="部下への依頼">↳ </span>}
-            {task.title}
-          </span>
+          <span className="row__title">{task.title}</span>
           <span className="row__meta">
             <TaskStatusBadge status={task.status} />
             {agentName}・{formatRelativeTime(task.createdAt)}
@@ -47,6 +46,16 @@ export function TaskListItem({
           <Square size={12} aria-hidden="true" />
         </IconButton>
       )}
-    </li>
+      {!isTaskActive(task.status) && (
+        <IconButton
+          aria-label={task.archivedAt ? '復元' : 'アーカイブ'}
+          title={task.archivedAt ? '復元' : 'アーカイブ'}
+          disabled={actions.isBusy(`archive:${task.id}`)}
+          onClick={() => actions.archiveTask(task.id, !task.archivedAt)}
+        >
+          {task.archivedAt ? <ArchiveRestore size={14} /> : <Archive size={14} />}
+        </IconButton>
+      )}
+    </div>
   );
 }
