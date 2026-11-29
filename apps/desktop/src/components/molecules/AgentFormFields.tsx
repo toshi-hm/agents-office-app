@@ -44,6 +44,7 @@ export function AgentFormFields({
         provider={form.provider}
         model={form.model}
         effort={form.effort}
+        agent={agent}
         onProvider={(provider) =>
           onPatch({ provider, model: getModelForProvider(provider, agent) })
         }

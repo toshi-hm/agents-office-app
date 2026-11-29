@@ -42,6 +42,17 @@ test('seeds the office once and enables SQLite pragmas', () => {
   }
 });
 
+test('inherits the agent model only when a task omits it', () => {
+  const db = openOfficeDb();
+  try {
+    const base = { agentId: 'agent-president', title: 'Default', prompt: 'Run' };
+    expect(db.createTask(base).model).toBe('claude-opus-5-5');
+    expect(db.createTask({ ...base, model: '' }).model).toBe('');
+  } finally {
+    db.close();
+  }
+});
+
 test('preserves task configuration and history and recovers interrupted executions', () => {
   const db = openOfficeDb();
   try {

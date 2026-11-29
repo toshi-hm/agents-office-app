@@ -110,7 +110,7 @@ describe('task form', () => {
     expect(changeTaskProvider(switched, 'claude', claude).model).toBe('opus');
   });
 
-  test('omits empty overrides', () => {
+  test('omits an empty workspace but sends an empty model', () => {
     const input = buildTaskInput({
       ...createTaskForm(agent('d', { workspacePath: '' })),
       prompt: '  調べて  ',
@@ -121,8 +121,14 @@ describe('task form', () => {
       agentId: 'd',
       kind: 'task',
       provider: 'demo',
+      model: '',
       effort: 'medium',
     });
+  });
+
+  test('sends the CLI default choice instead of falling back to the agent model', () => {
+    const input = buildTaskInput({ ...createTaskForm(claude), prompt: '調べて', model: '' });
+    expect(input.model).toBe('');
   });
 });
 
@@ -303,6 +309,11 @@ describe('model options', () => {
     const saved = agent('c', { provider: 'codex', model: '' });
     expect(getModelForProvider('codex', saved)).toBe('');
     expect(createAgentForm(saved, TEAMS).model).toBe('');
+  });
+
+  test('keeps the saved unlisted model after another one is chosen', () => {
+    expect(values('codex', 'gpt-6.2-sol', 'gpt-5.4')).toContain('gpt-5.4');
+    expect(values('codex', 'gpt-5.4', 'gpt-5.4').filter((v) => v === 'gpt-5.4')).toHaveLength(1);
   });
 
   test('has no duplicate model within a provider', () => {

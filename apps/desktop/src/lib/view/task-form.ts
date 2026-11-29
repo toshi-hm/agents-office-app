@@ -56,7 +56,10 @@ export function changeTaskProvider(
   return { ...form, provider, model: getModelForProvider(provider, agent) };
 }
 
-/** Empty overrides are omitted so the backend applies the agent's defaults. */
+/**
+ * The model is always sent: an empty one means the CLI default, while omitting it would restore
+ * the agent's model. An empty workspace path is omitted so the agent's folder applies.
+ */
 export function buildTaskInput(form: TaskForm): CreateTaskInput {
   const prompt = form.prompt.trim();
   const model = form.model.trim();
@@ -67,8 +70,8 @@ export function buildTaskInput(form: TaskForm): CreateTaskInput {
     agentId: form.agentId,
     kind: 'task',
     provider: form.provider,
+    model,
     effort: form.effort,
-    ...(model ? { model } : {}),
     ...(workspacePath ? { workspacePath } : {}),
   };
 }

@@ -1,5 +1,5 @@
 import { PROVIDER_LABELS } from '@agents-office-app/domain';
-import type { ProviderKind, ReasoningEffort } from '@agents-office-app/domain';
+import type { Agent, ProviderKind, ReasoningEffort } from '@agents-office-app/domain';
 import { getModelOptions } from '../../lib/view/models.ts';
 import { EFFORTS, EFFORT_LABELS, PROVIDERS } from '../../lib/view/options.ts';
 import { SelectField } from '../atoms/SelectField.tsx';
@@ -8,6 +8,7 @@ export const ProviderModelFields = ({
   provider,
   model,
   effort,
+  agent,
   onProvider,
   onModel,
   onEffort,
@@ -15,10 +16,13 @@ export const ProviderModelFields = ({
   provider: ProviderKind;
   model: string;
   effort: ReasoningEffort;
+  /** Its saved model stays selectable while its provider is chosen. */
+  agent: Agent | undefined;
   onProvider: (value: ProviderKind) => void;
   onModel: (value: string) => void;
   onEffort: (value: ReasoningEffort) => void;
 }) => {
+  const savedModel = agent?.provider === provider ? agent.model : '';
   return (
     <div className="field-grid">
       <SelectField
@@ -33,7 +37,7 @@ export const ProviderModelFields = ({
         ))}
       </SelectField>
       <SelectField label="モデル" value={model} onChange={onModel}>
-        {getModelOptions(provider, model).map(({ value, label }) => (
+        {getModelOptions(provider, model, savedModel).map(({ value, label }) => (
           <option key={value} value={value}>
             {label}
           </option>

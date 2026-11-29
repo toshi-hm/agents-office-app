@@ -62,12 +62,16 @@ export const getModelForProvider = (provider: ProviderKind, agent: Agent | undef
   agent?.provider === provider ? agent.model : DEFAULT_MODELS[provider];
 
 /**
- * Dropdown entries for a provider. A saved model outside the catalogue stays selectable,
- * so opening a form never changes it silently.
+ * Dropdown entries for a provider. Models outside the catalogue that are passed in (the current
+ * and the saved one) stay selectable, so a form never loses them.
  */
-export const getModelOptions = (provider: ProviderKind, current: string): readonly ModelOption[] => {
+export const getModelOptions = (
+  provider: ProviderKind,
+  ...kept: readonly string[]
+): readonly ModelOption[] => {
   const options = [DEFAULT_OPTION, ...PROVIDER_MODELS[provider]];
-  return options.some((option) => option.value === current)
-    ? options
-    : [...options, { value: current, label: `${current}（一覧外）` }];
+  const unlisted = [...new Set(kept)].filter(
+    (model) => !options.some((option) => option.value === model),
+  );
+  return [...options, ...unlisted.map((value) => ({ value, label: `${value}（一覧外）` }))];
 };
