@@ -49,7 +49,7 @@ export function createAgentQueries(sql: Database) {
 
   function deleteAgent(id: string) {
     requireAgent(id);
-    if (sql.query(`SELECT 1 FROM tasks WHERE agentId = ? AND status IN ('queued', 'running', 'waiting_approval')`).get(id)) {
+    if (sql.query(`SELECT 1 FROM tasks WHERE agentId = ? AND status IN ('queued', 'running', 'waiting_approval', 'delegated')`).get(id)) {
       throw new OfficeError(409, 'Agent has unfinished tasks');
     }
     sql.run('UPDATE agents SET deletedAt = ? WHERE id = ?', [now(), id]);
