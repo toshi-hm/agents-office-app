@@ -2,12 +2,13 @@
  * Builds the app, signs it with this Mac's certificate and installs it into ~/Applications.
  *
  *   bun run install:mac                 build, sign, install
+ *   bun run install:mac --widgets       also build and embed the macOS widgets
  *   bun run install:mac --skip-build    sign and install the last build
  *   bun run install:mac --adhoc         without a certificate (macOS permissions may reset)
  *
  * A stable signature lets macOS keep the permissions granted to the app across rebuilds.
  */
-import { existsSync, mkdirSync, mkdtempSync, renameSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, renameSync, rmSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { CERTIFICATE_NAME, pickIdentity } from './signing.ts';
@@ -34,6 +35,27 @@ const requireStopped = () => {
   if (read(['ps', '-axo', 'command']).includes(`${installed}/Contents/MacOS/`)) {
     throw new Error('Agents Office が起動中です。終了してから実行してください。');
   }
+};
+
+/**
+ * Signs nested code first and the app last, keeping each part's entitlements.
+ * `codesign --deep` would re-sign the widget extension without its sandbox entitlements,
+ * and macOS does not load an extension that is not sandboxed.
+ */
+const signApp = (identity: string) => {
+  const contents = join(built, 'Contents');
+  const nested = (folder: string, extension: string) => {
+    const path = join(contents, folder);
+    return existsSync(path)
+      ? readdirSync(path).filter((name) => name.endsWith(extension)).map((name) => join(path, name))
+      : [];
+  };
+  const sign = (path: string) =>
+    run(['codesign', '--force', '--sign', identity, '--preserve-metadata=entitlements', path]);
+  for (const library of nested('Frameworks', '.dylib')) sign(library);
+  for (const extension of nested('PlugIns', '.appex')) sign(extension);
+  sign(built);
+  run(['codesign', '--verify', '--deep', '--strict', built]);
 };
 
 const findIdentity = (): string => {
@@ -82,13 +104,15 @@ const main = () => {
   requireStopped();
   const identity = findIdentity();
   if (!process.argv.includes('--skip-build')) {
-    run(['bun', 'run', 'tauri:build', '--bundles', 'app'], { CARGO_TARGET_DIR: targetDirectory });
+    const build = process.argv.includes('--widgets')
+      ? ['bun', 'run', 'tauri:build:widgets']
+      : ['bun', 'run', 'tauri:build', '--bundles', 'app'];
+    run(build, { CARGO_TARGET_DIR: targetDirectory });
   }
   if (!existsSync(built)) throw new Error(`ビルドがありません: ${built}`);
 
   console.log('署名します。キーチェーンの確認が出たら「許可」を選んでください。');
-  run(['codesign', '--force', '--deep', '--sign', identity, built]);
-  run(['codesign', '--verify', '--deep', '--strict', built]);
+  signApp(identity);
 
   replaceInstalled();
 };
