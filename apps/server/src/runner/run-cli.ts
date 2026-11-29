@@ -1,5 +1,6 @@
 import type { Task } from '@agents-office-app/domain';
 import { buildCliCommand } from './build-cli-command.ts';
+import { createOutputReader } from './create-output-reader.ts';
 import { consumeProcessStream } from './stream-output.ts';
 import type { Child, ExecutionResult, Run, RunContext } from './types.ts';
 
@@ -28,24 +29,30 @@ export async function runCliExecution(
   run.child = child;
   db.setExecutionStatus(execution.id, 'active', child.pid);
   changed();
+  log(execution, 'system', execution.provider + ' を起動しました（PID ' + child.pid + '）。\n');
 
   let output = '';
+  const reader = createOutputReader(execution.provider, (stream, value) => {
+    log(execution, stream, value);
+    if (stream === 'stdout') output = (output + value).slice(-2000);
+  });
   const [exit, stdout, stderr] = await Promise.allSettled([
     child.exited,
-    consumeProcessStream(child.stdout, abort.signal, (value) => {
-      log(execution, 'stdout', value);
-      output = (output + value).slice(-2000);
-    }),
+    consumeProcessStream(child.stdout, abort.signal, reader.push).then(reader.end),
     consumeProcessStream(child.stderr, abort.signal, (value) => log(execution, 'stderr', value)),
   ]);
   if (exit.status === 'rejected') throw exit.reason;
   if (abort.signal.aborted) return { status: 'cancelled', summary: null, exitCode: exit.value };
   if (stdout.status === 'rejected') throw stdout.reason;
   if (stderr.status === 'rejected') throw stderr.reason;
-  if (exit.value !== 0) {
-    const summary = execution.provider + ' exited with code ' + exit.value + '.' + (isAgy ? agyHint : '');
+  const report = reader.report();
+  if (exit.value !== 0 || report?.failed) {
+    const summary = exit.value !== 0
+      ? execution.provider + ' exited with code ' + exit.value + '.' + (isAgy ? agyHint : '')
+      : execution.provider + ' reported an error: ' + report!.text.slice(-2000);
     log(execution, 'system', summary + '\n');
     return { status: 'failed', summary, exitCode: exit.value };
   }
-  return { status: 'succeeded', summary: output.trim() || 'Completed successfully.', exitCode: exit.value };
+  const summary = (report?.text.slice(-2000) ?? output).trim() || 'Completed successfully.';
+  return { status: 'succeeded', summary, exitCode: exit.value };
 }

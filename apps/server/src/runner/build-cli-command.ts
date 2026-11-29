@@ -6,18 +6,19 @@ export const buildCliCommand = (execution: Execution, prompt: string): string[] 
   switch (execution.provider) {
     case 'claude':
       return [
-        'claude', '-p', '--output-format', 'text', ...(model ? ['--model', model] : []),
-        '--effort', effort, '--', prompt,
+        'claude', '-p', '--output-format', 'stream-json', '--verbose', ...(model ? ['--model', model] : []),
+        // Headless runs cannot ask, so the read-only web tools are allowed up front.
+        '--allowedTools=WebSearch,WebFetch', '--effort', effort, '--', prompt,
       ];
     case 'codex':
       return [
         'codex', 'exec', ...(model ? ['-m', model] : []),
-        '-c', `model_reasoning_effort="${effort}"`, '--', prompt,
+        '-c', `model_reasoning_effort="${effort}"`, '-c', 'web_search="live"', '--', prompt,
       ];
     case 'agy': {
       const agy = resolveAgySettings(model, effort);
       return [
-        'agy', '--output-format', 'text', ...(agy.model ? ['--model', agy.model] : []),
+        'agy', '--output-format', 'stream-json', ...(agy.model ? ['--model', agy.model] : []),
         ...(agy.effort ? ['--effort', agy.effort] : []), '--print=' + prompt,
       ];
     }
