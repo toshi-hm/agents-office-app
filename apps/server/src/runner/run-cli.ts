@@ -1,5 +1,6 @@
 import type { Task } from '@agents-office-app/domain';
 import { buildCliCommand } from './build-cli-command.ts';
+import { composePrompt } from './compose-prompt.ts';
 import { createOutputReader } from './create-output-reader.ts';
 import { consumeProcessStream } from './stream-output.ts';
 import type { Child, ExecutionResult, Run, RunContext } from './types.ts';
@@ -10,9 +11,10 @@ export async function runCliExecution(
   const { execution, abort } = run;
   const isAgy = execution.provider === 'agy';
   const agyHint = ' Check that agy is installed, signed in, and supports --print in this workspace.';
+  const { commonPrompt } = db.getSettings();
   let child: Child;
   try {
-    const args = buildCliCommand(execution, task.prompt);
+    const args = buildCliCommand(execution, composePrompt(commonPrompt, task.prompt));
     const executable = Bun.which(execution.provider, { PATH: process.env.PATH });
     if (!executable) throw new Error('Executable not found on PATH');
     args[0] = executable;
@@ -30,6 +32,7 @@ export async function runCliExecution(
   db.setExecutionStatus(execution.id, 'active', child.pid);
   changed();
   log(execution, 'system', execution.provider + ' を起動しました（PID ' + child.pid + '）。\n');
+  if (commonPrompt) log(execution, 'system', '共通の事前プロンプトを適用しました。\n');
 
   let output = '';
   const reader = createOutputReader(execution.provider, (stream, value) => {

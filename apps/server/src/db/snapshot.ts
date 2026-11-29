@@ -4,6 +4,7 @@ import { deriveAgentActivities, deriveOfficeHealth } from '@agents-office-app/do
 import { agentQuery } from './agents.ts';
 import { now } from './error.ts';
 import { publicAgent, type AgentRow } from './mappers.ts';
+import { readSettings } from './settings.ts';
 
 export function buildOfficeSnapshot(sql: Database, externalSessions: readonly ExternalSession[]): OfficeSnapshot {
   const teams = sql.query<Team, []>('SELECT * FROM teams ORDER BY sortOrder').all();
@@ -14,7 +15,7 @@ export function buildOfficeSnapshot(sql: Database, externalSessions: readonly Ex
   const executions = sql.query<Execution, []>('SELECT * FROM executions ORDER BY startedAt DESC, rowid DESC').all();
   const approvals = sql.query<ApprovalRequest, []>('SELECT * FROM approvals ORDER BY createdAt DESC, rowid DESC').all();
   return {
-    observedAt: now(), agents, teams, tasks, executions, approvals, externalSessions,
+    observedAt: now(), settings: readSettings(sql), agents, teams, tasks, executions, approvals, externalSessions,
     health: deriveOfficeHealth(tasks, executions, approvals, externalSessions),
     agentActivities: deriveAgentActivities(agents, executions, approvals, tasks, externalSessions),
   };

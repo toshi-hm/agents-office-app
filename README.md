@@ -38,6 +38,8 @@
   - `Bun.serve` によるローカル REST API + SSE リアルタイム更新。
   - 4 枠同時実行スロット制御（`SlotLedger`）と `Bun.spawn` による `claude` / `codex` / `agy` / `demo` 実行・プロセス停止。
   - macOS ローカルで稼働中の外部 `claude` / `codex` / `agy` プロセス観測。
+- **社員への権限**: 依頼を受けた CLI は、コードの編集・テスト・Git の操作を実行できます。`claude` は `--permission-mode auto`、`codex` は `--approve-for-me` で、操作を CLI の自動審査にかけます（全許可は使いません）。`claude` は Web の検索と取得、`codex` は Web 検索も使えます。`agy` は追加の指定なしで実行します。確認した版は Claude Code 2.1.330、codex-cli 0.172.0、agy 1.5.18 です（`--approve-for-me` に対応していない古い codex は起動に失敗します）。
+- **共通の事前プロンプト**: 「設定」で入力した指示を、すべての依頼の前に付けて CLI に渡します。
 
 ---
 

@@ -1,5 +1,6 @@
 import type { Agent, AgentActivity, Team } from './agent.ts';
 import type { ApprovalRequest, Execution, ExternalSession } from './execution.ts';
+import type { OfficeSettings } from './settings.ts';
 import type { Task } from './task.ts';
 
 export type OfficeHealth = Readonly<{
@@ -14,6 +15,7 @@ export type OfficeHealth = Readonly<{
 
 export type OfficeSnapshot = Readonly<{
   observedAt: string;
+  settings: OfficeSettings;
   health: OfficeHealth;
   teams: readonly Team[];
   agents: readonly Agent[];

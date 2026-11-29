@@ -12,6 +12,7 @@ import { stopTask } from './routes/stop-task.ts';
 import { streamEvents } from './routes/stream-events.ts';
 import type { RouteServices } from './routes/types.ts';
 import { updateAgent } from './routes/update-agent.ts';
+import { updateSettings } from './routes/update-settings.ts';
 
 export async function handleRequest(
   request: Request, headers: Headers, disableIdleTimeout: () => void, token: string, services: RouteServices,
@@ -33,6 +34,7 @@ export async function handleRequest(
   if (method === 'GET' && path === '/api/events') return streamEvents(headers, disableIdleTimeout, services);
   if (method === 'POST' && path === '/api/agents') return createAgent(request, json, services);
   if (method === 'POST' && path === '/api/tasks') return createTask(request, json, services);
+  if (method === 'PATCH' && path === '/api/settings') return updateSettings(request, json, services);
   if (method === 'POST' && path === '/api/demo/scenario') return launchDemoScenario(request, json, services);
 
   const route = /^\/api\/(agents|tasks|approvals)\/([^/]+)(?:\/([^/]+))?$/.exec(path);

@@ -9,6 +9,7 @@ export type OfficeActions = Readonly<{
   assign: (agentId: string, prompt: string) => Promise<boolean>;
   openTaskModal: (agentId?: string) => void;
   openAgentModal: (agentId?: string) => void;
+  openSettingsModal: () => void;
   deleteAgent: (agentId: string) => void;
   openInFinder: (path: string) => void;
   openInTerminal: (path: string) => void;

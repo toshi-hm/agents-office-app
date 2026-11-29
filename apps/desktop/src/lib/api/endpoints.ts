@@ -5,6 +5,7 @@ import type {
   CreateAgentInput,
   CreateTaskInput,
   ExecutionLog,
+  OfficeSettings,
   OfficeSnapshot,
   Task,
   UpdateAgentInput,
@@ -34,6 +35,8 @@ export function createEndpoints(request: RequestFn) {
     deleteAgent: async (agentId: string) => {
       await request<{ ok: true }>('DELETE', `/api/agents/${id(agentId)}`);
     },
+    updateSettings: async (input: OfficeSettings) =>
+      (await request<{ settings: OfficeSettings }>('PATCH', '/api/settings', input)).settings,
     createTask: async (input: CreateTaskInput) =>
       (await request<{ task: Task }>('POST', '/api/tasks', input)).task,
     stopTask: async (taskId: string) =>
