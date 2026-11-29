@@ -1,4 +1,4 @@
-import type { OfficeSnapshot, Task, TaskStatus, WidgetFeed } from '../types/index.ts';
+import { ROLE_LABELS, type OfficeSnapshot, type Task, type TaskStatus, type WidgetFeed } from '../types/index.ts';
 
 export const WIDGET_TASKS_PER_STATUS = 20;
 export const WIDGET_APPROVAL_LIMIT = 20;
@@ -57,6 +57,7 @@ export const buildWidgetFeed = (snapshot: OfficeSnapshot, serverRunning = true):
         id: agent.id,
         displayName: agent.displayName,
         teamName: agent.teamName,
+        roleLabel: ROLE_LABELS[agent.role],
         activity: snapshot.agentActivities[agent.id] ?? 'idle',
         currentTaskTitle: current ? clip(current.title) : null,
       };

@@ -15,7 +15,7 @@ export function openOfficeDb(path = ':memory:') {
   const sql = new Database(path, { strict: true });
   initializeSchema(sql);
 
-  const { createAgent, updateAgent, deleteAgent, requireAgent } = createAgentQueries(sql);
+  const { createAgent, updateAgent, deleteAgent, requireAgent, ...avatars } = createAgentQueries(sql);
   seedDefaultOffice(sql, createAgent);
   const tasks = createTaskQueries(sql, requireAgent);
   const { requireTask, setTaskStatus } = tasks;
@@ -26,7 +26,7 @@ export function openOfficeDb(path = ':memory:') {
   const { getSettings, updateSettings } = createSettingsQueries(sql);
 
   return {
-    sql, close: () => sql.close(), createAgent, updateAgent, deleteAgent, requireAgent,
+    sql, close: () => sql.close(), createAgent, updateAgent, deleteAgent, requireAgent, ...avatars,
     beginExecution, setExecutionStatus, finishExecution, recover,
     requestApproval, decideApproval, appendLog, listLogs, getSettings, updateSettings,
     ...tasks, continueTask, ...createTaskFlowQueries(sql),

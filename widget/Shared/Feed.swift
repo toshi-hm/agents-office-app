@@ -85,6 +85,7 @@ struct FeedAgent: Identifiable, Decodable {
     let id: String
     let displayName: String
     let teamName: String
+    let roleLabel: String
     let activity: AgentActivity
     let currentTaskTitle: String?
 }

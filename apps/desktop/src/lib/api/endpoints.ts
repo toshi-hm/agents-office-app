@@ -12,14 +12,14 @@ import type {
   UpdateAgentInput,
   UpdateSettingsInput,
 } from '@agents-office-app/domain';
-import type { RequestFn } from './transport.ts';
+import type { BinaryRequestFn, RequestFn } from './transport.ts';
 
 export type DemoKind = 'kickoff' | 'approval' | 'stop_all';
 
 const id = encodeURIComponent;
 
 /** One method per route in docs/architecture/api-contract.md. */
-export function createEndpoints(request: RequestFn) {
+export function createEndpoints(request: RequestFn, requestBinary: BinaryRequestFn) {
   const getLogs = async (scope: 'tasks' | 'agents', ownerId: string, limit: number) =>
     (
       await request<{ logs: ExecutionLog[] }>(
@@ -37,6 +37,14 @@ export function createEndpoints(request: RequestFn) {
     deleteAgent: async (agentId: string) => {
       await request<{ ok: true }>('DELETE', `/api/agents/${id(agentId)}`);
     },
+    getAgentAvatar: async (agentId: string) =>
+      (await requestBinary('GET', `/api/agents/${id(agentId)}/avatar`)).blob(),
+    setAgentAvatar: async (agentId: string, image: Blob) =>
+      ((await (await requestBinary('POST', `/api/agents/${id(agentId)}/avatar`, image)).json()) as {
+        agent: Agent;
+      }).agent,
+    clearAgentAvatar: async (agentId: string) =>
+      (await request<{ agent: Agent }>('DELETE', `/api/agents/${id(agentId)}/avatar`)).agent,
     getFileAccess: async () =>
       (await request<{ areas: FileAccessArea[] }>('GET', '/api/system/file-access')).areas,
     updateSettings: async (input: UpdateSettingsInput) =>

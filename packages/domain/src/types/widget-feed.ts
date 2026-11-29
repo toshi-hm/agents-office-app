@@ -25,6 +25,8 @@ export type WidgetAgent = Readonly<{
   id: string;
   displayName: string;
   teamName: string;
+  /** 社長 / 部長 / 社員 */
+  roleLabel: string;
   activity: AgentActivity;
   currentTaskTitle: string | null;
 }>;

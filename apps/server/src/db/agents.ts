@@ -12,7 +12,18 @@ const resolveDefaultWorkspace = (): string => {
 };
 
 export const defaultWorkspace = resolveDefaultWorkspace();
-export const agentQuery = 'SELECT agents.*, teams.name AS teamName FROM agents JOIN teams ON teams.id = agents.teamId';
+export const agentQuery = `SELECT agents.*, teams.name AS teamName, agent_avatars.updatedAt AS avatarUpdatedAt
+  FROM agents JOIN teams ON teams.id = agents.teamId LEFT JOIN agent_avatars ON agent_avatars.agentId = agents.id`;
+
+/** Image types accepted for a face picture, recognized by their first bytes. */
+const AVATAR_SIGNATURES: readonly (readonly [string, (bytes: Uint8Array) => boolean])[] = [
+  ['image/png', (b) => b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47],
+  ['image/jpeg', (b) => b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff],
+  ['image/webp', (b) => String.fromCharCode(...b.slice(0, 4)) === 'RIFF' && String.fromCharCode(...b.slice(8, 12)) === 'WEBP'],
+];
+export const AVATAR_MAX_BYTES = 512 * 1024;
+
+export type AgentAvatar = Readonly<{ mime: string; data: Uint8Array; updatedAt: string }>;
 
 export function createAgentQueries(sql: Database) {
   const team = (id: string) => sql.query<Team, [string]>('SELECT * FROM teams WHERE id = ?').get(id);
@@ -55,5 +66,33 @@ export function createAgentQueries(sql: Database) {
     sql.run('UPDATE agents SET deletedAt = ? WHERE id = ?', [now(), id]);
   }
 
-  return { createAgent, updateAgent, deleteAgent, requireAgent };
+  function setAgentAvatar(id: string, data: Uint8Array): Agent {
+    requireAgent(id);
+    if (data.byteLength === 0 || data.byteLength > AVATAR_MAX_BYTES) {
+      throw new OfficeError(413, 'Avatar image is too large');
+    }
+    const mime = AVATAR_SIGNATURES.find(([, matches]) => matches(data))?.[0];
+    if (!mime) throw new OfficeError(415, 'Avatar must be a PNG, JPEG or WebP image');
+    sql.run(`INSERT INTO agent_avatars (agentId, mime, data, updatedAt) VALUES (?, ?, ?, ?)
+      ON CONFLICT(agentId) DO UPDATE SET mime = excluded.mime, data = excluded.data, updatedAt = excluded.updatedAt`,
+    [id, mime, data, now()]);
+    return requireAgent(id);
+  }
+
+  function clearAgentAvatar(id: string): Agent {
+    requireAgent(id);
+    sql.run('DELETE FROM agent_avatars WHERE agentId = ?', [id]);
+    return requireAgent(id);
+  }
+
+  function getAgentAvatar(id: string): AgentAvatar {
+    requireAgent(id);
+    const row = sql.query<AgentAvatar, [string]>(
+      'SELECT mime, data, updatedAt FROM agent_avatars WHERE agentId = ?',
+    ).get(id);
+    if (!row) throw new OfficeError(404, 'Avatar not found');
+    return row;
+  }
+
+  return { createAgent, updateAgent, deleteAgent, requireAgent, setAgentAvatar, clearAgentAvatar, getAgentAvatar };
 }

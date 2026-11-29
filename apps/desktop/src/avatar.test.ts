@@ -1,0 +1,41 @@
+import { describe, expect, test } from 'bun:test';
+import { createAvatarSource } from './lib/avatar/avatar-cache.ts';
+import { centreSquare } from './lib/avatar/resize-avatar.ts';
+
+describe('createAvatarSource', () => {
+  test('fetches each version once and releases the URL a newer picture replaces', async () => {
+    const fetched: string[] = [];
+    const revoked: string[] = [];
+    let counter = 0;
+    const source = createAvatarSource(
+      async (agentId) => {
+        fetched.push(agentId);
+        return new Blob(['x']);
+      },
+      () => `blob:${++counter}`,
+      (url) => revoked.push(url),
+    );
+
+    expect(await source('a1', 'v1')).toBe('blob:1');
+    expect(await source('a1', 'v1')).toBe('blob:1');
+    expect(fetched).toEqual(['a1']);
+
+    expect(await source('a1', 'v2')).toBe('blob:2');
+    await Promise.resolve();
+    expect(revoked).toEqual(['blob:1']);
+  });
+
+  test('falls back to no picture when loading fails', async () => {
+    const source = createAvatarSource(async () => {
+      throw new Error('404');
+    });
+    expect(await source('a1', 'v1')).toBeNull();
+  });
+});
+
+describe('centreSquare', () => {
+  test('crops the middle of wide and tall pictures', () => {
+    expect(centreSquare(400, 200)).toEqual({ x: 100, y: 0, side: 200 });
+    expect(centreSquare(200, 500)).toEqual({ x: 0, y: 150, side: 200 });
+  });
+});

@@ -91,9 +91,9 @@ struct WidgetContent: View {
                 empty("エージェントがいません")
             } else {
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: 2), spacing: 3) {
-                    ForEach(feed.orderedAgents.prefix(8)) { agent in agentRow(agent) }
+                    ForEach(feed.orderedAgents.prefix(6)) { agent in agentRow(agent) }
                 }
-                overflow(total: feed.agents.count, shown: min(8, feed.agents.count))
+                overflow(total: feed.agents.count, shown: min(6, feed.agents.count))
             }
         }
     }
@@ -175,7 +175,8 @@ struct WidgetContent: View {
     }
 
     private func agentRow(_ agent: FeedAgent) -> some View {
-        row(agent.displayName, detail: agent.activity.label, icon: agent.activity.symbol, tint: agent.activity.tint)
+        row(agent.displayName, detail: "\(agent.teamName)・\(agent.roleLabel)  \(agent.activity.label)",
+            icon: agent.activity.symbol, tint: agent.activity.tint, stacked: true)
     }
 
     private func row(_ title: String, detail: String, icon: String, tint: Color, stacked: Bool = false) -> some View {

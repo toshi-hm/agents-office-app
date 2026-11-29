@@ -18,6 +18,12 @@ export const AVATAR_COLORS: readonly string[] = [
   '#7b8a8f',
 ];
 
+/** What saving the form does to the face picture. */
+export type AvatarChange =
+  | Readonly<{ kind: 'keep' }>
+  | Readonly<{ kind: 'set'; image: Blob }>
+  | Readonly<{ kind: 'remove' }>;
+
 export type AgentForm = Readonly<{
   displayName: string;
   role: AgentRole;
@@ -27,6 +33,7 @@ export type AgentForm = Readonly<{
   effort: ReasoningEffort;
   workspacePath: string;
   avatarColor: string;
+  avatar: AvatarChange;
 }>;
 
 export function createAgentForm(agent: Agent | undefined, teams: readonly Team[]): AgentForm {
@@ -40,6 +47,7 @@ export function createAgentForm(agent: Agent | undefined, teams: readonly Team[]
       effort: agent.effort,
       workspacePath: agent.workspacePath,
       avatarColor: agent.avatarColor,
+      avatar: { kind: 'keep' },
     };
   }
   const team =
@@ -54,6 +62,7 @@ export function createAgentForm(agent: Agent | undefined, teams: readonly Team[]
     effort: 'medium',
     workspacePath: '',
     avatarColor: team?.color ?? AVATAR_COLORS[1]!,
+    avatar: { kind: 'keep' },
   };
 }
 

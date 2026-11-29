@@ -8,7 +8,7 @@ export function createApiClient(
   resolveConfig: () => Promise<BackendConfig>,
   fetchImpl: FetchLike = (url, init) => fetch(url, init),
 ) {
-  const { config, resetConfig, request } = createTransport(resolveConfig, fetchImpl);
+  const { config, resetConfig, request, requestBinary } = createTransport(resolveConfig, fetchImpl);
 
   return {
     /** Forget the resolved address and token (the backend may have restarted). */
@@ -17,7 +17,7 @@ export function createApiClient(
       const { baseUrl, token } = await config();
       return `${baseUrl}/api/events${token ? `?token=${encodeURIComponent(token)}` : ''}`;
     },
-    ...createEndpoints(request),
+    ...createEndpoints(request, requestBinary),
   };
 }
 

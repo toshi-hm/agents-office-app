@@ -225,3 +225,36 @@ test('archives and restores a task and keeps additional instructions in the same
     await office.close();
   }
 });
+
+test('stores, serves and clears an agent face picture', async () => {
+  const office = setup();
+  try {
+    const path = office.baseUrl + '/api/agents/agent-demo/avatar';
+    const auth = { Authorization: 'Bearer ' + office.token };
+    const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3]);
+
+    expect((await fetch(path, { headers: auth })).status).toBe(404);
+    expect((await fetch(path, { method: 'POST', headers: auth, body: 'not an image' })).status).toBe(415);
+    const tooLarge = new Uint8Array(512 * 1024 + 1);
+    tooLarge.set(png);
+    expect((await fetch(path, { method: 'POST', headers: auth, body: tooLarge })).status).toBe(413);
+
+    const saved = await fetch(path, { method: 'POST', headers: auth, body: png });
+    expect(saved.status).toBe(200);
+    const { agent } = await saved.json() as { agent: Agent };
+    expect(typeof agent.avatarUpdatedAt).toBe('string');
+    const state = await office.snapshot();
+    expect(state.agents.find(({ id }) => id === 'agent-demo')?.avatarUpdatedAt).toBe(agent.avatarUpdatedAt);
+
+    const served = await fetch(path, { headers: auth });
+    expect(served.headers.get('Content-Type')).toBe('image/png');
+    expect(new Uint8Array(await served.arrayBuffer())).toEqual(png);
+    expect((await fetch(path)).status).toBe(401);
+
+    const cleared = await fetch(path, { method: 'DELETE', headers: auth });
+    expect((await cleared.json() as { agent: Agent }).agent.avatarUpdatedAt).toBeNull();
+    expect((await fetch(path, { headers: auth })).status).toBe(404);
+  } finally {
+    await office.close();
+  }
+});

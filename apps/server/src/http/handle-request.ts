@@ -2,6 +2,7 @@ import { OfficeError } from '../db/error.ts';
 import { checkFileAccess } from '../system/file-access.ts';
 import { readJsonBody } from './parse-body.ts';
 import { isAuthorized } from './auth.ts';
+import { clearAgentAvatar, getAgentAvatar, setAgentAvatar } from './routes/agent-avatar.ts';
 import { createAgent } from './routes/create-agent.ts';
 import { createTask } from './routes/create-task.ts';
 import { decideApproval } from './routes/decide-approval.ts';
@@ -55,6 +56,11 @@ export async function handleRequest(
   }
   if (collection === 'agents' && !action && method === 'PATCH') return updateAgent(id, request, json, services);
   if (collection === 'agents' && !action && method === 'DELETE') return deleteAgent(id, json, services);
+  if (collection === 'agents' && action === 'avatar') {
+    if (method === 'GET') return getAgentAvatar(id, headers, services);
+    if (method === 'POST') return setAgentAvatar(id, request, json, services);
+    if (method === 'DELETE') return clearAgentAvatar(id, json, services);
+  }
   if (action === 'logs' && method === 'GET' && (collection === 'tasks' || collection === 'agents')) {
     return listLogs(collection === 'tasks' ? 'task' : 'agent', id, url, json, services);
   }

@@ -21,6 +21,9 @@
 | `POST` | `/api/agents` | Yes | `CreateAgentInput` | `201 { agent: Agent }` |
 | `PATCH` | `/api/agents/:id` | Yes | `UpdateAgentInput` | `200 { agent: Agent }` |
 | `DELETE` | `/api/agents/:id` | Yes | - | `200 { ok: true }` / `409` if busy |
+| `GET` | `/api/agents/:id/avatar` | Yes | - | `200` image bytes / `404` if none |
+| `POST` | `/api/agents/:id/avatar` | Yes | PNG, JPEG or WebP bytes (≤ 512 KiB) | `200 { agent: Agent }` / `413` / `415` |
+| `DELETE` | `/api/agents/:id/avatar` | Yes | - | `200 { agent: Agent }` |
 | `PATCH` | `/api/settings` | Yes | `UpdateSettingsInput` (`commonPrompt` up to 20,000 characters, `macFileAccess`) | `200 { settings: OfficeSettings }` |
 | `GET` | `/api/system/file-access` | Yes | - | `200 { areas: FileAccessArea[] }` (macOS may ask the user first) |
 
