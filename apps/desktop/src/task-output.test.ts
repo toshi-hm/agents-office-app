@@ -48,6 +48,12 @@ describe('agent output', () => {
     }
   });
 
+  test('folds away the block an agent addresses to the system', () => {
+    const html = render('回答\n\n```agents-office\n{"notes":[]}\n```\n\n```ts\nconst a = 1;\n```');
+    expect(html).toContain('<summary>社員からシステムへの指示</summary>');
+    expect(html.match(/<details/g)).toHaveLength(1);
+  });
+
   test('never loads images, runs HTML or links away from the app', () => {
     const html = render(
       '![x](https://evil.example/a.png) [詳細](https://example.com) <img src="https://evil.example/b">',

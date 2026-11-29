@@ -12,6 +12,7 @@ export const describeTaskTiming = (
   now: number,
 ): string => {
   if (task.status === 'queued') return `順番待ち ${between(task.createdAt, now)}`;
+  if (task.status === 'delegated') return `依頼から ${between(task.createdAt, now)}`;
   if (!execution) return '';
   if (!isTaskActive(task.status)) {
     return execution.finishedAt

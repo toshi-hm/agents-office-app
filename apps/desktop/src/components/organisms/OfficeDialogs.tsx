@@ -12,13 +12,11 @@ import { TaskModal } from './TaskModal.tsx';
 export function OfficeDialogs({
   snapshot,
   modal,
-  selectedId,
   bridge,
   ...context
 }: DialogSubmitContext & {
   snapshot: OfficeSnapshot;
   modal: NonNullable<ModalState>;
-  selectedId: string | null;
   bridge: TauriBridge;
 }) {
   const { submitTask, submitAgent, submitSettings } = useDialogSubmit(context);
@@ -29,7 +27,8 @@ export function OfficeDialogs({
     return (
       <TaskModal
         snapshot={snapshot}
-        agentId={getDefaultTargetAgentId(snapshot.agents, modal.agentId ?? selectedId)}
+        // Merely looking at an agent does not address it: only an explicit choice does.
+        agentId={getDefaultTargetAgentId(snapshot.agents, modal.agentId ?? null)}
         canBrowse={bridge.isNative}
         onPickDirectory={pickDirectory}
         onClose={context.close}

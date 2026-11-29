@@ -90,7 +90,6 @@ export function App({ bridge = defaultBridge }: { bridge?: TauriBridge }) {
           {...context}
           snapshot={snapshot}
           modal={modal}
-          selectedId={selectedId}
           close={closeModal}
         />
       )}

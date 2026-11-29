@@ -6,7 +6,15 @@ import { isSubmitKey } from '../../lib/shortcuts.ts';
 import type { OfficeActions } from '../actions.ts';
 
 /** One text box that hands the agent a task with its default settings. */
-export function QuickTaskForm({ agent, actions }: { agent: Agent; actions: OfficeActions }) {
+export function QuickTaskForm({
+  agent,
+  actions,
+  title = 'かんたん依頼',
+}: {
+  agent: Agent;
+  actions: OfficeActions;
+  title?: string;
+}) {
   const [prompt, setPrompt] = useState('');
   const busy = actions.isBusy(`assign:${agent.id}`);
   const submit = async (event?: FormEvent) => {
@@ -16,7 +24,7 @@ export function QuickTaskForm({ agent, actions }: { agent: Agent; actions: Offic
   };
   return (
     <form className="card quick-assign" onSubmit={(event) => void submit(event)}>
-      <h3 className="section-title">かんたん依頼</h3>
+      <h3 className="section-title">{title}</h3>
       <textarea
         value={prompt}
         rows={3}
