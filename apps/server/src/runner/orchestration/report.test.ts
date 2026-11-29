@@ -17,6 +17,18 @@ describe('agent report', () => {
     expect(report.error).toBeNull();
   });
 
+  test('ignores a block quoted inside another code block', () => {
+    const example = fenced('{"delegate":[{"to":"a","title":"t","instructions":"i"}]}');
+    for (const outer of ['````', '~~~']) {
+      const answer = `書き方の例です。\n${outer}markdown\n${example}\n${outer}`;
+      const report = parseReport(answer);
+      expect(report.delegate).toEqual([]);
+      expect(report.text).toBe(answer);
+    }
+    expect(parseReport(`    ${example.replaceAll('\n', '\n    ')}`).delegate).toEqual([]);
+    expect(parseReport('```agents-office\n{}').error).toContain('閉じられていません');
+  });
+
   test('reports unusable blocks instead of acting on them', () => {
     expect(parseReport(fenced('{oops')).error).toContain('JSON');
     expect(parseReport(fenced('{"delegate":[{"to":"a"}]}')).error).toContain('instructions');

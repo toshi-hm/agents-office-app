@@ -13,16 +13,19 @@ const DUTIES: Readonly<Record<AgentRole, string>> = {
 - 分からないことや、できなかったことは隠さずに伝える`,
 };
 
+/**
+ * What the agent's present role asks of it. Built for every run, so a promotion or a move to
+ * another team takes effect without rewriting the user's files.
+ */
+export const describeRole = (agent: Agent): string =>
+  `## 現在の役職と責務\n- 役職: ${ROLE_LABELS[agent.role]}\n- 所属: ${agent.teamName}\n${DUTIES[agent.role]}`;
+
 /** The files a new agent starts with. Paths are relative to its profile folder. */
 export const initialProfile = (agent: Agent): Readonly<Record<string, string>> => ({
   'AGENTS.md': `# ${agent.displayName} の作業指示
 
-- 役職: ${ROLE_LABELS[agent.role]}
-- 所属: ${agent.teamName}
-
 ## 基本の指示
 
-${DUTIES[agent.role]}
 - 作業の前に soul/ と memory/ を読み、過去の学びを踏まえて進める
 - 作業のあと、次に役立つ学びを memory/ や soul/ に残す
 `,

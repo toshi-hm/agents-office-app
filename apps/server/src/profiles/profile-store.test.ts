@@ -54,6 +54,16 @@ describe('agent profiles', () => {
     expect(() => store.pathOf('../x')).toThrow('Invalid agent id');
   });
 
+  test('describes the present role even after a promotion', () => {
+    const store = createProfileStore(root);
+    store.ensure(agent);
+    const promoted = { ...agent, role: 'dept_manager', teamName: 'note部' } as Agent;
+    const read = store.read(promoted);
+    expect(read).toContain('- 役職: 部長\n- 所属: note部');
+    expect(read).not.toContain('担当する専門の作業');
+    expect(file('AGENTS.md')).not.toContain('役職');
+  });
+
   test('keeps the newest part of a long memory', () => {
     const store = createProfileStore(root);
     store.write(agent, 'memory/knowledge.md', `古い${'あ'.repeat(10_000)}新しい`);

@@ -15,7 +15,36 @@ export type Report = Readonly<{
   error: string | null;
 }>;
 
-const BLOCK = /^```agents-office[ \t]*\r?\n([\s\S]*?)^```[ \t]*$/gm;
+const FENCE = /^( {0,3})(`{3,}|~{3,})(.*)$/;
+
+/**
+ * Splits an answer into its prose and its top-level `agents-office` blocks. A block quoted inside
+ * another code block is an example, not an instruction.
+ */
+const splitBlocks = (answer: string) => {
+  const prose: string[] = [];
+  const blocks: string[] = [];
+  let open: { marker: string; isReport: boolean; lines: string[] } | null = null;
+  for (const line of answer.split('\n')) {
+    const [, indent, marker = '', info = ''] = FENCE.exec(line.replace(/\r$/, '')) ?? [];
+    if (!open) {
+      // A backtick fence cannot have backticks in its info string: that is inline code.
+      const opens = marker !== '' && !(marker.startsWith('`') && info.includes('`'));
+      const isReport = opens && indent === '' && info.trim() === REPORT_FENCE;
+      if (opens) open = { marker, isReport, lines: [line] };
+      else prose.push(line);
+      continue;
+    }
+    open.lines.push(line);
+    const closes = marker.startsWith(open.marker[0]!) && marker.length >= open.marker.length && !info.trim();
+    if (!closes) continue;
+    if (open.isReport) blocks.push(open.lines.slice(1, -1).join('\n'));
+    else prose.push(...open.lines);
+    open = null;
+  }
+  if (open) prose.push(...open.lines);
+  return { text: prose.join('\n').trim(), blocks, unclosed: open?.isReport === true };
+};
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -27,11 +56,12 @@ const filled = (value: unknown): boolean => typeof value === 'string' && value.t
 
 /** Reads the last `agents-office` block of an agent's final answer. */
 export const parseReport = (answer: string): Report => {
-  const blocks = [...answer.matchAll(BLOCK)];
-  const text = answer.replace(BLOCK, '').trim();
+  const { text, blocks, unclosed } = splitBlocks(answer);
   const empty = { text, delegate: [], office: [], notes: [], error: null };
-  const source = blocks.at(-1)?.[1];
-  if (source === undefined) return empty;
+  const source = blocks.at(-1);
+  if (source === undefined) {
+    return unclosed ? { ...empty, error: 'agents-office ブロックが閉じられていません' } : empty;
+  }
   let parsed: unknown;
   try {
     parsed = JSON.parse(source);

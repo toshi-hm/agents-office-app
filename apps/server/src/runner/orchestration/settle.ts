@@ -187,5 +187,7 @@ export const settleRun = (
   }
   journal(profiles, context, execution, task, errors.length ? '一部未反映' : '成功');
   const unresolved = errors.length ? `\n\n反映できなかったこと:\n${errors.join('\n')}` : '';
+  // A parent reads the saved result, so it has to learn what did not happen from there.
+  if (unresolved) db.saveResult(task.id, `${answer}${unresolved}`);
   return { done: true, status: 'succeeded', summary: `${summary}${unresolved}`.slice(-SUMMARY_LIMIT) };
 };

@@ -34,7 +34,7 @@ if (request.includes('## 部下の報告')) {
     delegate: [{ to: 'agent-note-lead', title: '調査', instructions: '調べる' }],
   });
 } else if (request.includes('DELEGATE')) {
-  const instructions = request.includes('BLOCK') ? 'BLOCK' : request.includes('LIMIT') ? 'LIMIT' : '調べる';
+  const instructions = ['BLOCK', 'LIMIT', 'FORGE'].find((word) => request.includes(word)) ?? '調べる';
   reply('分担します。', { delegate: [
     { to: 'agent-note-lead', title: 'note調査', instructions },
     { to: 'agent-yt-analyst', title: 'YouTube調査', instructions },
@@ -44,7 +44,10 @@ if (request.includes('## 部下の報告')) {
     { type: 'create_agent', displayName: '新人', role: 'employee', teamId: 'team-note', provider: 'agy', model: 'gemini-4-carbon' },
     { type: 'set_common_prompt', text: '丁寧に' },
   ] });
-} else if (request.includes('LIMIT') && cli === 'codex') {
+} else if (request.includes('PLAINLIMIT') && cli === 'claude') {
+  console.log('usage limit reached');
+  process.exit(1);
+} else if (request.includes('LIMIT') && !request.includes('PLAINLIMIT') && cli === 'codex') {
   console.error("ERROR: You've hit your usage limit.");
   process.exit(1);
 } else if (request.includes('BLOCK')) {
@@ -117,6 +120,19 @@ describe('orchestration', () => {
     const president = join(directory, 'agents', 'agent-president', 'memory');
     expect(readFileSync(join(president, 'knowledge.md'), 'utf8')).toContain('統合の学び');
     expect(readFileSync(join(president, 'journal.md'), 'utf8')).toContain('[成功]');
+  });
+
+  test('notices a limit that a CLI only prints to stdout', async () => {
+    const task = ask('PLAINLIMIT の確認', 'agent-note-lead');
+    await waitUntil(() => ended(task.id));
+    expect(db.requireTask(task.id)).toMatchObject({ status: 'succeeded', provider: 'codex' });
+  });
+
+  test('tells the parent what a subtask could not do', async () => {
+    const root = ask('DELEGATE して FORGE');
+    await waitUntil(() => ended(root.id));
+    const child = db.listChildren(root.id)[0]!;
+    expect(db.getResult(child.id)).toContain('反映できなかったこと');
   });
 
   test('continues with another vendor when a model hits its limit', async () => {

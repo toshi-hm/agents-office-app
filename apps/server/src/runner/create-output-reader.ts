@@ -56,6 +56,8 @@ export const createOutputReader = (
   let thinking = false;
   let partial = '';
   let flushedAt = 0;
+  /** Lines that were not events, such as a bare error message. */
+  let unparsed = '';
 
   const write = (stream: LogStream, text: string) => {
     if (!text) return;
@@ -150,7 +152,9 @@ export const createOutputReader = (
   const readLine = (raw: string) => {
     const event = parseLine(raw);
     // Anything that is not an event (warnings, plain errors) is shown as it came.
-    if (!event || !read?.(event)) write('stdout', `${raw}\n`);
+    if (event && read?.(event)) return;
+    unparsed = `${unparsed}${raw}\n`.slice(-4_000);
+    write('stdout', `${raw}\n`);
   };
 
   return {
@@ -166,5 +170,6 @@ export const createOutputReader = (
       flushPartial();
     },
     report: (): CliReport | null => report,
+    unparsed: (): string => unparsed,
   };
 };

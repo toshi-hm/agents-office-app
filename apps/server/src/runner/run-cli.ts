@@ -61,7 +61,13 @@ export async function runCliExecution(
     log(execution, 'system', summary + '\n');
     return {
       status: 'failed', summary, exitCode: exit.value, answer: output,
-      error: [report?.failed ? report.text : '', diagnostics].filter(Boolean).join('\n'),
+      // codex prints plain text, of which only its error lines are considered. For the others,
+      // answer text arrives as events, so anything else on stdout is a diagnostic.
+      error: [
+        report?.failed ? report.text : '',
+        diagnostics,
+        execution.provider === 'codex' ? output.slice(-ERROR_LIMIT) : reader.unparsed(),
+      ].filter(Boolean).join('\n'),
     };
   }
   const answer = (report?.text ?? output).trim();

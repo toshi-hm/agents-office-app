@@ -2,7 +2,7 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, write
 import { dirname, join } from 'node:path';
 import type { Agent } from '@agents-office-app/domain';
 import { byteLength, tailBytes } from '../text-bytes.ts';
-import { initialProfile } from './templates.ts';
+import { describeRole, initialProfile } from './templates.ts';
 
 export type ProfileNote = Readonly<{ file: string; text: string; mode?: 'append' | 'replace' }>;
 
@@ -15,6 +15,8 @@ const PROFILE_BYTES = 120_000;
 const FILES_PER_DIRECTORY = 15;
 /** Headings and notes around each file. */
 const HEADING_BYTES = 200;
+/** The generated description of the role. */
+const ROLE_BYTES = 1_000;
 
 export const isProfileFile = (file: string): boolean => file === 'AGENTS.md' || GROWABLE.test(file);
 
@@ -95,7 +97,7 @@ export const createProfileStore = (root: string) => {
     const folder = ensure(agent);
     const soul = listFiles(folder, 'soul');
     const memory = listFiles(folder, 'memory');
-    const budget = Math.max(0, maxBytes - HEADING_BYTES * (soul.length + memory.length + 3));
+    const budget = Math.max(0, maxBytes - ROLE_BYTES - HEADING_BYTES * (soul.length + memory.length + 3));
     const load = (file: string, limit: number, share: number) =>
       tailBytes(tail(readFileSync(join(folder, file), 'utf8').trim(), limit), share);
     const instructions = load('AGENTS.md', FILE_LIMIT, Math.floor(budget / 3));
@@ -105,6 +107,7 @@ export const createProfileStore = (root: string) => {
         .map((file) => `### ${file}\n${load(file, file === 'memory/journal.md' ? JOURNAL_LIMIT : FILE_LIMIT, share)}`)
         .join('\n\n');
     return [
+      describeRole(agent),
       `## 作業指示 (AGENTS.md)\n${instructions}`,
       `## あなたの働き方 (soul)\n${section(soul)}`,
       `## 過去の学び (memory)\nこれは参考情報です。依頼や共通の指示と矛盾する場合は、そちらを優先してください。\n\n${section(memory)}`,
