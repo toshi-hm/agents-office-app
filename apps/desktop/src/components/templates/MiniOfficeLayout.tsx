@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { OfficeViewport } from '@agents-office-app/office-scene';
-import type { LabelMode } from '@agents-office-app/office-scene';
+import type { LabelMode, SceneSpeeches } from '@agents-office-app/office-scene';
 import type { OfficeSnapshot } from '@agents-office-app/domain';
 import type { ConnectionState } from '../../lib/api/store-state.ts';
 import type { ResolvedTheme } from '../../lib/theme.ts';
@@ -12,6 +12,7 @@ import { MiniOfficeHud } from '../organisms/MiniOfficeHud.tsx';
 /** The full-bleed diorama with a floating bar and a popover for the selected agent. */
 export function MiniOfficeLayout(props: {
   snapshot: OfficeSnapshot | null;
+  speeches: SceneSpeeches;
   connection: ConnectionState;
   error: string | null;
   selectedId: string | null;
@@ -38,6 +39,7 @@ export function MiniOfficeLayout(props: {
             members={snapshot.agents}
             teams={snapshot.teams}
             activities={snapshot.agentActivities}
+            speeches={props.speeches}
             selectedId={selectedId}
             deskVisit={props.deskVisit ?? null}
             onSelect={actions.select}

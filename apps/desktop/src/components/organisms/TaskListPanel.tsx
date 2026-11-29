@@ -4,9 +4,6 @@ import { filterTasks } from '../../lib/view/task-helpers.ts';
 import type { TaskFilter } from '../../lib/view/task-helpers.ts';
 import type { OfficeActions } from '../actions.ts';
 import { TaskFilterBar } from '../molecules/TaskFilterBar.tsx';
-import { TaskInstructionForm } from '../molecules/TaskInstructionForm.tsx';
-import { Markdown } from '../atoms/Markdown.tsx';
-import { TaskMessages } from '../molecules/TaskMessages.tsx';
 import { TaskListItem } from '../molecules/TaskListItem.tsx';
 
 export function TaskListPanel({
@@ -47,25 +44,13 @@ export function TaskListPanel({
           agentName={names.get(task.agentId) ?? '退職した社員'}
           selected={openId === task.id}
           inArchive={filter === 'archived'}
-          onOpen={() => setOpenId(openId === task.id ? null : task.id)}
+          onOpen={() => {
+            // The conversation opens in the inspector, next to the office.
+            setOpenId(task.id);
+            actions.openTask(task.id);
+          }}
           actions={actions}
         />
-        {openId === task.id && (
-          <div className="card task-detail">
-            <Markdown text={task.prompt} />
-            <TaskMessages task={task} />
-            {task.resultSummary && <Markdown text={task.resultSummary} />}
-            {task.errorMessage && <p className="notice notice--error">{task.errorMessage}</p>}
-            {names.has(task.agentId) && (
-              <button type="button" className="link" onClick={() => actions.select(task.agentId)}>
-                担当社員を見る
-              </button>
-            )}
-            {!task.parentTaskId && !task.archivedAt && names.has(task.agentId) && (
-              <TaskInstructionForm task={task} actions={actions} />
-            )}
-          </div>
-        )}
         {children && <ul className="subtasks" aria-label="部下への依頼">{children.map(renderTask)}</ul>}
       </li>
     );

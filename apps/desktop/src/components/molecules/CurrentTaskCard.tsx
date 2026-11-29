@@ -1,56 +1,84 @@
 import type { Agent, Execution, ExecutionLog, Task } from '@agents-office-app/domain';
+import { buildConversation } from '../../lib/view/conversation.ts';
+import { formatRelativeTime } from '../../lib/view/format-utils.ts';
 import { getTaskLogs } from '../../lib/view/log-segments.ts';
 import { isTaskActive } from '../../lib/view/task-helpers.ts';
 import type { OfficeActions } from '../actions.ts';
-import { Markdown } from '../atoms/Markdown.tsx';
-import { LogView } from './LogView.tsx';
+import { ChatComposer } from './ChatComposer.tsx';
+import { Conversation } from './Conversation.tsx';
 import { SubtaskList } from './SubtaskList.tsx';
-import { TaskMessages } from './TaskMessages.tsx';
-import { TaskInstructionForm } from './TaskInstructionForm.tsx';
 import { TaskSummary } from './TaskSummary.tsx';
 import { TaskTiming } from './TaskTiming.tsx';
 
-/** The agent's live task, or the latest one, with its output. */
+/** One of the agent's requests as a conversation, with a picker to switch between requests. */
 export function CurrentTaskCard({
   task,
-  execution,
-  subtasks,
+  history,
+  allTasks,
+  executions,
   agents,
   queuedCount,
   logs,
   actions,
 }: {
   task: Task | null;
-  /** The latest run of `task`. */
-  execution: Execution | undefined;
-  subtasks: readonly Task[];
+  /** The agent's requests, newest first, for the picker. */
+  history: readonly Task[];
+  allTasks: readonly Task[];
+  executions: readonly Execution[];
   agents: readonly Agent[];
   queuedCount: number;
   logs: readonly ExecutionLog[];
   actions: OfficeActions;
 }) {
+  const agentsById = new Map(agents.map((agent) => [agent.id, agent]));
   const taskLogs = task ? getTaskLogs(logs, task.id) : [];
-  const answers = taskLogs.filter((log) => log.stream === 'stdout').map((log) => log.text);
-  // The summary is only the tail of the answer, so it stands in when the output lacks it.
-  const summary = answers.join('').includes(task?.resultSummary ?? '') ? null : task?.resultSummary;
+  const runs = task ? executions.filter((run) => run.taskId === task.id) : [];
+  // Subtasks read best in the order they were handed out.
+  const subtasks = task ? allTasks.filter((t) => t.parentTaskId === task.id).reverse() : [];
+  const parent = task?.parentTaskId ? allTasks.find((t) => t.id === task.parentTaskId) : undefined;
+  const entries = task
+    ? buildConversation({ task, executions: runs, logs: taskLogs, subtasks, requesterId: parent?.agentId ?? null })
+    : [];
+  const live = task ? isTaskActive(task.status) : false;
+
   return (
-    <section className="card">
-      <h3 className="section-title">
-        {task && isTaskActive(task.status) ? '進行中の仕事' : '直近の仕事'}
-      </h3>
+    <section className="card card--conversation">
+      <div className="conversation-head">
+        <h3 className="section-title">{live ? '進行中の依頼' : '依頼の会話'}</h3>
+        {history.length > 1 && task && (
+          <select
+            className="conversation-picker"
+            aria-label="表示する依頼"
+            value={task.id}
+            onChange={(event) => actions.openTask(event.currentTarget.value)}
+          >
+            {history.map((item) => (
+              <option key={item.id} value={item.id}>
+                {isTaskActive(item.status) ? '● ' : ''}
+                {item.title}（{formatRelativeTime(item.createdAt)}）
+              </option>
+            ))}
+          </select>
+        )}
+      </div>
       {task ? (
         <>
           <TaskSummary task={task} queuedCount={queuedCount} actions={actions} />
-          <TaskTiming task={task} execution={execution} logs={taskLogs} />
+          <TaskTiming task={task} execution={runs[0]} logs={taskLogs} />
           <SubtaskList subtasks={subtasks} agents={agents} actions={actions} />
-          <TaskMessages task={task} />
-          {task.errorMessage && <p className="notice notice--error">{task.errorMessage}</p>}
-          {summary && <Markdown text={summary} />}
-          <LogView key={task.id} logs={taskLogs} live={isTaskActive(task.status)} />
-          {!task.parentTaskId && !task.archivedAt && <TaskInstructionForm key={task.id} task={task} actions={actions} />}
+          <Conversation
+            key={task.id}
+            entries={entries}
+            agents={agentsById}
+            live={live}
+            onOpenTask={actions.openTask}
+            onSelectAgent={actions.select}
+          />
+          {!task.parentTaskId && !task.archivedAt && <ChatComposer key={task.id} task={task} actions={actions} />}
         </>
       ) : (
-        <p className="empty">まだ仕事はありません</p>
+        <p className="empty">まだ依頼はありません</p>
       )}
     </section>
   );

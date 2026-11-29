@@ -1,4 +1,5 @@
 import type { OfficeSnapshot } from '@agents-office-app/domain';
+import type { SceneSpeeches } from '@agents-office-app/office-scene';
 import type { OfficeSelection } from '../../hooks/useOfficeSelection.ts';
 import type { ConnectionState } from '../../lib/api/store-state.ts';
 import type { ResolvedTheme, ThemePreference } from '../../lib/theme.ts';
@@ -12,6 +13,7 @@ import { TitleBar } from '../organisms/TitleBar.tsx';
 /** Title bar above the sidebar, the 3D office and the inspector. */
 export function FullOfficeLayout(props: {
   snapshot: OfficeSnapshot | null;
+  speeches: SceneSpeeches;
   connection: ConnectionState;
   error: string | null;
   theme: ResolvedTheme;
@@ -54,6 +56,7 @@ export function FullOfficeLayout(props: {
         />
         <CenterStage
           snapshot={snapshot}
+          speeches={props.speeches}
           connection={props.connection}
           error={props.error}
           selectedId={selectedId}
@@ -65,6 +68,7 @@ export function FullOfficeLayout(props: {
         <AgentInspector
           snapshot={snapshot}
           agent={selected}
+          taskId={selection.taskId}
           logs={selectedLogs}
           actions={actions}
         />

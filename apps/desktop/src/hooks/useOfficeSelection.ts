@@ -12,10 +12,26 @@ export function useOfficeSelection(store: OfficeStore, state: OfficeState) {
   const { snapshot, connection } = state;
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [deskVisit, setDeskVisit] = useState<{ agentId: string } | null>(null);
+  /** The request whose conversation the inspector shows; null shows the agent's current one. */
+  const [taskId, setTaskId] = useState<string | null>(null);
   const select = useCallback((id: string | null) => {
     setDeskVisit(null);
-    setSelectedId(id);
+    setSelectedId((current) => {
+      if (current !== id) setTaskId(null);
+      return id;
+    });
   }, []);
+  const tasks = snapshot?.tasks;
+  const openTask = useCallback(
+    (id: string) => {
+      const task = tasks?.find((candidate) => candidate.id === id);
+      if (!task) return;
+      setDeskVisit(null);
+      setSelectedId(task.agentId);
+      setTaskId(task.id);
+    },
+    [tasks],
+  );
   const visitDesk = useCallback((agentId: string) => {
     setDeskVisit({ agentId });
     setSelectedId(agentId);
@@ -33,6 +49,10 @@ export function useOfficeSelection(store: OfficeStore, state: OfficeState) {
     if (selectedId) void store.loadAgentLogs(selectedId);
   }, [selectedId, live, store]);
 
+  useEffect(() => {
+    if (taskId) void store.loadTaskLogs(taskId);
+  }, [taskId, live, store]);
+
   const showNextApproval = () => {
     const next = snapshot ? getPendingApprovals(snapshot.approvals)[0] : undefined;
     select(next?.agentId ?? null);
@@ -44,6 +64,8 @@ export function useOfficeSelection(store: OfficeStore, state: OfficeState) {
     deskVisit,
     visitDesk,
     selected,
+    taskId,
+    openTask,
     selectedLogs: (selectedId ? state.logs[selectedId] : undefined) ?? NO_LOGS,
     tab,
     setTab,

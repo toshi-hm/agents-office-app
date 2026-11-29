@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import type { AgentActivity } from '@agents-office-app/domain';
-import { MemberLabel } from '../OfficeLabels.tsx';
+import { MemberLabel, MemberSpeech } from '../OfficeLabels.tsx';
 import { sampleActivityEffect } from '../motion/activity-effect.ts';
 import { getDestination, isSeatedActivity } from '../motion/seating-rules.ts';
-import type { ScenePlacement } from '../types.ts';
+import type { ScenePlacement, SceneSpeech } from '../types.ts';
 import { ActivityBeacon } from './ActivityBeacon.tsx';
 import { AnimatedCharacter } from './AnimatedCharacter.tsx';
 import { DeskSetup } from './DeskSetup.tsx';
@@ -13,9 +13,15 @@ import { useCharacter } from './use-character.ts';
 import { useStationMotion } from './use-station-motion.ts';
 import { useStationPointer } from './use-station-pointer.ts';
 
+/** Height of the speech bubble's tail above the nameplate. */
+const SPEECH_LIFT = 0.34;
+
 export type MemberStationProps = Readonly<{
   placement: ScenePlacement;
   activity: AgentActivity;
+  speech?: SceneSpeech | undefined;
+  /** Full bubble rather than a one-line summary. */
+  speechExpanded?: boolean | undefined;
   selected: boolean;
   showLabel: boolean;
   compact: boolean;
@@ -72,6 +78,17 @@ export const MemberStation = (props: MemberStationProps) => {
           compact={props.compact}
           onSelect={onSelect}
         />
+        {props.speech && (
+          <MemberSpeech
+            position={[0, labelHeight + SPEECH_LIFT, 0]}
+            speech={props.speech}
+            name={member.displayName}
+            compact={props.compact}
+            expanded={props.speechExpanded ?? true}
+            reducedMotion={props.reducedMotion}
+            onSelect={() => onSelect(member.id)}
+          />
+        )}
       </group>
     </group>
   );

@@ -11,16 +11,21 @@ import { QuickTaskForm } from '../molecules/QuickTaskForm.tsx';
 export function AgentInspectorBody({
   snapshot,
   agent,
+  taskId,
   logs,
   actions,
 }: {
   snapshot: OfficeSnapshot;
   agent: Agent;
+  /** The request to show; null shows the agent's current one. */
+  taskId: string | null;
   logs: readonly ExecutionLog[];
   actions: OfficeActions;
 }) {
   const approvals = getPendingApprovals(snapshot.approvals, agent.id);
-  const task = getCurrentTask(snapshot.tasks, agent.id);
+  const history = snapshot.tasks.filter((t) => t.agentId === agent.id && !t.archivedAt);
+  const chosen = taskId ? snapshot.tasks.find((t) => t.id === taskId && t.agentId === agent.id) : undefined;
+  const task = chosen ?? getCurrentTask(snapshot.tasks, agent.id);
   const queued = snapshot.tasks.filter((t) => t.agentId === agent.id && t.status === 'queued');
   return (
     <>
@@ -30,10 +35,9 @@ export function AgentInspectorBody({
       <QuickTaskForm agent={agent} actions={actions} />
       <CurrentTaskCard
         task={task}
-        // Executions are listed newest first.
-        execution={snapshot.executions.find((run) => run.taskId === task?.id)}
-        // Tasks are listed newest first; subtasks read best in the order they were handed out.
-        subtasks={snapshot.tasks.filter((t) => task && t.parentTaskId === task.id).reverse()}
+        history={task && !history.includes(task) ? [task, ...history] : history}
+        allTasks={snapshot.tasks}
+        executions={snapshot.executions}
         agents={snapshot.agents}
         queuedCount={queued.length}
         logs={logs}

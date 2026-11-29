@@ -1,7 +1,8 @@
 import { Html } from '@react-three/drei';
 import { Nameplate } from './Nameplate.tsx';
 import type { NameplateProps } from './Nameplate.tsx';
-import type { ScenePosition, SceneZone } from './types.ts';
+import { SpeechBubble } from './SpeechBubble.tsx';
+import type { ScenePosition, SceneSpeech, SceneZone } from './types.ts';
 
 /** Floating team signs, anchored to a front corner of each rug. */
 export function TeamLabels({
@@ -60,6 +61,45 @@ export function MemberLabel({
     >
       <div hidden={!visible} data-interactive={interactive} inert={!interactive}>
         <Nameplate {...props} />
+      </div>
+    </Html>
+  );
+}
+
+/** A speech bubble anchored above a member, its tail pointing at the nameplate. */
+export function MemberSpeech({
+  position,
+  speech,
+  name,
+  compact,
+  expanded,
+  reducedMotion,
+  onSelect,
+}: {
+  position: ScenePosition;
+  speech: SceneSpeech;
+  name: string;
+  compact: boolean;
+  expanded: boolean;
+  reducedMotion: boolean;
+  onSelect: () => void;
+}) {
+  return (
+    <Html
+      position={[...position]}
+      zIndexRange={expanded ? [44, 36] : [34, 26]}
+      wrapperClass="ao-label-layer ao-speech-layer"
+      // Anchored at the tail: the bubble grows upwards from the member.
+      style={{ pointerEvents: 'none', transform: 'translate(-50%, -100%)' }}
+    >
+      <div className="ao-speech-anchor" data-compact={compact}>
+        <SpeechBubble
+          speech={speech}
+          name={name}
+          expanded={expanded}
+          reducedMotion={reducedMotion}
+          onSelect={onSelect}
+        />
       </div>
     </Html>
   );

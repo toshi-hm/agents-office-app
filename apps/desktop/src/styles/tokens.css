@@ -10,6 +10,12 @@
   --accent: #46744e;
   --accent-text: #ffffff;
   --accent-soft: rgba(95, 138, 99, 0.18);
+  --chat-mine: #9fdc8a;
+  --chat-mine-text: #1f2a1c;
+  --chat-theirs: #ffffff;
+  --chat-backdrop: rgba(120, 96, 66, 0.06);
+  --speech-bg: rgba(255, 255, 255, 0.96);
+  --speech-text: #2f2a22;
   --amber: #b97700;
   --amber-soft: #fff0cc;
   --danger: #b8362f;

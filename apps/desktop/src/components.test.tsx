@@ -12,6 +12,7 @@ import { approval, log, snapshot, task } from './test-fixtures.ts';
 const noop = () => {};
 const actions: OfficeActions = {
   select: noop,
+  openTask: noop,
   decide: noop,
   stopTask: noop,
   archiveTask: noop,
@@ -97,6 +98,7 @@ describe('desktop screens', () => {
       createElement(AgentInspector, {
         snapshot: busy,
         agent: busy.agents[0]!,
+        taskId: null,
         logs: [log(1, { text: '\u001b[31m赤い出力\u001b[0m' }), log(2, { taskId: 'old' })],
         actions,
       }),
@@ -110,7 +112,7 @@ describe('desktop screens', () => {
 
   test('inspector without a selection summarises the office', () => {
     const html = renderToStaticMarkup(
-      createElement(AgentInspector, { snapshot: busy, agent: null, logs: [], actions }),
+      createElement(AgentInspector, { snapshot: busy, agent: null, taskId: null, logs: [], actions }),
     );
     expect(html).toContain('承認の順番待ち');
     expect(html).toContain('社員a1からの依頼');
@@ -120,6 +122,7 @@ describe('desktop screens', () => {
   test('mini office never allows a settings change without showing it', () => {
     const html = renderToStaticMarkup(
       createElement(MiniOfficeLayout, {
+        speeches: {},
         snapshot: snapshot({ approvals: [approval('ap1', { toolName: 'office.update' })] }),
         connection: 'live',
         error: null,
@@ -140,6 +143,7 @@ describe('desktop screens', () => {
   test('mini office offers approval and expand from the popover', () => {
     const html = renderToStaticMarkup(
       createElement(MiniOfficeLayout, {
+        speeches: {},
         snapshot: busy,
         connection: 'live',
         error: null,
