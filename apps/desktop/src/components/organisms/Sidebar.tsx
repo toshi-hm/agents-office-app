@@ -21,7 +21,6 @@ export function Sidebar({
   actions: OfficeActions;
 }) {
   const activeTasks = snapshot?.tasks.filter((task) => isTaskActive(task.status)).length ?? 0;
-  const Panel = tab === 'agents' ? AgentRosterPanel : TaskListPanel;
   return (
     <nav className="sidebar panel" aria-label="社員と仕事">
       <SidebarTabs
@@ -33,8 +32,10 @@ export function Sidebar({
       <div className="sidebar__scroll" role="tabpanel">
         {!snapshot ? (
           <p className="empty">読み込み中…</p>
+        ) : tab === 'agents' ? (
+          <AgentRosterPanel snapshot={snapshot} selectedId={selectedId} actions={actions} />
         ) : (
-          <Panel snapshot={snapshot} selectedId={selectedId} actions={actions} />
+          <TaskListPanel snapshot={snapshot} actions={actions} />
         )}
         {snapshot && snapshot.externalSessions.length > 0 && (
           <ExternalSessionList sessions={snapshot.externalSessions} />

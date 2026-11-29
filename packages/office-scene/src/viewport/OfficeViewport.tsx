@@ -25,16 +25,17 @@ export function OfficeViewport(props: OfficeViewportProps) {
   const canRender = graphicsEnabled && supportsWebGL2();
   const [labelMode, changeLabelMode] = useLabelMode(
     props.labelMode,
-    compact,
     props.onLabelModeChange,
   );
   const motion = useMotionPreference();
-  const camera = useCameraState(selectedId, onSelect);
+  const camera = useCameraState(selectedId, onSelect, props.deskVisit);
   const { moveCamera, select } = camera;
 
   const selected = layout?.members.find(({ member }) => member.id === selectedId) ?? null;
   const focusPoint = selected
-    ? getDestination(selected, activities[selected.member.id] ?? 'idle')
+    ? props.deskVisit?.agentId === selectedId
+      ? selected.chairPosition
+      : getDestination(selected, activities[selected.member.id] ?? 'idle')
     : null;
   const mode: CameraMode = camera.mode === 'follow' && !selected ? 'overview' : camera.mode;
   const fallbackReason = !layout

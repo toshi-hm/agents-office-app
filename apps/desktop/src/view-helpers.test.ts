@@ -73,6 +73,16 @@ describe('task helpers', () => {
     expect(filterTasks(tasks, 'all')).toHaveLength(4);
   });
 
+  test('archives a delegated tree with its parent and restores it together', () => {
+    const parent = tasks.find(({ id }) => id === 'done')!;
+    const child = { ...parent, id: 'child', parentTaskId: parent.id };
+    const grandchild = { ...parent, id: 'grandchild', parentTaskId: child.id };
+    const tree = [{ ...parent, archivedAt: parent.updatedAt }, child, grandchild];
+    expect(filterTasks(tree, 'all')).toEqual([]);
+    expect(filterTasks(tree, 'archived').map(({ id }) => id)).toEqual(['done', 'child', 'grandchild']);
+    expect(filterTasks([parent, child, grandchild], 'all')).toHaveLength(3);
+  });
+
   test('derives a short title from the first line', () => {
     expect(deriveTaskTitle('\n  最初の行  \n次')).toBe('最初の行');
     const long = deriveTaskTitle('あ'.repeat(80));

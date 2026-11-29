@@ -32,6 +32,7 @@ export function createRunner(
 
   async function execute(run: Run, task: Task) {
     const { execution, abort } = run;
+    const revision = db.getInstructionRevision(task.id);
     let result: ExecutionResult;
     try {
       abort.signal.throwIfAborted();
@@ -47,7 +48,7 @@ export function createRunner(
       const request = abort.signal.aborted ? null : getOfficeApproval(context, execution, task, result);
       const decision = request ? await askUser(run, request) : undefined;
       if (abort.signal.aborted) result = { ...result, status: 'cancelled', summary: null };
-      finish(execution, task, result, decision);
+      finish(execution, task, result, decision, revision);
     } catch (error) {
       // A failure while applying the result must not leave the task and its slot occupied.
       const summary = error instanceof Error ? error.message : String(error);
@@ -71,18 +72,28 @@ export function createRunner(
     });
   }
 
-  function finish(execution: Execution, task: Task, result: ExecutionResult, decision?: ApprovalDecision) {
-    // Subtasks and the parent's new state are committed together or not at all.
-    db.sql.transaction(() => apply(execution, task, result, decision))();
-  }
+  const finish = (
+    execution: Execution, task: Task, result: ExecutionResult,
+    decision: ApprovalDecision | undefined, revision: number,
+  ) => {
+    db.sql.transaction(() => {
+      const current = apply(execution, task, result, decision);
+      if (!current) return;
+      if (current.status !== 'cancelled' && db.getInstructionRevision(task.id) !== revision) {
+        db.addTaskReply(current);
+        db.reopenTask(task.id);
+      } else {
+        publish({ type: 'task_finished', task: current });
+      }
+    })();
+  };
 
   function apply(execution: Execution, task: Task, result: ExecutionResult, decision?: ApprovalDecision) {
     const settled = settleRun(context, profiles, execution, task, result, decision);
     if (settled.done) {
       const finished = db.finishExecution(execution, settled.status, settled.summary, result.exitCode);
       for (const approval of finished.approvals) publish({ type: 'approval_decided', approval });
-      publish({ type: 'task_finished', task: finished.task });
-      return;
+      return finished.task;
     }
     const { approvals } = db.continueTask(
       execution, settled.status, settled.taskStatus, settled.summary, result.exitCode,
@@ -121,6 +132,14 @@ export function createRunner(
     return tasks;
   }
 
+  const instruct = (id: string, text: string) => {
+    if (closing) throw new OfficeError(409, 'Server is shutting down');
+    const task = db.addTaskInstruction(id, text);
+    changed();
+    dispatch();
+    return task;
+  };
+
   const stop = (id: string) => stopTask(id, running, context, dispatch);
 
   async function stopAll() {
@@ -145,7 +164,7 @@ export function createRunner(
 
   db.recover();
   return {
-    dispatch, enqueue, stop, stopAll, decide,
+    dispatch, enqueue, instruct, stop, stopAll, decide,
     managedPids: () => new Set(Array.from(running.values()).flatMap(({ child }) => child ? [child.pid] : [])),
     async close() {
       closing = true;

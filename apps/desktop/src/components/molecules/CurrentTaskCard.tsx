@@ -5,6 +5,8 @@ import type { OfficeActions } from '../actions.ts';
 import { Markdown } from '../atoms/Markdown.tsx';
 import { LogView } from './LogView.tsx';
 import { SubtaskList } from './SubtaskList.tsx';
+import { TaskMessages } from './TaskMessages.tsx';
+import { TaskInstructionForm } from './TaskInstructionForm.tsx';
 import { TaskSummary } from './TaskSummary.tsx';
 import { TaskTiming } from './TaskTiming.tsx';
 
@@ -41,9 +43,11 @@ export function CurrentTaskCard({
           <TaskSummary task={task} queuedCount={queuedCount} actions={actions} />
           <TaskTiming task={task} execution={execution} logs={taskLogs} />
           <SubtaskList subtasks={subtasks} agents={agents} actions={actions} />
+          <TaskMessages task={task} />
           {task.errorMessage && <p className="notice notice--error">{task.errorMessage}</p>}
           {summary && <Markdown text={summary} />}
           <LogView key={task.id} logs={taskLogs} live={isTaskActive(task.status)} />
+          {!task.parentTaskId && !task.archivedAt && <TaskInstructionForm key={task.id} task={task} actions={actions} />}
         </>
       ) : (
         <p className="empty">まだ仕事はありません</p>

@@ -1,3 +1,4 @@
+import type { ThreeElements } from '@react-three/fiber';
 import type { Ref } from 'react';
 import type { Group, Object3D } from 'three';
 import type { ScenePosition } from '../types.ts';
@@ -8,14 +9,15 @@ export function AnimatedCharacter({
   memberId,
   position,
   model,
+  ...pointer
 }: {
   ref: Ref<Group>;
   memberId: string;
   position: ScenePosition;
   model: Object3D;
-}) {
+} & Pick<ThreeElements['group'], 'onPointerOver' | 'onPointerOut'>) {
   return (
-    <group ref={ref} position={[...position]} name={`figure-${memberId}`}>
+    <group {...pointer} ref={ref} position={[...position]} name={`figure-${memberId}`}>
       <primitive object={model} dispose={null} />
     </group>
   );

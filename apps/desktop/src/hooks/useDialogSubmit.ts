@@ -26,7 +26,6 @@ export function useDialogSubmit({ api, store, push, select, close }: DialogSubmi
     async submitTask(input: CreateTaskInput) {
       const task = await api.createTask(input);
       close();
-      select(task.agentId);
       push({ tone: 'success', title: '仕事を依頼しました', body: task.title });
       await store.refresh();
     },

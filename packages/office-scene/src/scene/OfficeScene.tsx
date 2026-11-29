@@ -47,7 +47,7 @@ export function OfficeScene(props: OfficeSceneProps) {
             placement={placement}
             activity={activity}
             selected={id === selectedId}
-            showLabel={shouldShowMemberLabel(labelMode, id, selectedId, activity)}
+            showLabel={shouldShowMemberLabel(labelMode, id, selectedId)}
             compact={compact}
             reducedMotion={reducedMotion}
             onSelect={props.onSelect}

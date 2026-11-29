@@ -11,6 +11,7 @@ export function CenterStage({
   error,
   selectedId,
   theme,
+  deskVisit,
   onSelect,
   onRetry,
 }: {
@@ -19,6 +20,7 @@ export function CenterStage({
   error: string | null;
   selectedId: string | null;
   theme: ResolvedTheme;
+  deskVisit?: { agentId: string } | null;
   onSelect: (id: string | null) => void;
   onRetry: () => void;
 }) {
@@ -30,6 +32,7 @@ export function CenterStage({
           teams={snapshot.teams}
           activities={snapshot.agentActivities}
           selectedId={selectedId}
+          deskVisit={deskVisit ?? null}
           onSelect={onSelect}
           theme={theme}
         />

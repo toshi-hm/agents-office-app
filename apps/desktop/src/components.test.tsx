@@ -14,6 +14,8 @@ const actions: OfficeActions = {
   select: noop,
   decide: noop,
   stopTask: noop,
+  archiveTask: noop,
+  instructTask: async () => true,
   assign: async () => true,
   openTaskModal: noop,
   openAgentModal: noop,

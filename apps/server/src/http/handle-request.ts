@@ -1,5 +1,6 @@
 import { OfficeError } from '../db/error.ts';
 import { checkFileAccess } from '../system/file-access.ts';
+import { readJsonBody } from './parse-body.ts';
 import { isAuthorized } from './auth.ts';
 import { createAgent } from './routes/create-agent.ts';
 import { createTask } from './routes/create-task.ts';
@@ -56,6 +57,21 @@ export async function handleRequest(
   if (collection === 'agents' && !action && method === 'DELETE') return deleteAgent(id, json, services);
   if (action === 'logs' && method === 'GET' && (collection === 'tasks' || collection === 'agents')) {
     return listLogs(collection === 'tasks' ? 'task' : 'agent', id, url, json, services);
+  }
+  if (collection === 'tasks' && method === 'POST') {
+    if (action === 'archive' || action === 'restore') {
+      const task = services.db.setTaskArchived(id, action === 'archive');
+      services.changed();
+      return json({ task });
+    }
+    if (action === 'instruct') {
+      const { prompt } = await readJsonBody<{ prompt: string }>(request, {
+        prompt: (value) => typeof value === 'string' && !value.includes('\0') &&
+          value.trim().length > 0 && value.length <= 4000,
+      }, ['prompt']);
+      services.requireOpen();
+      return json({ task: services.runner.instruct(id, prompt.trim()) });
+    }
   }
   if (collection === 'tasks' && action === 'stop' && method === 'POST') return stopTask(id, json, services);
   if (collection === 'approvals' && action === 'decide' && method === 'POST') {

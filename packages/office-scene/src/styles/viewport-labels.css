@@ -22,6 +22,9 @@
   cursor: pointer;
   pointer-events: auto;
 }
+.ao-label-layer [data-interactive='false'] .ao-nameplate {
+  pointer-events: none;
+}
 .ao-nameplate__identity {
   display: flex;
   align-items: center;

@@ -39,5 +39,46 @@ export function createTaskQueries(sql: Database, requireAgent: (id: string) => A
     return requireTask(id);
   }
 
-  return { createTask, requireTask, listQueued, setTaskStatus, finishTask };
+  const setTaskArchived = sql.transaction((id: string, archived: boolean) => {
+    const task = requireTask(id);
+    if (archived && !task.completedAt) throw new OfficeError(409, '進行中の仕事はアーカイブできません');
+    sql.run('UPDATE tasks SET archivedAt = ? WHERE id = ?', [archived ? task.archivedAt ?? now() : null, id]);
+    return requireTask(id);
+  });
+
+  const addTaskReply = (task: Task) => {
+    if (task.status === 'cancelled') return;
+    const previous = sql.query<{ text: string }, [string]>('SELECT text FROM task_results WHERE taskId = ?').get(task.id);
+    const reply = previous?.text || task.resultSummary || task.errorMessage;
+    if (reply) {
+      sql.run("INSERT INTO task_context (taskId, text, kind) VALUES (?, ?, 'reply')", [task.id, reply.slice(-6000)]);
+    }
+  };
+
+  const getInstructionRevision = (id: string) => sql.query<{ instructionRevision: number }, [string]>(
+    'SELECT instructionRevision FROM tasks WHERE id = ?',
+  ).get(id)?.instructionRevision ?? 0;
+
+  const addTaskInstruction = sql.transaction((id: string, text: string) => {
+    const task = requireTask(id);
+    if (task.parentTaskId || task.archivedAt) throw new OfficeError(409, 'この仕事には追加指示を送れません');
+    requireAgent(task.agentId);
+    if (task.completedAt) {
+      addTaskReply(task);
+      reopenTask(id);
+    }
+    sql.run('UPDATE tasks SET instructionRevision = instructionRevision + 1 WHERE id = ?', [id]);
+    sql.run("INSERT INTO task_context (taskId, text, kind) VALUES (?, ?, 'instruction')", [id, text]);
+    return requireTask(id);
+  });
+
+  const reopenTask = (id: string) => {
+    sql.run(`UPDATE tasks SET status = 'queued', rounds = 0, updatedAt = ?, completedAt = NULL,
+      resultSummary = NULL, errorMessage = NULL WHERE id = ?`, [now(), id]);
+    sql.run('DELETE FROM task_results WHERE taskId = ?', [id]);
+  };
+
+  return { createTask, requireTask, listQueued, setTaskStatus, finishTask,
+    setTaskArchived, addTaskInstruction, addTaskReply, getInstructionRevision, reopenTask };
+
 }

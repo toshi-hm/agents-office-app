@@ -7,7 +7,8 @@ export function createTaskActions({
   store,
   run,
   push,
-}: ActionContext): Pick<OfficeActions, 'decide' | 'stopTask' | 'assign'> {
+  visitDesk,
+}: ActionContext): Pick<OfficeActions, 'decide' | 'stopTask' | 'assign' | 'archiveTask' | 'instructTask'> {
   return {
     decide: (approvalId, decision) =>
       void run(`approval:${approvalId}`, async () => {
@@ -19,8 +20,20 @@ export function createTaskActions({
         await api.stopTask(taskId);
         await store.refresh();
       }),
+    archiveTask: (taskId, archived) =>
+      void run(`archive:${taskId}`, async () => {
+        await api.archiveTask(taskId, archived);
+        await store.refresh();
+      }),
+    instructTask: (taskId, prompt) =>
+      run(`instruct:${taskId}`, async () => {
+        await api.instructTask(taskId, prompt.trim());
+        await store.refresh();
+        push({ tone: 'success', title: '追加指示を送りました' });
+      }),
     assign: (agentId, prompt) =>
       run(`assign:${agentId}`, async () => {
+        visitDesk(agentId);
         const text = prompt.trim();
         const title = deriveTaskTitle(text);
         // Only the request itself: every setting follows the agent on the server.

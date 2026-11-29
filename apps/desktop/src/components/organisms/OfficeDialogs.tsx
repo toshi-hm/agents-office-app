@@ -13,11 +13,13 @@ export function OfficeDialogs({
   snapshot,
   modal,
   bridge,
+  visitDesk,
   ...context
 }: DialogSubmitContext & {
   snapshot: OfficeSnapshot;
   modal: NonNullable<ModalState>;
   bridge: TauriBridge;
+  visitDesk: (agentId: string) => void;
 }) {
   const { submitTask, submitAgent, submitSettings } = useDialogSubmit(context);
   const pickDirectory = (current: string) =>
@@ -33,6 +35,7 @@ export function OfficeDialogs({
         onPickDirectory={pickDirectory}
         onClose={context.close}
         onSubmit={submitTask}
+        onVisitDesk={visitDesk}
       />
     );
   }

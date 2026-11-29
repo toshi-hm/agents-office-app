@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { CreateTaskInput, OfficeSnapshot } from '@agents-office-app/domain';
 import { useDialogForm } from '../../hooks/useDialogForm.ts';
 import { buildTaskInput, createTaskForm, retargetTaskForm } from '../../lib/view/task-form.ts';
@@ -12,12 +12,14 @@ export function TaskModal({
   canBrowse,
   onPickDirectory,
   onSubmit,
+  onVisitDesk,
   onClose,
 }: {
   snapshot: OfficeSnapshot;
   agentId: string;
   canBrowse: boolean;
   onPickDirectory: (current: string) => Promise<string | null>;
+  onVisitDesk?: (id: string) => void;
   onSubmit: (input: CreateTaskInput) => Promise<void>;
   onClose: () => void;
 }) {
@@ -26,6 +28,10 @@ export function TaskModal({
   const [form, setForm] = useState(() => createTaskForm(find(agentId)));
   const { busy, error, submit, browse } = useDialogForm(onPickDirectory);
   const agent = find(form.agentId);
+  const targetId = agent?.id;
+  useEffect(() => {
+    if (targetId) onVisitDesk?.(targetId);
+  }, [targetId, onVisitDesk]);
 
   return (
     <ModalDialog

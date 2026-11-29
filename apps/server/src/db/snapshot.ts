@@ -1,5 +1,5 @@
 import type { Database } from 'bun:sqlite';
-import type { ApprovalRequest, Execution, ExternalSession, OfficeSnapshot, Task, Team } from '@agents-office-app/domain';
+import type { ApprovalRequest, Execution, ExternalSession, OfficeSnapshot, Task, TaskMessage, Team } from '@agents-office-app/domain';
 import { deriveAgentActivities, deriveOfficeHealth } from '@agents-office-app/domain';
 import { agentQuery } from './agents.ts';
 import { now } from './error.ts';
@@ -11,7 +11,20 @@ export function buildOfficeSnapshot(sql: Database, externalSessions: readonly Ex
   const agents = sql.query<AgentRow, []>(
     agentQuery + ' WHERE deletedAt IS NULL ORDER BY teams.sortOrder, agents.rowid',
   ).all().map(publicAgent);
-  const tasks = sql.query<Task, []>('SELECT * FROM tasks ORDER BY createdAt DESC, rowid DESC').all();
+  const messages = new Map<string, TaskMessage[]>();
+  for (const { taskId, ...message } of sql.query<TaskMessage & { taskId: string }, []>(
+    'SELECT id, taskId, kind, text FROM task_context WHERE kind IS NOT NULL ORDER BY id',
+  ).all()) {
+    const thread = messages.get(taskId) ?? [];
+    thread.push(message);
+    messages.set(taskId, thread);
+  }
+  const tasks = sql.query<Task, []>(`SELECT id, title, prompt, kind, status, agentId, provider, model,
+    effort, workspacePath, createdAt, updatedAt, completedAt, resultSummary, errorMessage,
+    parentTaskId, archivedAt FROM tasks ORDER BY createdAt DESC, rowid DESC`).all().map((task) => {
+    const thread = messages.get(task.id);
+    return thread ? { ...task, messages: thread } : task;
+  });
   const executions = sql.query<Execution, []>('SELECT * FROM executions ORDER BY startedAt DESC, rowid DESC').all();
   const approvals = sql.query<ApprovalRequest, []>('SELECT * FROM approvals ORDER BY createdAt DESC, rowid DESC').all();
   return {

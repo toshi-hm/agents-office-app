@@ -12,10 +12,16 @@
 }
 .chip[data-activity='working'],
 .chip[data-activity='starting'],
-.chip[data-status='running'],
-.chip[data-status='succeeded'] {
+.chip[data-status='running'] {
   background: var(--accent-soft);
   color: var(--accent);
+}
+.chip[data-status='succeeded'] {
+  color: light-dark(#5e5e5e, #c3c3c3);
+  background: light-dark(#e8e8e8, #424242);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
 }
 .chip[data-activity='waiting_approval'],
 .chip[data-status='waiting_approval'],
