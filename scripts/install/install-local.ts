@@ -7,18 +7,25 @@
  *
  * A stable signature lets macOS keep the permissions granted to the app across rebuilds.
  */
-import { existsSync, mkdirSync, renameSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, renameSync, rmSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { CERTIFICATE_NAME, pickIdentity } from './signing.ts';
 
 const APP = 'Agents Office.app';
 const root = resolve(import.meta.dir, '../..');
-const built = join(root, 'src-tauri/target/release/bundle/macos', APP);
-const installed = join(homedir(), 'Applications', APP);
+// The build is told to write here, whatever this Mac's Cargo settings say.
+const targetDirectory = join(root, 'src-tauri/target');
+const built = join(targetDirectory, 'release/bundle/macos', APP);
+const applications = join(homedir(), 'Applications');
+const installed = join(applications, APP);
 
-const run = (command: string[]) => {
-  const { exitCode } = Bun.spawnSync(command, { cwd: root, stdio: ['inherit', 'inherit', 'inherit'] });
+const run = (command: string[], env: Record<string, string> = {}) => {
+  const { exitCode } = Bun.spawnSync(command, {
+    cwd: root,
+    env: { ...process.env, ...env },
+    stdio: ['inherit', 'inherit', 'inherit'],
+  });
   if (exitCode !== 0) throw new Error(`${command[0]} が失敗しました（終了コード ${exitCode}）`);
 };
 const read = (command: string[]): string => Bun.spawnSync(command).stdout.toString();
@@ -39,36 +46,51 @@ const findIdentity = (): string => {
   return identity;
 };
 
+/**
+ * The new app is copied and verified in a staging folder first, so a failure never leaves a broken
+ * app where Finder would show it.
+ */
+const replaceInstalled = () => {
+  mkdirSync(applications, { recursive: true });
+  const staging = mkdtempSync(join(applications, '.agents-office-install-'));
+  try {
+    const staged = join(staging, APP);
+    run(['ditto', built, staged]);
+    run(['codesign', '--verify', '--deep', '--strict', staged]);
+
+    requireStopped();
+    const stamp = new Date().toISOString().replace(/[-:T]/g, '').slice(0, 14);
+    const previous = join(homedir(), '.Trash', `Agents Office (replaced ${stamp}).app`);
+    const replaced = existsSync(installed);
+    if (replaced) renameSync(installed, previous);
+    try {
+      renameSync(staged, installed);
+    } catch (error) {
+      if (replaced) renameSync(previous, installed);
+      throw error;
+    }
+    console.log(`配置しました: ${installed}`);
+    if (replaced) console.log(`以前のアプリ: ${previous}`);
+  } finally {
+    // Only the staging folder this run created.
+    rmSync(staging, { recursive: true, force: true });
+  }
+};
+
 const main = () => {
   // Checked before the build, so nobody waits for it only to be told to quit the app.
   requireStopped();
   const identity = findIdentity();
-  if (!process.argv.includes('--skip-build')) run(['bun', 'run', 'tauri:build', '--bundles', 'app']);
+  if (!process.argv.includes('--skip-build')) {
+    run(['bun', 'run', 'tauri:build', '--bundles', 'app'], { CARGO_TARGET_DIR: targetDirectory });
+  }
   if (!existsSync(built)) throw new Error(`ビルドがありません: ${built}`);
 
   console.log('署名します。キーチェーンの確認が出たら「許可」を選んでください。');
   run(['codesign', '--force', '--deep', '--sign', identity, built]);
   run(['codesign', '--verify', '--deep', '--strict', built]);
 
-  requireStopped();
-  mkdirSync(join(homedir(), 'Applications'), { recursive: true });
-  const stamp = new Date().toISOString().replace(/[-:T]/g, '').slice(0, 14);
-  const previous = join(homedir(), '.Trash', `Agents Office (replaced ${stamp}).app`);
-  const replaced = existsSync(installed);
-  if (replaced) renameSync(installed, previous);
-  try {
-    run(['ditto', built, installed]);
-    run(['codesign', '--verify', '--deep', '--strict', installed]);
-  } catch (error) {
-    // Put the working app back rather than leaving a partial one.
-    if (replaced) {
-      if (existsSync(installed)) renameSync(installed, `${previous.slice(0, -4)} (incomplete).app`);
-      renameSync(previous, installed);
-    }
-    throw error;
-  }
-  console.log(`配置しました: ${installed}`);
-  if (replaced) console.log(`以前のアプリ: ${previous}`);
+  replaceInstalled();
 };
 
 try {

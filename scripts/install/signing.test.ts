@@ -18,6 +18,13 @@ describe('local signing identity', () => {
     expect(pickIdentity(listing, 'Loc')).toBeNull();
   });
 
+  test('skips an expired certificate left beside its renewal', () => {
+    const renewed = 'B'.repeat(40);
+    const lines = `  1) ${hash} "Local" (CSSMERR_TP_CERT_EXPIRED)\n  2) ${renewed} "Local" (CSSMERR_TP_NOT_TRUSTED)\n`;
+    expect(pickIdentity(lines, 'Local')).toBe(renewed);
+    expect(pickIdentity(`  1) ${hash} "Local" (CSSMERR_TP_CERT_EXPIRED)\n`, 'Local')).toBeNull();
+  });
+
   test('counts one identity listed twice once, and refuses to guess between two', () => {
     const line = (value: string) => `  1) ${value} "Local"\n`;
     expect(pickIdentity(line(hash) + line(hash), 'Local')).toBe(hash);
