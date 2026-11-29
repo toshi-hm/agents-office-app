@@ -1,15 +1,20 @@
 mod format;
 mod model;
 
-use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
+use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::TrayIconBuilder;
 use tauri::{AppHandle, Emitter, Manager, State, Wry};
+use tauri_plugin_autostart::ManagerExt;
 
 use format::{is_info_menu_id, render_tray};
 use model::TrayMenuEntry;
 pub use model::{TrayRenderCache, TrayState};
 
-fn focus_main_window(app: &AppHandle) {
+/** Passed by the login item so the app starts in the menu bar without opening its window. */
+pub const LAUNCHED_AT_LOGIN_ARG: &str = "--launched-at-login";
+const LAUNCH_AT_LOGIN_ID: &str = "launch-at-login";
+
+pub fn focus_main_window(app: &AppHandle) {
     if let Some(win) = app.get_webview_window("main") {
         let _ = win.show();
         let _ = win.unminimize();
@@ -26,6 +31,19 @@ fn build_menu(app: &AppHandle, entries: &[TrayMenuEntry]) -> Result<Menu<Wry>, t
                 menu.append(&separator)?;
             }
             TrayMenuEntry::Item { id, label, enabled } => {
+                if id == "quit" {
+                    // Read on every rebuild, so the check mark follows changes made elsewhere.
+                    let on = app.autolaunch().is_enabled().unwrap_or(false);
+                    let login = CheckMenuItem::with_id(
+                        app,
+                        LAUNCH_AT_LOGIN_ID,
+                        "ログイン時に起動",
+                        true,
+                        on,
+                        None::<&str>,
+                    )?;
+                    menu.append(&login)?;
+                }
                 let item = MenuItem::with_id(app, id, label, *enabled, None::<&str>)?;
                 menu.append(&item)?;
             }
@@ -65,6 +83,29 @@ pub fn update_tray_state(
     Ok(())
 }
 
+fn toggle_launch_at_login(app: &AppHandle) {
+    let autolaunch = app.autolaunch();
+    let result = match autolaunch.is_enabled() {
+        Ok(true) => autolaunch.disable(),
+        Ok(false) => autolaunch.enable(),
+        Err(error) => Err(error),
+    };
+    if let Err(error) = result {
+        eprintln!("Failed to change the login item: {error}");
+    }
+    // The menu toggled its own check mark; rebuild it so the mark shows the real setting.
+    if let (Some(tray), Some(cache)) = (
+        app.tray_by_id("main-tray"),
+        app.try_state::<TrayRenderCache>(),
+    ) {
+        if let Some(entries) = cache.entries() {
+            if let Ok(menu) = build_menu(app, &entries) {
+                let _ = tray.set_menu(Some(menu));
+            }
+        }
+    }
+}
+
 pub fn setup_tray(app: &AppHandle) -> Result<(), tauri::Error> {
     let initial = render_tray(&TrayState::Loading);
     let menu = build_menu(app, &initial.entries)?;
@@ -87,6 +128,7 @@ pub fn setup_tray(app: &AppHandle) -> Result<(), tauri::Error> {
             "refresh" => {
                 let _ = app.emit("office:tray-action", "refresh");
             }
+            LAUNCH_AT_LOGIN_ID => toggle_launch_at_login(app),
             "quit" => app.exit(0),
             _ => {}
         });

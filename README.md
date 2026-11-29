@@ -117,6 +117,8 @@ bun run tauri:build:widgets
 
 データはアプリの Bun バックエンドが `~/Library/Application Support/jp.toshihm.agents-office/widget-feed.json` に書き出します（プロンプト、作業フォルダ、ログ、エラー詳細は含みません）。`bun run dev` や `bun run dev:server` で単独起動したサーバーのデータはウィジェットに反映されません。ウィジェットの更新時期は macOS が調整するため、表示が遅れることがあります。
 
+ウィジェットはアプリの起動中だけ更新されます。ウィンドウを閉じてもアプリはメニューバーに残ります。終了するには、メニューバーの「Agents Office を終了」か ⌘Q を使います。メニューバーの「ログイン時に起動」をオンにすると、ログイン時にウィンドウを開かずに起動します。
+
 ### 4. ブラウザプレビュー（フロント＋Bun サーバーのみ）
 
 ```sh

@@ -96,6 +96,12 @@ impl TrayRenderCache {
         }
     }
 
+    /// The menu entries last shown, for rebuilding the menu without new state.
+    pub fn entries(&self) -> Option<Vec<TrayMenuEntry>> {
+        let guard = self.last.lock().unwrap_or_else(|err| err.into_inner());
+        guard.as_ref().map(|rendered| rendered.entries.clone())
+    }
+
     pub fn store(&self, next: RenderedTray) {
         let mut guard = self.last.lock().unwrap_or_else(|err| err.into_inner());
         *guard = Some(next);
