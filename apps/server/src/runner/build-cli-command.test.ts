@@ -7,14 +7,23 @@ const command = (provider: ProviderKind, model: string, effort: ReasoningEffort)
 
 const agyFlags = (model: string, effort: ReasoningEffort) => command('agy', model, effort).slice(3, -1);
 
+describe('permissions', () => {
+  test('never bypass the CLI safety checks', () => {
+    for (const provider of ['claude', 'codex', 'agy'] as const) {
+      expect(command(provider, '', 'medium').join(' ')).not.toMatch(/dangerously|bypass/i);
+    }
+  });
+});
+
 describe('reasoning effort', () => {
   test('reaches claude and codex, with or without a model', () => {
     expect(command('claude', '', 'xhigh')).toEqual([
       'claude', '-p', '--output-format', 'stream-json', '--verbose',
-      '--allowedTools=WebSearch,WebFetch', '--effort', 'xhigh', '--', 'prompt',
+      '--permission-mode', 'auto', '--allowedTools=WebSearch,WebFetch', '--effort', 'xhigh', '--', 'prompt',
     ]);
     expect(command('codex', 'gpt-6.1-terra', 'high')).toEqual([
-      'codex', 'exec', '-m', 'gpt-6.1-terra', '-c', 'model_reasoning_effort="high"',
+      'codex', 'exec', '--approve-for-me', '--skip-git-repo-check',
+      '-m', 'gpt-6.1-terra', '-c', 'model_reasoning_effort="high"',
       '-c', 'web_search="live"', '--', 'prompt',
     ]);
   });
