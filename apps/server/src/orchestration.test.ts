@@ -24,6 +24,11 @@ if (request.includes('## 部下の報告')) {
   reply('FINAL ' + (request.match(/done by \\w+/g) ?? []).join(' / '), {
     notes: [{ file: 'memory/knowledge.md', text: '- 統合の学び' }],
   });
+} else if (request.includes('HIREDELEGATE')) {
+  reply('両方します。', {
+    office: [{ type: 'set_common_prompt', text: 'x' }],
+    delegate: [{ to: 'agent-note-lead', title: '調査', instructions: '調べる' }],
+  });
 } else if (request.includes('DELEGATE')) {
   const instructions = request.includes('BLOCK') ? 'BLOCK' : request.includes('LIMIT') ? 'LIMIT' : '調べる';
   reply('分担します。', { delegate: [
@@ -147,6 +152,50 @@ describe('orchestration', () => {
     expect(db.requireTask(task.id)).toMatchObject({ status: 'succeeded' });
     expect(db.requireTask(task.id).resultSummary).toContain('承認されなかった');
     expect(db.snapshot().approvals).toHaveLength(1);
+  });
+
+  test('carries out nothing else from an answer whose changes were refused', async () => {
+    const task = ask('HIREDELEGATE');
+    await waitUntil(() => pendingApproval(task.id) !== undefined);
+    runner.decide(pendingApproval(task.id)!.id, 'deny');
+    await waitUntil(() => ended(task.id));
+    await Bun.sleep(30);
+    expect(db.requireTask(task.id).status).toBe('succeeded');
+    expect(db.listChildren(task.id)).toEqual([]);
+  });
+
+  test('still hands work over when the profile cannot be written', async () => {
+    profiles.append = () => {
+      throw new Error('disk full');
+    };
+    const root = ask('DELEGATE してください');
+    await waitUntil(() => ended(root.id));
+    expect(db.requireTask(root.id).status).toBe('succeeded');
+    expect(logText(root.id)).toContain('記録を保存できませんでした');
+  });
+
+  test('leaves no subtask behind when the hand-over cannot be saved', async () => {
+    db.continueTask = (() => {
+      throw new Error('cannot save');
+    }) as unknown as OfficeDb['continueTask'];
+    const root = ask('DELEGATE してください');
+    await waitUntil(() => ended(root.id));
+    await Bun.sleep(30);
+    expect(db.requireTask(root.id).status).toBe('failed');
+    expect(db.listChildren(root.id)).toEqual([]);
+  });
+
+  test('keeps a grown profile within the argument limit', () => {
+    const agent = db.requireAgent('agent-president');
+    for (let index = 0; index < 20; index++) {
+      profiles.write(agent, `memory/topic-${index}.md`, `${'学び'.repeat(6_000)}最新${index}`);
+    }
+    const task = db.createTask({ agentId: agent.id, title: '短い依頼', prompt: '一言返して' });
+    const prompt = buildTaskPrompt(db, profiles, task);
+    expect(Buffer.byteLength(prompt)).toBeLessThanOrEqual(PROMPT_BYTE_LIMIT);
+    expect(prompt).toContain('一言返して');
+    expect(Buffer.byteLength(profiles.read(agent, 10_000))).toBeLessThanOrEqual(12_000);
+    db.finishTask(task.id, 'cancelled', null);
   });
 
   test('can be stopped while it waits for approval', async () => {

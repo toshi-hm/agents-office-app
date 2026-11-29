@@ -72,6 +72,11 @@ export function createRunner(
   }
 
   function finish(execution: Execution, task: Task, result: ExecutionResult, decision?: ApprovalDecision) {
+    // Subtasks and the parent's new state are committed together or not at all.
+    db.sql.transaction(() => apply(execution, task, result, decision))();
+  }
+
+  function apply(execution: Execution, task: Task, result: ExecutionResult, decision?: ApprovalDecision) {
     const settled = settleRun(context, profiles, execution, task, result, decision);
     if (settled.done) {
       const finished = db.finishExecution(execution, settled.status, settled.summary, result.exitCode);

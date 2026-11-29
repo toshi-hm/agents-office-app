@@ -15,6 +15,15 @@ export type Settlement =
   | Readonly<{ done: true; status: ExecutionResult['status']; summary: string | null }>
   | Readonly<{ done: false; status: 'succeeded' | 'failed'; taskStatus: 'queued' | 'delegated'; summary: string | null }>;
 
+/** Writing to a profile is best effort: a full disk must not change what happens to the task. */
+const record = (context: RunContext, execution: Execution, write: () => void) => {
+  try {
+    write();
+  } catch (error) {
+    context.log(execution, 'system', `記録を保存できませんでした: ${error instanceof Error ? error.message : error}\n`);
+  }
+};
+
 const duration = (execution: Execution): string =>
   `${Math.round((Date.now() - Date.parse(execution.startedAt)) / 1000)}秒`;
 
@@ -27,10 +36,12 @@ const journal = (
   outcome: string,
 ) => {
   if (!profiles) return;
-  const agent = context.db.requireAgent(execution.agentId);
-  const date = new Date().toISOString().slice(0, 10);
-  profiles.append(agent, 'memory/journal.md',
-    `- ${date} [${outcome}] ${task.title}（${execution.provider} ${execution.model || '既定'}、${duration(execution)}）`);
+  record(context, execution, () => {
+    const agent = context.db.requireAgent(execution.agentId);
+    const date = new Date().toISOString().slice(0, 10);
+    profiles.append(agent, 'memory/journal.md',
+      `- ${date} [${outcome}] ${task.title}（${execution.provider} ${execution.model || '既定'}、${duration(execution)}）`);
+  });
 };
 
 const switchModel = (context: RunContext, execution: Execution, task: Task, error: string): Settlement | null => {
@@ -111,8 +122,8 @@ export const settleRun = (
     journal(profiles, context, execution, task, switched ? 'モデル切り替え' : '失敗');
     if (switched) return switched;
     if (profiles) {
-      profiles.append(db.requireAgent(execution.agentId), 'memory/lessons.md',
-        `- 失敗した仕事「${task.title}」: ${(result.summary ?? '原因不明').slice(0, 500)}`);
+      record(context, execution, () => profiles.append(db.requireAgent(execution.agentId), 'memory/lessons.md',
+        `- 失敗した仕事「${task.title}」: ${(result.summary ?? '原因不明').slice(0, 500)}`));
     }
     db.saveResult(task.id, `${result.summary ?? ''}\n${result.answer ?? ''}`.trim());
     return { done: true, status: 'failed', summary: result.summary };
@@ -122,13 +133,13 @@ export const settleRun = (
 
   const report = parseReport(result.answer || result.summary || '');
   const agent = db.requireAgent(execution.agentId);
-  const learned = profiles?.applyNotes(agent, report.notes) ?? [];
-  if (learned.length) log(execution, 'system', `学びを記録しました: ${learned.join(', ')}\n`);
+  record(context, execution, () => {
+    const learned = profiles?.applyNotes(agent, report.notes) ?? [];
+    if (learned.length) log(execution, 'system', `学びを記録しました: ${learned.join(', ')}\n`);
+  });
 
   const errors = report.error ? [report.error] : [];
   let applied: readonly string[] = [];
-  // A refusal is the user's decision, not something for the agent to retry.
-  let refused = '';
   if (report.office.length) {
     if (!canManageOffice(db, task)) {
       errors.push('この仕事では設定を変更できません。利用者が社長に直接依頼する必要があります');
@@ -137,8 +148,13 @@ export const settleRun = (
       applied = outcome.applied;
       errors.push(...outcome.errors);
     } else {
-      refused = '設定の変更は承認されなかったため、反映していません。';
+      // The user's refusal ends the task: nothing else from this answer is carried out.
+      const refused = '設定の変更は承認されなかったため、反映していません。';
       log(execution, 'system', `◆ ${refused}\n`);
+      const answer = [report.text, refused].filter(Boolean).join('\n\n');
+      db.saveResult(task.id, answer);
+      journal(profiles, context, execution, task, '設定の変更は却下');
+      return { done: true, status: 'succeeded', summary: answer.slice(-SUMMARY_LIMIT) };
     }
   }
   for (const line of applied) log(execution, 'system', `◆ ${line}\n`);
@@ -147,7 +163,7 @@ export const settleRun = (
   errors.push(...handed.errors);
   for (const line of errors) log(execution, 'system', `◆ 反映できませんでした: ${line}\n`);
 
-  const answer = [report.text, refused, applied.length ? `反映した変更:\n${applied.map((l) => `- ${l}`).join('\n')}` : '']
+  const answer = [report.text, applied.length ? `反映した変更:\n${applied.map((l) => `- ${l}`).join('\n')}` : '']
     .filter(Boolean).join('\n\n');
   db.saveResult(task.id, answer);
   const summary = answer.slice(-SUMMARY_LIMIT) || 'Completed successfully.';
@@ -157,7 +173,6 @@ export const settleRun = (
     db.addContext(task.id, [
       `第${round}回のあなたの返答:\n${report.text.slice(-6_000) || '（本文なし）'}`,
       applied.length ? `反映した変更（再実行しないこと）:\n${applied.join('\n')}` : '',
-      refused ? `${refused}同じ変更を再度提案しないこと。` : '',
       errors.length ? `反映できなかったこと:\n${errors.join('\n')}` : '',
     ].filter(Boolean).join('\n'));
   };

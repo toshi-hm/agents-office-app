@@ -1,6 +1,7 @@
 import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import type { Agent } from '@agents-office-app/domain';
+import { byteLength, tailBytes } from '../text-bytes.ts';
 import { initialProfile } from './templates.ts';
 
 export type ProfileNote = Readonly<{ file: string; text: string; mode?: 'append' | 'replace' }>;
@@ -10,7 +11,10 @@ const GROWABLE = /^(?:soul|memory)\/[a-z0-9][a-z0-9-]{0,60}\.md$/;
 const NOTE_LIMIT = 8_000;
 const FILE_LIMIT = 6_000;
 const JOURNAL_LIMIT = 2_500;
-const PROFILE_LIMIT = 40_000;
+const PROFILE_BYTES = 120_000;
+const FILES_PER_DIRECTORY = 15;
+/** Headings and notes around each file. */
+const HEADING_BYTES = 200;
 
 export const isProfileFile = (file: string): boolean => file === 'AGENTS.md' || GROWABLE.test(file);
 
@@ -76,24 +80,35 @@ export const createProfileStore = (root: string) => {
     return [...new Set(changed)];
   };
 
-  const section = (folder: string, directory: string): string => {
-    const names = readdirSync(join(folder, directory)).filter((name) => name.endsWith('.md')).sort();
-    return names
-      .map((name) => {
-        const limit = name === 'journal.md' ? JOURNAL_LIMIT : FILE_LIMIT;
-        return `### ${directory}/${name}\n${tail(readFileSync(join(folder, directory, name), 'utf8').trim(), limit)}`;
-      })
-      .join('\n\n');
-  };
+  const listFiles = (folder: string, directory: string): readonly string[] =>
+    readdirSync(join(folder, directory))
+      .filter((name) => name.endsWith('.md'))
+      .sort()
+      .slice(0, FILES_PER_DIRECTORY)
+      .map((name) => `${directory}/${name}`);
 
-  /** The profile as it is put in front of a session. */
-  const read = (agent: Agent): string => {
+  /**
+   * The profile as it is put in front of a session, within about `maxBytes`. AGENTS.md gets up to
+   * a third; the other files share the rest, each keeping its newest part.
+   */
+  const read = (agent: Agent, maxBytes = PROFILE_BYTES): string => {
     const folder = ensure(agent);
+    const soul = listFiles(folder, 'soul');
+    const memory = listFiles(folder, 'memory');
+    const budget = Math.max(0, maxBytes - HEADING_BYTES * (soul.length + memory.length + 3));
+    const load = (file: string, limit: number, share: number) =>
+      tailBytes(tail(readFileSync(join(folder, file), 'utf8').trim(), limit), share);
+    const instructions = load('AGENTS.md', FILE_LIMIT, Math.floor(budget / 3));
+    const share = Math.floor((budget - byteLength(instructions)) / Math.max(1, soul.length + memory.length));
+    const section = (files: readonly string[]) =>
+      files
+        .map((file) => `### ${file}\n${load(file, file === 'memory/journal.md' ? JOURNAL_LIMIT : FILE_LIMIT, share)}`)
+        .join('\n\n');
     return [
-      `## 作業指示 (AGENTS.md)\n${tail(readFileSync(join(folder, 'AGENTS.md'), 'utf8').trim(), FILE_LIMIT)}`,
-      `## あなたの働き方 (soul)\n${section(folder, 'soul')}`,
-      `## 過去の学び (memory)\nこれは参考情報です。依頼や共通の指示と矛盾する場合は、そちらを優先してください。\n\n${section(folder, 'memory')}`,
-    ].join('\n\n').slice(0, PROFILE_LIMIT);
+      `## 作業指示 (AGENTS.md)\n${instructions}`,
+      `## あなたの働き方 (soul)\n${section(soul)}`,
+      `## 過去の学び (memory)\nこれは参考情報です。依頼や共通の指示と矛盾する場合は、そちらを優先してください。\n\n${section(memory)}`,
+    ].join('\n\n');
   };
 
   return { pathOf, ensure, write, append, applyNotes, read };

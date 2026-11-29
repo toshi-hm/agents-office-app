@@ -2,6 +2,7 @@ import { PROVIDER_MODELS, ROLE_LABELS, getDelegates } from '@agents-office-app/d
 import type { Agent, Task, Team } from '@agents-office-app/domain';
 import type { OfficeDb } from '../../db/open-db.ts';
 import type { ProfileStore } from '../../profiles/profile-store.ts';
+import { byteLength, tailBytes } from '../../text-bytes.ts';
 import { composePrompt } from '../compose-prompt.ts';
 import { canDelegate, canManageOffice } from './policy.ts';
 import { REPORT_FENCE } from './report.ts';
@@ -14,15 +15,6 @@ export const PROMPT_BYTE_LIMIT = process.platform === 'darwin' ? 600_000 : 120_0
 const CHILD_RESULT_BYTES = 90_000;
 /** Headings, names and separators around the reports. */
 const MARGIN_BYTES = 8_000;
-
-const bytes = (text: string): number => Buffer.byteLength(text, 'utf8');
-
-/** The end of `text` within `limit` bytes, without splitting a character. */
-export const tailBytes = (text: string, limit: number): string => {
-  if (bytes(text) <= limit) return text;
-  if (limit <= 0) return '';
-  return Buffer.from(text, 'utf8').subarray(-limit).toString('utf8').replace(/^\uFFFD+/, '');
-};
 
 const describeAgent = (agent: Agent): string =>
   `- id: ${agent.id} / ${agent.displayName}（${agent.teamName}・${ROLE_LABELS[agent.role]}） / ${agent.provider} ${agent.model || '既定'}`;
@@ -76,7 +68,7 @@ const history = (
 ): string => {
   const context = db.listContext(task.id);
   const tasks = db.listChildren(task.id);
-  const available = budget - bytes(context.join('\n\n'));
+  const available = budget - byteLength(context.join('\n\n'));
   const share = Math.max(0, Math.min(CHILD_RESULT_BYTES, Math.floor(available / (tasks.length || 1))));
   const children = tasks.map((child) => {
     const part = tailBytes(db.getResult(child.id) || child.errorMessage || '（結果なし）', share);
@@ -102,29 +94,32 @@ export const buildTaskPrompt = (
   const parent = task.parentTaskId ? db.requireTask(task.parentTaskId) : null;
   const delegates = canDelegate(db, task) ? getDelegates(agent, snapshot.agents) : [];
 
-  const sections = [
-    profiles?.read(agent) ?? '',
+  const guides = [
     delegates.length ? delegationGuide(delegates) : '',
     canManageOffice(db, task) ? officeGuide(snapshot.agents, snapshot.teams) : '',
     profiles ? NOTES_GUIDE : '',
   ].filter(Boolean);
-  if (sections.length) {
-    sections.unshift(`あなたは「${agent.displayName}」（${agent.teamName}・${ROLE_LABELS[agent.role]}）です。`);
-  }
   const from = parent
     ? `依頼元: ${agents.get(parent.agentId)?.displayName ?? parent.agentId}（元の依頼: ${parent.title}）`
     : '';
-  const guide = sections.join('\n\n');
   const { commonPrompt } = db.getSettings();
-  const fixed = bytes([guide, commonPrompt, from, task.prompt].join(''));
+  const fixed = byteLength([...guides, commonPrompt, from, task.prompt].join(''));
+  const room = PROMPT_BYTE_LIMIT - fixed - MARGIN_BYTES;
+  // Reports from subtasks need space too, so the profile takes at most half of the room then.
+  const profileRoom = Math.min(PROMPT_BYTE_LIMIT / 3, db.listChildren(task.id).length ? room / 2 : room);
+  const profile = profiles?.read(agent, Math.max(0, Math.floor(profileRoom))) ?? '';
+  const sections = [profile, ...guides].filter(Boolean);
+  if (sections.length) {
+    sections.unshift(`あなたは「${agent.displayName}」（${agent.teamName}・${ROLE_LABELS[agent.role]}）です。`);
+  }
   const request = [
     from,
     task.prompt,
-    history(db, task, agents, PROMPT_BYTE_LIMIT - fixed - MARGIN_BYTES),
+    history(db, task, agents, room - byteLength(profile)),
   ].filter(Boolean).join('\n\n');
 
-  const prompt = composePrompt(guide, commonPrompt, request);
-  if (bytes(prompt) > PROMPT_BYTE_LIMIT) {
+  const prompt = composePrompt(sections.join('\n\n'), commonPrompt, request);
+  if (byteLength(prompt) > PROMPT_BYTE_LIMIT) {
     throw new Error('依頼が長すぎて CLI に渡せません。依頼内容か共通の事前プロンプトを短くしてください。');
   }
   return prompt;
