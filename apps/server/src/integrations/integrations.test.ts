@@ -71,11 +71,17 @@ describe('matching servers to services', () => {
     expect(usableIntegrations('codex', ['supabase', 'linear'], report)).toEqual(['supabase']);
     expect(usableIntegrations('demo', ['gmail'], report)).toEqual([]);
     expect(usableIntegrations('agy', ['gmail'], null)).toEqual(['gmail']);
-    expect(blockedServers('claude', ['notion'], report)).toEqual(['claude.ai Gmail', 'slack-local']);
+    const claudeBlocked = blockedServers('claude', ['notion'], report);
+    expect(claudeBlocked).toContain('claude.ai Gmail');
+    expect(claudeBlocked).toContain('slack-local');
+    expect(claudeBlocked).not.toContain('claude.ai Notion');
     expect(blockedServers('codex', [], report)).toEqual(['supabase', 'notion', 'linear']);
     // gh cannot be switched off per run, so it is never in the list.
-    expect(blockedServers('claude', ['gmail', 'notion', 'slack'], report)).toEqual([]);
-    expect(blockedServers('claude', [], null)).toEqual([]);
+    expect(blockedServers('codex', ['supabase', 'notion', 'linear'], report)).toEqual([]);
+    // Without a check, claude's own connectors are still switched off.
+    expect(blockedServers('claude', ['gmail'], null)).toContain('claude.ai Google Calendar');
+    expect(blockedServers('claude', ['gmail'], null)).not.toContain('claude.ai Gmail');
+    expect(blockedServers('agy', [], null)).toEqual([]);
   });
 });
 

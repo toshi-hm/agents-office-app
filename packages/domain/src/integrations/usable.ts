@@ -1,4 +1,5 @@
 import type { ProviderKind } from '../types/agent.ts';
+import { INTEGRATIONS } from './catalog.ts';
 import type { IntegrationId, IntegrationReport } from '../types/integrations.ts';
 
 /**
@@ -19,14 +20,21 @@ export const usableIntegrations = (
   );
 };
 
-/** Server names in one CLI that belong to services the user has not enabled. */
+/**
+ * Server names in one CLI that belong to services the user has not enabled. For claude the
+ * claude.ai connectors are always included, so a failed or unfinished check never lets one through.
+ */
 export const blockedServers = (
   provider: ProviderKind,
   enabled: readonly IntegrationId[],
   report: IntegrationReport | null,
-): readonly string[] =>
-  report?.services
+): readonly string[] => {
+  const disabled = INTEGRATIONS.filter((service) => !enabled.includes(service.id));
+  const connectors = provider === 'claude' ? disabled.flatMap((service) => service.claudeConnectorName ?? []) : [];
+  const found = report?.services
     .filter((service) => !enabled.includes(service.id))
     .flatMap((service) => service.links)
     .filter((link) => link.provider === provider && link.kind === 'mcp')
     .map((link) => link.server) ?? [];
+  return [...new Set([...connectors, ...found])];
+};
