@@ -25,6 +25,6 @@ export type OfficeSnapshot = Readonly<{
   approvals: readonly ApprovalRequest[];
   externalSessions: readonly ExternalSession[];
   agentActivities: Readonly<Record<string, AgentActivity>>;
-  /** Keyed by agent; agents who have finished nothing are absent. */
-  agentWork: Readonly<Record<string, AgentWorkRecord>>;
+  /** Keyed by agent; agents who have finished nothing are absent. Older servers omit it. */
+  agentWork?: Readonly<Record<string, AgentWorkRecord>>;
 }>;

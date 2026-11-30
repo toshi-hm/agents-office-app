@@ -3,7 +3,6 @@ import type { Database } from 'bun:sqlite';
 export const activeStatuses = "'reserved', 'starting', 'active', 'waiting_approval', 'stopping'";
 
 export function initializeSchema(sql: Database) {
-  const hadCompletions = tableExists(sql, 'task_completions');
   sql.exec(`
     PRAGMA busy_timeout = 5000;
     PRAGMA journal_mode = WAL;
@@ -52,11 +51,6 @@ export function initializeSchema(sql: Database) {
     CREATE TABLE IF NOT EXISTS task_context (
       id INTEGER PRIMARY KEY, taskId TEXT NOT NULL REFERENCES tasks(id), text TEXT NOT NULL
     );
-    CREATE TABLE IF NOT EXISTS task_completions (
-      id INTEGER PRIMARY KEY, taskId TEXT NOT NULL REFERENCES tasks(id), agentId TEXT NOT NULL,
-      status TEXT NOT NULL, completedAt TEXT NOT NULL
-    );
-    CREATE INDEX IF NOT EXISTS task_completions_agent ON task_completions(agentId, completedAt);
     CREATE INDEX IF NOT EXISTS tasks_queue ON tasks(status, createdAt);
     CREATE INDEX IF NOT EXISTS logs_task ON execution_logs(taskId, id);
     CREATE INDEX IF NOT EXISTS logs_agent ON execution_logs(agentId, id);
@@ -71,12 +65,7 @@ export function initializeSchema(sql: Database) {
   addColumn(sql, 'tasks', 'rounds', 'INTEGER NOT NULL DEFAULT 0');
   addColumn(sql, 'executions', 'failureReason', 'TEXT');
   detachPresident(sql);
-  // Requests finished before completions were recorded count once, as they stand now.
-  if (!hadCompletions) {
-    sql.run(`INSERT INTO task_completions (taskId, agentId, status, completedAt)
-      SELECT id, agentId, status, completedAt FROM tasks
-      WHERE completedAt IS NOT NULL AND status IN ('succeeded', 'failed', 'cancelled')`);
-  }
+  createTaskCompletions(sql);
   sql.exec(`
     CREATE INDEX IF NOT EXISTS tasks_parent ON tasks(parentTaskId);
     CREATE INDEX IF NOT EXISTS task_context_task ON task_context(taskId, id);
@@ -125,5 +114,25 @@ const addColumn = (sql: Database, table: string, column: string, type: string) =
   }
 };
 
-const tableExists = (sql: Database, name: string) =>
-  sql.query<{ name: string }, [string]>("SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?").get(name) !== null;
+/**
+ * The record of how requests ended. Requests finished before it existed count once, as they
+ * stand now; creating and filling it is one step, so an interrupted upgrade leaves neither.
+ */
+const createTaskCompletions = (sql: Database) => {
+  sql.transaction(() => {
+    const exists = sql.query<{ name: string }, []>(
+      "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'task_completions'",
+    ).get();
+    if (exists) return;
+    sql.exec(`
+      CREATE TABLE task_completions (
+        id INTEGER PRIMARY KEY, taskId TEXT NOT NULL REFERENCES tasks(id), agentId TEXT NOT NULL,
+        status TEXT NOT NULL, completedAt TEXT NOT NULL
+      );
+      CREATE INDEX task_completions_agent ON task_completions(agentId, completedAt);
+      INSERT INTO task_completions (taskId, agentId, status, completedAt)
+        SELECT id, agentId, status, completedAt FROM tasks
+        WHERE completedAt IS NOT NULL AND status IN ('succeeded', 'failed', 'cancelled');
+    `);
+  }).immediate();
+};

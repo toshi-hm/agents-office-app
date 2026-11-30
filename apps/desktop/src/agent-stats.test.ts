@@ -2,7 +2,10 @@ import type { Execution } from '@agents-office-app/domain';
 import { describe, expect, test } from 'bun:test';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
+import type { OfficeActions } from './components/actions.ts';
 import { AgentStatsCard } from './components/molecules/AgentStatsCard.tsx';
+import { AgentInspectorBody } from './components/organisms/AgentInspectorBody.tsx';
+import { agent, snapshot } from './test-fixtures.ts';
 import { summarizeAgentWork } from './lib/view/agent-stats.ts';
 
 // Noon local time, so a day earlier or later stays within the same local day.
@@ -84,5 +87,21 @@ describe('agent work stats', () => {
     expect(html).toContain('2分0秒');
     expect(html).toContain('直近7日の完了 3件');
     expect(html).toContain('今日 2件');
+  });
+
+  test('the inspector still opens when an older server sends no record', () => {
+    const noop = () => {};
+    const actions: OfficeActions = {
+      select: noop, openTask: noop, decide: noop, stopTask: noop, archiveTask: noop,
+      instructTask: async () => true, assign: async () => true, openTaskModal: noop,
+      openAgentModal: noop, openSettingsModal: noop, deleteAgent: noop, openInFinder: noop,
+      openInTerminal: noop, runDemo: noop, isBusy: () => false,
+    };
+    const { agentWork: _omitted, ...older } = snapshot();
+    const html = renderToStaticMarkup(createElement(AgentInspectorBody, {
+      snapshot: older, agent: agent('a1'), taskId: null, logs: [], actions,
+    }));
+    expect(html).toContain('実績');
+    expect(html).toContain('まだありません');
   });
 });
