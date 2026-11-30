@@ -91,7 +91,7 @@ bun run tauri:dev
 bun run install:mac
 ```
 
-ビルドして固定の証明書で署名し、`~/Applications` に配置します。ウィジェットも入れる場合は `bun run install:mac --widgets` を使います。証明書の作り方は [Mac 全体のファイル操作](docs/architecture/mac-file-access.md#macos-の権限) を参照してください。
+ビルドして固定の証明書で署名し、`~/Applications` に配置します。ウィジェットも一緒に入ります。入れない場合は `bun run install:mac --no-widgets` を使います。証明書の作り方は [Mac 全体のファイル操作](docs/architecture/mac-file-access.md#macos-の権限) を参照してください。
 
 ### 3. Mac アプリバンドル（`.app` / `.dmg`）のビルド
 
@@ -115,7 +115,7 @@ bun run tauri:build
 bun run tauri:build:widgets
 ```
 
-生成された `src-tauri/target/release/bundle/macos/Agents Office.app` にウィジェットが組み込まれます。ad-hoc 署名はローカル利用向けです。このMacで使う場合は、固定の証明書で署名する `bun run install:mac --widgets` を使います。配布用の署名と公証には未対応です。`.dmg` と `tauri:dev` にはウィジェットは含まれません。
+生成された `src-tauri/target/release/bundle/macos/Agents Office.app` にウィジェットが組み込まれます。ad-hoc 署名はローカル利用向けです。このMacで使う場合は、固定の証明書で署名する `bun run install:mac` を使います。配布用の署名と公証には未対応です。`.dmg` と `tauri:dev` にはウィジェットは含まれません。
 
 データはアプリの Bun バックエンドが `~/Library/Application Support/jp.toshihm.agents-office/widget-feed.json` に書き出します（プロンプト、作業フォルダ、ログ、エラー詳細は含みません）。`bun run dev` や `bun run dev:server` で単独起動したサーバーのデータはウィジェットに反映されません。ウィジェットの更新時期は macOS が調整するため、表示が遅れることがあります。
 
