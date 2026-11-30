@@ -1,3 +1,5 @@
+import type { IntegrationId } from './integrations.ts';
+
 export const COMMON_PROMPT_LIMIT = 20_000;
 
 export type OfficeSettings = Readonly<{
@@ -8,6 +10,11 @@ export type OfficeSettings = Readonly<{
    * automatic review). Only the user changes it; no agent action can.
    */
   macFileAccess: boolean;
+  /**
+   * External services the agents may use. The others are switched off in claude and codex for
+   * each run. Only the user changes it; no agent action can.
+   */
+  integrations: readonly IntegrationId[];
 }>;
 
 /** Only the given settings change. */

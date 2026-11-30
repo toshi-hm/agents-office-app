@@ -1,4 +1,4 @@
-import { COMMON_PROMPT_LIMIT } from '@agents-office-app/domain';
+import { COMMON_PROMPT_LIMIT, INTEGRATION_IDS } from '@agents-office-app/domain';
 import type { UpdateSettingsInput } from '@agents-office-app/domain';
 import { OfficeError } from '../../db/error.ts';
 import { readJsonBody, text } from '../parse-body.ts';
@@ -12,6 +12,8 @@ export const updateSettings = async (
   const input = await readJsonBody<UpdateSettingsInput>(request, {
     commonPrompt: (value) => text(value) && (value as string).length <= COMMON_PROMPT_LIMIT,
     macFileAccess: (value) => typeof value === 'boolean',
+    integrations: (value) => Array.isArray(value) &&
+      value.every((id) => (INTEGRATION_IDS as readonly unknown[]).includes(id)),
   });
   if (!Object.keys(input).length) throw new OfficeError(400, 'No setting to change');
   requireOpen();

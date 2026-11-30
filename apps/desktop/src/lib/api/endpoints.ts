@@ -6,6 +6,7 @@ import type {
   CreateTaskInput,
   ExecutionLog,
   FileAccessArea,
+  IntegrationReport,
   OfficeSettings,
   OfficeSnapshot,
   Task,
@@ -47,6 +48,10 @@ export function createEndpoints(request: RequestFn, requestBinary: BinaryRequest
       (await request<{ agent: Agent }>('DELETE', `/api/agents/${id(agentId)}/avatar`)).agent,
     getFileAccess: async () =>
       (await request<{ areas: FileAccessArea[] }>('GET', '/api/system/file-access')).areas,
+    getIntegrations: async () =>
+      (await request<{ report: IntegrationReport | null }>('GET', '/api/integrations')).report,
+    checkIntegrations: async () =>
+      (await request<{ report: IntegrationReport }>('POST', '/api/integrations/check')).report,
     updateSettings: async (input: UpdateSettingsInput) =>
       (await request<{ settings: OfficeSettings }>('PATCH', '/api/settings', input)).settings,
     createTask: async (input: CreateTaskInput) =>

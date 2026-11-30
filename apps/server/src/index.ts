@@ -32,6 +32,9 @@ function shutdown() {
   });
 }
 
+// Runs wait for this first check, so services the user switched off are off from the start.
+void office.integrations.check().catch((error: unknown) => console.error(error));
+
 process.on('SIGINT', shutdown);
 process.on('SIGTERM', shutdown);
 console.log(JSON.stringify({ type: 'ready', port: office.port, baseUrl: office.baseUrl, pid: process.pid }));

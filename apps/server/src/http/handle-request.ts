@@ -42,6 +42,14 @@ export async function handleRequest(
     disableIdleTimeout();
     return json({ areas: await checkFileAccess() });
   }
+  if (method === 'GET' && path === '/api/integrations') {
+    return json({ report: services.integrations.current() });
+  }
+  if (method === 'POST' && path === '/api/integrations/check') {
+    // Each CLI contacts its servers, which can take most of a minute.
+    disableIdleTimeout();
+    return json({ report: await services.integrations.check() });
+  }
   if (method === 'PATCH' && path === '/api/settings') return updateSettings(request, json, services);
   if (method === 'POST' && path === '/api/demo/scenario') return launchDemoScenario(request, json, services);
 

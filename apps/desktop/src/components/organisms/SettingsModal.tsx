@@ -1,10 +1,13 @@
 import { useState } from 'react';
 import { COMMON_PROMPT_LIMIT } from '@agents-office-app/domain';
-import type { FileAccessArea, OfficeSettings, UpdateSettingsInput } from '@agents-office-app/domain';
+import type {
+  FileAccessArea, IntegrationId, IntegrationReport, OfficeSettings, UpdateSettingsInput,
+} from '@agents-office-app/domain';
 import { useDialogForm } from '../../hooks/useDialogForm.ts';
 import { buildSettingsInput } from '../../lib/view/settings-input.ts';
 import { TextAreaField } from '../atoms/TextAreaField.tsx';
 import { FileAccessFields } from '../molecules/FileAccessFields.tsx';
+import { IntegrationFields } from '../molecules/IntegrationFields.tsx';
 import { ModalDialog } from '../molecules/ModalDialog.tsx';
 
 export const SettingsModal = ({
@@ -12,6 +15,8 @@ export const SettingsModal = ({
   canOpenSystemSettings,
   onCheckFileAccess,
   onOpenSystemSettings,
+  onLoadIntegrations,
+  onCheckIntegrations,
   onSubmit,
   onClose,
 }: {
@@ -19,6 +24,8 @@ export const SettingsModal = ({
   canOpenSystemSettings: boolean;
   onCheckFileAccess: () => Promise<readonly FileAccessArea[]>;
   onOpenSystemSettings: () => Promise<unknown>;
+  onLoadIntegrations: () => Promise<IntegrationReport | null>;
+  onCheckIntegrations: () => Promise<IntegrationReport>;
   onSubmit: (changes: UpdateSettingsInput) => Promise<void>;
   onClose: () => void;
 }) => {
@@ -26,6 +33,7 @@ export const SettingsModal = ({
   const [opened] = useState(settings);
   const [commonPrompt, setCommonPrompt] = useState(opened.commonPrompt);
   const [macFileAccess, setMacFileAccess] = useState(opened.macFileAccess);
+  const [integrations, setIntegrations] = useState<readonly IntegrationId[]>(opened.integrations);
   const { busy, error, submit } = useDialogForm(async () => null);
 
   return (
@@ -35,7 +43,7 @@ export const SettingsModal = ({
       canSubmit={!busy}
       error={error}
       onSubmit={() =>
-        void submit(() => onSubmit(buildSettingsInput(opened, { commonPrompt, macFileAccess })))
+        void submit(() => onSubmit(buildSettingsInput(opened, { commonPrompt, macFileAccess, integrations })))
       }
       onClose={onClose}
     >
@@ -57,6 +65,12 @@ export const SettingsModal = ({
         onChange={setMacFileAccess}
         onCheck={onCheckFileAccess}
         onOpenSettings={onOpenSystemSettings}
+      />
+      <IntegrationFields
+        enabled={integrations}
+        onChange={setIntegrations}
+        onLoad={onLoadIntegrations}
+        onCheck={onCheckIntegrations}
       />
     </ModalDialog>
   );

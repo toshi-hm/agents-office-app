@@ -1,6 +1,7 @@
 import { acquireSlot, createSlotLedger, releaseSlot } from '@agents-office-app/domain';
 import type { ApprovalDecision, CreateTaskInput, Execution, OfficeSseEvent, Task } from '@agents-office-app/domain';
 import { OfficeError, type OfficeDb } from '../db.ts';
+import type { IntegrationChecker } from '../integrations/create-integration-checker.ts';
 import type { ProfileStore } from '../profiles/profile-store.ts';
 import { buildTaskPrompt } from './orchestration/prompt.ts';
 import { getOfficeApproval, settleRun } from './orchestration/settle.ts';
@@ -15,6 +16,7 @@ export function createRunner(
   changed: () => void,
   demoStepMs = 450,
   profiles?: ProfileStore,
+  integrations?: Pick<IntegrationChecker, 'ready'>,
 ) {
   let ledger = createSlotLedger();
   const running = new Map<string, Run>();
@@ -38,7 +40,12 @@ export function createRunner(
       abort.signal.throwIfAborted();
       result = execution.provider === 'demo'
         ? await runDemoExecution(run, task, context, demoStepMs)
-        : await runCliExecution(run, buildTaskPrompt(db, profiles, task), context);
+        : await (async () => {
+          // A check started at launch is waited for, so a service the user switched off stays off.
+          const report = (await integrations?.ready()) ?? null;
+          abort.signal.throwIfAborted();
+          return runCliExecution(run, buildTaskPrompt(db, profiles, task, report), context, report);
+        })();
     } catch (error) {
       const summary = error instanceof Error ? error.message : String(error);
       if (!abort.signal.aborted) context.log(execution, 'system', summary + '\n');

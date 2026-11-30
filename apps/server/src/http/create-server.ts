@@ -1,6 +1,7 @@
 import { dirname, join } from 'node:path';
 import { OfficeError, now, openOfficeDb } from '../db.ts';
 import { createProcessObserver, type ObserverOptions } from '../observer.ts';
+import { createIntegrationChecker, type IntegrationChecker } from '../integrations/create-integration-checker.ts';
 import { createProfileStore } from '../profiles/profile-store.ts';
 import { createRunner } from '../runner.ts';
 import { createWidgetFeedWriter, type WidgetFeedWriterOptions } from '../widget/create-widget-feed-writer.ts';
@@ -17,6 +18,8 @@ export type OfficeServerOptions = {
   demoStepMs?: number;
   heartbeatMs?: number;
   observer?: Pick<ObserverOptions, 'intervalMs' | 'readProcesses'>;
+  /** Asks the CLIs for their MCP servers. Nothing is asked until a check is requested. */
+  integrations?: IntegrationChecker;
   /** Omit to skip writing data for the macOS widgets. */
   widgetFeed?: Omit<WidgetFeedWriterOptions, 'snapshot'>;
 };
@@ -32,7 +35,8 @@ export function createOfficeServer(options: OfficeServerOptions) {
     (options.dbPath && options.dbPath !== ':memory:' ? join(dirname(options.dbPath), 'agents') : undefined);
   const profiles = profileRoot ? createProfileStore(profileRoot) : undefined;
   for (const agent of db.snapshot().agents) profiles?.ensure(agent);
-  const runner = createRunner(db, publish, changed, options.demoStepMs, profiles);
+  const integrations = options.integrations ?? createIntegrationChecker();
+  const runner = createRunner(db, publish, changed, options.demoStepMs, profiles, integrations);
   const observer = createProcessObserver({
     ...options.observer,
     managedPids: runner.managedPids,
@@ -57,7 +61,7 @@ export function createOfficeServer(options: OfficeServerOptions) {
     if (closing) throw new OfficeError(503, 'Server is shutting down');
   }
 
-  const services = { db, runner, snapshot, sse, changed, requireOpen, profiles };
+  const services = { db, runner, snapshot, sse, changed, requireOpen, profiles, integrations };
 
   let server;
   try {
@@ -92,7 +96,7 @@ export function createOfficeServer(options: OfficeServerOptions) {
   }, options.heartbeatMs ?? 20_000);
   const port = server.port!;
   return {
-    server, port, baseUrl: 'http://127.0.0.1:' + port,
+    server, port, baseUrl: 'http://127.0.0.1:' + port, integrations,
     close() {
       return closing ??= Promise.resolve().then(async () => {
         clearInterval(heartbeat);

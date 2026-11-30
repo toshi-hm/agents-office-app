@@ -39,7 +39,7 @@ const task = (index: number, status: TaskStatus): Task => ({
 
 const snapshot = (tasks: readonly Task[]): OfficeSnapshot => ({
   observedAt: '2026-01-02T00:00:00.000Z',
-  settings: { commonPrompt: '', macFileAccess: false },
+  settings: { commonPrompt: '', macFileAccess: false, integrations: [] },
   health: {
     operatingState: 'normal',
     slotsUsed: 1,

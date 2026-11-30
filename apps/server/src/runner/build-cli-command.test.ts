@@ -44,3 +44,22 @@ describe('reasoning effort', () => {
     expect(agyFlags('gemini-pro', 'high')).toEqual(['--model', 'gemini-pro']);
   });
 });
+
+describe('external services', () => {
+  const blocked = (provider: ProviderKind, servers: readonly string[]) =>
+    buildCliCommand({ provider, model: '', effort: 'medium' } as Execution, 'prompt', { blockedServers: servers });
+
+  test('claude refuses every tool of a switched-off server', () => {
+    expect(blocked('claude', ['claude.ai Gmail', 'notion'])).toContain(
+      '--disallowedTools=mcp__claude_ai_Gmail,mcp__notion',
+    );
+    expect(blocked('claude', []).join(' ')).not.toContain('disallowedTools');
+  });
+
+  test('codex switches the server off for the run, skipping names it cannot address', () => {
+    const args = blocked('codex', ['supabase', 'claude.ai Gmail']);
+    expect(args).toContain('mcp_servers.supabase.enabled=false');
+    expect(args.join(' ')).not.toContain('Gmail');
+    expect(args.at(-1)).toBe('prompt');
+  });
+});
