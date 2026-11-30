@@ -44,6 +44,23 @@ describe('roster helpers', () => {
     expect(groups[1]!.agents.map((a) => a.id)).toEqual(['m', 'e']);
   });
 
+  test('lists the president first, outside every team', () => {
+    const groups = groupAgentsByTeam(TEAMS, [
+      agent('e', { teamId: 'exec', teamName: '経営' }),
+      agent('p', { role: 'president', teamId: null, teamName: null }),
+    ]);
+    expect(groups.map((g) => g.team.name)).toEqual(['社長', '経営', '開発部']);
+    expect(groups[0]!.agents.map((a) => a.id)).toEqual(['p']);
+    expect(groups[1]!.agents.map((a) => a.id)).toEqual(['e']);
+  });
+
+  test('sends no team for a president and requires one for everyone else', () => {
+    const president = { ...createAgentForm(undefined, TEAMS), displayName: '社長', role: 'president' as const };
+    expect(buildCreateAgentInput(president).teamId).toBeNull();
+    expect(validateAgentForm({ ...president, teamId: '' })).toBeNull();
+    expect(validateAgentForm({ ...president, role: 'employee', teamId: '' })).toBe('チームを選んでください');
+  });
+
   test('targets the selection, then the president', () => {
     const { agents } = snapshot();
     expect(getDefaultTargetAgentId(agents, 'a1')).toBe('a1');

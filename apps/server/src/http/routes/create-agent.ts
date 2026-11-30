@@ -6,7 +6,7 @@ import type { JsonResponse, RouteServices } from './types.ts';
 export async function createAgent(
   request: Request, json: JsonResponse, { db, changed, requireOpen, profiles }: Pick<RouteServices, 'db' | 'changed' | 'requireOpen' | 'profiles'>,
 ) {
-  const input = await readJsonBody<CreateAgentInput>(request, agentFields, ['displayName', 'role', 'teamId', 'provider']);
+  const input = await readJsonBody<CreateAgentInput>(request, agentFields, ['displayName', 'role', 'provider']);
   requireOpen();
   const agent = createAgentWithProfile(db, profiles, input);
   changed();

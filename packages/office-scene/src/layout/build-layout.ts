@@ -18,23 +18,35 @@ function assertValidRoster(members: readonly SceneMember[]): void {
 }
 
 /**
- * Deterministic, immutable arrangement of the roster: one rug zone per team in a compact grid,
- * the executive zone first. Only identity fields matter, so activity updates never move desks.
+ * Deterministic, immutable arrangement of the roster: the president's own seat at the back,
+ * facing the room, and the department zones on both sides of a central aisle. Only identity
+ * fields matter, so activity updates never move desks.
  */
-export function buildOfficeLayout(
+export const buildOfficeLayout = (
   members: readonly SceneMember[],
   teams: readonly SceneTeam[] = [],
-): OfficeLayout {
+): OfficeLayout => {
   assertValidRoster(members);
-  const drafts = draftZones(members, teams);
-  const { floor, bounds } = getZoneBounds(drafts);
-  const placed = drafts.map((draft, index) => ({ draft, area: bounds[index]! }));
+  const { head, departments } = draftZones(members, teams);
+  const bounds = getZoneBounds(head, departments);
+  const placed = [
+    ...(head && bounds.head ? [{ draft: head, area: bounds.head }] : []),
+    ...departments.map((draft, index) => ({ draft, area: bounds.departments[index]! })),
+  ];
+  const { floor, aisle } = bounds;
 
   return Object.freeze({
     members: Object.freeze(placed.flatMap(({ draft, area }) => placeStations(draft, area))),
     zones: Object.freeze(placed.map(({ draft, area }) => placeZone(draft, area))),
+    aisle:
+      aisle &&
+      Object.freeze({
+        center: point(aisle.x0 + aisle.width / 2, 0, aisle.z0 + aisle.depth / 2),
+        width: aisle.width,
+        depth: aisle.depth,
+      }),
     decor: buildDecor(floor.width, floor.depth),
     floor: Object.freeze({ ...floor, center: point(0, 0, 0) }),
     wallHeight: WALL_HEIGHT,
   });
-}
+};

@@ -30,16 +30,26 @@ export type ScenePosition = readonly [x: number, y: number, z: number];
 
 export type ScenePlacement = Readonly<{
   member: SceneMember;
+  /** The `SceneZone.id` this station stands on. */
+  zoneId: string;
   /** Where the character stands while it has nothing to do. */
   position: ScenePosition;
   deskPosition: ScenePosition;
   chairPosition: ScenePosition;
+  /**
+   * Turn of the whole station around the desk. 0 seats the member facing -Z (towards the back
+   * wall); π turns them round to face +Z, which the president uses to look over the office.
+   */
+  rotationY: number;
   /** Extra nameplate height, used to stagger neighbouring labels. */
   labelLift: number;
 }>;
 
 export type SceneZone = Readonly<{
-  teamId: string;
+  /** Stable key: the team id, or 'president' for the president's own seat. */
+  id: string;
+  /** Null for the president's seat, which belongs to no department. */
+  teamId: string | null;
   teamName: string;
   color: string;
   kind: Team['kind'];
@@ -55,9 +65,18 @@ export type SceneDecor = Readonly<{
   rotationY: number;
 }>;
 
+/** The walkway kept clear between the left and right department columns. */
+export type SceneAisle = Readonly<{
+  center: ScenePosition;
+  width: number;
+  depth: number;
+}>;
+
 export type OfficeLayout = Readonly<{
   members: readonly ScenePlacement[];
   zones: readonly SceneZone[];
+  /** Null when there are no department zones to split. */
+  aisle: SceneAisle | null;
   decor: readonly SceneDecor[];
   floor: Readonly<{
     width: number;

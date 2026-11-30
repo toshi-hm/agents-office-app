@@ -21,7 +21,8 @@ export function AgentInspectorHeader({
         <div className="profile__text">
           <h2>{agent.displayName}</h2>
           <p>
-            {ROLE_LABELS[agent.role]}・{agent.teamName}
+            {ROLE_LABELS[agent.role]}
+            {agent.teamName && `・${agent.teamName}`}
           </p>
           <ActivityBadge activity={activity} />
         </div>

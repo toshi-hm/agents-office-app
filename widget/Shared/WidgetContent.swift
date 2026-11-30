@@ -175,7 +175,9 @@ struct WidgetContent: View {
     }
 
     private func agentRow(_ agent: FeedAgent) -> some View {
-        row(agent.displayName, detail: "\(agent.teamName)・\(agent.roleLabel)  \(agent.activity.label)",
+        // The president belongs to no team and arrives with an empty team name.
+        let affiliation = agent.teamName.isEmpty ? agent.roleLabel : "\(agent.teamName)・\(agent.roleLabel)"
+        return row(agent.displayName, detail: "\(affiliation)  \(agent.activity.label)",
             icon: agent.activity.symbol, tint: agent.activity.tint, stacked: true)
     }
 

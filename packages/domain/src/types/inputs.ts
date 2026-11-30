@@ -5,7 +5,8 @@ import type { TaskKind } from './task.ts';
 export type CreateAgentInput = Readonly<{
   displayName: string;
   role: AgentRole;
-  teamId: string;
+  /** Required for everyone but the president, who belongs to no department. */
+  teamId?: string | null;
   provider: ProviderKind;
   model?: string;
   effort?: ReasoningEffort;
@@ -16,7 +17,7 @@ export type CreateAgentInput = Readonly<{
 export type UpdateAgentInput = Readonly<{
   displayName?: string;
   role?: AgentRole;
-  teamId?: string;
+  teamId?: string | null;
   provider?: ProviderKind;
   model?: string;
   effort?: ReasoningEffort;

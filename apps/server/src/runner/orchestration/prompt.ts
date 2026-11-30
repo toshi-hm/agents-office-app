@@ -1,4 +1,4 @@
-import { PROVIDER_MODELS, ROLE_LABELS, getDelegates } from '@agents-office-app/domain';
+import { PROVIDER_MODELS, formatAffiliation, getDelegates } from '@agents-office-app/domain';
 import type { Agent, Task, Team } from '@agents-office-app/domain';
 import type { OfficeDb } from '../../db/open-db.ts';
 import type { ProfileStore } from '../../profiles/profile-store.ts';
@@ -17,7 +17,7 @@ const CHILD_RESULT_BYTES = 90_000;
 const MARGIN_BYTES = 8_000;
 
 const describeAgent = (agent: Agent): string =>
-  `- id: ${agent.id} / ${agent.displayName}（${agent.teamName}・${ROLE_LABELS[agent.role]}） / ${agent.provider} ${agent.model || '既定'}`;
+  `- id: ${agent.id} / ${agent.displayName}（${formatAffiliation(agent)}） / ${agent.provider} ${agent.model || '既定'}`;
 
 const block = (value: unknown): string => `\`\`\`${REPORT_FENCE}\n${JSON.stringify(value)}\n\`\`\``;
 
@@ -44,6 +44,7 @@ ${block({ office: [
   { type: 'write_profile', agentId: 'id', file: 'AGENTS.md', content: '全文' },
 ] })}
 - role: president / dept_manager / employee、effort: low / medium / high / xhigh
+- 社長はどの部署にも属さない（teamId は付けない）。部長と社員には teamId が必要
 - チーム: ${teams.map((team) => `${team.id}（${team.name}）`).join('、')}
 - モデル: ${(['claude', 'codex', 'agy'] as const).map((p) => `${p} = ${PROVIDER_MODELS[p].map((m) => m.value).join(', ')}`).join(' / ')}
 - 現在の社員:
@@ -122,7 +123,7 @@ export const buildTaskPrompt = (
   const profile = profiles?.read(agent, Math.max(0, Math.floor(profileRoom))) ?? '';
   const sections = [profile, ...guides].filter(Boolean);
   if (sections.length) {
-    sections.unshift(`あなたは「${agent.displayName}」（${agent.teamName}・${ROLE_LABELS[agent.role]}）です。`);
+    sections.unshift(`あなたは「${agent.displayName}」（${formatAffiliation(agent)}）です。`);
   }
   const request = [
     from,

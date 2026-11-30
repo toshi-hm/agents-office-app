@@ -11,9 +11,12 @@ const resolveDefaultWorkspace = (): string => {
   return existsSync(workDir) ? workDir : home;
 };
 
+/** Face colour of a president created without one: they have no team colour to inherit. */
+const PRESIDENT_COLOR = '#d97706';
+
 export const defaultWorkspace = resolveDefaultWorkspace();
 export const agentQuery = `SELECT agents.*, teams.name AS teamName, agent_avatars.updatedAt AS avatarUpdatedAt
-  FROM agents JOIN teams ON teams.id = agents.teamId LEFT JOIN agent_avatars ON agent_avatars.agentId = agents.id`;
+  FROM agents LEFT JOIN teams ON teams.id = agents.teamId LEFT JOIN agent_avatars ON agent_avatars.agentId = agents.id`;
 
 /** Image types accepted for a face picture, recognized by their first bytes. */
 const AVATAR_SIGNATURES: readonly (readonly [string, (bytes: Uint8Array) => boolean])[] = [
@@ -36,24 +39,32 @@ export function createAgentQueries(sql: Database) {
     return publicAgent(row);
   }
 
-  function createAgent(input: CreateAgentInput, id = crypto.randomUUID() as string): Agent {
-    const group = team(input.teamId);
+  /** The president belongs to no department; everyone else needs an existing one. */
+  const resolveTeam = (role: Agent['role'], teamId: string | null | undefined): Team | null => {
+    if (role === 'president') return null;
+    if (!teamId) throw new OfficeError(400, 'Team is required');
+    const group = team(teamId);
     if (!group) throw new OfficeError(404, 'Team not found');
+    return group;
+  };
+
+  function createAgent(input: CreateAgentInput, id = crypto.randomUUID() as string): Agent {
+    const group = resolveTeam(input.role, input.teamId);
     const timestamp = now();
     sql.run(`INSERT INTO agents (id, displayName, role, teamId, provider, model, effort, workspacePath,
       avatarColor, createdAt, updatedAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    [id, input.displayName, input.role, input.teamId, input.provider, input.model ?? '', input.effort ?? 'medium',
-      input.workspacePath ?? defaultWorkspace, input.avatarColor ?? group.color, timestamp, timestamp]);
+    [id, input.displayName, input.role, group?.id ?? null, input.provider, input.model ?? '', input.effort ?? 'medium',
+      input.workspacePath ?? defaultWorkspace, input.avatarColor ?? group?.color ?? PRESIDENT_COLOR, timestamp, timestamp]);
     return requireAgent(id);
   }
 
   function updateAgent(id: string, input: UpdateAgentInput): Agent {
     const current = requireAgent(id);
     const next = { ...current, ...input };
-    if (!team(next.teamId)) throw new OfficeError(404, 'Team not found');
+    const group = resolveTeam(next.role, next.teamId);
     sql.run(`UPDATE agents SET displayName = ?, role = ?, teamId = ?, provider = ?, model = ?, effort = ?,
       workspacePath = ?, avatarColor = ?, statusNote = ?, updatedAt = ? WHERE id = ?`,
-    [next.displayName, next.role, next.teamId, next.provider, next.model, next.effort, next.workspacePath,
+    [next.displayName, next.role, group?.id ?? null, next.provider, next.model, next.effort, next.workspacePath,
       next.avatarColor, next.statusNote, now(), id]);
     return requireAgent(id);
   }

@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { Database } from 'bun:sqlite';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -14,7 +15,9 @@ test('seeds the office once and enables SQLite pragmas', () => {
       expect(db.sql.query('PRAGMA busy_timeout').get()).toEqual({ timeout: 5000 });
       expect(db.sql.query('PRAGMA foreign_keys').get()).toEqual({ foreign_keys: 1 });
       const snapshot = db.snapshot();
-      expect(snapshot.teams.map(({ name }) => name)).toEqual(['経営', '開発部', 'note部', 'YouTube部']);
+      expect(snapshot.teams.map(({ name }) => name)).toEqual(['開発部', 'note部', 'YouTube部']);
+      const president = snapshot.agents.find(({ role }) => role === 'president')!;
+      expect([president.teamId, president.teamName]).toEqual([null, null]);
       expect(new Set(snapshot.agents.map(({ provider }) => provider))).toEqual(new Set(['claude', 'codex', 'agy', 'demo']));
       expect(snapshot.agents.every(({ workspacePath }) => workspacePath === defaultWorkspace)).toBe(true);
       expect(Object.fromEntries(snapshot.agents.map(({ id, model }) => [id, model]))).toEqual({
@@ -39,6 +42,67 @@ test('seeds the office once and enables SQLite pragmas', () => {
     }
   } finally {
     rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test('moves the president of an older database out of the executive team', () => {
+  const directory = mkdtempSync(join(tmpdir(), 'agents-office-db-'));
+  const path = join(directory, 'office.sqlite');
+  try {
+    const legacy = new Database(path);
+    legacy.exec(`
+      CREATE TABLE teams (id TEXT PRIMARY KEY, name TEXT NOT NULL, kind TEXT NOT NULL, color TEXT NOT NULL,
+        sortOrder INTEGER NOT NULL);
+      CREATE TABLE agents (
+        id TEXT PRIMARY KEY, displayName TEXT NOT NULL, role TEXT NOT NULL,
+        teamId TEXT NOT NULL REFERENCES teams(id), provider TEXT NOT NULL, model TEXT NOT NULL,
+        effort TEXT NOT NULL, workspacePath TEXT NOT NULL, avatarColor TEXT NOT NULL,
+        statusNote TEXT, createdAt TEXT NOT NULL, updatedAt TEXT NOT NULL, deletedAt TEXT
+      );
+      INSERT INTO teams VALUES ('team-exec', '経営', 'executive', '#d97706', 0),
+        ('team-dev', '開発部', 'department', '#2563eb', 1);
+      INSERT INTO agents VALUES
+        ('p', '社長', 'president', 'team-exec', 'claude', '', 'high', '/tmp', '#d97706', NULL, 't', 't', NULL),
+        ('d', '開発', 'employee', 'team-dev', 'claude', '', 'medium', '/tmp', '#2563eb', NULL, 't', 't', NULL);
+    `);
+    legacy.close();
+
+    const db = openOfficeDb(path);
+    try {
+      const snapshot = db.snapshot();
+      expect(snapshot.teams.map(({ id }) => id)).toEqual(['team-dev']);
+      expect(db.requireAgent('p').teamId).toBeNull();
+      expect(db.requireAgent('d').teamId).toBe('team-dev');
+      expect(db.sql.query('PRAGMA foreign_keys').get()).toEqual({ foreign_keys: 1 });
+      // A department member can still be added, and never lands beside the president.
+      const added = db.createAgent({ displayName: '新人', role: 'employee', teamId: 'team-dev', provider: 'claude' });
+      expect(added.teamName).toBe('開発部');
+    } finally {
+      db.close();
+    }
+    // The migration runs once; reopening leaves the data alone.
+    const reopened = openOfficeDb(path);
+    try {
+      expect(reopened.requireAgent('p').teamId).toBeNull();
+    } finally {
+      reopened.close();
+    }
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test('keeps the president out of every team and everyone else inside one', () => {
+  const db = openOfficeDb();
+  try {
+    const updated = db.updateAgent('agent-president', { teamId: 'team-dev' });
+    expect(updated.teamId).toBeNull();
+    expect(() =>
+      db.createAgent({ displayName: '迷子', role: 'employee', provider: 'claude' }),
+    ).toThrow('Team is required');
+    expect(() => db.updateAgent('agent-dev-claude', { teamId: null })).toThrow('Team is required');
+  } finally {
+    db.close();
   }
 });
 

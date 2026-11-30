@@ -1,4 +1,5 @@
 import type { OfficeLayout } from '../types.ts';
+import { AisleRunner } from './AisleRunner.tsx';
 import { DecorItem } from './DecorItem.tsx';
 import { FloorAndWalls } from './FloorAndWalls.tsx';
 import { ROOM_PALETTES } from './palettes.ts';
@@ -13,6 +14,7 @@ export function RoomDecor({ layout, theme }: { layout: OfficeLayout; theme: Scen
     <group name="office-room">
       <FloorAndWalls layout={layout} palette={palette} />
       <WallDetails layout={layout} palette={palette} />
+      {layout.aisle && <AisleRunner aisle={layout.aisle} palette={palette} />}
       <TeamRugs zones={layout.zones} palette={palette} />
       {layout.decor.map((item, index) => (
         <DecorItem key={`${item.kind}-${index}`} item={item} index={index} palette={palette} />

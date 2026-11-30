@@ -18,7 +18,7 @@ export function TeamLabels({
     <group name="team-labels">
       {zones.map((zone) => (
         <Html
-          key={zone.teamId}
+          key={zone.id}
           position={[...zone.labelPosition]}
           center
           zIndexRange={[4, 1]}

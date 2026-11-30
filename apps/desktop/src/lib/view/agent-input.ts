@@ -1,5 +1,9 @@
 import type { Agent, CreateAgentInput, UpdateAgentInput } from '@agents-office-app/domain';
 import { isHexColor } from './agent-form.ts';
+
+/** The president belongs to no department, whatever the team field still holds. */
+const teamOf = (form: AgentForm): string | null =>
+  form.role === 'president' ? null : form.teamId || null;
 import type { AgentForm } from './agent-form.ts';
 
 export function buildCreateAgentInput(form: AgentForm): CreateAgentInput {
@@ -8,7 +12,7 @@ export function buildCreateAgentInput(form: AgentForm): CreateAgentInput {
   return {
     displayName: form.displayName.trim(),
     role: form.role,
-    teamId: form.teamId,
+    teamId: teamOf(form),
     provider: form.provider,
     effort: form.effort,
     ...(model ? { model } : {}),
@@ -22,7 +26,7 @@ export function buildUpdateAgentInput(agent: Agent, form: AgentForm): UpdateAgen
   const next = {
     displayName: form.displayName.trim(),
     role: form.role,
-    teamId: form.teamId,
+    teamId: teamOf(form),
     provider: form.provider,
     model: form.model.trim(),
     effort: form.effort,

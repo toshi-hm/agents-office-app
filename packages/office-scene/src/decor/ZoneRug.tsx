@@ -17,7 +17,7 @@ export function ZoneRug({ zone, palette }: { zone: SceneZone; palette: Palette }
   }, [palette.rugBase, zone.color]);
   const [x, , z] = zone.center;
   return (
-    <group name={`zone-${zone.teamId}`}>
+    <group name={`zone-${zone.id}`}>
       <mesh position={[x, 0.006, z]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
         <shapeGeometry args={[outer]} />
         <meshStandardMaterial color={colors.border} roughness={1} />

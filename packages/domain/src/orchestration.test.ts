@@ -2,11 +2,11 @@ import { describe, expect, test } from 'bun:test';
 import { getDelegates, getNextFallback, TIER_MODELS } from './index.ts';
 import type { Agent } from './index.ts';
 
-const agent = (id: string, role: Agent['role'], teamId: string, provider: Agent['provider'] = 'claude') =>
+const agent = (id: string, role: Agent['role'], teamId: string | null, provider: Agent['provider'] = 'claude') =>
   ({ id, role, teamId, provider }) as Agent;
 
 const office = [
-  agent('president', 'president', 'exec'),
+  agent('president', 'president', null),
   agent('secretary', 'employee', 'exec'),
   agent('dev-lead', 'dept_manager', 'dev'),
   agent('dev-1', 'employee', 'dev'),
@@ -21,6 +21,12 @@ describe('delegation', () => {
     expect(reach('president')).toEqual(['secretary', 'dev-lead', 'note-lead']);
     expect(reach('dev-lead')).toEqual(['dev-1']);
     expect(reach('dev-1')).toEqual([]);
+  });
+
+  test('lets the president reach the staff of a department without a head', () => {
+    // The executive team has no head here, so its secretary is reached directly.
+    expect(reach('president')).toContain('secretary');
+    expect(reach('secretary')).toEqual([]);
   });
 });
 

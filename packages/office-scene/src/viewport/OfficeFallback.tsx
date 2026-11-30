@@ -39,9 +39,9 @@ export function OfficeFallback({
       )}
       {layout.zones.map((zone) => (
         <FallbackTeam
-          key={zone.teamId}
+          key={zone.id}
           zone={zone}
-          members={layout.members.filter(({ member }) => member.teamId === zone.teamId)}
+          members={layout.members.filter((placement) => placement.zoneId === zone.id)}
           activities={activities}
           selectedId={selectedId}
           onSelect={onSelect}
