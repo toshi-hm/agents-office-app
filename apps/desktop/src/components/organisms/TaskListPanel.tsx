@@ -1,10 +1,11 @@
 import { useState, type ReactNode } from 'react';
 import type { OfficeSnapshot, Task } from '@agents-office-app/domain';
-import { filterTasks } from '../../lib/view/task-helpers.ts';
+import { filterTasks, searchTasks } from '../../lib/view/task-helpers.ts';
 import type { TaskFilter } from '../../lib/view/task-helpers.ts';
 import type { OfficeActions } from '../actions.ts';
 import { TaskFilterBar } from '../molecules/TaskFilterBar.tsx';
 import { TaskListItem } from '../molecules/TaskListItem.tsx';
+import { TaskSearchField } from '../molecules/TaskSearchField.tsx';
 
 export function TaskListPanel({
   snapshot,
@@ -15,8 +16,9 @@ export function TaskListPanel({
 }) {
   const [openId, setOpenId] = useState<string | null>(null);
   const [filter, setFilter] = useState<TaskFilter>('all');
-  const tasks = filterTasks(snapshot.tasks, filter);
+  const [query, setQuery] = useState('');
   const names = new Map(snapshot.agents.map((agent) => [agent.id, agent.displayName]));
+  const tasks = searchTasks(filterTasks(snapshot.tasks, filter), query, names);
   const allById = new Map(snapshot.tasks.map((task) => [task.id, task]));
   const visibleIds = new Set(tasks.map((task) => task.id));
   const byParent = new Map<string, Task[]>();
@@ -57,9 +59,15 @@ export function TaskListPanel({
   };
   return (
     <>
+      <TaskSearchField query={query} onChange={setQuery} />
       <TaskFilterBar filter={filter} onChange={setFilter} />
+      {query.trim() && roots.length > 0 && (
+        <p className="task-search__count" aria-live="polite">{tasks.length}件が一致</p>
+      )}
       {roots.length === 0 ? (
-        <p className="empty">該当する仕事はありません</p>
+        <p className="empty" aria-live="polite">
+          {query.trim() ? `「${query.trim()}」に一致する仕事はありません` : '該当する仕事はありません'}
+        </p>
       ) : (
         <ul className="list">{roots.map(renderTask)}</ul>
       )}
