@@ -16,6 +16,10 @@ export const SIDE_MARGIN = 0.72;
 /** Room behind the back row for bookcases and the team signs. */
 export const BACK_MARGIN = 0.82;
 export const FRONT_MARGIN = 0.56;
+/** Width of the central aisle that runs front to back between the department columns. */
+export const AISLE_WIDTH = 1.6;
+/** Clear strip between the president's seat and the first department row. */
+export const CROSS_AISLE_DEPTH = 1.1;
 export const MIN_FLOOR_WIDTH = 6.4;
 export const MIN_FLOOR_DEPTH = 5.4;
 export const FALLBACK_TEAM_COLOR = '#8a9a7b';

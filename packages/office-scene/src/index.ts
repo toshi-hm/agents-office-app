@@ -10,6 +10,7 @@ export { supportsWebGL2 } from './webgl.ts';
 export type {
   OfficeLayout,
   SceneActivities,
+  SceneAisle,
   SceneMember,
   SceneSpeech,
   SceneSpeeches,

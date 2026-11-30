@@ -18,7 +18,10 @@ import { CHAIR_SETBACK, CHAIR_WIDTH } from './station/constants.ts';
 import { buildOfficeLayout } from './layout/index.ts';
 import { ROSTER, TEAMS } from './test-fixtures.ts';
 
-const placement = buildOfficeLayout(ROSTER, TEAMS).members[0]!;
+const members = buildOfficeLayout(ROSTER, TEAMS).members;
+/** A department member, seated facing the back wall. */
+const placement = members.find((p) => p.member.role !== 'president')!;
+const president = members.find((p) => p.member.role === 'president')!;
 
 describe('seating rules', () => {
   test('busy activities sit, idle and error stand', () => {
@@ -87,6 +90,13 @@ describe('sampleMemberMotion', () => {
     expect(state.y).toBeCloseTo(-SEAT_DROP, 9);
     expect(state.heading).toBe(Math.PI);
     expect(state.seat).toBe(1);
+  });
+
+  test('turns the president round to face the office once seated', () => {
+    const state = sampleMemberMotion(president, 1);
+    expect(state.x).toBeCloseTo(president.chairPosition[0], 9);
+    expect(state.z).toBeCloseTo(president.chairPosition[2], 9);
+    expect(Math.cos(state.heading!)).toBeCloseTo(1, 9);
   });
 });
 

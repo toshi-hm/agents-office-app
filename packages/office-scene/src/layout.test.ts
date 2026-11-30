@@ -70,11 +70,76 @@ describe('buildOfficeLayout', () => {
     }
   });
 
+  test('gives the president a seat of their own at the back, facing the room', () => {
+    const layout = buildOfficeLayout(ROSTER, TEAMS);
+    const ceo = layout.members.find((p) => p.member.role === 'president')!;
+    const others = layout.members.filter((p) => p.member.role !== 'president');
+    // On the centre line, give or take the nudge that keeps the standing spot clear.
+    expect(Math.abs(ceo.deskPosition[0])).toBeLessThan(0.3);
+    expect(ceo.rotationY).toBe(Math.PI);
+    // Seated behind the desk, looking towards +Z where everyone else works.
+    expect(ceo.chairPosition[2]).toBeLessThan(ceo.deskPosition[2]);
+    for (const other of others) {
+      expect(other.rotationY).toBe(0);
+      expect(other.chairPosition[2]).toBeGreaterThan(ceo.deskPosition[2] + 1);
+    }
+    const head = layout.zones.find((zone) => zone.teamId === ceo.member.teamId)!;
+    expect(layout.members.filter((p) => p.member.teamId === head.teamId)).toHaveLength(1);
+  });
+
+  test('keeps a central aisle clear between the department columns', () => {
+    const roster = Array.from({ length: 24 }, (_, i) =>
+      member(`m${String(i).padStart(2, '0')}`, TEAMS[1 + (i % 3)]!.id),
+    );
+    const layout = buildOfficeLayout([...roster, member('ceo', 'exec', 'president')], TEAMS);
+    const aisle = layout.aisle!;
+    expect(aisle.center[0]).toBeCloseTo(0, 9);
+    expect(aisle.center[2] + aisle.depth / 2).toBeCloseTo(layout.floor.depth / 2, 9);
+    const halfAisle = aisle.width / 2;
+    for (const zone of layout.zones.filter((z) => z.kind === 'department')) {
+      const [x] = zone.center;
+      expect(Math.abs(x) - zone.width / 2).toBeGreaterThanOrEqual(halfAisle - 1e-9);
+    }
+    for (const placement of layout.members.filter((p) => p.member.role !== 'president')) {
+      for (const [x] of [placement.position, placement.deskPosition, placement.chairPosition]) {
+        expect(Math.abs(x)).toBeGreaterThan(halfAisle);
+      }
+    }
+    const left = layout.zones.filter((z) => z.center[0] < 0).length;
+    const right = layout.zones.filter((z) => z.center[0] > 0).length;
+    expect(Math.abs(left - right)).toBeLessThanOrEqual(1);
+  });
+
+  test('turns the president\'s colleagues round with them and keeps them beside the desk', () => {
+    const layout = buildOfficeLayout(
+      [...ROSTER, member('sec', 'exec'), member('cfo', 'exec')],
+      TEAMS,
+    );
+    const exec = layout.members.filter((p) => p.member.teamId === 'exec');
+    expect(exec.map((p) => p.rotationY)).toEqual([Math.PI, Math.PI, Math.PI]);
+    const ceo = exec.find((p) => p.member.role === 'president')!;
+    const xs = exec.map((p) => p.deskPosition[0]).sort((a, b) => a - b);
+    expect(xs[1]).toBeCloseTo(ceo.deskPosition[0], 9);
+  });
+
+  test('has no aisle without departments', () => {
+    const layout = buildOfficeLayout([member('ceo', 'exec', 'president')], TEAMS.slice(0, 1));
+    expect(layout.aisle).toBeNull();
+  });
+
   test('derives chair and standing spots from the desk', () => {
-    const [first] = buildOfficeLayout(ROSTER, TEAMS).members;
-    const desk = first!.deskPosition;
-    expect(first!.chairPosition).toEqual([desk[0], 0, desk[2] + CHAIR_OFFSET[2]]);
-    expect(first!.position).toEqual([desk[0] + STAND_OFFSET[0], 0, desk[2] + STAND_OFFSET[2]]);
+    const { members } = buildOfficeLayout(ROSTER, TEAMS);
+    const first = members.find((p) => p.member.role !== 'president')!;
+    const desk = first.deskPosition;
+    expect(first.chairPosition).toEqual([desk[0], 0, desk[2] + CHAIR_OFFSET[2]]);
+    expect(first.position).toEqual([desk[0] + STAND_OFFSET[0], 0, desk[2] + STAND_OFFSET[2]]);
+    // The president's station is the same one turned round.
+    const ceo = members.find((p) => p.member.role === 'president')!;
+    const [x, , z] = ceo.deskPosition;
+    expect(ceo.chairPosition[0]).toBeCloseTo(x, 9);
+    expect(ceo.chairPosition[2]).toBeCloseTo(z - CHAIR_OFFSET[2], 9);
+    expect(ceo.position[0]).toBeCloseTo(x - STAND_OFFSET[0], 9);
+    expect(ceo.position[2]).toBeCloseTo(z - STAND_OFFSET[2], 9);
   });
 
   test('is deterministic regardless of input order', () => {

@@ -1,4 +1,4 @@
-import type { ScenePlacement, SceneZone } from '../types.ts';
+import type { ScenePlacement, ScenePosition, SceneZone } from '../types.ts';
 import {
   CHAIR_OFFSET,
   STAND_OFFSET,
@@ -25,9 +25,20 @@ export function placeZone(draft: ZoneDraft, bounds: ZoneBounds): SceneZone {
   });
 }
 
+/** Turns a point half a circle around the zone centre, for zones that face the room. */
+const turnAround = (position: ScenePosition, bounds: ZoneBounds): ScenePosition =>
+  point(
+    2 * (bounds.x0 + bounds.width / 2) - position[0],
+    position[1],
+    2 * (bounds.z0 + bounds.depth / 2) - position[2],
+  );
+
 /** Desk, chair and standing spot for every member of one zone. */
-export function placeStations(draft: ZoneDraft, bounds: ZoneBounds): ScenePlacement[] {
+export const placeStations = (draft: ZoneDraft, bounds: ZoneBounds): ScenePlacement[] => {
   const centerX = bounds.x0 + bounds.width / 2;
+  const facingFront = draft.facing === 'front';
+  const orient = (position: ScenePosition) =>
+    facingFront ? turnAround(position, bounds) : position;
   return draft.members.map((member, memberIndex) => {
     const stationColumn = memberIndex % draft.columns;
     const stationRow = Math.floor(memberIndex / draft.columns);
@@ -47,11 +58,12 @@ export function placeStations(draft: ZoneDraft, bounds: ZoneBounds): ScenePlacem
         provider: member.provider,
         avatarColor: member.avatarColor,
       }),
-      position: add(desk, STAND_OFFSET),
-      deskPosition: desk,
-      chairPosition: add(desk, CHAIR_OFFSET),
+      position: orient(add(desk, STAND_OFFSET)),
+      deskPosition: orient(desk),
+      chairPosition: orient(add(desk, CHAIR_OFFSET)),
+      rotationY: facingFront ? Math.PI : 0,
       // Columns further right already sit lower on screen; lifting the left ones widens that gap.
       labelLift: Math.min(0.6, (draft.columns - 1 - stationColumn) * 0.36),
     });
   });
-}
+};

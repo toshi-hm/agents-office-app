@@ -34,6 +34,11 @@ export type ScenePlacement = Readonly<{
   position: ScenePosition;
   deskPosition: ScenePosition;
   chairPosition: ScenePosition;
+  /**
+   * Turn of the whole station around the desk. 0 seats the member facing -Z (towards the back
+   * wall); π turns them round to face +Z, which the president uses to look over the office.
+   */
+  rotationY: number;
   /** Extra nameplate height, used to stagger neighbouring labels. */
   labelLift: number;
 }>;
@@ -55,9 +60,18 @@ export type SceneDecor = Readonly<{
   rotationY: number;
 }>;
 
+/** The walkway kept clear between the left and right department columns. */
+export type SceneAisle = Readonly<{
+  center: ScenePosition;
+  width: number;
+  depth: number;
+}>;
+
 export type OfficeLayout = Readonly<{
   members: readonly ScenePlacement[];
   zones: readonly SceneZone[];
+  /** Null when there are no department zones to split. */
+  aisle: SceneAisle | null;
   decor: readonly SceneDecor[];
   floor: Readonly<{
     width: number;

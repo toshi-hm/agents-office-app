@@ -17,8 +17,9 @@ export const sampleMemberMotion = (placement: ScenePlacement, progress: number, 
     x: x + (chairX - x) * travel,
     y: Math.abs(stride) * 0.04 - seat * SEAT_DROP,
     z: z + (chairZ - z) * travel,
-    /** Null while standing still (face the viewer); the desk is along -Z from the chair. */
-    heading: progress === 0 ? null : travel === 1 ? Math.PI : walkingHeading,
+    /** Null while standing still (face the viewer); seated, face the desk from the chair. */
+    heading:
+      progress === 0 ? null : travel === 1 ? Math.PI + placement.rotationY : walkingHeading,
     seat,
     stride,
   };

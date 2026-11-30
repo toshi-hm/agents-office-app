@@ -12,6 +12,8 @@ import { compareTeams } from './rank-department.ts';
 
 export type ZoneDraft = {
   team: SceneTeam;
+  /** 'front' turns the desks round so the members face the rest of the office. */
+  facing: 'back' | 'front';
   members: SceneMember[];
   columns: number;
   rows: number;
@@ -46,26 +48,59 @@ function groupByTeam(members: readonly SceneMember[], teams: readonly SceneTeam[
   return { known, grouped };
 }
 
-/** One sized, ordered zone per team, before the zones are placed in the room. */
-export function draftZones(
+const byRoleThenId = (left: SceneMember, right: SceneMember) =>
+  ROLE_ORDER[left.role] - ROLE_ORDER[right.role] || compareText(left.id, right.id);
+
+/** The president sits in the middle of the row; colleagues fill in left and right of them. */
+const centerFirst = (roster: readonly SceneMember[]): SceneMember[] =>
+  roster.reduce<SceneMember[]>(
+    (row, member, index) => (index % 2 === 1 ? [member, ...row] : [...row, member]),
+    [],
+  );
+
+const sizeZone = (
+  team: SceneTeam,
+  members: SceneMember[],
+  columns: number,
+  facing: ZoneDraft['facing'],
+): ZoneDraft => {
+  const rows = Math.max(1, Math.ceil(members.length / columns));
+  return {
+    team,
+    facing,
+    members,
+    columns,
+    rows,
+    width: Math.max(MIN_ZONE_WIDTH, columns * STATION_PITCH_X + 0.2),
+    depth: rows * STATION_PITCH_Z + ZONE_BACK_PADDING,
+  };
+};
+
+/** The team that holds the president: it gets its own seat at the back, facing everyone. */
+const findHeadTeamId = (members: readonly SceneMember[]): string | null =>
+  [...members]
+    .filter((member) => member.role === 'president')
+    .sort((left, right) => compareText(left.id, right.id))[0]?.teamId ?? null;
+
+/**
+ * Sized, ordered zones before they are placed in the room: the president's own seat (if any)
+ * and one zone per remaining team.
+ */
+export const draftZones = (
   members: readonly SceneMember[],
   teams: readonly SceneTeam[],
-): ZoneDraft[] {
+): { head: ZoneDraft | null; departments: ZoneDraft[] } => {
   const { known, grouped } = groupByTeam(members, teams);
-  return [...known.values()].sort(compareTeams).map((team) => {
-    const roster = [...(grouped.get(team.id) ?? [])].sort(
-      (left, right) =>
-        ROLE_ORDER[left.role] - ROLE_ORDER[right.role] || compareText(left.id, right.id),
-    );
-    const columns = gridColumnCount(roster.length);
-    const rows = Math.max(1, Math.ceil(roster.length / columns));
-    return {
-      team,
-      members: roster,
-      columns,
-      rows,
-      width: Math.max(MIN_ZONE_WIDTH, columns * STATION_PITCH_X + 0.2),
-      depth: rows * STATION_PITCH_Z + ZONE_BACK_PADDING,
-    };
+  const headTeamId = findHeadTeamId(members);
+  const drafts = [...known.values()].sort(compareTeams).map((team) => {
+    const roster = [...(grouped.get(team.id) ?? [])].sort(byRoleThenId);
+    if (team.id === headTeamId) {
+      return sizeZone(team, centerFirst(roster), Math.max(1, roster.length), 'front');
+    }
+    return sizeZone(team, roster, gridColumnCount(roster.length), 'back');
   });
-}
+  return {
+    head: drafts.find((draft) => draft.facing === 'front') ?? null,
+    departments: drafts.filter((draft) => draft.facing === 'back'),
+  };
+};
