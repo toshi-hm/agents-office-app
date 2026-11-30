@@ -1,4 +1,5 @@
 import { Search, X } from 'lucide-react';
+import { isClearSearchKey } from '../../lib/shortcuts.ts';
 import { IconButton } from '../atoms/IconButton.tsx';
 
 export const TaskSearchField = ({
@@ -17,7 +18,7 @@ export const TaskSearchField = ({
       aria-label="仕事を検索"
       onChange={(event) => onChange(event.target.value)}
       onKeyDown={(event) => {
-        if (event.key === 'Escape' && query) {
+        if (query && isClearSearchKey(event.nativeEvent)) {
           event.stopPropagation();
           onChange('');
         }

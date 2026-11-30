@@ -4,6 +4,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { TaskSearchField } from './components/molecules/TaskSearchField.tsx';
 import { TaskListPanel } from './components/organisms/TaskListPanel.tsx';
 import type { OfficeActions } from './components/actions.ts';
+import { isClearSearchKey } from './lib/shortcuts.ts';
 import { parseTaskQuery, searchTasks } from './lib/view/task-helpers.ts';
 import { agent, snapshot, task } from './test-fixtures.ts';
 
@@ -55,6 +56,14 @@ describe('task search', () => {
     expect(parseTaskQuery('  Ａｂｃ　DEF ')).toEqual(['abc', 'def']);
   });
 
+  test('Escape clears the search but not while an IME is converting', () => {
+    const key = { key: 'Escape', metaKey: false, ctrlKey: false, altKey: false, shiftKey: false };
+    expect(isClearSearchKey(key)).toBe(true);
+    expect(isClearSearchKey({ ...key, isComposing: true })).toBe(false);
+    expect(isClearSearchKey({ ...key, keyCode: 229 })).toBe(false);
+    expect(isClearSearchKey({ ...key, key: 'a' })).toBe(false);
+  });
+
   test('the field offers a clear button only while something is typed', () => {
     const empty = renderToStaticMarkup(createElement(TaskSearchField, { query: '', onChange: () => {} }));
     expect(empty).toContain('aria-label="仕事を検索"');
@@ -77,5 +86,7 @@ describe('task search', () => {
     }));
     expect(html.indexOf('仕事を検索')).toBeLessThan(html.indexOf('仕事の絞り込み'));
     expect(html).toContain('ログイン画面の修正');
+    // The status region is there before the first search, so its first message is announced.
+    expect(html).toContain('aria-live="polite"');
   });
 });

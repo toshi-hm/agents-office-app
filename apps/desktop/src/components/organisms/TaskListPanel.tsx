@@ -19,6 +19,7 @@ export function TaskListPanel({
   const [query, setQuery] = useState('');
   const names = new Map(snapshot.agents.map((agent) => [agent.id, agent.displayName]));
   const tasks = searchTasks(filterTasks(snapshot.tasks, filter), query, names);
+  const searched = query.trim();
   const allById = new Map(snapshot.tasks.map((task) => [task.id, task]));
   const visibleIds = new Set(tasks.map((task) => task.id));
   const byParent = new Map<string, Task[]>();
@@ -61,13 +62,12 @@ export function TaskListPanel({
     <>
       <TaskSearchField query={query} onChange={setQuery} />
       <TaskFilterBar filter={filter} onChange={setFilter} />
-      {query.trim() && roots.length > 0 && (
-        <p className="task-search__count" aria-live="polite">{tasks.length}件が一致</p>
-      )}
+      {/* One region stays mounted so screen readers hear every change of the result. */}
+      <p className="task-search__count" aria-live="polite">
+        {searched ? (roots.length ? `${tasks.length}件が一致` : `「${searched}」に一致する仕事はありません`) : ''}
+      </p>
       {roots.length === 0 ? (
-        <p className="empty" aria-live="polite">
-          {query.trim() ? `「${query.trim()}」に一致する仕事はありません` : '該当する仕事はありません'}
-        </p>
+        !searched && <p className="empty">該当する仕事はありません</p>
       ) : (
         <ul className="list">{roots.map(renderTask)}</ul>
       )}

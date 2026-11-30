@@ -94,3 +94,6 @@
   color: var(--muted);
   font-size: 11px;
 }
+.task-search__count:empty {
+  margin: 0;
+}

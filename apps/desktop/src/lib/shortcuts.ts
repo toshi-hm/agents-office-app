@@ -34,3 +34,7 @@ export const isSubmitKey = (event: KeyLike): boolean =>
 
 export const isTextField = (target: EventTarget | null): target is HTMLElement =>
   target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement;
+
+/** Escape clears a search, unless it is cancelling an IME conversion. */
+export const isClearSearchKey = (event: KeyLike): boolean =>
+  event.key === 'Escape' && !event.isComposing && event.keyCode !== 229;
