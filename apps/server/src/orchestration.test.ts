@@ -242,6 +242,34 @@ describe('orchestration', () => {
     db.finishTask(task.id, 'cancelled', null);
   });
 
+  test('tells each agent the external services it may use, and its boss who has them', () => {
+    const report = {
+      checkedAt: '2026-11-30T00:00:00.000Z',
+      errors: [],
+      services: [
+        { id: 'gmail', links: [{ provider: 'claude', kind: 'mcp', server: 'claude.ai Gmail', state: 'connected' }] },
+        { id: 'notion', links: [{ provider: 'codex', kind: 'mcp', server: 'notion', state: 'connected' }] },
+        { id: 'slack', links: [{ provider: 'claude', kind: 'mcp', server: 'claude.ai Slack', state: 'connected' }] },
+      ],
+    } as const;
+    const task = db.createTask({ agentId: 'agent-president', title: '確認', prompt: '予定を確認して' });
+    expect(buildTaskPrompt(db, profiles, task, report)).not.toContain('## 外部サービス連携');
+    db.updateSettings({ integrations: ['gmail', 'notion'] });
+    const prompt = buildTaskPrompt(db, profiles, task, report);
+    const guide = prompt.split('## 外部サービス連携')[1]!.split('\n## ')[0]!;
+    expect(guide).toContain('- Gmail:');
+    // Notion is only in codex, and Slack is not enabled.
+    expect(guide).not.toContain('Notion');
+    expect(guide).not.toContain('Slack');
+    expect(guide).toContain('依頼で明示されたときだけ');
+    expect(prompt).toMatch(/agent-yt-analyst .*使える外部サービス: Notion/);
+    expect(prompt).toMatch(/agent-note-lead .*使える外部サービス: Gmail/);
+    // Without a report the agent hears of every enabled service and reports a missing one.
+    expect(buildTaskPrompt(db, profiles, task)).toContain('接続されていないサービスがあれば');
+    db.updateSettings({ integrations: [] });
+    db.finishTask(task.id, 'cancelled', null);
+  });
+
   test('can be stopped while it waits for approval', async () => {
     const task = ask('HIRE してください');
     await waitUntil(() => pendingApproval(task.id) !== undefined);

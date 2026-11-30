@@ -1,5 +1,6 @@
 import type { OfficeSnapshot } from '@agents-office-app/domain';
 import type { OfficeDb } from '../../db/open-db.ts';
+import type { IntegrationChecker } from '../../integrations/create-integration-checker.ts';
 import type { ProfileStore } from '../../profiles/profile-store.ts';
 import type { createRunner } from '../../runner.ts';
 import type { createSseHub } from '../sse-hub.ts';
@@ -13,4 +14,5 @@ export type RouteServices = {
   changed: () => void;
   requireOpen: () => void;
   profiles: ProfileStore | undefined;
+  integrations: IntegrationChecker;
 };

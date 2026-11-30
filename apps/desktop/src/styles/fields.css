@@ -82,3 +82,58 @@
 .file-access__area dd[data-readable='false'] {
   color: var(--danger);
 }
+.integrations__list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.integrations__item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+.integrations__item .file-access__switch {
+  flex-wrap: wrap;
+}
+.integrations__states {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  padding-left: 24px;
+  color: var(--muted);
+  font-size: 11px;
+}
+.integrations__state[data-state='connected'] {
+  color: var(--accent);
+}
+.integrations__state[data-state='needs_auth'] {
+  color: var(--amber);
+}
+.integrations__state[data-state='failed'] {
+  color: var(--danger);
+}
+.integrations__setup {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-left: 24px;
+  font-size: 11px;
+}
+.integrations__setup summary {
+  color: var(--muted);
+  cursor: pointer;
+}
+.integrations__command {
+  display: block;
+  margin: 2px 0;
+  padding: 4px 6px;
+  border-radius: 6px;
+  background: var(--surface-sunken);
+  user-select: all;
+  -webkit-user-select: all;
+}

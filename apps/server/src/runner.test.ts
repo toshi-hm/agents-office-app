@@ -44,7 +44,11 @@ test('launches each CLI in the task workspace, captures both streams, and escala
     }
 
     const expected = {
-      claude: ['-p', '--output-format', 'stream-json', '--verbose', '--model', 'test-model', '--permission-mode', 'auto', '--allowedTools=WebSearch,WebFetch', '--effort', 'medium', '--', '-example'],
+      claude: ['-p', '--output-format', 'stream-json', '--verbose', '--model', 'test-model', '--permission-mode', 'auto', '--allowedTools=WebSearch,WebFetch',
+        // Every service starts switched off, so claude's own connectors are refused.
+        '--disallowedTools=' + ['Gmail', 'Google_Calendar', 'Google_Drive', 'Supabase', 'Notion', 'GitHub', 'Slack', 'Linear']
+          .map((name) => 'mcp__claude_ai_' + name).join(','),
+        '--effort', 'medium', '--', '-example'],
       codex: ['exec', '--approve-for-me', '--skip-git-repo-check', '-m', 'test-model', '-c', 'model_reasoning_effort="medium"', '-c', 'web_search="live"', '--', '-example'],
       agy: ['--output-format', 'stream-json', '--model', 'test-model', '--print=-example'],
     };

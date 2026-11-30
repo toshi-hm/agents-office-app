@@ -3,6 +3,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { OfficeActions } from './components/actions.ts';
 import { AgentInspector } from './components/organisms/AgentInspector.tsx';
+import { SettingsModal } from './components/organisms/SettingsModal.tsx';
 import { Sidebar } from './components/organisms/Sidebar.tsx';
 import { TaskModal } from './components/organisms/TaskModal.tsx';
 import { TitleBar } from './components/organisms/TitleBar.tsx';
@@ -177,5 +178,25 @@ describe('desktop screens', () => {
     expect(html).toContain('<option value="p1" selected="">社長さん（社長）</option>');
     expect(html).toContain('Antigravity');
     expect(html).toContain('フォルダ選択はデスクトップアプリで利用できます');
+  });
+});
+
+describe('settings dialog', () => {
+  test('lists every external service with its switch and setup help', () => {
+    const html = renderToStaticMarkup(createElement(SettingsModal, {
+      settings: { commonPrompt: '', macFileAccess: false, integrations: ['gmail'] },
+      canOpenSystemSettings: false,
+      onCheckFileAccess: async () => [],
+      onOpenSystemSettings: async () => undefined,
+      onLoadIntegrations: async () => null,
+      onCheckIntegrations: async () => ({ checkedAt: '', services: [], errors: [] }),
+      onSubmit: async () => {},
+      onClose: noop,
+    }));
+    for (const label of ['外部サービス連携', 'Gmail', 'Google カレンダー', 'Supabase', 'Notion', 'GitHub', 'Slack']) {
+      expect(html).toContain(label);
+    }
+    expect(html).toContain('codex mcp add notion --url https://mcp.notion.com/mcp');
+    expect(html.match(/type="checkbox" checked=""/g)?.length).toBe(1);
   });
 });

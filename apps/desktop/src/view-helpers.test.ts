@@ -2,6 +2,7 @@ import { AGY_MODEL_EFFORTS } from '@agents-office-app/domain';
 import { describe, expect, test } from 'bun:test';
 import { isSubmitKey, matchShortcut } from './lib/shortcuts.ts';
 import { nextTheme, parseThemePreference, resolveTheme } from './lib/theme.ts';
+import { describeIntegration, toggleIntegration } from './lib/view/integrations.ts';
 import { buildSettingsInput } from './lib/view/settings-input.ts';
 import {
   DEFAULT_MODELS,
@@ -298,7 +299,7 @@ describe('theme', () => {
 });
 
 describe('settings input', () => {
-  const opened = { commonPrompt: 'a', macFileAccess: true };
+  const opened = { commonPrompt: 'a', macFileAccess: true, integrations: ['gmail'] as const };
 
   test('sends only what changed, so a revoked access is not restored', () => {
     expect(buildSettingsInput(opened, { ...opened, commonPrompt: 'b' })).toEqual({ commonPrompt: 'b' });
@@ -306,6 +307,14 @@ describe('settings input', () => {
       macFileAccess: false,
     });
     expect(buildSettingsInput(opened, opened)).toEqual({});
+  });
+
+  test('sends the services only when the set changed', () => {
+    expect(buildSettingsInput(opened, { ...opened, integrations: ['gmail'] })).toEqual({});
+    expect(buildSettingsInput(opened, { ...opened, integrations: ['gmail', 'notion'] })).toEqual({
+      integrations: ['gmail', 'notion'],
+    });
+    expect(buildSettingsInput(opened, { ...opened, integrations: [] })).toEqual({ integrations: [] });
   });
 });
 
@@ -360,5 +369,34 @@ describe('model options', () => {
     for (const options of Object.values(PROVIDER_MODELS)) {
       expect(new Set(options.map((option) => option.value)).size).toBe(options.length);
     }
+  });
+});
+
+describe('external services', () => {
+  const report = {
+    checkedAt: '2026-11-30T00:00:00.000Z',
+    errors: [{ provider: 'agy', message: 'agy が見つかりません' }],
+    services: [{
+      id: 'github',
+      links: [
+        { provider: 'claude', kind: 'mcp', server: 'github', state: 'needs_auth' },
+        { provider: 'claude', kind: 'shell', server: 'gh', state: 'connected' },
+      ],
+    }],
+  } as const;
+
+  test('shows the most usable state per CLI, and unknown when a CLI could not be asked', () => {
+    expect(describeIntegration('github', report).map((cell) => [cell.provider, cell.state, cell.text])).toEqual([
+      ['claude', 'connected', '接続済み（gh）'],
+      ['codex', 'missing', '未接続'],
+      ['agy', 'unknown', '未確認'],
+    ]);
+    expect(describeIntegration('gmail', null).every((cell) => cell.state === 'unknown')).toBe(true);
+  });
+
+  test('switches one service without duplicates', () => {
+    expect(toggleIntegration(['gmail'], 'gmail', true)).toEqual(['gmail']);
+    expect(toggleIntegration(['gmail'], 'notion', true)).toEqual(['gmail', 'notion']);
+    expect(toggleIntegration(['gmail', 'notion'], 'gmail', false)).toEqual(['notion']);
   });
 });

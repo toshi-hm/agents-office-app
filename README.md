@@ -43,6 +43,7 @@
 - **共通の事前プロンプト**: 「設定」で入力した指示を、すべての依頼の前に付けて CLI に渡します。
 - **社長を起点にした分担**: 担当を指定しない依頼は社長に届き、社長が部長へ、部長が社員へ割り当てて、結果を確認してまとめます。社長に頼むと、承認を経て社員の追加や設定の変更もできます。
 - **社員のプロフィール**: 社員ごとの `AGENTS.md`・`soul/`・`memory/` を実行前に読み込み、実行後に学びを追記します。
+- **外部サービス連携**: Gmail、Google カレンダー、Google ドライブ、Supabase、Notion、GitHub、Slack、Linear を、各 CLI の MCP 接続を通して社員に使わせます。「設定」で使わせるサービスを選び、CLI ごとの接続状況を確認できます。詳細は [外部サービス連携](docs/architecture/integrations.md) を参照してください。
 - **Mac のファイル操作**: 作業フォルダの外も操作できます。条件と macOS の許可は [Mac 全体のファイル操作](docs/architecture/mac-file-access.md) を参照してください。
 - **モデルの切り替え**: 利用制限などで使えない場合は、別のモデルで続けます。詳細は [分担の仕組み](docs/architecture/orchestration.md) を参照してください。
 
@@ -53,6 +54,7 @@
 ```text
 ├── docs/architecture/
 │   ├── desktop-framework-decision.md  # Tauri v2 vs Electron 比較・採用根拠
+│   ├── integrations.md                # 外部サービス連携（MCP）
 │   └── api-contract.md                # REST / SSE / Tauri IPC 契約
 ├── packages/
 │   ├── domain/                        # 共有型・4枠 SlotLedger・状態導出ロジック

@@ -1,3 +1,5 @@
+import { blockedServers } from '@agents-office-app/domain';
+import type { IntegrationReport } from '@agents-office-app/domain';
 import { buildCliCommand } from './build-cli-command.ts';
 import { createOutputReader } from './create-output-reader.ts';
 import { consumeProcessStream } from './stream-output.ts';
@@ -8,14 +10,18 @@ const ANSWER_LIMIT = 1_000_000;
 const ERROR_LIMIT = 4_000;
 
 export async function runCliExecution(
-  run: Run, prompt: string, { db, changed, log }: RunContext,
+  run: Run, prompt: string, { db, changed, log }: RunContext, integrations: IntegrationReport | null = null,
 ): Promise<ExecutionResult> {
   const { execution, abort } = run;
   const isAgy = execution.provider === 'agy';
   const agyHint = ' Check that agy is installed, signed in, and supports --print in this workspace.';
   let child: Child;
   try {
-    const args = buildCliCommand(execution, prompt, db.getSettings());
+    const settings = db.getSettings();
+    const args = buildCliCommand(execution, prompt, {
+      macFileAccess: settings.macFileAccess,
+      blockedServers: blockedServers(execution.provider, settings.integrations, integrations),
+    });
     const executable = Bun.which(execution.provider, { PATH: process.env.PATH });
     if (!executable) throw new Error('Executable not found on PATH');
     args[0] = executable;

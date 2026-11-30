@@ -46,6 +46,8 @@ export function OfficeDialogs({
         canOpenSystemSettings={bridge.isNative}
         onCheckFileAccess={context.api.getFileAccess}
         onOpenSystemSettings={() => bridge.openFullDiskAccessSettings()}
+        onLoadIntegrations={context.api.getIntegrations}
+        onCheckIntegrations={context.api.checkIntegrations}
         onClose={context.close}
         onSubmit={submitSettings}
       />
