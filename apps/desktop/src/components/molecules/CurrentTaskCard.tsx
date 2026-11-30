@@ -67,15 +67,16 @@ export function CurrentTaskCard({
           <TaskSummary task={task} queuedCount={queuedCount} actions={actions} />
           <TaskTiming task={task} execution={runs[0]} logs={taskLogs} />
           <SubtaskList subtasks={subtasks} agents={agents} actions={actions} />
+          {/* Each key resets its own state when another request opens; siblings must not share one. */}
           <Conversation
-            key={task.id}
+            key={`conversation:${task.id}`}
             entries={entries}
             agents={agentsById}
             live={live}
             onOpenTask={actions.openTask}
             onSelectAgent={actions.select}
           />
-          {!task.parentTaskId && !task.archivedAt && <ChatComposer key={task.id} task={task} actions={actions} />}
+          {!task.parentTaskId && !task.archivedAt && <ChatComposer key={`composer:${task.id}`} task={task} actions={actions} />}
         </>
       ) : (
         <p className="empty">まだ依頼はありません</p>
