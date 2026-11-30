@@ -4,6 +4,7 @@ import { createProcessObserver, type ObserverOptions } from '../observer.ts';
 import { createIntegrationChecker, type IntegrationChecker } from '../integrations/create-integration-checker.ts';
 import { createProfileStore } from '../profiles/profile-store.ts';
 import { createRunner } from '../runner.ts';
+import { createScheduler } from '../scheduler/create-scheduler.ts';
 import { createWidgetFeedWriter, type WidgetFeedWriterOptions } from '../widget/create-widget-feed-writer.ts';
 import { applyCorsHeaders } from './cors.ts';
 import { handleRequest } from './handle-request.ts';
@@ -22,6 +23,8 @@ export type OfficeServerOptions = {
   integrations?: IntegrationChecker;
   /** Omit to skip writing data for the macOS widgets. */
   widgetFeed?: Omit<WidgetFeedWriterOptions, 'snapshot'>;
+  /** How often schedules are checked; 0 turns the timer off. The clock is for tests. */
+  schedules?: Readonly<{ intervalMs?: number; now?: () => Date }>;
 };
 
 export function createOfficeServer(options: OfficeServerOptions) {
@@ -61,7 +64,14 @@ export function createOfficeServer(options: OfficeServerOptions) {
     if (closing) throw new OfficeError(503, 'Server is shutting down');
   }
 
-  const services = { db, runner, snapshot, sse, changed, requireOpen, profiles, integrations };
+  const scheduler = createScheduler({
+    db,
+    enqueue: runner.enqueue,
+    changed,
+    now: options.schedules?.now,
+    intervalMs: options.schedules?.intervalMs ?? 20_000,
+  });
+  const services = { db, runner, snapshot, sse, changed, requireOpen, profiles, integrations, scheduler };
 
   let server;
   try {
@@ -81,6 +91,7 @@ export function createOfficeServer(options: OfficeServerOptions) {
       },
     });
   } catch (error) {
+    scheduler.close();
     void observer.close();
     db.close();
     throw error;
@@ -100,6 +111,7 @@ export function createOfficeServer(options: OfficeServerOptions) {
     close() {
       return closing ??= Promise.resolve().then(async () => {
         clearInterval(heartbeat);
+        scheduler.close();
         sse.close();
         const stopped = server.stop(true);
         try {

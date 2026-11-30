@@ -5,6 +5,7 @@ import { createApprovalQueries } from './approvals.ts';
 import { createExecutionQueries } from './executions.ts';
 import { createLogQueries } from './logs.ts';
 import { initializeSchema } from './schema.ts';
+import { createScheduleQueries } from './schedules.ts';
 import { seedDefaultOffice } from './seed.ts';
 import { createSettingsQueries } from './settings.ts';
 import { createTaskFlowQueries } from './task-flow.ts';
@@ -29,7 +30,7 @@ export function openOfficeDb(path = ':memory:') {
     sql, close: () => sql.close(), createAgent, updateAgent, deleteAgent, requireAgent, ...avatars,
     beginExecution, setExecutionStatus, finishExecution, recover,
     requestApproval, decideApproval, appendLog, listLogs, getSettings, updateSettings,
-    ...tasks, continueTask, ...createTaskFlowQueries(sql),
+    ...tasks, continueTask, ...createTaskFlowQueries(sql), ...createScheduleQueries(sql, requireAgent),
     snapshot: (externalSessions: readonly ExternalSession[] = []) => buildOfficeSnapshot(sql, externalSessions),
   };
 }

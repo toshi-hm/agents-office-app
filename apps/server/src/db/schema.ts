@@ -51,6 +51,12 @@ export function initializeSchema(sql: Database) {
     CREATE TABLE IF NOT EXISTS task_context (
       id INTEGER PRIMARY KEY, taskId TEXT NOT NULL REFERENCES tasks(id), text TEXT NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS schedules (
+      id TEXT PRIMARY KEY, title TEXT NOT NULL, prompt TEXT NOT NULL, agentId TEXT NOT NULL REFERENCES agents(id),
+      time TEXT NOT NULL, weekdays TEXT NOT NULL, enabled INTEGER NOT NULL, lastRunAt TEXT, lastScheduledAt TEXT,
+      lastTaskId TEXT,
+      createdAt TEXT NOT NULL, updatedAt TEXT NOT NULL
+    );
     CREATE INDEX IF NOT EXISTS tasks_queue ON tasks(status, createdAt);
     CREATE INDEX IF NOT EXISTS logs_task ON execution_logs(taskId, id);
     CREATE INDEX IF NOT EXISTS logs_agent ON execution_logs(agentId, id);

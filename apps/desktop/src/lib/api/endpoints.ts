@@ -3,6 +3,7 @@ import type {
   ApprovalDecision,
   ApprovalRequest,
   CreateAgentInput,
+  CreateScheduleInput,
   CreateTaskInput,
   ExecutionLog,
   FileAccessArea,
@@ -10,7 +11,9 @@ import type {
   OfficeSettings,
   OfficeSnapshot,
   Task,
+  TaskSchedule,
   UpdateAgentInput,
+  UpdateScheduleInput,
   UpdateSettingsInput,
 } from '@agents-office-app/domain';
 import type { BinaryRequestFn, RequestFn } from './transport.ts';
@@ -72,6 +75,15 @@ export function createEndpoints(request: RequestFn, requestBinary: BinaryRequest
           { decision },
         )
       ).approval,
+    createSchedule: async (input: CreateScheduleInput) =>
+      (await request<{ schedule: TaskSchedule }>('POST', '/api/schedules', input)).schedule,
+    updateSchedule: async (scheduleId: string, input: UpdateScheduleInput) =>
+      (await request<{ schedule: TaskSchedule }>('PATCH', `/api/schedules/${id(scheduleId)}`, input)).schedule,
+    deleteSchedule: async (scheduleId: string) => {
+      await request<{ ok: true }>('DELETE', `/api/schedules/${id(scheduleId)}`);
+    },
+    runSchedule: async (scheduleId: string) =>
+      (await request<{ task: Task }>('POST', `/api/schedules/${id(scheduleId)}/run`)).task,
     runDemo: (kind: DemoKind = 'kickoff') =>
       request<{ ok: true; startedTaskIds: string[] }>('POST', '/api/demo/scenario', { kind }),
   };

@@ -1,0 +1,76 @@
+import { isScheduleDue } from '@agents-office-app/domain';
+import type { CreateTaskInput, Task, TaskSchedule } from '@agents-office-app/domain';
+import type { OfficeDb } from '../db.ts';
+
+export type SchedulerOptions = Readonly<{
+  db: Pick<OfficeDb, 'listSchedules' | 'requireSchedule' | 'markScheduleRun'>;
+  /** Creates the tasks; `record` must be saved in the same transaction. */
+  enqueue: (inputs: readonly CreateTaskInput[], record: (tasks: readonly Task[]) => void) => readonly Task[];
+  changed: () => void;
+  now?: () => Date;
+  /** How often schedules are checked. Omit or 0 to check only when `tick` is called. */
+  intervalMs?: number;
+}>;
+
+/** Sends each schedule's request to its agent when its time comes. */
+export const createScheduler = ({ db, enqueue, changed, now = () => new Date(), intervalMs = 0 }: SchedulerOptions) => {
+  const send = (schedule: TaskSchedule, at: Date, onTime: boolean): Task => {
+    try {
+      // The run is recorded with the task, so a restart cannot send the same time twice.
+      const [task] = enqueue(
+        [{ title: schedule.title, prompt: schedule.prompt, agentId: schedule.agentId }],
+        ([created]) => db.markScheduleRun(schedule.id, at.toISOString(), created!.id, onTime),
+      );
+      return task!;
+    } catch (error) {
+      // An agent who has left cannot take it; the schedule waits for its next time.
+      db.markScheduleRun(schedule.id, at.toISOString(), null, onTime);
+      throw error;
+    }
+  };
+
+  const tick = () => {
+    const at = now();
+    let sent = 0;
+    for (const schedule of db.listSchedules()) {
+      if (!isScheduleDue(schedule, at)) continue;
+      try {
+        send(schedule, at, true);
+      } catch (error) {
+        console.error(`Schedule ${schedule.id} could not send its request`, error);
+      }
+      sent++;
+    }
+    if (sent) changed();
+    return sent;
+  };
+
+  /** Sends the request right away, whatever the time. */
+  const runNow = (id: string) => {
+    const task = send(db.requireSchedule(id), now(), false);
+    changed();
+    return task;
+  };
+
+  /** A failed check must not take the backend down with it; the next one tries again. */
+  const check = () => {
+    try {
+      tick();
+    } catch (error) {
+      console.error('Schedules could not be checked', error);
+    }
+  };
+  const timer = intervalMs > 0 ? setInterval(check, intervalMs) : undefined;
+  // A time missed while the app was closed may still be within its grace period.
+  const first = intervalMs > 0 ? setTimeout(check, 0) : undefined;
+  return {
+    tick,
+    runNow,
+    close: () => {
+      clearTimeout(first);
+      clearInterval(timer);
+    },
+  };
+};
+
+export type Scheduler = ReturnType<typeof createScheduler>;

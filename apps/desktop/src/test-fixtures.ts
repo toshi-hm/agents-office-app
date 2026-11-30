@@ -103,6 +103,7 @@ export function snapshot(patch: Partial<OfficeSnapshot> = {}): OfficeSnapshot {
       agent('p1', { role: 'president', teamId: null, teamName: null, displayName: '社長さん' }),
     ],
     tasks: [],
+    schedules: [],
     executions: [],
     approvals: [],
     externalSessions: [],

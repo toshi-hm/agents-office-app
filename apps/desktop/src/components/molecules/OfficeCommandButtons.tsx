@@ -1,4 +1,4 @@
-import { Play, Plus, Settings, UserPlus } from 'lucide-react';
+import { CalendarClock, Play, Plus, Settings, UserPlus } from 'lucide-react';
 
 /** The title bar's ways to put the office to work. */
 export function OfficeCommandButtons({
@@ -8,6 +8,7 @@ export function OfficeCommandButtons({
   onNewTask,
   onNewAgent,
   onSettings,
+  onSchedules,
 }: {
   ready: boolean;
   demoBusy: boolean;
@@ -15,6 +16,7 @@ export function OfficeCommandButtons({
   onNewTask: () => void;
   onNewAgent: () => void;
   onSettings: () => void;
+  onSchedules: () => void;
 }) {
   return (
     <>
@@ -48,6 +50,16 @@ export function OfficeCommandButtons({
       >
         <UserPlus size={14} aria-hidden="true" />
         <span className="titlebar__label">社員追加</span>
+      </button>
+      <button
+        type="button"
+        className="button button--quiet"
+        disabled={!ready}
+        onClick={onSchedules}
+        title="決まった曜日と時刻に社員へ依頼します"
+      >
+        <CalendarClock size={14} aria-hidden="true" />
+        <span className="titlebar__label">定期依頼</span>
       </button>
       <button
         type="button"
