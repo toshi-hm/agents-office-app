@@ -36,6 +36,10 @@ run([
   '-derivedDataPath', join(output, 'DerivedData'),
   '-destination', 'generic/platform=macOS',
   'CODE_SIGNING_ALLOWED=NO',
+  // Only this Mac's architecture, like the Tauri app itself. Each extra slice would be signed
+  // separately by install:mac and ask for keychain access once more.
+  `ARCHS=${process.arch === 'arm64' ? 'arm64' : 'x86_64'}`,
+  'ONLY_ACTIVE_ARCH=YES',
   `MARKETING_VERSION=${config.version}`,
   `CURRENT_PROJECT_VERSION=${config.version}`,
   'build',
