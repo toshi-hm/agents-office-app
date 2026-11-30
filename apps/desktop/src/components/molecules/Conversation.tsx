@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { ArrowDown, Check, Copy, CornerDownRight } from 'lucide-react';
-import { ROLE_LABELS, TASK_STATUS_LABELS, type Agent } from '@agents-office-app/domain';
+import { TASK_STATUS_LABELS, formatAffiliation, type Agent } from '@agents-office-app/domain';
 import type { ConversationEntry, Speaker } from '../../lib/view/conversation.ts';
 import { Avatar } from '../atoms/Avatar.tsx';
 import { Markdown } from '../atoms/Markdown.tsx';
@@ -49,7 +49,7 @@ const SpeakerHead = ({ agent }: { agent: Agent | undefined }) => (
     <span className="chat__name">{agent?.displayName ?? '退職した社員'}</span>
     {agent && (
       <span className="chat__role">
-        {agent.teamName}・{ROLE_LABELS[agent.role]}
+        {formatAffiliation(agent)}
       </span>
     )}
   </span>

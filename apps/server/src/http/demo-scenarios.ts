@@ -9,7 +9,7 @@ export function buildDemoScenarioTasks(kind: Exclude<DemoScenario, 'stop_all'>, 
   return kind === 'approval'
     ? [{ title: '成果物の公開', prompt: '成果物を確認し、公開の承認を依頼してください。', agentId: demo.id, provider: 'demo' } as const]
     : [demo, ...agents.filter(({ id }) => id !== demo.id)].slice(0, 4).map((agent) => ({
-        title: agent.teamName + 'の業務開始',
+        title: (agent.teamName ?? agent.displayName) + 'の業務開始',
         prompt: '今日の優先事項と最初の作業を整理してください。',
         agentId: agent.id,
         provider: 'demo' as const,

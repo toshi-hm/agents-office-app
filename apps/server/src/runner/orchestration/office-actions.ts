@@ -68,9 +68,10 @@ export const applyOfficeActions = (
   const apply = ({ type, ...rest }: OfficeAction): string => {
     if (type === 'create_agent') {
       const input = agentInput(rest) as unknown as CreateAgentInput;
-      for (const name of ['displayName', 'role', 'teamId', 'provider'] as const) {
+      for (const name of ['displayName', 'role', 'provider'] as const) {
         if (!input[name]) throw new Error(`${name} が必要です`);
       }
+      if (input.role !== 'president' && !input.teamId) throw new Error('teamId が必要です');
       if (input.role === 'president' && presidents().length) throw new Error('社長は1人だけです');
       requireKnownModel({ provider: input.provider, model: input.model ?? '' });
       const agent = createAgentWithProfile(db, profiles, input);

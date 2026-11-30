@@ -56,7 +56,7 @@ export const buildWidgetFeed = (snapshot: OfficeSnapshot, serverRunning = true):
       return {
         id: agent.id,
         displayName: agent.displayName,
-        teamName: agent.teamName,
+        teamName: agent.teamName ?? '',
         roleLabel: ROLE_LABELS[agent.role],
         activity: snapshot.agentActivities[agent.id] ?? 'idle',
         currentTaskTitle: current ? clip(current.title) : null,

@@ -9,7 +9,7 @@ export const TEAMS: readonly SceneTeam[] = [
 
 export function member(
   id: string,
-  teamId: string,
+  teamId: string | null,
   role: SceneMember['role'] = 'employee',
 ): SceneMember {
   return {
@@ -17,7 +17,7 @@ export function member(
     displayName: `社員${id}`,
     role,
     teamId,
-    teamName: TEAMS.find((team) => team.id === teamId)?.name ?? teamId,
+    teamName: teamId === null ? null : (TEAMS.find((team) => team.id === teamId)?.name ?? teamId),
     provider: 'demo',
     avatarColor: '#88aa77',
   };
@@ -27,7 +27,7 @@ export const ROSTER: readonly SceneMember[] = [
   member('yt1', 'youtube'),
   member('dev2', 'dev'),
   member('dev1', 'dev', 'dept_manager'),
-  member('ceo', 'exec', 'president'),
+  member('ceo', null, 'president'),
   member('note1', 'note', 'dept_manager'),
   member('dev3', 'dev'),
 ];

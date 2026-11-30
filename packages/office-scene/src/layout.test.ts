@@ -26,9 +26,10 @@ function expectInsideFloor(layout: OfficeLayout) {
 }
 
 describe('buildOfficeLayout', () => {
-  test('orders zones with the executive team first, then departments', () => {
+  test('orders zones with the president first, then the executive team and departments', () => {
     const layout = buildOfficeLayout(ROSTER, [...TEAMS].reverse());
     expect(layout.zones.map((zone) => zone.teamName)).toEqual([
+      '社長',
       '経営',
       '開発部',
       'note部',
@@ -62,7 +63,7 @@ describe('buildOfficeLayout', () => {
   test('keeps each station inside its own rug', () => {
     const layout = buildOfficeLayout(ROSTER, TEAMS);
     for (const placement of layout.members) {
-      const zone = layout.zones.find((z) => z.teamId === placement.member.teamId)!;
+      const zone = layout.zones.find((z) => z.id === placement.zoneId)!;
       for (const [x, , z] of [placement.position, placement.chairPosition]) {
         expect(Math.abs(x - zone.center[0])).toBeLessThanOrEqual(zone.width / 2);
         expect(Math.abs(z - zone.center[2])).toBeLessThanOrEqual(zone.depth / 2);
@@ -83,15 +84,16 @@ describe('buildOfficeLayout', () => {
       expect(other.rotationY).toBe(0);
       expect(other.chairPosition[2]).toBeGreaterThan(ceo.deskPosition[2] + 1);
     }
-    const head = layout.zones.find((zone) => zone.teamId === ceo.member.teamId)!;
-    expect(layout.members.filter((p) => p.member.teamId === head.teamId)).toHaveLength(1);
+    const head = layout.zones.find((zone) => zone.id === ceo.zoneId)!;
+    expect(head.teamId).toBeNull();
+    expect(layout.members.filter((p) => p.zoneId === head.id)).toHaveLength(1);
   });
 
   test('keeps a central aisle clear between the department columns', () => {
     const roster = Array.from({ length: 24 }, (_, i) =>
       member(`m${String(i).padStart(2, '0')}`, TEAMS[1 + (i % 3)]!.id),
     );
-    const layout = buildOfficeLayout([...roster, member('ceo', 'exec', 'president')], TEAMS);
+    const layout = buildOfficeLayout([...roster, member('ceo', null, 'president')], TEAMS);
     const aisle = layout.aisle!;
     expect(aisle.center[0]).toBeCloseTo(0, 9);
     expect(aisle.center[2] + aisle.depth / 2).toBeCloseTo(layout.floor.depth / 2, 9);
@@ -110,20 +112,31 @@ describe('buildOfficeLayout', () => {
     expect(Math.abs(left - right)).toBeLessThanOrEqual(1);
   });
 
-  test('turns the president\'s colleagues round with them and keeps them beside the desk', () => {
+  test('seats new executive members in their own zone, never beside the president', () => {
     const layout = buildOfficeLayout(
-      [...ROSTER, member('sec', 'exec'), member('cfo', 'exec')],
+      [...ROSTER, member('sec', 'exec'), member('cfo', 'exec', 'dept_manager')],
       TEAMS,
     );
+    const ceo = layout.members.find((p) => p.member.role === 'president')!;
+    expect(layout.members.filter((p) => p.zoneId === ceo.zoneId)).toEqual([ceo]);
     const exec = layout.members.filter((p) => p.member.teamId === 'exec');
-    expect(exec.map((p) => p.rotationY)).toEqual([Math.PI, Math.PI, Math.PI]);
-    const ceo = exec.find((p) => p.member.role === 'president')!;
-    const xs = exec.map((p) => p.deskPosition[0]).sort((a, b) => a - b);
-    expect(xs[1]).toBeCloseTo(ceo.deskPosition[0], 9);
+    expect(exec).toHaveLength(2);
+    for (const placement of exec) {
+      expect(placement.zoneId).toBe('exec');
+      expect(placement.rotationY).toBe(0);
+    }
+  });
+
+  test('still gives a president who is filed under a team their own seat', () => {
+    const layout = buildOfficeLayout([member('ceo', 'exec', 'president'), member('sec', 'exec')], TEAMS);
+    const ceo = layout.members.find((p) => p.member.id === 'ceo')!;
+    const sec = layout.members.find((p) => p.member.id === 'sec')!;
+    expect(ceo.zoneId).toBe('president');
+    expect(sec.zoneId).toBe('exec');
   });
 
   test('has no aisle without departments', () => {
-    const layout = buildOfficeLayout([member('ceo', 'exec', 'president')], TEAMS.slice(0, 1));
+    const layout = buildOfficeLayout([member('ceo', null, 'president')], []);
     expect(layout.aisle).toBeNull();
   });
 

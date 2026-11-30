@@ -13,7 +13,7 @@ export function initializeSchema(sql: Database) {
     );
     CREATE TABLE IF NOT EXISTS agents (
       id TEXT PRIMARY KEY, displayName TEXT NOT NULL, role TEXT NOT NULL,
-      teamId TEXT NOT NULL REFERENCES teams(id), provider TEXT NOT NULL, model TEXT NOT NULL,
+      teamId TEXT REFERENCES teams(id), provider TEXT NOT NULL, model TEXT NOT NULL,
       effort TEXT NOT NULL, workspacePath TEXT NOT NULL, avatarColor TEXT NOT NULL,
       statusNote TEXT, createdAt TEXT NOT NULL, updatedAt TEXT NOT NULL, deletedAt TEXT
     );
@@ -64,11 +64,47 @@ export function initializeSchema(sql: Database) {
   addColumn(sql, 'tasks', 'instructionRevision', 'INTEGER NOT NULL DEFAULT 0');
   addColumn(sql, 'tasks', 'rounds', 'INTEGER NOT NULL DEFAULT 0');
   addColumn(sql, 'executions', 'failureReason', 'TEXT');
+  detachPresident(sql);
   sql.exec(`
     CREATE INDEX IF NOT EXISTS tasks_parent ON tasks(parentTaskId);
     CREATE INDEX IF NOT EXISTS task_context_task ON task_context(taskId, id);
   `);
 }
+
+/**
+ * The president belongs to no department. Databases from before that rule have a NOT NULL
+ * agents.teamId and a president filed under the executive team: lift the constraint by
+ * rebuilding the table, move the president out, and drop executive teams nobody refers to.
+ */
+const detachPresident = (sql: Database) => {
+  const columns = sql.query<{ name: string; notnull: number }, []>('PRAGMA table_info(agents)').all();
+  if (!columns.find(({ name }) => name === 'teamId')?.notnull) return;
+  // Other tables reference agents(id); foreign keys must be off while the table is swapped.
+  sql.exec('PRAGMA foreign_keys = OFF');
+  try {
+    sql.transaction(() => {
+      sql.exec(`
+        CREATE TABLE agents_next (
+          id TEXT PRIMARY KEY, displayName TEXT NOT NULL, role TEXT NOT NULL,
+          teamId TEXT REFERENCES teams(id), provider TEXT NOT NULL, model TEXT NOT NULL,
+          effort TEXT NOT NULL, workspacePath TEXT NOT NULL, avatarColor TEXT NOT NULL,
+          statusNote TEXT, createdAt TEXT NOT NULL, updatedAt TEXT NOT NULL, deletedAt TEXT
+        );
+        INSERT INTO agents_next (id, displayName, role, teamId, provider, model, effort, workspacePath,
+          avatarColor, statusNote, createdAt, updatedAt, deletedAt)
+          SELECT id, displayName, role, CASE WHEN role = 'president' THEN NULL ELSE teamId END,
+            provider, model, effort, workspacePath, avatarColor, statusNote, createdAt, updatedAt,
+            deletedAt FROM agents;
+        DROP TABLE agents;
+        ALTER TABLE agents_next RENAME TO agents;
+        DELETE FROM teams WHERE kind = 'executive'
+          AND NOT EXISTS (SELECT 1 FROM agents WHERE agents.teamId = teams.id);
+      `);
+    }).immediate();
+  } finally {
+    sql.exec('PRAGMA foreign_keys = ON');
+  }
+};
 
 const addColumn = (sql: Database, table: string, column: string, type: string) => {
   const columns = sql.query<{ name: string }, []>(`PRAGMA table_info(${table})`).all();

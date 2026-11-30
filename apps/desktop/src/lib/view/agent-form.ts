@@ -27,6 +27,7 @@ export type AvatarChange =
 export type AgentForm = Readonly<{
   displayName: string;
   role: AgentRole;
+  /** Empty for the president, who belongs to no department. */
   teamId: string;
   provider: ProviderKind;
   model: string;
@@ -41,7 +42,7 @@ export function createAgentForm(agent: Agent | undefined, teams: readonly Team[]
     return {
       displayName: agent.displayName,
       role: agent.role,
-      teamId: agent.teamId,
+      teamId: agent.teamId ?? '',
       provider: agent.provider,
       model: agent.model,
       effort: agent.effort,
@@ -72,6 +73,6 @@ export function isHexColor(value: string): boolean {
 
 export function validateAgentForm(form: AgentForm): string | null {
   if (!form.displayName.trim()) return '名前を入力してください';
-  if (!form.teamId) return 'チームを選んでください';
+  if (form.role !== 'president' && !form.teamId) return 'チームを選んでください';
   return null;
 }

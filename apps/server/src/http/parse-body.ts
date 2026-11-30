@@ -14,7 +14,7 @@ const settings = {
 export const agentFields = {
   displayName: nonEmpty,
   role: oneOf('president', 'dept_manager', 'employee'),
-  teamId: nonEmpty,
+  teamId: (value: unknown) => value === null || nonEmpty(value),
   avatarColor: (value: unknown) => typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value),
   ...settings,
 };

@@ -28,8 +28,9 @@ export type Agent = Readonly<{
   id: string;
   displayName: string;
   role: AgentRole;
-  teamId: string;
-  teamName: string;
+  /** Null for the president, who stands above every department. */
+  teamId: string | null;
+  teamName: string | null;
   provider: ProviderKind;
   model: string;
   effort: ReasoningEffort;

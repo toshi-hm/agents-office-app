@@ -30,6 +30,8 @@ export type ScenePosition = readonly [x: number, y: number, z: number];
 
 export type ScenePlacement = Readonly<{
   member: SceneMember;
+  /** The `SceneZone.id` this station stands on. */
+  zoneId: string;
   /** Where the character stands while it has nothing to do. */
   position: ScenePosition;
   deskPosition: ScenePosition;
@@ -44,7 +46,10 @@ export type ScenePlacement = Readonly<{
 }>;
 
 export type SceneZone = Readonly<{
-  teamId: string;
+  /** Stable key: the team id, or 'president' for the president's own seat. */
+  id: string;
+  /** Null for the president's seat, which belongs to no department. */
+  teamId: string | null;
   teamName: string;
   color: string;
   kind: Team['kind'];

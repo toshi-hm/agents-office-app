@@ -19,7 +19,7 @@
     {
       "id": "agent-1",
       "displayName": "社長エージェント",
-      "teamName": "経営",
+      "teamName": "",
       "roleLabel": "社長",
       "activity": "idle",
       "currentTaskTitle": null

@@ -6,7 +6,7 @@ export function TeamRugs({ zones, palette }: { zones: readonly SceneZone[]; pale
   return (
     <>
       {zones.map((zone) => (
-        <ZoneRug key={zone.teamId} zone={zone} palette={palette} />
+        <ZoneRug key={zone.id} zone={zone} palette={palette} />
       ))}
     </>
   );

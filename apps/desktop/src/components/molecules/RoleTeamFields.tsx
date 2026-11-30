@@ -25,13 +25,20 @@ export function RoleTeamFields({
           </option>
         ))}
       </SelectField>
-      <SelectField label="チーム" value={teamId} onChange={onTeam}>
-        {teams.map((team) => (
-          <option key={team.id} value={team.id}>
-            {team.name}
-          </option>
-        ))}
-      </SelectField>
+      {role === 'president' ? (
+        // The president stands above every department.
+        <SelectField label="チーム" value="" onChange={() => undefined} disabled>
+          <option value="">所属なし（全部署を統括）</option>
+        </SelectField>
+      ) : (
+        <SelectField label="チーム" value={teamId} onChange={onTeam}>
+          {teams.map((team) => (
+            <option key={team.id} value={team.id}>
+              {team.name}
+            </option>
+          ))}
+        </SelectField>
+      )}
     </div>
   );
 }

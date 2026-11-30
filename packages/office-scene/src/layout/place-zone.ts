@@ -13,6 +13,7 @@ import type { ZoneDraft } from './zone-drafts.ts';
 export function placeZone(draft: ZoneDraft, bounds: ZoneBounds): SceneZone {
   const { x0, z0, width, depth } = bounds;
   return Object.freeze({
+    id: draft.id,
     teamId: draft.team.id,
     teamName: draft.team.name,
     color: draft.team.color,
@@ -58,6 +59,7 @@ export const placeStations = (draft: ZoneDraft, bounds: ZoneBounds): ScenePlacem
         provider: member.provider,
         avatarColor: member.avatarColor,
       }),
+      zoneId: draft.id,
       position: orient(add(desk, STAND_OFFSET)),
       deskPosition: orient(desk),
       chairPosition: orient(add(desk, CHAIR_OFFSET)),

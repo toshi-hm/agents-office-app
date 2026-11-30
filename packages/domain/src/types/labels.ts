@@ -14,6 +14,10 @@ export const ROLE_LABELS: Readonly<Record<AgentRole, string>> = Object.freeze({
   employee: '社員',
 });
 
+/** "開発部・部長", or just "社長" for someone outside every department. */
+export const formatAffiliation = (agent: Readonly<{ role: AgentRole; teamName: string | null }>) =>
+  agent.teamName ? `${agent.teamName}・${ROLE_LABELS[agent.role]}` : ROLE_LABELS[agent.role];
+
 export const ACTIVITY_LABELS: Readonly<Record<AgentActivity, string>> = Object.freeze({
   idle: '待機中',
   starting: '起動中',
