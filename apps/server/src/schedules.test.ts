@@ -53,11 +53,78 @@ test('sends the request once when its time comes, and again on the next chosen d
     ]);
     const saved = office.db.requireSchedule(schedule.id);
     expect(saved.lastRunAt).toBe(at(2, 9, 1).toISOString());
+    expect(saved.lastScheduledAt).toBe(at(2, 9, 1).toISOString());
     expect(saved.lastTaskId).toBe(office.sent[1]!.id);
     expect(office.changes()).toBe(2);
   } finally {
     office.scheduler.close();
     office.db.close();
+  }
+});
+
+test('sending by hand before the check does not skip the time it came for', () => {
+  const office = setupScheduler(at(1, 8));
+  try {
+    const schedule = office.db.createSchedule({
+      title: '朝の確認', prompt: '確認する', agentId: 'agent-demo', time: '09:00', weekdays: [2],
+    });
+    office.db.sql.run('UPDATE schedules SET updatedAt = ?', [at(1, 8).toISOString()]);
+    office.setClock(at(1, 9, 0));
+    office.scheduler.runNow(schedule.id);
+    expect(office.db.requireSchedule(schedule.id).lastScheduledAt).toBeNull();
+    expect(office.scheduler.tick()).toBe(1);
+    expect(office.sent).toHaveLength(2);
+  } finally {
+    office.scheduler.close();
+    office.db.close();
+  }
+});
+
+test('checks once right after starting, so a time missed while closed can still be sent', async () => {
+  const db = openOfficeDb();
+  const sent: Task[] = [];
+  const schedule = db.createSchedule({ title: '朝', prompt: 'やる', agentId: 'agent-demo', time: '09:00', weekdays: [2] });
+  db.sql.run('UPDATE schedules SET updatedAt = ? WHERE id = ?', [at(1, 8).toISOString(), schedule.id]);
+  const scheduler = createScheduler({
+    db,
+    enqueue: (inputs) => {
+      const tasks = inputs.map((input) => db.createTask(input));
+      sent.push(...tasks);
+      return tasks;
+    },
+    changed: () => {},
+    now: () => at(1, 9, 14),
+    intervalMs: 60_000,
+  });
+  try {
+    await Bun.sleep(20);
+    expect(sent).toHaveLength(1);
+  } finally {
+    scheduler.close();
+    db.close();
+  }
+});
+
+test('a failing check is logged and the timer keeps going', async () => {
+  let calls = 0;
+  const scheduler = createScheduler({
+    db: {
+      listSchedules: () => {
+        calls++;
+        throw new Error('database is locked');
+      },
+      requireSchedule: () => { throw new Error('unused'); },
+      markScheduleRun: () => {},
+    },
+    enqueue: () => [],
+    changed: () => {},
+    intervalMs: 5,
+  });
+  try {
+    await Bun.sleep(40);
+    expect(calls).toBeGreaterThan(1);
+  } finally {
+    scheduler.close();
   }
 });
 

@@ -61,7 +61,13 @@ export const ScheduleListItem = ({
         >
           <Play size={13} aria-hidden="true" />
         </IconButton>
-        <IconButton aria-label={`「${schedule.title}」を編集`} title="編集" aria-pressed={editing} onClick={onEdit}>
+        <IconButton
+          aria-label={`「${schedule.title}」を編集`}
+          title="編集"
+          aria-pressed={editing}
+          disabled={busy}
+          onClick={onEdit}
+        >
           <Pencil size={13} aria-hidden="true" />
         </IconButton>
         <ConfirmButton confirmLabel="削除する" disabled={busy} className="icon-button" onConfirm={onDelete}>

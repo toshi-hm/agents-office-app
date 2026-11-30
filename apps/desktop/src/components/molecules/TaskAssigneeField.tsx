@@ -8,14 +8,22 @@ export function TaskAssigneeField({
   agents,
   value,
   onChange,
+  placeholder,
 }: {
   teams: readonly Team[];
   agents: readonly Agent[];
   value: string;
   onChange: (agentId: string) => void;
+  /** Shown while no one is chosen (`value` is empty). */
+  placeholder?: string;
 }) {
   return (
     <SelectField label="担当する社員" value={value} onChange={onChange}>
+      {placeholder && value === '' && (
+        <option value="" disabled>
+          {placeholder}
+        </option>
+      )}
       {groupAgentsByTeam(teams, agents)
         .filter((group) => group.agents.length > 0)
         .map(({ team, agents: members }) => (

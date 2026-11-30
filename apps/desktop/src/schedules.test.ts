@@ -25,6 +25,7 @@ const schedule = (id: string, patch: Partial<TaskSchedule> = {}): TaskSchedule =
   weekdays: [1, 2, 3, 4, 5],
   enabled: true,
   lastRunAt: null,
+  lastScheduledAt: null,
   lastTaskId: null,
   createdAt: NOW.toISOString(),
   updatedAt: NOW.toISOString(),
@@ -48,6 +49,15 @@ describe('schedule helpers', () => {
   test('a new form starts on weekdays at nine for the given agent', () => {
     expect(createScheduleForm('p1')).toEqual({ title: '', prompt: '', agentId: 'p1', time: '09:00', weekdays: [1, 2, 3, 4, 5] });
     expect(createScheduleForm('p1', schedule('s1', { weekdays: [0] }))).toMatchObject({ title: '定期s1', weekdays: [0] });
+  });
+
+  test('an assignee who has left must be chosen again', () => {
+    const known = new Set(['a1']);
+    const form = createScheduleForm('a1', schedule('s1', { agentId: 'gone' }), known);
+    expect(form.agentId).toBe('');
+    expect(validateScheduleForm(form, known)).toBe('担当する社員を選んでください');
+    expect(validateScheduleForm({ ...form, agentId: 'gone' }, known)).toBe('担当する社員を選んでください');
+    expect(validateScheduleForm({ ...form, agentId: 'a1' }, known)).toBeNull();
   });
 
   test('toggles days and keeps them sorted', () => {

@@ -13,14 +13,14 @@ export type SchedulerOptions = Readonly<{
 
 /** Sends each schedule's request to its agent when its time comes. */
 export const createScheduler = ({ db, enqueue, changed, now = () => new Date(), intervalMs = 0 }: SchedulerOptions) => {
-  const send = (schedule: TaskSchedule, at: Date): Task => {
+  const send = (schedule: TaskSchedule, at: Date, onTime: boolean): Task => {
     try {
       const [task] = enqueue([{ title: schedule.title, prompt: schedule.prompt, agentId: schedule.agentId }]);
-      db.markScheduleRun(schedule.id, at.toISOString(), task!.id);
+      db.markScheduleRun(schedule.id, at.toISOString(), task!.id, onTime);
       return task!;
     } catch (error) {
       // An agent who has left cannot take it; the schedule waits for its next time.
-      db.markScheduleRun(schedule.id, at.toISOString(), null);
+      db.markScheduleRun(schedule.id, at.toISOString(), null, onTime);
       throw error;
     }
   };
@@ -31,7 +31,7 @@ export const createScheduler = ({ db, enqueue, changed, now = () => new Date(), 
     for (const schedule of db.listSchedules()) {
       if (!isScheduleDue(schedule, at)) continue;
       try {
-        send(schedule, at);
+        send(schedule, at, true);
       } catch (error) {
         console.error(`Schedule ${schedule.id} could not send its request`, error);
       }
@@ -43,16 +43,29 @@ export const createScheduler = ({ db, enqueue, changed, now = () => new Date(), 
 
   /** Sends the request right away, whatever the time. */
   const runNow = (id: string) => {
-    const task = send(db.requireSchedule(id), now());
+    const task = send(db.requireSchedule(id), now(), false);
     changed();
     return task;
   };
 
-  const timer = intervalMs > 0 ? setInterval(tick, intervalMs) : undefined;
+  /** A failed check must not take the backend down with it; the next one tries again. */
+  const check = () => {
+    try {
+      tick();
+    } catch (error) {
+      console.error('Schedules could not be checked', error);
+    }
+  };
+  const timer = intervalMs > 0 ? setInterval(check, intervalMs) : undefined;
+  // A time missed while the app was closed may still be within its grace period.
+  const first = intervalMs > 0 ? setTimeout(check, 0) : undefined;
   return {
     tick,
     runNow,
-    close: () => clearInterval(timer),
+    close: () => {
+      clearTimeout(first);
+      clearInterval(timer);
+    },
   };
 };
 

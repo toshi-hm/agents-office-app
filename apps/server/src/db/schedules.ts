@@ -53,9 +53,14 @@ export const createScheduleQueries = (sql: Database, requireAgent: (id: string) 
     sql.run('DELETE FROM schedules WHERE id = ?', [id]);
   };
 
-  /** Records a run. `taskId` is null when the request could not be sent. */
-  const markScheduleRun = (id: string, at: string, taskId: string | null) => {
-    sql.run('UPDATE schedules SET lastRunAt = ?, lastTaskId = ? WHERE id = ?', [at, taskId, id]);
+  /**
+   * Records a run. `taskId` is null when the request could not be sent. Only an on-time run
+   * (`onTime`) uses up the scheduled time.
+   */
+  const markScheduleRun = (id: string, at: string, taskId: string | null, onTime: boolean) => {
+    sql.run(`UPDATE schedules SET lastRunAt = ?, lastTaskId = ?,
+      lastScheduledAt = CASE WHEN ? THEN ? ELSE lastScheduledAt END WHERE id = ?`,
+    [at, taskId, onTime ? 1 : 0, at, id]);
   };
 
   return { listSchedules, requireSchedule, createSchedule, updateSchedule, deleteSchedule, markScheduleRun };

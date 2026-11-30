@@ -16,7 +16,10 @@ export type TaskSchedule = Readonly<{
   /** The days it runs on, sorted; never empty. */
   weekdays: readonly Weekday[];
   enabled: boolean;
+  /** When it last sent its request, on time or by hand. */
   lastRunAt: string | null;
+  /** When it last ran on time. Sending by hand leaves it alone, so the next time still counts. */
+  lastScheduledAt: string | null;
   /** The request it sent last; null before the first run or when the agent could not take it. */
   lastTaskId: string | null;
   createdAt: string;

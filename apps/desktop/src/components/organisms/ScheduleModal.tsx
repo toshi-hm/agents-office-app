@@ -48,27 +48,35 @@ export const ScheduleModal = ({
   const now = fixedNow ?? new Date(clock);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState<ScheduleForm>(() => createScheduleForm(defaultAgentId));
-  const [rowBusy, setRowBusy] = useState<string | null>(null);
+  const [pending, setPending] = useState<ReadonlySet<string>>(new Set());
   const { error, submit } = useDialogForm(async () => null);
   const [saving, setSaving] = useState(false);
   const names = new Map(agents.map((agent) => [agent.id, agent.displayName]));
-  const problem = validateScheduleForm(form);
+  const agentIds = new Set(names.keys());
+  const problem = validateScheduleForm(form, agentIds);
   const update = (patch: Partial<ScheduleForm>) => setForm((current) => ({ ...current, ...patch }));
 
   const startEditing = (schedule: TaskSchedule) => {
     if (editingId === schedule.id) return stopEditing();
     setEditingId(schedule.id);
-    setForm(createScheduleForm(defaultAgentId, schedule));
+    setForm(createScheduleForm(defaultAgentId, schedule, agentIds));
   };
   const stopEditing = () => {
     setEditingId(null);
     setForm(createScheduleForm(defaultAgentId));
   };
 
-  /** Row actions share the dialog's error line; the form stays as typed. */
+  /** Row actions share the dialog's error line; the form stays as typed. Each row waits for its own. */
   const onRow = (id: string, action: () => Promise<void>) => {
-    setRowBusy(id);
-    void submit(action).finally(() => setRowBusy(null));
+    if (pending.has(id)) return;
+    setPending((current) => new Set(current).add(id));
+    void submit(action).finally(() =>
+      setPending((current) => {
+        const next = new Set(current);
+        next.delete(id);
+        return next;
+      }),
+    );
   };
 
   const save = () => {
@@ -105,7 +113,8 @@ export const ScheduleModal = ({
               agentName={names.get(schedule.agentId) ?? null}
               now={now}
               editing={editingId === schedule.id}
-              busy={rowBusy === schedule.id}
+              // While the form is saving, nothing may switch or remove what it is saving.
+              busy={saving || pending.has(schedule.id)}
               onToggle={(enabled) => onRow(schedule.id, () => handlers.onUpdate(schedule.id, { enabled }))}
               onRunNow={() => onRow(schedule.id, () => handlers.onRunNow(schedule.id))}
               onEdit={() => startEditing(schedule)}
@@ -119,7 +128,7 @@ export const ScheduleModal = ({
           ))}
         </ul>
       )}
-      <fieldset className="schedule-form">
+      <fieldset className="schedule-form" disabled={saving}>
         <legend>{editingId ? '定期依頼を編集' : '新しい定期依頼'}</legend>
         <TextAreaField
           label="依頼内容"
@@ -140,6 +149,7 @@ export const ScheduleModal = ({
           <TaskAssigneeField
             teams={teams}
             agents={agents}
+            placeholder="選び直してください"
             value={form.agentId}
             onChange={(agentId) => update({ agentId })}
           />

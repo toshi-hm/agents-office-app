@@ -23,6 +23,7 @@ const schedule = (patch: Partial<TaskSchedule> = {}): TaskSchedule => ({
   weekdays: [1, 2, 3, 4, 5],
   enabled: true,
   lastRunAt: null,
+  lastScheduledAt: null,
   lastTaskId: null,
   createdAt: at(1, 8).toISOString(),
   updatedAt: at(1, 8).toISOString(),
@@ -68,8 +69,13 @@ describe('schedule timing', () => {
     expect(isScheduleDue(schedule(), at(1, 9))).toBe(true);
     expect(isScheduleDue(schedule(), new Date(at(1, 9).getTime() + SCHEDULE_GRACE_MS))).toBe(true);
     expect(isScheduleDue(schedule(), new Date(at(1, 9).getTime() + SCHEDULE_GRACE_MS + 1))).toBe(false);
-    expect(isScheduleDue(schedule({ lastRunAt: at(1, 9).toISOString() }), TUESDAY_0930)).toBe(false);
-    expect(isScheduleDue(schedule({ lastRunAt: at(0, 9).toISOString() }), at(1, 9, 5))).toBe(true);
+    expect(isScheduleDue(schedule({ lastScheduledAt: at(1, 9).toISOString() }), TUESDAY_0930)).toBe(false);
+    expect(isScheduleDue(schedule({ lastScheduledAt: at(0, 9).toISOString() }), at(1, 9, 5))).toBe(true);
+  });
+
+  test('sending by hand does not use up the next time', () => {
+    const handSent = schedule({ lastRunAt: at(1, 9, 2).toISOString(), lastScheduledAt: at(0, 9).toISOString() });
+    expect(isScheduleDue(handSent, at(1, 9, 5))).toBe(true);
   });
 
   test('never runs for a time that passed before it was saved, or while off', () => {

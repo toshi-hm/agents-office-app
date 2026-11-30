@@ -42,12 +42,17 @@ export type ScheduleForm = Readonly<{
   weekdays: readonly Weekday[];
 }>;
 
-export const createScheduleForm = (agentId: string, schedule?: TaskSchedule): ScheduleForm =>
+/** An assignee who has left the office is cleared, so the user has to choose again. */
+export const createScheduleForm = (
+  agentId: string,
+  schedule?: TaskSchedule,
+  agentIds?: ReadonlySet<string>,
+): ScheduleForm =>
   schedule
     ? {
         title: schedule.title,
         prompt: schedule.prompt,
-        agentId: schedule.agentId,
+        agentId: !agentIds || agentIds.has(schedule.agentId) ? schedule.agentId : '',
         time: schedule.time,
         weekdays: schedule.weekdays,
       }
@@ -57,10 +62,10 @@ export const toggleWeekday = (days: readonly Weekday[], day: Weekday): readonly 
   days.includes(day) ? days.filter((item) => item !== day) : sortWeekdays([...days, day]);
 
 /** What still stops the form from being saved, or null. */
-export const validateScheduleForm = (form: ScheduleForm): string | null => {
+export const validateScheduleForm = (form: ScheduleForm, agentIds?: ReadonlySet<string>): string | null => {
   if (!form.prompt.trim()) return '依頼内容を入力してください';
   if (form.prompt.length > SCHEDULE_PROMPT_LIMIT) return `依頼内容は${SCHEDULE_PROMPT_LIMIT}文字までです`;
-  if (!form.agentId) return '担当する社員を選んでください';
+  if (!form.agentId || (agentIds && !agentIds.has(form.agentId))) return '担当する社員を選んでください';
   if (!isScheduleTime(form.time)) return '時刻を選んでください';
   if (form.weekdays.length === 0) return '曜日を1つ以上選んでください';
   return null;

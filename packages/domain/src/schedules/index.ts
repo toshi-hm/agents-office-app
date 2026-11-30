@@ -43,12 +43,16 @@ export const nextScheduledRun = (schedule: Timing, now: Date): Date | null => {
 
 /**
  * Whether the schedule should send its request now. A time that passed before the schedule was
- * last saved or run never counts, and one missed by more than the grace period is skipped.
+ * last saved or ran on time never counts, and one missed by more than the grace period is skipped.
+ * Sending by hand does not use up a time.
  */
 export const isScheduleDue = (schedule: TaskSchedule, now: Date, graceMs = SCHEDULE_GRACE_MS): boolean => {
   if (!schedule.enabled) return false;
   const slot = latestScheduledRun(schedule, now);
   if (!slot) return false;
-  const since = Math.max(Date.parse(schedule.updatedAt), schedule.lastRunAt ? Date.parse(schedule.lastRunAt) : 0);
+  const since = Math.max(
+    Date.parse(schedule.updatedAt),
+    schedule.lastScheduledAt ? Date.parse(schedule.lastScheduledAt) : 0,
+  );
   return slot.getTime() > since && now.getTime() - slot.getTime() <= graceMs;
 };
