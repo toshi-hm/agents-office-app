@@ -45,6 +45,7 @@
 - **社員のプロフィール**: 社員ごとの `AGENTS.md`・`soul/`・`memory/` を実行前に読み込み、実行後に学びを追記します。
 - **外部サービス連携**: Gmail、Google カレンダー、Google ドライブ、Supabase、Notion、GitHub、Slack、Linear を、各 CLI の MCP 接続を通して社員に使わせます。「設定」で使わせるサービスを選び、CLI ごとの接続状況を確認できます。詳細は [外部サービス連携](docs/architecture/integrations.md) を参照してください。
 - **Mac のファイル操作**: 作業フォルダの外も操作できます。条件と macOS の許可は [Mac 全体のファイル操作](docs/architecture/mac-file-access.md) を参照してください。
+- **仕事の検索**: 仕事一覧の検索欄で、題名・依頼文・結果・エラー・担当者名から絞り込めます。空白で区切ると、すべての語を含む仕事だけを表示します。全角と半角、大文字と小文字は区別しません。
 - **モデルの切り替え**: 利用制限などで使えない場合は、別のモデルで続けます。詳細は [分担の仕組み](docs/architecture/orchestration.md) を参照してください。
 
 ---

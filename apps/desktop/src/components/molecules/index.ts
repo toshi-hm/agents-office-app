@@ -24,6 +24,7 @@ export { SlotMeter } from './SlotMeter.tsx';
 export { StatusBar } from './StatusBar.tsx';
 export { TaskAssigneeField } from './TaskAssigneeField.tsx';
 export { TaskFilterBar } from './TaskFilterBar.tsx';
+export { TaskSearchField } from './TaskSearchField.tsx';
 export { TaskListItem } from './TaskListItem.tsx';
 export { TaskSummary } from './TaskSummary.tsx';
 export { TeamSection } from './TeamSection.tsx';
