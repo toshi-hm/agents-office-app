@@ -11,6 +11,7 @@ import { getSnapshot } from './routes/get-snapshot.ts';
 import { health } from './routes/health.ts';
 import { launchDemoScenario } from './routes/launch-demo-scenario.ts';
 import { listLogs } from './routes/list-logs.ts';
+import { createSchedule, deleteSchedule, runSchedule, updateSchedule } from './routes/schedules.ts';
 import { stopTask } from './routes/stop-task.ts';
 import { streamEvents } from './routes/stream-events.ts';
 import type { RouteServices } from './routes/types.ts';
@@ -37,6 +38,7 @@ export async function handleRequest(
   if (method === 'GET' && path === '/api/events') return streamEvents(headers, disableIdleTimeout, services);
   if (method === 'POST' && path === '/api/agents') return createAgent(request, json, services);
   if (method === 'POST' && path === '/api/tasks') return createTask(request, json, services);
+  if (method === 'POST' && path === '/api/schedules') return createSchedule(request, json, services);
   if (method === 'GET' && path === '/api/system/file-access') {
     // macOS may wait for the user to answer its permission dialog.
     disableIdleTimeout();
@@ -53,7 +55,7 @@ export async function handleRequest(
   if (method === 'PATCH' && path === '/api/settings') return updateSettings(request, json, services);
   if (method === 'POST' && path === '/api/demo/scenario') return launchDemoScenario(request, json, services);
 
-  const route = /^\/api\/(agents|tasks|approvals)\/([^/]+)(?:\/([^/]+))?$/.exec(path);
+  const route = /^\/api\/(agents|tasks|approvals|schedules)\/([^/]+)(?:\/([^/]+))?$/.exec(path);
   if (!route) throw new OfficeError(404, 'Endpoint not found');
   const [, collection, encodedId, action] = route;
   let id: string;
@@ -88,6 +90,11 @@ export async function handleRequest(
     }
   }
   if (collection === 'tasks' && action === 'stop' && method === 'POST') return stopTask(id, json, services);
+  if (collection === 'schedules') {
+    if (!action && method === 'PATCH') return updateSchedule(id, request, json, services);
+    if (!action && method === 'DELETE') return deleteSchedule(id, json, services);
+    if (action === 'run' && method === 'POST') return runSchedule(id, json, services);
+  }
   if (collection === 'approvals' && action === 'decide' && method === 'POST') {
     return decideApproval(id, request, json, services);
   }

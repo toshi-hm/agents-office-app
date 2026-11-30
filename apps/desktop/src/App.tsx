@@ -32,7 +32,7 @@ export function App({ bridge = defaultBridge }: { bridge?: TauriBridge }) {
   const speeches = useSpeeches(snapshot, state.logs);
   const avatarSource = useMemo(() => createAvatarSource(api.getAgentAvatar), [api]);
   const { busy, run, fail } = useActionRunner(push);
-  const { modal, openTaskModal, openAgentModal, openSettingsModal, closeModal } =
+  const { modal, openTaskModal, openAgentModal, openSettingsModal, openSchedulesModal, closeModal } =
     useModal(snapshot);
   const { mode, pinned, togglePin, changeMode } = useWindowMode({
     bridge,
@@ -89,6 +89,7 @@ export function App({ bridge = defaultBridge }: { bridge?: TauriBridge }) {
           themePreference={preference}
           onThemeChange={setPreference}
           onTogglePin={togglePin}
+          onSchedules={openSchedulesModal}
           onMini={() => changeMode('mini', closeModal)}
           onRetry={refresh}
         />

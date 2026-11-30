@@ -5,6 +5,7 @@ import type { ModalState } from '../../hooks/useModal.ts';
 import type { TauriBridge } from '../../lib/tauri/types.ts';
 import { getDefaultTargetAgentId } from '../../lib/view/group-agents.ts';
 import { AgentModal } from './AgentModal.tsx';
+import { ScheduleModal } from './ScheduleModal.tsx';
 import { SettingsModal } from './SettingsModal.tsx';
 import { TaskModal } from './TaskModal.tsx';
 
@@ -36,6 +37,30 @@ export function OfficeDialogs({
         onClose={context.close}
         onSubmit={submitTask}
         onVisitDesk={visitDesk}
+      />
+    );
+  }
+  if (modal.type === 'schedules') {
+    const { api, store, push } = context;
+    const saved = async (title: string, body?: string) => {
+      await store.refresh();
+      push({ tone: 'success', title, body });
+    };
+    return (
+      <ScheduleModal
+        schedules={snapshot.schedules ?? []}
+        agents={snapshot.agents}
+        teams={snapshot.teams}
+        defaultAgentId={getDefaultTargetAgentId(snapshot.agents, null)}
+        onClose={context.close}
+        onCreate={async (input) => saved('定期依頼を追加しました', (await api.createSchedule(input)).title)}
+        onUpdate={async (scheduleId, input) =>
+          saved('定期依頼を更新しました', (await api.updateSchedule(scheduleId, input)).title)}
+        onDelete={async (scheduleId) => {
+          await api.deleteSchedule(scheduleId);
+          await saved('定期依頼を削除しました');
+        }}
+        onRunNow={async (scheduleId) => saved('仕事を依頼しました', (await api.runSchedule(scheduleId)).title)}
       />
     );
   }

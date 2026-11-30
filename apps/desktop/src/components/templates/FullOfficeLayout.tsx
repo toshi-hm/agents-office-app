@@ -23,6 +23,7 @@ export function FullOfficeLayout(props: {
   actions: OfficeActions;
   onThemeChange: (theme: ThemePreference) => void;
   onTogglePin: () => void;
+  onSchedules: () => void;
   onMini: () => void;
   onRetry: () => void;
 }) {
@@ -42,6 +43,7 @@ export function FullOfficeLayout(props: {
         onNewTask={() => actions.openTaskModal()}
         onNewAgent={() => actions.openAgentModal()}
         onSettings={actions.openSettingsModal}
+        onSchedules={props.onSchedules}
         onTogglePin={props.onTogglePin}
         onMini={props.onMini}
         onThemeChange={props.onThemeChange}

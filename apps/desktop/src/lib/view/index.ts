@@ -11,3 +11,4 @@ export * from './connection-labels.ts';
 export * from './tray-state.ts';
 export * from './integrations.ts';
 export * from './agent-stats.ts';
+export * from './schedules.ts';
