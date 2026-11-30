@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { SCHEDULE_PROMPT_LIMIT } from '@agents-office-app/domain';
 import type { Agent, CreateScheduleInput, TaskSchedule, Team, UpdateScheduleInput } from '@agents-office-app/domain';
 import { useDialogForm } from '../../hooks/useDialogForm.ts';
@@ -47,6 +47,9 @@ export const ScheduleModal = ({
   const clock = useNow(fixedNow === undefined, 30_000);
   const now = fixedNow ?? new Date(clock);
   const [editingId, setEditingId] = useState<string | null>(null);
+  // Requests finish later; they must look at what is being edited then, not when they began.
+  const editing = useRef(editingId);
+  editing.current = editingId;
   const [form, setForm] = useState<ScheduleForm>(() => createScheduleForm(defaultAgentId));
   const [pending, setPending] = useState<ReadonlySet<string>>(new Set());
   const { error, submit } = useDialogForm(async () => null);
@@ -121,7 +124,7 @@ export const ScheduleModal = ({
               onDelete={() =>
                 onRow(schedule.id, async () => {
                   await handlers.onDelete(schedule.id);
-                  if (editingId === schedule.id) stopEditing();
+                  if (editing.current === schedule.id) stopEditing();
                 })
               }
             />

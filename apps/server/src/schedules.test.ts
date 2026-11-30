@@ -14,11 +14,12 @@ const setupScheduler = (start: Date) => {
   let changes = 0;
   const scheduler = createScheduler({
     db,
-    enqueue: (inputs) => {
+    enqueue: (inputs, record) => db.sql.transaction(() => {
       const tasks = inputs.map((input) => db.createTask(input));
+      record(tasks);
       sent.push(...tasks);
       return tasks;
-    },
+    })(),
     changed: () => changes++,
     now: () => clock,
   });
@@ -87,11 +88,12 @@ test('checks once right after starting, so a time missed while closed can still 
   db.sql.run('UPDATE schedules SET updatedAt = ? WHERE id = ?', [at(1, 8).toISOString(), schedule.id]);
   const scheduler = createScheduler({
     db,
-    enqueue: (inputs) => {
+    enqueue: (inputs, record) => db.sql.transaction(() => {
       const tasks = inputs.map((input) => db.createTask(input));
+      record(tasks);
       sent.push(...tasks);
       return tasks;
-    },
+    })(),
     changed: () => {},
     now: () => at(1, 9, 14),
     intervalMs: 60_000,
@@ -101,6 +103,29 @@ test('checks once right after starting, so a time missed while closed can still 
     expect(sent).toHaveLength(1);
   } finally {
     scheduler.close();
+    db.close();
+  }
+});
+
+test('the task and the record of its run are saved together', () => {
+  const db = openOfficeDb();
+  try {
+    const schedule = db.createSchedule({ title: '朝', prompt: 'やる', agentId: 'agent-demo', time: '09:00', weekdays: [2] });
+    db.sql.run('UPDATE schedules SET updatedAt = ? WHERE id = ?', [at(1, 8).toISOString(), schedule.id]);
+    const scheduler = createScheduler({
+      db,
+      // A crash right after the record: the transaction must take the task back with it.
+      enqueue: (inputs, record) => db.sql.transaction(() => {
+        record(inputs.map((input) => db.createTask(input)));
+        throw new Error('killed');
+      })(),
+      changed: () => {},
+      now: () => at(1, 9, 1),
+    });
+    scheduler.tick();
+    expect(db.snapshot().tasks).toHaveLength(0);
+    expect(db.requireSchedule(schedule.id)).toMatchObject({ lastTaskId: null, lastRunAt: at(1, 9, 1).toISOString() });
+  } finally {
     db.close();
   }
 });

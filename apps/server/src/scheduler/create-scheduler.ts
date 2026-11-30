@@ -4,7 +4,8 @@ import type { OfficeDb } from '../db.ts';
 
 export type SchedulerOptions = Readonly<{
   db: Pick<OfficeDb, 'listSchedules' | 'requireSchedule' | 'markScheduleRun'>;
-  enqueue: (inputs: readonly CreateTaskInput[]) => readonly Task[];
+  /** Creates the tasks; `record` must be saved in the same transaction. */
+  enqueue: (inputs: readonly CreateTaskInput[], record: (tasks: readonly Task[]) => void) => readonly Task[];
   changed: () => void;
   now?: () => Date;
   /** How often schedules are checked. Omit or 0 to check only when `tick` is called. */
@@ -15,8 +16,11 @@ export type SchedulerOptions = Readonly<{
 export const createScheduler = ({ db, enqueue, changed, now = () => new Date(), intervalMs = 0 }: SchedulerOptions) => {
   const send = (schedule: TaskSchedule, at: Date, onTime: boolean): Task => {
     try {
-      const [task] = enqueue([{ title: schedule.title, prompt: schedule.prompt, agentId: schedule.agentId }]);
-      db.markScheduleRun(schedule.id, at.toISOString(), task!.id, onTime);
+      // The run is recorded with the task, so a restart cannot send the same time twice.
+      const [task] = enqueue(
+        [{ title: schedule.title, prompt: schedule.prompt, agentId: schedule.agentId }],
+        ([created]) => db.markScheduleRun(schedule.id, at.toISOString(), created!.id, onTime),
+      );
       return task!;
     } catch (error) {
       // An agent who has left cannot take it; the schedule waits for its next time.

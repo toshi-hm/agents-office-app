@@ -132,9 +132,14 @@ export function createRunner(
     }
   }
 
-  function enqueue(inputs: readonly CreateTaskInput[]) {
+  /** `record` runs in the same transaction, so a crash never keeps the tasks without it. */
+  function enqueue(inputs: readonly CreateTaskInput[], record?: (tasks: readonly Task[]) => void) {
     if (closing) throw new OfficeError(409, 'Server is shutting down');
-    const tasks = db.sql.transaction(() => inputs.map((input) => db.createTask(input)))();
+    const tasks = db.sql.transaction(() => {
+      const created = inputs.map((input) => db.createTask(input));
+      record?.(created);
+      return created;
+    })();
     if (tasks.length) changed();
     dispatch();
     return tasks;
