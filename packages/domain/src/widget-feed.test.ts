@@ -56,6 +56,7 @@ const snapshot = (tasks: readonly Task[]): OfficeSnapshot => ({
   approvals: [],
   externalSessions: [],
   agentActivities: { [agent.id]: 'working' },
+  agentWork: {},
 });
 
 describe('buildWidgetFeed', () => {

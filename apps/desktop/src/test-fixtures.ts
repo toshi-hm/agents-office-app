@@ -107,6 +107,7 @@ export function snapshot(patch: Partial<OfficeSnapshot> = {}): OfficeSnapshot {
     approvals: [],
     externalSessions: [],
     agentActivities: { a1: 'working', p1: 'idle' },
+    agentWork: {},
     ...patch,
   };
 }

@@ -1,5 +1,6 @@
 import type { Database } from 'bun:sqlite';
-import type { ApprovalRequest, Execution, ExternalSession, OfficeSnapshot, Task, TaskMessage, Team } from '@agents-office-app/domain';
+import type { AgentWorkRecord, ApprovalRequest, Execution, ExternalSession, OfficeSnapshot, Task, TaskMessage, Team } from '@agents-office-app/domain';
+import { RECENT_COMPLETION_DAYS } from '@agents-office-app/domain';
 import { deriveAgentActivities, deriveOfficeHealth } from '@agents-office-app/domain';
 import { agentQuery } from './agents.ts';
 import { now } from './error.ts';
@@ -31,5 +32,36 @@ export function buildOfficeSnapshot(sql: Database, externalSessions: readonly Ex
     observedAt: now(), settings: readSettings(sql), agents, teams, tasks, executions, approvals, externalSessions,
     health: deriveOfficeHealth(tasks, executions, approvals, externalSessions),
     agentActivities: deriveAgentActivities(agents, executions, approvals, tasks, externalSessions),
+    agentWork: readAgentWork(sql),
   };
 }
+
+type WorkDraft = { -readonly [K in keyof AgentWorkRecord]: AgentWorkRecord[K] } & { recentCompletions: string[] };
+
+/** Every agent's finished requests, from the record that reopening a request leaves alone. */
+export const readAgentWork = (sql: Database, at = Date.now()): Record<string, AgentWorkRecord> => {
+  const work: Record<string, WorkDraft> = {};
+  const of = (agentId: string) => work[agentId] ??= {
+    succeeded: 0, failed: 0, cancelled: 0, lastCompletedAt: null, recentCompletions: [],
+  };
+  for (const row of sql.query<{ agentId: string; status: string; count: number; last: string }, []>(
+    `SELECT agentId, status, COUNT(*) AS count, MAX(completedAt) AS last FROM task_completions
+      GROUP BY agentId, status`,
+  ).all()) {
+    const record = of(row.agentId);
+    if (row.status === 'succeeded') {
+      record.succeeded = row.count;
+      record.lastCompletedAt = row.last;
+    }
+    if (row.status === 'failed') record.failed = row.count;
+    if (row.status === 'cancelled') record.cancelled = row.count;
+  }
+  const since = new Date(at - RECENT_COMPLETION_DAYS * 86_400_000).toISOString();
+  for (const { agentId, completedAt } of sql.query<{ agentId: string; completedAt: string }, [string]>(
+    `SELECT agentId, completedAt FROM task_completions
+      WHERE status = 'succeeded' AND completedAt >= ? ORDER BY completedAt, id`,
+  ).all(since)) {
+    of(agentId).recentCompletions.push(completedAt);
+  }
+  return work;
+};

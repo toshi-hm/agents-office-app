@@ -65,6 +65,7 @@ export function initializeSchema(sql: Database) {
   addColumn(sql, 'tasks', 'rounds', 'INTEGER NOT NULL DEFAULT 0');
   addColumn(sql, 'executions', 'failureReason', 'TEXT');
   detachPresident(sql);
+  createTaskCompletions(sql);
   sql.exec(`
     CREATE INDEX IF NOT EXISTS tasks_parent ON tasks(parentTaskId);
     CREATE INDEX IF NOT EXISTS task_context_task ON task_context(taskId, id);
@@ -111,4 +112,27 @@ const addColumn = (sql: Database, table: string, column: string, type: string) =
   if (!columns.some(({ name }) => name === column)) {
     sql.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`);
   }
+};
+
+/**
+ * The record of how requests ended. Requests finished before it existed count once, as they
+ * stand now; creating and filling it is one step, so an interrupted upgrade leaves neither.
+ */
+const createTaskCompletions = (sql: Database) => {
+  sql.transaction(() => {
+    const exists = sql.query<{ name: string }, []>(
+      "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'task_completions'",
+    ).get();
+    if (exists) return;
+    sql.exec(`
+      CREATE TABLE task_completions (
+        id INTEGER PRIMARY KEY, taskId TEXT NOT NULL REFERENCES tasks(id), agentId TEXT NOT NULL,
+        status TEXT NOT NULL, completedAt TEXT NOT NULL
+      );
+      CREATE INDEX task_completions_agent ON task_completions(agentId, completedAt);
+      INSERT INTO task_completions (taskId, agentId, status, completedAt)
+        SELECT id, agentId, status, completedAt FROM tasks
+        WHERE completedAt IS NOT NULL AND status IN ('succeeded', 'failed', 'cancelled');
+    `);
+  }).immediate();
 };

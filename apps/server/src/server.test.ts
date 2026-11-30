@@ -202,6 +202,8 @@ test('archives and restores a task and keeps additional instructions in the same
     await office.waitFor((snapshot) => readTask(snapshot)?.status === 'succeeded');
     const done = await office.snapshot();
     expect(done.executions.filter((run) => run.taskId === task.id)).toHaveLength(2);
+    // The run the instruction interrupted is not counted as a separate success.
+    expect(done.agentWork?.[task.agentId]?.succeeded).toBe(1);
     expect(readTask(done)?.messages).toMatchObject([
       { kind: 'instruction', text: '進行中の追加指示' },
       { kind: 'reply', text: 'Taskのデモ作業が完了しました。' },
@@ -218,6 +220,8 @@ test('archives and restores a task and keeps additional instructions in the same
     const continued = await office.snapshot();
     expect(continued.tasks.filter(({ id }) => id === task.id)).toHaveLength(1);
     expect(continued.executions.filter((run) => run.taskId === task.id)).toHaveLength(3);
+    // The follow-up is new work; the earlier success stays on the record.
+    expect(continued.agentWork?.[task.agentId]?.succeeded).toBe(2);
     expect(readTask(continued)?.messages?.at(-1)).toMatchObject({
       kind: 'instruction', text: '完了後の追加指示',
     });

@@ -88,6 +88,7 @@ export function createRunner(
       if (!current) return;
       if (current.status !== 'cancelled' && db.getInstructionRevision(task.id) !== revision) {
         db.addTaskReply(current);
+        db.retractCompletion(task.id);
         db.reopenTask(task.id);
       } else {
         publish({ type: 'task_finished', task: current });

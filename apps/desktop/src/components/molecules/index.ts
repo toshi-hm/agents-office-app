@@ -34,3 +34,4 @@ export { WorkspaceButtons } from './WorkspaceButtons.tsx';
 export type { SidebarTab } from './SidebarTabs.tsx';
 export { TaskFormFields } from './TaskFormFields.tsx';
 export { AgentFormFields } from './AgentFormFields.tsx';
+export { AgentStatsCard } from './AgentStatsCard.tsx';

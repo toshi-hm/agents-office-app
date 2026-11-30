@@ -10,3 +10,4 @@ export * from './log-segments.ts';
 export * from './connection-labels.ts';
 export * from './tray-state.ts';
 export * from './integrations.ts';
+export * from './agent-stats.ts';
