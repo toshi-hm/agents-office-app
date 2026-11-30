@@ -4,6 +4,8 @@
   z-index: 100;
   inset: 0;
   display: grid;
+  /* A definite row lets the panel's max-height stop at the window, so the body scrolls. */
+  grid-template-rows: minmax(0, 1fr);
   place-items: start center;
   padding: 52px 16px 16px;
   background: rgba(40, 30, 18, 0.28);
@@ -39,8 +41,11 @@
 .modal__body {
   display: flex;
   flex-direction: column;
+  flex: 1 1 auto;
   gap: 11px;
+  min-height: 0;
   overflow: auto;
+  overscroll-behavior: contain;
   padding: 14px 16px;
 }
 .modal__body > * {
