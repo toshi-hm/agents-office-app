@@ -1,4 +1,5 @@
 import type { Agent, AgentActivity, Team } from './agent.ts';
+import type { AgentWorkRecord } from './agent-work.ts';
 import type { ApprovalRequest, Execution, ExternalSession } from './execution.ts';
 import type { OfficeSettings } from './settings.ts';
 import type { Task } from './task.ts';
@@ -24,4 +25,6 @@ export type OfficeSnapshot = Readonly<{
   approvals: readonly ApprovalRequest[];
   externalSessions: readonly ExternalSession[];
   agentActivities: Readonly<Record<string, AgentActivity>>;
+  /** Keyed by agent; agents who have finished nothing are absent. */
+  agentWork: Readonly<Record<string, AgentWorkRecord>>;
 }>;

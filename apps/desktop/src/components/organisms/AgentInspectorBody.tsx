@@ -44,7 +44,7 @@ export function AgentInspectorBody({
         logs={logs}
         actions={actions}
       />
-      <AgentStatsCard agentId={agent.id} tasks={snapshot.tasks} executions={snapshot.executions} />
+      <AgentStatsCard agentId={agent.id} work={snapshot.agentWork[agent.id]} executions={snapshot.executions} />
       <AgentSettingsCard agent={agent} actions={actions} />
     </>
   );

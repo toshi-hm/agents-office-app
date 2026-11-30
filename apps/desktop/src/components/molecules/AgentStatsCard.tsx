@@ -1,4 +1,5 @@
-import type { Execution, Task } from '@agents-office-app/domain';
+import type { AgentWorkRecord, Execution } from '@agents-office-app/domain';
+import { useNow } from '../../hooks/useNow.ts';
 import { summarizeAgentWork } from '../../lib/view/agent-stats.ts';
 import { formatDuration, formatRelativeTime } from '../../lib/view/format-utils.ts';
 
@@ -6,16 +7,19 @@ const BAR_MAX_HEIGHT = 36;
 
 export const AgentStatsCard = ({
   agentId,
-  tasks,
+  work,
   executions,
-  now = Date.now(),
+  now: fixedNow,
 }: {
   agentId: string;
-  tasks: readonly Task[];
+  work: AgentWorkRecord | undefined;
   executions: readonly Execution[];
+  /** For tests; the card otherwise follows the clock so the week moves on at midnight. */
   now?: number;
 }) => {
-  const stats = summarizeAgentWork(tasks, executions, agentId, now);
+  const clock = useNow(fixedNow === undefined, 60_000);
+  const now = fixedNow ?? clock;
+  const stats = summarizeAgentWork(work, executions, agentId, now);
   const peak = Math.max(1, ...stats.daily.map((day) => day.count));
   const weekTotal = stats.daily.reduce((sum, day) => sum + day.count, 0);
   const chartLabel = `直近7日の完了数: ${stats.daily

@@ -1,4 +1,4 @@
-import type { Execution, Task } from '@agents-office-app/domain';
+import type { AgentWorkRecord, Execution } from '@agents-office-app/domain';
 
 export const STATS_DAYS = 7;
 
@@ -13,11 +13,11 @@ export type AgentWorkStats = Readonly<{
   /** Mean length of the agent's successful runs, in milliseconds. */
   averageRunMs: number | null;
   lastCompletedAt: string | null;
-  /** Successful tasks per local day, oldest first, ending today. */
+  /** Successes per local day, oldest first, ending today. */
   daily: readonly DailyCount[];
 }>;
 
-const WEEKDAYS = ['日', '月', '火', '水', '木', '金', '土'] as const;
+const WEEKDAY_LABELS = ['日', '月', '火', '水', '木', '金', '土'] as const;
 
 const localDateKey = (time: Date): string => {
   const month = String(time.getMonth() + 1).padStart(2, '0');
@@ -32,23 +32,28 @@ const recentDays = (now: number, days: number): DailyCount[] => {
     const day = new Date(today.getFullYear(), today.getMonth(), today.getDate() - (days - 1 - index));
     return {
       date: localDateKey(day),
-      label: index === days - 1 ? '今日' : WEEKDAYS[day.getDay()]!,
+      label: index === days - 1 ? '今日' : WEEKDAY_LABELS[day.getDay()]!,
       count: 0,
     };
   });
 };
 
-/** What an agent has finished so far, archived work included. */
+const NO_WORK: AgentWorkRecord = {
+  succeeded: 0,
+  failed: 0,
+  cancelled: 0,
+  lastCompletedAt: null,
+  recentCompletions: [],
+};
+
+/** What an agent has finished so far. `work` is the agent's entry in the snapshot. */
 export const summarizeAgentWork = (
-  tasks: readonly Task[],
+  work: AgentWorkRecord | undefined,
   executions: readonly Execution[],
   agentId: string,
   now: number = Date.now(),
 ): AgentWorkStats => {
-  const mine = tasks.filter((task) => task.agentId === agentId);
-  const count = (status: Task['status']) => mine.filter((task) => task.status === status).length;
-  const succeeded = count('succeeded');
-  const failed = count('failed');
+  const { succeeded, failed, cancelled, lastCompletedAt, recentCompletions } = work ?? NO_WORK;
   const decided = succeeded + failed;
 
   const durations = executions
@@ -56,14 +61,9 @@ export const summarizeAgentWork = (
     .map((run) => Date.parse(run.finishedAt!) - Date.parse(run.startedAt))
     .filter((ms) => Number.isFinite(ms) && ms >= 0);
 
-  const completed = mine
-    .filter((task) => task.status === 'succeeded' && task.completedAt)
-    .map((task) => task.completedAt!)
-    .sort();
-
   const daily = recentDays(now, STATS_DAYS);
   const byDate = new Map(daily.map((day) => [day.date, day]));
-  for (const completedAt of completed) {
+  for (const completedAt of recentCompletions) {
     const time = Date.parse(completedAt);
     if (!Number.isFinite(time)) continue;
     const day = byDate.get(localDateKey(new Date(time)));
@@ -73,12 +73,12 @@ export const summarizeAgentWork = (
   return {
     succeeded,
     failed,
-    cancelled: count('cancelled'),
+    cancelled,
     successRate: decided ? Math.round((succeeded / decided) * 100) : null,
     averageRunMs: durations.length
       ? durations.reduce((sum, ms) => sum + ms, 0) / durations.length
       : null,
-    lastCompletedAt: completed.at(-1) ?? null,
+    lastCompletedAt,
     daily: daily.map((day) => byDate.get(day.date)!),
   };
 };

@@ -7,7 +7,7 @@ import type { createTaskQueries } from './tasks.ts';
 
 export function createExecutionQueries(
   sql: Database,
-  { setTaskStatus, finishTask, reopenTask, getInstructionRevision }: ReturnType<typeof createTaskQueries>,
+  { setTaskStatus, finishTask, reopenTask, retractCompletion, getInstructionRevision }: ReturnType<typeof createTaskQueries>,
 ) {
   const getExecution = (id: string) => sql.query<Execution, [string]>('SELECT * FROM executions WHERE id = ?').get(id)!;
 
@@ -48,7 +48,10 @@ export function createExecutionQueries(
     const stale = sql.query<Execution & { instructionRevision: number }, []>(`SELECT * FROM executions WHERE status IN (${activeStatuses})`).all();
     for (const execution of stale) {
       finishExecution(execution, 'failed', 'server_restarted', null);
-      if (execution.instructionRevision !== getInstructionRevision(execution.taskId)) reopenTask(execution.taskId);
+      if (execution.instructionRevision !== getInstructionRevision(execution.taskId)) {
+        retractCompletion(execution.taskId);
+        reopenTask(execution.taskId);
+      }
     }
   });
 

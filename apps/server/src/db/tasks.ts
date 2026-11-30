@@ -36,7 +36,10 @@ export function createTaskQueries(sql: Database, requireAgent: (id: string) => A
     sql.run(`UPDATE tasks SET status = ?, updatedAt = ?, completedAt = ?, resultSummary = ?, errorMessage = ?
       WHERE id = ?`, [status, timestamp, timestamp, status === 'succeeded' ? summary : null,
       status === 'failed' ? summary : null, id]);
-    return requireTask(id);
+    const task = requireTask(id);
+    sql.run('INSERT INTO task_completions (taskId, agentId, status, completedAt) VALUES (?, ?, ?, ?)',
+      [id, task.agentId, status, timestamp]);
+    return task;
   }
 
   const setTaskArchived = sql.transaction((id: string, archived: boolean) => {
@@ -72,6 +75,15 @@ export function createTaskQueries(sql: Database, requireAgent: (id: string) => A
     return requireTask(id);
   });
 
+  /**
+   * Forgets the last ending of a request that goes straight on, because an instruction arrived
+   * while it ran. An ending the user already saw stays recorded.
+   */
+  const retractCompletion = (id: string) => {
+    sql.run(`DELETE FROM task_completions WHERE id = (
+      SELECT id FROM task_completions WHERE taskId = ? ORDER BY id DESC LIMIT 1)`, [id]);
+  };
+
   const reopenTask = (id: string) => {
     sql.run(`UPDATE tasks SET status = 'queued', rounds = 0, updatedAt = ?, completedAt = NULL,
       resultSummary = NULL, errorMessage = NULL WHERE id = ?`, [now(), id]);
@@ -79,6 +91,6 @@ export function createTaskQueries(sql: Database, requireAgent: (id: string) => A
   };
 
   return { createTask, requireTask, listQueued, setTaskStatus, finishTask,
-    setTaskArchived, addTaskInstruction, addTaskReply, getInstructionRevision, reopenTask };
+    setTaskArchived, addTaskInstruction, addTaskReply, getInstructionRevision, reopenTask, retractCompletion };
 
 }
