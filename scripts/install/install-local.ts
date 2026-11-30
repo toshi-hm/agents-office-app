@@ -2,7 +2,7 @@
  * Builds the app, signs it with this Mac's certificate and installs it into ~/Applications.
  *
  *   bun run install:mac                 build, sign, install
- *   bun run install:mac --widgets       also build and embed the macOS widgets
+ *   bun run install:mac --no-widgets    without the macOS widgets (they are included by default)
  *   bun run install:mac --skip-build    sign and install the last build
  *   bun run install:mac --adhoc         without a certificate (macOS permissions may reset)
  *
@@ -99,17 +99,24 @@ const replaceInstalled = () => {
   }
 };
 
+/** Widgets are part of the app on this Mac; leaving them out must be asked for. */
+const withWidgets = !process.argv.includes('--no-widgets');
+
 const main = () => {
   // Checked before the build, so nobody waits for it only to be told to quit the app.
   requireStopped();
   const identity = findIdentity();
   if (!process.argv.includes('--skip-build')) {
-    const build = process.argv.includes('--widgets')
+    const build = withWidgets
       ? ['bun', 'run', 'tauri:build:widgets']
       : ['bun', 'run', 'tauri:build', '--bundles', 'app'];
     run(build, { CARGO_TARGET_DIR: targetDirectory });
   }
   if (!existsSync(built)) throw new Error(`ビルドがありません: ${built}`);
+  // Installing a build without them would silently remove the widgets from this Mac.
+  if (withWidgets && !existsSync(join(built, 'Contents/PlugIns/AgentsOfficeWidget.appex'))) {
+    throw new Error('このビルドにはウィジェットが入っていません。--skip-build を外すか、--no-widgets を指定してください。');
+  }
 
   console.log('署名します。キーチェーンの確認が出たら「許可」を選んでください。');
   signApp(identity);
