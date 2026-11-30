@@ -3,6 +3,7 @@ import { getPendingApprovals } from '../../lib/view/summaries.ts';
 import { getCurrentTask } from '../../lib/view/task-helpers.ts';
 import type { OfficeActions } from '../actions.ts';
 import { AgentSettingsCard } from '../molecules/AgentSettingsCard.tsx';
+import { AgentStatsCard } from '../molecules/AgentStatsCard.tsx';
 import { ApprovalCard } from '../molecules/ApprovalCard.tsx';
 import { CurrentTaskCard } from '../molecules/CurrentTaskCard.tsx';
 import { QuickTaskForm } from '../molecules/QuickTaskForm.tsx';
@@ -43,6 +44,7 @@ export function AgentInspectorBody({
         logs={logs}
         actions={actions}
       />
+      <AgentStatsCard agentId={agent.id} tasks={snapshot.tasks} executions={snapshot.executions} />
       <AgentSettingsCard agent={agent} actions={actions} />
     </>
   );
