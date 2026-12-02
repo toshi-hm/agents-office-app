@@ -41,16 +41,20 @@ export function useOfficeSelection(store: OfficeStore, state: OfficeState) {
     [tasks],
   );
   /** Shows a request that may not be in the snapshot yet, such as one just created. */
+  // The desk visit stays: the camera keeps following the agent who just received the work.
   const showTask = useCallback((agentId: string, id: string) => {
     navigation.current += 1;
-    setDeskVisit(null);
     setSelectedId(agentId);
     setTaskId(id);
     setTaskOpens((count) => count + 1);
   }, []);
   const visitDesk = useCallback((agentId: string) => {
+    navigation.current += 1;
     setDeskVisit({ agentId });
-    setSelectedId(agentId);
+    setSelectedId((current) => {
+      if (current !== agentId) setTaskId(null);
+      return agentId;
+    });
   }, []);
   const [tab, setTab] = useState<SidebarTab>('agents');
 

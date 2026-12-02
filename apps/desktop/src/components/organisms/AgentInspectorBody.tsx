@@ -51,7 +51,7 @@ export function AgentInspectorBody({
   const chosen = taskId ? snapshot.tasks.find((t) => t.id === taskId && t.agentId === agent.id) : undefined;
   // Requests are never deleted, so a chosen one missing here has just been created and is still on
   // its way. Falling back to older work would put its reply box under the wrong request.
-  const loading = taskId !== null && !chosen;
+  const loading = taskId !== null && !snapshot.tasks.some((t) => t.id === taskId);
   const task = loading ? null : (chosen ?? getCurrentTask(snapshot.tasks, agent.id));
   const queued = snapshot.tasks.filter((t) => t.agentId === agent.id && t.status === 'queued');
   // A new agent has nothing to talk about yet, so it opens on asking for work.
