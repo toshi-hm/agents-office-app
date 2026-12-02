@@ -21,11 +21,20 @@ export type IntegrationDefinition = Readonly<{
   claudeConnectorName?: string;
   /** Also reachable through a signed-in command line tool on every CLI's shell. */
   shellTool?: 'gh';
+  /** Extra rules told to the agents that may use it. */
+  rules?: readonly string[];
   setup: IntegrationSetup;
 }>;
 
 const CONNECTORS = 'https://claude.ai/settings/connectors';
 const GOOGLE_NOTE = 'Codex と Antigravity から Google の公式サーバーへ接続する方法は、まだ用意していません。';
+
+/**
+ * note has no public API, so the agents drive a browser through Playwright MCP. Its profile keeps
+ * the sign-in the user makes once; the default of the nix package is a fresh profile every run.
+ */
+const NOTE_BROWSER_PROFILE = '"$HOME/Library/Application Support/AgentsOffice/note-browser"';
+const NOTE_SERVER = `-- playwright-mcp --headless`;
 
 const remote = (name: string, url: string): readonly string[] => [
   `claude mcp add --scope user --transport http ${name} ${url}`,
@@ -79,6 +88,25 @@ export const INTEGRATIONS: readonly IntegrationDefinition[] = [
     id: 'linear', claudeConnectorName: 'claude.ai Linear', label: 'Linear', purpose: 'Issue・プロジェクト・サイクルの確認と更新',
     hosts: ['mcp.linear.app'], namePattern: /linear/i,
     setup: { claudeConnector: CONNECTORS, commands: remote('linear', 'https://mcp.linear.app/mcp') },
+  },
+  {
+    id: 'note', label: 'note', purpose: 'ログイン済みの専用ブラウザで、note.com の記事を下書き・編集・公開する',
+    hosts: [], namePattern: /^note$/i,
+    rules: [
+      'note.com はブラウザ操作のツール（サーバー名 note）で扱う。記事は editor.note.com で書き、既定は「下書き保存」にする',
+      'ログイン画面が出たら、ID やパスワードを入力せずに、ログインが必要だと報告する',
+      '専用ブラウザは同時に1つの仕事しか使えない。使用中で開けないときは、少し待って再試行し、それでも開けなければ報告する',
+    ],
+    setup: {
+      commands: [
+        `playwright open --user-data-dir ${NOTE_BROWSER_PROFILE} https://note.com/login`,
+        `claude mcp add --scope user note -e PLAYWRIGHT_MCP_USER_DATA_DIR=${NOTE_BROWSER_PROFILE} ${NOTE_SERVER}`,
+        `codex mcp add note --env PLAYWRIGHT_MCP_USER_DATA_DIR=${NOTE_BROWSER_PROFILE} ${NOTE_SERVER}`,
+      ],
+      note: 'note には公開の API がないため、社員は専用ブラウザを操作します。playwright と playwright-mcp は nix（home.nix）で入れます。'
+        + '1行目で開いたブラウザで note にログインし、閉じてから使います。ログインが切れたら1行目をやり直します。'
+        + 'ログイン中は社員がこのブラウザを使えません。',
+    },
   },
 ];
 

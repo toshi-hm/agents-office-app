@@ -10,6 +10,8 @@ claude.ai Gmail: https://gmailmcp.googleapis.com/mcp/v1 - ✔ Connected
 claude.ai Notion: https://mcp.notion.com/mcp - ! Needs authentication
 my-notion-proxy: https://example.com/mcp - ✔ Connected
 slack-local: npx -y slack-mcp - ✗ Failed to connect
+note: playwright-mcp --headless - ✔ Connected
+notes-sync: npx notes-mcp - ✔ Connected
 `;
 
 const CODEX_LIST = JSON.stringify([
@@ -26,6 +28,8 @@ describe('reading the CLI lists', () => {
       { name: 'claude.ai Notion', target: 'https://mcp.notion.com/mcp', state: 'needs_auth' },
       { name: 'my-notion-proxy', target: 'https://example.com/mcp', state: 'connected' },
       { name: 'slack-local', target: 'npx -y slack-mcp', state: 'failed' },
+      { name: 'note', target: 'playwright-mcp --headless', state: 'connected' },
+      { name: 'notes-sync', target: 'npx notes-mcp', state: 'connected' },
     ]);
   });
 
@@ -58,6 +62,11 @@ describe('matching servers to services', () => {
 
   test('a local server counts by its name', () => {
     expect(links('slack')).toEqual([{ provider: 'claude', kind: 'mcp', server: 'slack-local', state: 'failed' }]);
+  });
+
+  test('note is the browser server named note, not any name containing it', () => {
+    expect(links('note')).toEqual([{ provider: 'claude', kind: 'mcp', server: 'note', state: 'connected' }]);
+    expect(blockedServers('claude', [], report)).toContain('note');
   });
 
   test('a signed-in gh serves GitHub in every CLI', () => {

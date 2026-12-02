@@ -16,8 +16,27 @@
 | GitHub | `api.githubcopilot.com` | `gh auth login`（3つの CLI 共通） | 同左 |
 | Slack | `mcp.slack.com` | claude.ai のコネクタ | 未対応 |
 | Linear | `mcp.linear.app` | コネクタ、または `claude mcp add` | `codex mcp add` と `codex mcp login` |
+| note | なし（名前が `note` のローカルサーバー） | `claude mcp add`（Playwright MCP） | `codex mcp add`（Playwright MCP） |
 
 URL を持つサーバーはホストだけで判定します。名前が似ていても、別のホストを指すサーバーは対象にしません。ローカルで動かすサーバー（URL なし）は名前で判定します。
+
+## note
+
+note には公開の API も公式の MCP サーバーもありません。そこで、社員は Playwright MCP（`playwright-mcp`）でブラウザを操作し、note.com の記事を下書き・編集・公開します。
+
+- `playwright-mcp` と、ログインに使う `playwright`（`playwright-test`）は nix で入れる（`home.nix`）
+- nix の `playwright-mcp` は、既定では実行のたびに空のプロファイルを使う。`PLAYWRIGHT_MCP_USER_DATA_DIR` で専用プロファイル（`~/Library/Application Support/AgentsOffice/note-browser`）を指定し、ログインを保つ
+- 利用者は一度だけ、次のコマンドで開いたブラウザから note にログインし、閉じる。ログインが切れたらやり直す
+
+```sh
+playwright open --user-data-dir "$HOME/Library/Application Support/AgentsOffice/note-browser" https://note.com/login
+claude mcp add --scope user note -e PLAYWRIGHT_MCP_USER_DATA_DIR="$HOME/Library/Application Support/AgentsOffice/note-browser" -- playwright-mcp --headless
+codex mcp add note --env PLAYWRIGHT_MCP_USER_DATA_DIR="$HOME/Library/Application Support/AgentsOffice/note-browser" -- playwright-mcp --headless
+```
+
+- 接続状況の確認でわかるのは、サーバーが起動するかどうかまで。note にログインしているかは分からない。社員はログイン画面が出たら、ID やパスワードを入れずに報告する
+- 1つのプロファイルは、同時に1つのブラウザしか開けない。複数の note の仕事が重なると、後の仕事はブラウザを開けない
+- 投稿の決まりはほかのサービスと同じで、公開は依頼で明示されたときだけ行う。明示がなければ下書き保存にとどめる
 
 ## 接続状況の確認
 

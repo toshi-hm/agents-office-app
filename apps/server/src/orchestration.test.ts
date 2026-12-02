@@ -250,6 +250,7 @@ describe('orchestration', () => {
         { id: 'gmail', links: [{ provider: 'claude', kind: 'mcp', server: 'claude.ai Gmail', state: 'connected' }] },
         { id: 'notion', links: [{ provider: 'codex', kind: 'mcp', server: 'notion', state: 'connected' }] },
         { id: 'slack', links: [{ provider: 'claude', kind: 'mcp', server: 'claude.ai Slack', state: 'connected' }] },
+        { id: 'note', links: [{ provider: 'claude', kind: 'mcp', server: 'note', state: 'connected' }] },
       ],
     } as const;
     const task = db.createTask({ agentId: 'agent-president', title: '確認', prompt: '予定を確認して' });
@@ -262,6 +263,13 @@ describe('orchestration', () => {
     expect(guide).not.toContain('Notion');
     expect(guide).not.toContain('Slack');
     expect(guide).toContain('依頼で明示されたときだけ');
+    expect(guide).not.toContain('- note:');
+    db.updateSettings({ integrations: ['gmail', 'notion', 'note'] });
+    const withNote = buildTaskPrompt(db, profiles, task, report).split('## 外部サービス連携')[1]!.split('\n## ')[0]!;
+    // The service's own rules follow its line.
+    expect(withNote).toMatch(/- note: .*\n  - note\.com はブラウザ操作のツール/);
+    expect(withNote).toContain('パスワードを入力せずに');
+    db.updateSettings({ integrations: ['gmail', 'notion'] });
     expect(prompt).toMatch(/agent-yt-analyst .*使える外部サービス: Notion/);
     expect(prompt).toMatch(/agent-note-lead .*使える外部サービス: Gmail/);
     // Without a report the agent hears of every enabled service and reports a missing one.

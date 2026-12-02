@@ -1,7 +1,7 @@
 import type { ProviderKind } from './agent.ts';
 
 export const INTEGRATION_IDS = [
-  'gmail', 'googleCalendar', 'googleDrive', 'supabase', 'notion', 'github', 'slack', 'linear',
+  'gmail', 'googleCalendar', 'googleDrive', 'supabase', 'notion', 'github', 'slack', 'linear', 'note',
 ] as const;
 export type IntegrationId = (typeof INTEGRATION_IDS)[number];
 
