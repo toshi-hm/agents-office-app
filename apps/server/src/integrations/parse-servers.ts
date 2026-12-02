@@ -30,7 +30,8 @@ const onPath = (command: string): boolean => Bun.which(command, { PATH: process.
 
 /**
  * `codex mcp list --json`. It does not contact the servers, so a signed-in one counts as connected.
- * A local server whose command cannot be found would only fail at run time, so it counts as failed.
+ * A local server whose command is a bare name not found on PATH would only fail at run time, so it
+ * counts as failed. A command with a path depends on the server's own directory and is not checked.
  */
 export const parseCodexServers = (output: string, exists: (command: string) => boolean = onPath): readonly ListedServer[] => {
   const parsed: unknown = JSON.parse(output);
@@ -39,7 +40,7 @@ export const parseCodexServers = (output: string, exists: (command: string) => b
     if (typeof server.name !== 'string') return [];
     const target = [server.transport?.url, server.transport?.command].find((value) => typeof value === 'string');
     const { url, command } = server.transport ?? {};
-    const missing = typeof url !== 'string' && typeof command === 'string' && !exists(command);
+    const missing = typeof url !== 'string' && typeof command === 'string' && !command.includes('/') && !exists(command);
     const state: IntegrationState = server.enabled === false
       ? 'disabled'
       : missing ? 'failed' : server.auth_status === 'not_logged_in' ? 'needs_auth' : 'connected';

@@ -1,10 +1,10 @@
 import { describe, expect, test } from 'bun:test';
 import { blockedServers, usableIntegrations } from '@agents-office-app/domain';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdtempSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { readCodexServers } from './codex-servers.ts';
 import { createIntegrationChecker, type RunCommand } from './create-integration-checker.ts';
+import { listCodexServers } from './list-codex-servers.ts';
 import { matchIntegrations } from './match-integrations.ts';
 import { parseAgyServers, parseClaudeServers, parseCodexServers } from './parse-servers.ts';
 
@@ -25,8 +25,8 @@ const CODEX_LIST = JSON.stringify([
   { name: 'node_repl', enabled: true, auth_status: 'unsupported', transport: { type: 'stdio', command: '/bin/node' } },
   { name: 'note', enabled: true, auth_status: 'unsupported', transport: { type: 'stdio', command: 'playwright-mcp' } },
 ]);
-/** /bin/node stands for an installed command; playwright-mcp is not installed. */
-const parseCodex = (output: string) => parseCodexServers(output, (command) => command === '/bin/node');
+/** playwright-mcp is not installed; a command with a path is not looked up. */
+const parseCodex = (output: string) => parseCodexServers(output, () => false);
 
 describe('reading the CLI lists', () => {
   test('claude: name, target and state of each server', () => {
@@ -80,9 +80,7 @@ describe('matching servers to services', () => {
     expect(blockedServers('claude', [], report)).toContain('note');
     // Registered after the last check, or before any check: still switched off by its name.
     expect(blockedServers('claude', [], null)).toContain('note');
-    expect(blockedServers('codex', [], null, ['note'])).toEqual(['note']);
-    expect(blockedServers('codex', ['note'], null, ['note'])).toEqual([]);
-    // codex refuses to start when a switched-off name is not in its configuration.
+    // codex refuses to start when a switched-off name is not in its configuration: only listed ones.
     expect(blockedServers('codex', [], null)).toEqual([]);
     expect(blockedServers('agy', [], null)).toEqual([]);
   });
@@ -109,19 +107,6 @@ describe('matching servers to services', () => {
     expect(blockedServers('claude', ['gmail'], null)).toContain('claude.ai Google Calendar');
     expect(blockedServers('claude', ['gmail'], null)).not.toContain('claude.ai Gmail');
     expect(blockedServers('agy', [], null)).toEqual([]);
-  });
-});
-
-describe('codex configuration', () => {
-  test('lists the MCP server names, and none for a missing or broken file', () => {
-    const dir = mkdtempSync(join(tmpdir(), 'codex-config-'));
-    const path = join(dir, 'config.toml');
-    writeFileSync(path, 'model = "x"\n[mcp_servers.note]\ncommand = "playwright-mcp"\n[mcp_servers.note.env]\nA = "1"\n[mcp_servers.linear]\nurl = "https://mcp.linear.app/mcp"\n');
-    expect(readCodexServers(path)).toEqual(['note', 'linear']);
-    writeFileSync(path, '[mcp_servers');
-    expect(readCodexServers(path)).toEqual([]);
-    expect(readCodexServers(join(dir, 'missing.toml'))).toEqual([]);
-    rmSync(dir, { recursive: true });
   });
 });
 
@@ -159,5 +144,30 @@ describe('integration checker', () => {
     });
     const report = await checker.check();
     expect(report.errors.map((error) => error.provider).sort()).toEqual(['agy', 'codex']);
+  });
+});
+
+describe('codex servers just before a run', () => {
+  test('lists them in the workspace, and falls back to the last check when codex cannot answer', async () => {
+    const directory = realpathSync(mkdtempSync(join(tmpdir(), 'agents-office-codex-list-')));
+    const oldPath = process.env.PATH;
+    process.env.PATH = directory + ':' + oldPath;
+    try {
+      const fallback = matchIntegrations({}, { ghSignedIn: false, checkedAt: 'earlier', errors: [] });
+      // codex loads a trusted workspace's own servers, so the list is taken in the task's folder.
+      await Bun.write(join(directory, 'codex'), `#!/bin/sh
+if [ "$PWD" = "${directory}" ]; then echo '[{"name":"note","enabled":true,"transport":{"type":"stdio","command":"/x/playwright-mcp"}}]'; else exit 1; fi
+`);
+      chmodSync(join(directory, 'codex'), 0o755);
+      const listed = await listCodexServers(directory, fallback);
+      expect(listed?.services.find((service) => service.id === 'note')?.links).toEqual([
+        { provider: 'codex', kind: 'mcp', server: 'note', state: 'connected' },
+      ]);
+      expect(blockedServers('codex', [], listed)).toEqual(['note']);
+      expect(await listCodexServers(tmpdir(), fallback)).toBe(fallback);
+    } finally {
+      process.env.PATH = oldPath;
+      rmSync(directory, { recursive: true, force: true });
+    }
   });
 });

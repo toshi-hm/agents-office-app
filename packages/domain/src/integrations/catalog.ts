@@ -22,8 +22,8 @@ export type IntegrationDefinition = Readonly<{
   /** Also reachable through a signed-in command line tool on every CLI's shell. */
   shellTool?: 'gh';
   /**
-   * The name its setup commands register in claude and codex. It is switched off by that name
-   * too, so a server added after the last check never runs while the service is off.
+   * The name its setup commands register. claude is told to refuse that name too, so a server
+   * added after the last check never runs while the service is off.
    */
   serverName?: string;
   /** Extra rules told to the agents that may use it. */
