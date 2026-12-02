@@ -14,5 +14,7 @@ export type ActionContext = Readonly<{
   visitDesk: (agentId: string) => void;
   /** Opens a request's conversation by id, even before the snapshot has it. */
   showTask: (agentId: string, taskId: string) => void;
+  /** Changes whenever the user navigates; compare before and after awaiting to respect it. */
+  navigationMark: () => number;
   select: (agentId: string | null) => void;
 }>;

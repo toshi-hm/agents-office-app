@@ -41,7 +41,7 @@ export function App({ bridge = defaultBridge }: { bridge?: TauriBridge }) {
     closeModal,
   });
   const selection = useOfficeSelection(store, state);
-  const { selectedId, setSelectedId: select, visitDesk, showTask } = selection;
+  const { selectedId, setSelectedId: select, visitDesk, showTask, navigationMark } = selection;
   const refresh = useCallback(() => void store.refresh(), [store]);
 
   useShortcuts(bridge, (command) =>
@@ -58,7 +58,7 @@ export function App({ bridge = defaultBridge }: { bridge?: TauriBridge }) {
   );
   useTraySync(bridge, snapshot, connection);
 
-  const context = { api, store, bridge, run, push, select, visitDesk, showTask };
+  const context = { api, store, bridge, run, push, select, visitDesk, showTask, navigationMark };
   const actions = useOfficeActions({
     ...context,
     busy,

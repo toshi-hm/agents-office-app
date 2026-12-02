@@ -127,6 +127,15 @@ describe('desktop screens', () => {
     expect(html.indexOf('追加の指示')).toBeLessThan(html.indexOf('id="inspector-panel-settings"'));
   });
 
+  test('inspector waits for a just-created request instead of offering a reply to older work', () => {
+    const html = renderToStaticMarkup(
+      createElement(AgentInspector, { snapshot: busy, agent: busy.agents[0]!, taskId: 'new', logs: [], actions }),
+    );
+    expect(html).toContain('依頼を読み込み中');
+    expect(html).not.toContain('追加の指示');
+    expect(html).not.toContain('リリース作業');
+  });
+
   test('inspector opens on asking for work when the agent has no request yet', () => {
     const idle = snapshot();
     const html = renderToStaticMarkup(

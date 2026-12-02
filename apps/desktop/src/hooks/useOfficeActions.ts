@@ -20,9 +20,9 @@ export function useOfficeActions({
   openAgentModal: OfficeActions['openAgentModal'];
   openSettingsModal: OfficeActions['openSettingsModal'];
 }): OfficeActions {
-  const { api, store, bridge, run, push, select, visitDesk, showTask } = context;
+  const { api, store, bridge, run, push, select, visitDesk, showTask, navigationMark } = context;
   return useMemo<OfficeActions>(() => {
-    const shared = { api, store, bridge, run, push, select, visitDesk, showTask };
+    const shared = { api, store, bridge, run, push, select, visitDesk, showTask, navigationMark };
     return {
       select,
       openTask,
@@ -43,6 +43,7 @@ export function useOfficeActions({
     select,
     visitDesk,
     showTask,
+    navigationMark,
     busy,
     openTaskModal,
     openAgentModal,

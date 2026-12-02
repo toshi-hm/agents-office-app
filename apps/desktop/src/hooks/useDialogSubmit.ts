@@ -10,11 +10,13 @@ export type DialogSubmitContext = Readonly<{
   store: OfficeStore;
   push: PushToast;
   select: (agentId: string) => void;
+  /** Opens the conversation of a request just created. */
+  showTask: (agentId: string, taskId: string) => void;
   close: () => void;
 }>;
 
 /** Saves what a form dialog collected, then selects the agent it concerned. */
-export function useDialogSubmit({ api, store, push, select, close }: DialogSubmitContext) {
+export function useDialogSubmit({ api, store, push, select, showTask, close }: DialogSubmitContext) {
   return {
     submitSettings: async (changes: UpdateSettingsInput) => {
       if (!Object.keys(changes).length) return close();
@@ -28,6 +30,8 @@ export function useDialogSubmit({ api, store, push, select, close }: DialogSubmi
       close();
       push({ tone: 'success', title: '仕事を依頼しました', body: task.title });
       await store.refresh();
+      // The dialog was in front the whole time, so nothing else was chosen meanwhile.
+      showTask(task.agentId, task.id);
     },
     async submitAgent(editing: Agent | undefined, form: AgentForm) {
       const saved = editing

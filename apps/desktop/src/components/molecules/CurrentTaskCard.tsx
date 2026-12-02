@@ -20,6 +20,7 @@ export function CurrentTaskCard({
   queuedCount,
   logs,
   actions,
+  loading = false,
   onAskNew,
 }: {
   task: Task | null;
@@ -31,6 +32,8 @@ export function CurrentTaskCard({
   queuedCount: number;
   logs: readonly ExecutionLog[];
   actions: OfficeActions;
+  /** The chosen request has not reached the snapshot yet. */
+  loading?: boolean;
   /** Leads to asking for work when there is no request to talk about yet. */
   onAskNew?: () => void;
 }) {
@@ -89,6 +92,8 @@ export function CurrentTaskCard({
             <ChatComposer key={`composer:${task.id}`} task={task} actions={actions} />
           )}
         </>
+      ) : loading ? (
+        <p className="empty empty--action">依頼を読み込み中…</p>
       ) : (
         <div className="empty empty--action">
           <p>まだ依頼はありません</p>

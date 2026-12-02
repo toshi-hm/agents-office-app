@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ExecutionLog } from '@agents-office-app/domain';
 import type { SidebarTab } from '../components/molecules/SidebarTabs.tsx';
 import type { OfficeStore } from '../lib/api/office-store.ts';
@@ -16,7 +16,11 @@ export function useOfficeSelection(store: OfficeStore, state: OfficeState) {
   const [taskId, setTaskId] = useState<string | null>(null);
   /** Counts explicit opens, so opening the same request again still brings its conversation up. */
   const [taskOpens, setTaskOpens] = useState(0);
+  /** Moves on whenever the user picks something, so late results do not pull the view back. */
+  const navigation = useRef(0);
+  const navigationMark = useCallback(() => navigation.current, []);
   const select = useCallback((id: string | null) => {
+    navigation.current += 1;
     setDeskVisit(null);
     setSelectedId((current) => {
       if (current !== id) setTaskId(null);
@@ -28,6 +32,7 @@ export function useOfficeSelection(store: OfficeStore, state: OfficeState) {
     (id: string) => {
       const task = tasks?.find((candidate) => candidate.id === id);
       if (!task) return;
+      navigation.current += 1;
       setDeskVisit(null);
       setSelectedId(task.agentId);
       setTaskId(task.id);
@@ -37,6 +42,8 @@ export function useOfficeSelection(store: OfficeStore, state: OfficeState) {
   );
   /** Shows a request that may not be in the snapshot yet, such as one just created. */
   const showTask = useCallback((agentId: string, id: string) => {
+    navigation.current += 1;
+    setDeskVisit(null);
     setSelectedId(agentId);
     setTaskId(id);
     setTaskOpens((count) => count + 1);
@@ -77,6 +84,7 @@ export function useOfficeSelection(store: OfficeStore, state: OfficeState) {
     taskOpens,
     openTask,
     showTask,
+    navigationMark,
     selectedLogs: (selectedId ? state.logs[selectedId] : undefined) ?? NO_LOGS,
     tab,
     setTab,

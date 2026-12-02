@@ -49,10 +49,13 @@ export function AgentInspectorBody({
   const approvals = getPendingApprovals(snapshot.approvals, agent.id);
   const history = snapshot.tasks.filter((t) => t.agentId === agent.id && !t.archivedAt);
   const chosen = taskId ? snapshot.tasks.find((t) => t.id === taskId && t.agentId === agent.id) : undefined;
-  const task = chosen ?? getCurrentTask(snapshot.tasks, agent.id);
+  // Requests are never deleted, so a chosen one missing here has just been created and is still on
+  // its way. Falling back to older work would put its reply box under the wrong request.
+  const loading = taskId !== null && !chosen;
+  const task = loading ? null : (chosen ?? getCurrentTask(snapshot.tasks, agent.id));
   const queued = snapshot.tasks.filter((t) => t.agentId === agent.id && t.status === 'queued');
   // A new agent has nothing to talk about yet, so it opens on asking for work.
-  const [tab, setTab] = useState<InspectorTab>(task ? 'conversation' : 'quick');
+  const [tab, setTab] = useState<InspectorTab>(task || loading ? 'conversation' : 'quick');
 
   // Opening a request from anywhere (the task list, a handoff, the picker, a new request) shows
   // its conversation, even when it is the request already selected.
@@ -85,6 +88,7 @@ export function AgentInspectorBody({
           queuedCount={queued.length}
           logs={logs}
           actions={actions}
+          loading={loading}
           onAskNew={() => setTab('quick')}
         />
       </Panel>
