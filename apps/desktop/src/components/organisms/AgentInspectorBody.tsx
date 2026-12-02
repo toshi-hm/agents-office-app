@@ -33,6 +33,7 @@ export function AgentInspectorBody({
   snapshot,
   agent,
   taskId,
+  taskOpens = 0,
   logs,
   actions,
 }: {
@@ -40,6 +41,8 @@ export function AgentInspectorBody({
   agent: Agent;
   /** The request to show; null shows the agent's current one. */
   taskId: string | null;
+  /** Bumped on every explicit open of a request, which brings its conversation tab up. */
+  taskOpens?: number;
   logs: readonly ExecutionLog[];
   actions: OfficeActions;
 }) {
@@ -51,12 +54,13 @@ export function AgentInspectorBody({
   // A new agent has nothing to talk about yet, so it opens on asking for work.
   const [tab, setTab] = useState<InspectorTab>(task ? 'conversation' : 'quick');
 
-  // Opening a request from anywhere (the task list, a handoff, the picker) shows its conversation.
-  const shownTaskId = useRef(taskId);
+  // Opening a request from anywhere (the task list, a handoff, the picker, a new request) shows
+  // its conversation, even when it is the request already selected.
+  const seenOpens = useRef(taskOpens);
   useEffect(() => {
-    if (taskId && taskId !== shownTaskId.current) setTab('conversation');
-    shownTaskId.current = taskId;
-  }, [taskId]);
+    if (taskOpens !== seenOpens.current) setTab('conversation');
+    seenOpens.current = taskOpens;
+  }, [taskOpens]);
 
   return (
     <>
@@ -69,7 +73,7 @@ export function AgentInspectorBody({
       )}
       <InspectorTabs tab={tab} live={task ? isTaskActive(task.status) : false} onChange={setTab} />
       <Panel id="quick" active={tab === 'quick'}>
-        <QuickTaskForm agent={agent} actions={actions} onAssigned={() => setTab('conversation')} />
+        <QuickTaskForm agent={agent} actions={actions} />
       </Panel>
       <Panel id="conversation" active={tab === 'conversation'}>
         <CurrentTaskCard

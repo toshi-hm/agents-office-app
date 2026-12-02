@@ -12,5 +12,7 @@ export type ActionContext = Readonly<{
   run: RunAction;
   push: PushToast;
   visitDesk: (agentId: string) => void;
+  /** Opens a request's conversation by id, even before the snapshot has it. */
+  showTask: (agentId: string, taskId: string) => void;
   select: (agentId: string | null) => void;
 }>;

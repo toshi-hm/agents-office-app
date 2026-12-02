@@ -8,6 +8,7 @@ export function createTaskActions({
   run,
   push,
   visitDesk,
+  showTask,
 }: ActionContext): Pick<OfficeActions, 'decide' | 'stopTask' | 'assign' | 'archiveTask' | 'instructTask'> {
   return {
     decide: (approvalId, decision) =>
@@ -37,9 +38,11 @@ export function createTaskActions({
         const text = prompt.trim();
         const title = deriveTaskTitle(text);
         // Only the request itself: every setting follows the agent on the server.
-        await api.createTask({ title, prompt: text, agentId, kind: 'task' });
+        const task = await api.createTask({ title, prompt: text, agentId, kind: 'task' });
         push({ tone: 'success', title: '仕事を依頼しました', body: title, agentId });
         await store.refresh();
+        // A follow-up instruction should go to the request just sent, not to older work.
+        showTask(agentId, task.id);
       }),
   };
 }

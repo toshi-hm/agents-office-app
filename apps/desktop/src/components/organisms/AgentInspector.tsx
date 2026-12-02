@@ -8,12 +8,15 @@ export function AgentInspector({
   snapshot,
   agent,
   taskId,
+  taskOpens = 0,
   logs,
   actions,
 }: {
   snapshot: OfficeSnapshot | null;
   agent: Agent | null;
   taskId: string | null;
+  /** Bumped on every explicit open of a request, which brings its conversation tab up. */
+  taskOpens?: number;
   logs: readonly ExecutionLog[];
   actions: OfficeActions;
 }) {
@@ -29,7 +32,7 @@ export function AgentInspector({
             activity={snapshot.agentActivities[agent.id] ?? 'idle'}
             onClose={() => actions.select(null)}
           />
-          <AgentInspectorBody snapshot={snapshot} agent={agent} taskId={taskId} logs={logs} actions={actions} />
+          <AgentInspectorBody snapshot={snapshot} agent={agent} taskId={taskId} taskOpens={taskOpens} logs={logs} actions={actions} />
         </div>
       ) : (
         <OfficeOverviewPanel snapshot={snapshot} actions={actions} />

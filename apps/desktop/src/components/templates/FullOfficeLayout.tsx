@@ -71,6 +71,7 @@ export function FullOfficeLayout(props: {
           snapshot={snapshot}
           agent={selected}
           taskId={selection.taskId}
+          taskOpens={selection.taskOpens}
           logs={selectedLogs}
           actions={actions}
         />

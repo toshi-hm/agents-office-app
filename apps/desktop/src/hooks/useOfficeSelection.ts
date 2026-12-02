@@ -14,6 +14,8 @@ export function useOfficeSelection(store: OfficeStore, state: OfficeState) {
   const [deskVisit, setDeskVisit] = useState<{ agentId: string } | null>(null);
   /** The request whose conversation the inspector shows; null shows the agent's current one. */
   const [taskId, setTaskId] = useState<string | null>(null);
+  /** Counts explicit opens, so opening the same request again still brings its conversation up. */
+  const [taskOpens, setTaskOpens] = useState(0);
   const select = useCallback((id: string | null) => {
     setDeskVisit(null);
     setSelectedId((current) => {
@@ -29,9 +31,16 @@ export function useOfficeSelection(store: OfficeStore, state: OfficeState) {
       setDeskVisit(null);
       setSelectedId(task.agentId);
       setTaskId(task.id);
+      setTaskOpens((count) => count + 1);
     },
     [tasks],
   );
+  /** Shows a request that may not be in the snapshot yet, such as one just created. */
+  const showTask = useCallback((agentId: string, id: string) => {
+    setSelectedId(agentId);
+    setTaskId(id);
+    setTaskOpens((count) => count + 1);
+  }, []);
   const visitDesk = useCallback((agentId: string) => {
     setDeskVisit({ agentId });
     setSelectedId(agentId);
@@ -65,7 +74,9 @@ export function useOfficeSelection(store: OfficeStore, state: OfficeState) {
     visitDesk,
     selected,
     taskId,
+    taskOpens,
     openTask,
+    showTask,
     selectedLogs: (selectedId ? state.logs[selectedId] : undefined) ?? NO_LOGS,
     tab,
     setTab,
