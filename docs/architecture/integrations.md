@@ -24,7 +24,7 @@ URL を持つサーバーはホストだけで判定します。名前が似て�
 
 note には公開の API も公式の MCP サーバーもありません。そこで、社員は Playwright MCP（`playwright-mcp`）でブラウザを操作し、note.com の記事を下書き・編集・公開します。
 
-- `playwright-mcp` と、ログインに使う `playwright`（`playwright-test`）は nix で入れる（`home.nix`）
+- nixpkgs の `playwright-mcp` と、ログインに使う `playwright`（パッケージ名は `playwright-test`）を入れ、PATH に置く（例: home-manager の `home.packages` に追加）。アプリが起動する CLI の PATH には `~/.nix-profile/bin` が入る。2つは同じ nixpkgs から入れ、同じ Chromium を使う
 - nix の `playwright-mcp` は、既定では実行のたびに空のプロファイルを使う。`PLAYWRIGHT_MCP_USER_DATA_DIR` で専用プロファイル（`~/Library/Application Support/AgentsOffice/note-browser`）を指定し、ログインを保つ
 - 利用者は一度だけ、次のコマンドで開いたブラウザから note にログインし、閉じる。ログインが切れたらやり直す
 

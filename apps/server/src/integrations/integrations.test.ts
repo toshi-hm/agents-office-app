@@ -188,5 +188,10 @@ if [ "$PWD" = "${directory}" ]; then echo '[{"name":"note","enabled":true,"trans
     const seen: (string | undefined)[] = [];
     expect(parseCodexServers(output, (_, path) => (seen.push(path), path === '/opt/x'))[0]!.state).toBe('connected');
     expect(seen).toEqual(['/opt/x']);
+    const relative = JSON.stringify([
+      { name: 'note', enabled: true, transport: { type: 'stdio', command: 'playwright-mcp', env: { PATH: './bin:/opt/x' } } },
+    ]);
+    // A relative entry depends on where the server starts, so it is not judged here.
+    expect(parseCodexServers(relative, () => false)[0]!.state).toBe('connected');
   });
 });

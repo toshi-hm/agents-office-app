@@ -44,9 +44,12 @@ export const parseCodexServers = (
     if (typeof server.name !== 'string') return [];
     const target = [server.transport?.url, server.transport?.command].find((value) => typeof value === 'string');
     const { url, command, env } = server.transport ?? {};
-    // The server's own PATH, when it sets one, is where codex looks for the command.
+    // The server's own PATH, when it sets one, is where codex looks for the command. A relative
+    // entry depends on where the server starts, so such a PATH is not checked.
     const path = typeof env?.PATH === 'string' ? env.PATH : undefined;
-    const missing = typeof url !== 'string' && typeof command === 'string' && !command.includes('/') && !exists(command, path);
+    const checkable = typeof url !== 'string' && typeof command === 'string' && !command.includes('/')
+      && !path?.split(':').some((entry) => !entry.startsWith('/'));
+    const missing = checkable && !exists(command as string, path);
     const state: IntegrationState = server.enabled === false
       ? 'disabled'
       : missing ? 'failed' : server.auth_status === 'not_logged_in' ? 'needs_auth' : 'connected';

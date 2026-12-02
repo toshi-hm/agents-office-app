@@ -108,7 +108,8 @@ export const INTEGRATIONS: readonly IntegrationDefinition[] = [
         `claude mcp add --scope user note -e PLAYWRIGHT_MCP_USER_DATA_DIR=${NOTE_BROWSER_PROFILE} ${NOTE_SERVER}`,
         `codex mcp add note --env PLAYWRIGHT_MCP_USER_DATA_DIR=${NOTE_BROWSER_PROFILE} ${NOTE_SERVER}`,
       ],
-      note: 'note には公開の API がないため、社員は専用ブラウザを操作します。playwright と playwright-mcp は nix（home.nix）で入れます。'
+      note: 'note には公開の API がないため、社員は専用ブラウザを操作します。'
+        + '先に nixpkgs の playwright-test（playwright コマンド）と playwright-mcp を入れ、PATH に置きます（例: home-manager の home.packages に追加）。'
         + '1行目で開いたブラウザで note にログインし、閉じてから使います。ログインが切れたら1行目をやり直します。'
         + 'ログイン中は社員がこのブラウザを使えません。',
     },
