@@ -30,6 +30,8 @@ note には公開の API も公式の MCP サーバーもありません。そ�
 - Google は、Playwright が起動したブラウザ（自動操作の印が付く）からのログインを拒否する。そのため、ログインは手で起動した Chrome で行う
 - Playwright は Chrome を `--use-mock-keychain --password-store=basic` 付きで起動する。手で起動する Chrome にも同じ指定を付けないと、保存した Cookie を社員側の Chrome が読めない
 - 利用者は一度だけ、次の1行目で開いた Chrome から note にログインし、Chrome を終了（⌘Q）する。ログインが切れたらやり直す
+- Google でログインした場合は、終了の前に同じ Chrome で `https://accounts.google.com/Logout` を開き、Google からだけログアウトする。Google のログインがプロファイルに残ると、社員が Gmail などにも入れてしまう。note のログインは note 自身の Cookie なので残る
+- 以前の手順（Chromium）で登録した `note` サーバーは、`claude mcp remove --scope user note` と `codex mcp remove note` で消してから登録し直す。同じ名前では上書きできない
 
 ```sh
 "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --user-data-dir="$HOME/Library/Application Support/AgentsOffice/note-browser" --use-mock-keychain --password-store=basic --no-first-run --no-default-browser-check https://note.com/login

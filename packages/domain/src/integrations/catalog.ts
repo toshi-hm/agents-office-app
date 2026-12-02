@@ -106,6 +106,7 @@ export const INTEGRATIONS: readonly IntegrationDefinition[] = [
     rules: [
       'note.com はブラウザ操作のツール（サーバー名 note）で扱う。記事は editor.note.com で書き、既定は「下書き保存」にする',
       'ログイン画面が出たら、ID やパスワードを入力せずに、ログインが必要だと報告する',
+      'note.com 以外のサイトで、ログインが必要な操作をしない。Google などのアカウントのページを開かない',
       '専用ブラウザは同時に1つの仕事しか使えない。使用中で開けないときは、少し待って再試行し、それでも開けなければ報告する',
     ],
     setup: {
@@ -116,7 +117,9 @@ export const INTEGRATIONS: readonly IntegrationDefinition[] = [
       ],
       note: 'note には公開の API がないため、社員は専用ブラウザを操作します。このブラウザは note.com 以外のサイトも開けるので、オンにすると一般的なブラウザ操作も許可することになります（note 以外のログイン情報は持ちません）。'
         + '先に Google Chrome を入れ、nixpkgs の playwright-mcp を PATH に置きます（例: home-manager の home.packages に追加）。'
-        + '1行目で専用の Chrome が開くので、note にログインし（Google でのログインも可）、Chrome を終了（⌘Q）してから使います。ログインが切れたら1行目をやり直します。'
+        + '1行目で専用の Chrome が開くので、note にログインし、Chrome を終了（⌘Q）してから使います。ログインが切れたら1行目をやり直します。'
+        + 'Google でログインした場合は、終了の前に同じ Chrome で https://accounts.google.com/Logout を開き、Google からログアウトします（note のログインは残ります）。Google のログインが残ると、社員が Gmail などにも入れてしまいます。'
+        + '以前の手順で登録した note サーバーは、claude mcp remove --scope user note と codex mcp remove note で消してから登録し直します。'
         + 'ログイン中は社員がこのブラウザを使えません。',
     },
   },
