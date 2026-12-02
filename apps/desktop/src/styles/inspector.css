@@ -43,7 +43,7 @@
 .inspector__agent > .inspector__panel--conversation {
   min-height: 260px;
 }
-.inspector__panel[hidden] {
+.inspector__agent > .inspector__panel[hidden] {
   display: none;
 }
 /* Settings rarely outgrow the window; when they do, only this tab scrolls. */
