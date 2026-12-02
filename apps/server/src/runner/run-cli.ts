@@ -1,5 +1,6 @@
 import { blockedServers } from '@agents-office-app/domain';
 import type { IntegrationReport } from '@agents-office-app/domain';
+import { readCodexServers } from '../integrations/codex-servers.ts';
 import { buildCliCommand } from './build-cli-command.ts';
 import { createOutputReader } from './create-output-reader.ts';
 import { consumeProcessStream } from './stream-output.ts';
@@ -20,7 +21,10 @@ export async function runCliExecution(
     const settings = db.getSettings();
     const args = buildCliCommand(execution, prompt, {
       macFileAccess: settings.macFileAccess,
-      blockedServers: blockedServers(execution.provider, settings.integrations, integrations),
+      blockedServers: blockedServers(
+        execution.provider, settings.integrations, integrations,
+        execution.provider === 'codex' ? readCodexServers() : [],
+      ),
     });
     const executable = Bun.which(execution.provider, { PATH: process.env.PATH });
     if (!executable) throw new Error('Executable not found on PATH');

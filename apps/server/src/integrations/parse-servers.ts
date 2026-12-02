@@ -26,16 +26,23 @@ type CodexServer = {
   transport?: { url?: unknown; command?: unknown };
 };
 
-/** `codex mcp list --json`. It does not contact the servers, so a signed-in one counts as connected. */
-export const parseCodexServers = (output: string): readonly ListedServer[] => {
+const onPath = (command: string): boolean => Bun.which(command, { PATH: process.env.PATH }) !== null;
+
+/**
+ * `codex mcp list --json`. It does not contact the servers, so a signed-in one counts as connected.
+ * A local server whose command cannot be found would only fail at run time, so it counts as failed.
+ */
+export const parseCodexServers = (output: string, exists: (command: string) => boolean = onPath): readonly ListedServer[] => {
   const parsed: unknown = JSON.parse(output);
   if (!Array.isArray(parsed)) throw new Error('codex mcp list did not return a list');
   return (parsed as CodexServer[]).flatMap((server) => {
     if (typeof server.name !== 'string') return [];
     const target = [server.transport?.url, server.transport?.command].find((value) => typeof value === 'string');
+    const { url, command } = server.transport ?? {};
+    const missing = typeof url !== 'string' && typeof command === 'string' && !exists(command);
     const state: IntegrationState = server.enabled === false
       ? 'disabled'
-      : server.auth_status === 'not_logged_in' ? 'needs_auth' : 'connected';
+      : missing ? 'failed' : server.auth_status === 'not_logged_in' ? 'needs_auth' : 'connected';
     return [{ name: server.name, target: (target as string | undefined) ?? '', state }];
   });
 };

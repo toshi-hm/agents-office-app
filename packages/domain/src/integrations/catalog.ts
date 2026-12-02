@@ -21,6 +21,11 @@ export type IntegrationDefinition = Readonly<{
   claudeConnectorName?: string;
   /** Also reachable through a signed-in command line tool on every CLI's shell. */
   shellTool?: 'gh';
+  /**
+   * The name its setup commands register in claude and codex. It is switched off by that name
+   * too, so a server added after the last check never runs while the service is off.
+   */
+  serverName?: string;
   /** Extra rules told to the agents that may use it. */
   rules?: readonly string[];
   setup: IntegrationSetup;
@@ -91,7 +96,7 @@ export const INTEGRATIONS: readonly IntegrationDefinition[] = [
   },
   {
     id: 'note', label: 'note', purpose: 'ログイン済みの専用ブラウザで、note.com の記事を下書き・編集・公開する',
-    hosts: [], namePattern: /^note$/i,
+    hosts: [], namePattern: /^note$/i, serverName: 'note',
     rules: [
       'note.com はブラウザ操作のツール（サーバー名 note）で扱う。記事は editor.note.com で書き、既定は「下書き保存」にする',
       'ログイン画面が出たら、ID やパスワードを入力せずに、ログインが必要だと報告する',

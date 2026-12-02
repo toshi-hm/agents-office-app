@@ -9,7 +9,10 @@ import { createRunner } from './runner.ts';
 test('launches each CLI in the task workspace, captures both streams, and escalates stop', async () => {
   const directory = realpathSync(mkdtempSync(join(tmpdir(), 'agents-office-runner-')));
   const oldPath = process.env.PATH;
+  const oldCodexHome = process.env.CODEX_HOME;
   process.env.PATH = directory + ':' + oldPath;
+  // An empty codex configuration, so servers the user registered do not change the arguments.
+  process.env.CODEX_HOME = directory;
   const db = openOfficeDb();
   const events: OfficeSseEvent[] = [];
   const runner = createRunner(db, (event) => events.push(event), () => {});
@@ -47,7 +50,7 @@ test('launches each CLI in the task workspace, captures both streams, and escala
       claude: ['-p', '--output-format', 'stream-json', '--verbose', '--model', 'test-model', '--permission-mode', 'auto', '--allowedTools=WebSearch,WebFetch',
         // Every service starts switched off, so claude's own connectors are refused.
         '--disallowedTools=' + ['Gmail', 'Google_Calendar', 'Google_Drive', 'Supabase', 'Notion', 'GitHub', 'Slack', 'Linear']
-          .map((name) => 'mcp__claude_ai_' + name).join(','),
+          .map((name) => 'mcp__claude_ai_' + name).join(',') + ',mcp__note',
         '--effort', 'medium', '--', '-example'],
       codex: ['exec', '--approve-for-me', '--skip-git-repo-check', '-m', 'test-model', '-c', 'model_reasoning_effort="medium"', '-c', 'web_search="live"', '--', '-example'],
       agy: ['--output-format', 'stream-json', '--model', 'test-model', '--print=-example'],
@@ -91,6 +94,8 @@ test('launches each CLI in the task workspace, captures both streams, and escala
     db.close();
     if (oldPath === undefined) delete process.env.PATH;
     else process.env.PATH = oldPath;
+    if (oldCodexHome === undefined) delete process.env.CODEX_HOME;
+    else process.env.CODEX_HOME = oldCodexHome;
     rmSync(directory, { recursive: true, force: true });
   }
 });

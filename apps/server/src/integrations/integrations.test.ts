@@ -1,5 +1,9 @@
 import { describe, expect, test } from 'bun:test';
 import { blockedServers, usableIntegrations } from '@agents-office-app/domain';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { readCodexServers } from './codex-servers.ts';
 import { createIntegrationChecker, type RunCommand } from './create-integration-checker.ts';
 import { matchIntegrations } from './match-integrations.ts';
 import { parseAgyServers, parseClaudeServers, parseCodexServers } from './parse-servers.ts';
@@ -19,7 +23,10 @@ const CODEX_LIST = JSON.stringify([
   { name: 'notion', enabled: true, auth_status: 'not_logged_in', transport: { type: 'streamable_http', url: 'https://mcp.notion.com/mcp' } },
   { name: 'linear', enabled: false, auth_status: 'o_auth', transport: { type: 'streamable_http', url: 'https://mcp.linear.app/mcp' } },
   { name: 'node_repl', enabled: true, auth_status: 'unsupported', transport: { type: 'stdio', command: '/bin/node' } },
+  { name: 'note', enabled: true, auth_status: 'unsupported', transport: { type: 'stdio', command: 'playwright-mcp' } },
 ]);
+/** /bin/node stands for an installed command; playwright-mcp is not installed. */
+const parseCodex = (output: string) => parseCodexServers(output, (command) => command === '/bin/node');
 
 describe('reading the CLI lists', () => {
   test('claude: name, target and state of each server', () => {
@@ -34,10 +41,10 @@ describe('reading the CLI lists', () => {
   });
 
   test('codex: switched off and signed out servers are told apart', () => {
-    expect(parseCodexServers(CODEX_LIST).map(({ name, state }) => [name, state])).toEqual([
-      ['supabase', 'connected'], ['notion', 'needs_auth'], ['linear', 'disabled'], ['node_repl', 'connected'],
+    expect(parseCodex(CODEX_LIST).map(({ name, state }) => [name, state])).toEqual([
+      ['supabase', 'connected'], ['notion', 'needs_auth'], ['linear', 'disabled'], ['node_repl', 'connected'], ['note', 'failed'],
     ]);
-    expect(() => parseCodexServers('{}')).toThrow();
+    expect(() => parseCodex('{}')).toThrow();
   });
 
   test('agy: an empty list and a line per server', () => {
@@ -48,7 +55,7 @@ describe('reading the CLI lists', () => {
 
 describe('matching servers to services', () => {
   const report = matchIntegrations(
-    { claude: parseClaudeServers(CLAUDE_LIST), codex: parseCodexServers(CODEX_LIST), agy: [] },
+    { claude: parseClaudeServers(CLAUDE_LIST), codex: parseCodex(CODEX_LIST), agy: [] },
     { ghSignedIn: true, checkedAt: '2026-11-30T00:00:00.000Z', errors: [] },
   );
   const links = (id: string) => report.services.find((service) => service.id === id)!.links;
@@ -65,8 +72,19 @@ describe('matching servers to services', () => {
   });
 
   test('note is the browser server named note, not any name containing it', () => {
-    expect(links('note')).toEqual([{ provider: 'claude', kind: 'mcp', server: 'note', state: 'connected' }]);
+    expect(links('note')).toEqual([
+      { provider: 'claude', kind: 'mcp', server: 'note', state: 'connected' },
+      // codex lists it without starting it; a missing command is caught here, not at run time.
+      { provider: 'codex', kind: 'mcp', server: 'note', state: 'failed' },
+    ]);
     expect(blockedServers('claude', [], report)).toContain('note');
+    // Registered after the last check, or before any check: still switched off by its name.
+    expect(blockedServers('claude', [], null)).toContain('note');
+    expect(blockedServers('codex', [], null, ['note'])).toEqual(['note']);
+    expect(blockedServers('codex', ['note'], null, ['note'])).toEqual([]);
+    // codex refuses to start when a switched-off name is not in its configuration.
+    expect(blockedServers('codex', [], null)).toEqual([]);
+    expect(blockedServers('agy', [], null)).toEqual([]);
   });
 
   test('a signed-in gh serves GitHub in every CLI', () => {
@@ -84,13 +102,26 @@ describe('matching servers to services', () => {
     expect(claudeBlocked).toContain('claude.ai Gmail');
     expect(claudeBlocked).toContain('slack-local');
     expect(claudeBlocked).not.toContain('claude.ai Notion');
-    expect(blockedServers('codex', [], report)).toEqual(['supabase', 'notion', 'linear']);
+    expect(blockedServers('codex', [], report)).toEqual(['supabase', 'notion', 'linear', 'note']);
     // gh cannot be switched off per run, so it is never in the list.
-    expect(blockedServers('codex', ['supabase', 'notion', 'linear'], report)).toEqual([]);
+    expect(blockedServers('codex', ['supabase', 'notion', 'linear'], report)).toEqual(['note']);
     // Without a check, claude's own connectors are still switched off.
     expect(blockedServers('claude', ['gmail'], null)).toContain('claude.ai Google Calendar');
     expect(blockedServers('claude', ['gmail'], null)).not.toContain('claude.ai Gmail');
     expect(blockedServers('agy', [], null)).toEqual([]);
+  });
+});
+
+describe('codex configuration', () => {
+  test('lists the MCP server names, and none for a missing or broken file', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'codex-config-'));
+    const path = join(dir, 'config.toml');
+    writeFileSync(path, 'model = "x"\n[mcp_servers.note]\ncommand = "playwright-mcp"\n[mcp_servers.note.env]\nA = "1"\n[mcp_servers.linear]\nurl = "https://mcp.linear.app/mcp"\n');
+    expect(readCodexServers(path)).toEqual(['note', 'linear']);
+    writeFileSync(path, '[mcp_servers');
+    expect(readCodexServers(path)).toEqual([]);
+    expect(readCodexServers(join(dir, 'missing.toml'))).toEqual([]);
+    rmSync(dir, { recursive: true });
   });
 });
 
