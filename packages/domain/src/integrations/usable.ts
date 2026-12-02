@@ -22,7 +22,10 @@ export const usableIntegrations = (
 
 /**
  * Server names in one CLI that belong to services the user has not enabled. For claude the
- * claude.ai connectors are always included, so a failed or unfinished check never lets one through.
+ * claude.ai connectors and the names our setup registers are included even when the report has
+ * not seen them, so a failed, unfinished or stale check never lets one through. codex refuses to
+ * start when a switched-off name is not in its configuration, so for codex the report must be
+ * fresh: the runner lists codex's servers in the task's workspace just before each run.
  */
 export const blockedServers = (
   provider: ProviderKind,
@@ -30,11 +33,13 @@ export const blockedServers = (
   report: IntegrationReport | null,
 ): readonly string[] => {
   const disabled = INTEGRATIONS.filter((service) => !enabled.includes(service.id));
-  const connectors = provider === 'claude' ? disabled.flatMap((service) => service.claudeConnectorName ?? []) : [];
+  const named = provider === 'claude'
+    ? disabled.flatMap((service) => [service.claudeConnectorName ?? [], service.serverName ?? []].flat())
+    : [];
   const found = report?.services
     .filter((service) => !enabled.includes(service.id))
     .flatMap((service) => service.links)
     .filter((link) => link.provider === provider && link.kind === 'mcp')
     .map((link) => link.server) ?? [];
-  return [...new Set([...connectors, ...found])];
+  return [...new Set([...named, ...found])];
 };

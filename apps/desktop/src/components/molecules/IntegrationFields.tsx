@@ -94,7 +94,7 @@ export const IntegrationFields = ({
               {service.setup.commands.map((command) => (
                 <code key={command} className="facts__path integrations__command">{command}</code>
               ))}
-              {service.setup.commands.some((command) => command.startsWith('claude ')) && (
+              {service.setup.commands.some((command) => command.startsWith('claude ') && command.includes('--transport http')) && (
                 <p className="field-hint">claude mcp add のあとは、claude を起動して /mcp からサインインします。</p>
               )}
               {service.setup.note && <p className="field-hint">{service.setup.note}</p>}

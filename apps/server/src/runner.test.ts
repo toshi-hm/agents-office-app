@@ -20,6 +20,7 @@ test('launches each CLI in the task workspace, captures both streams, and escala
       await Bun.write(executable, [
         '#!/usr/bin/env bun',
         "const args = process.argv.slice(2);",
+        "if (args.join(' ') === 'mcp list --json') { console.log('[]'); process.exit(0); }",
         "if (args.includes('block')) process.on('SIGTERM', () => console.error('ignored SIGTERM'));",
         'console.log(JSON.stringify({ args, cwd: process.cwd() }));',
         "console.error('diagnostic');",
@@ -47,7 +48,7 @@ test('launches each CLI in the task workspace, captures both streams, and escala
       claude: ['-p', '--output-format', 'stream-json', '--verbose', '--model', 'test-model', '--permission-mode', 'auto', '--allowedTools=WebSearch,WebFetch',
         // Every service starts switched off, so claude's own connectors are refused.
         '--disallowedTools=' + ['Gmail', 'Google_Calendar', 'Google_Drive', 'Supabase', 'Notion', 'GitHub', 'Slack', 'Linear']
-          .map((name) => 'mcp__claude_ai_' + name).join(','),
+          .map((name) => 'mcp__claude_ai_' + name).join(',') + ',mcp__note',
         '--effort', 'medium', '--', '-example'],
       codex: ['exec', '--approve-for-me', '--skip-git-repo-check', '-m', 'test-model', '-c', 'model_reasoning_effort="medium"', '-c', 'web_search="live"', '--', '-example'],
       agy: ['--output-format', 'stream-json', '--model', 'test-model', '--print=-example'],

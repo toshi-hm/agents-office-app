@@ -2,6 +2,7 @@ import { acquireSlot, createSlotLedger, releaseSlot } from '@agents-office-app/d
 import type { ApprovalDecision, CreateTaskInput, Execution, OfficeSseEvent, Task } from '@agents-office-app/domain';
 import { OfficeError, type OfficeDb } from '../db.ts';
 import type { IntegrationChecker } from '../integrations/create-integration-checker.ts';
+import { refreshCodexServers } from '../integrations/refresh-codex-servers.ts';
 import type { ProfileStore } from '../profiles/profile-store.ts';
 import { buildTaskPrompt } from './orchestration/prompt.ts';
 import { getOfficeApproval, settleRun } from './orchestration/settle.ts';
@@ -42,7 +43,13 @@ export function createRunner(
         ? await runDemoExecution(run, task, context, demoStepMs)
         : await (async () => {
           // A check started at launch is waited for, so a service the user switched off stays off.
-          const report = (await integrations?.ready()) ?? null;
+          const checked = (await integrations?.ready()) ?? null;
+          abort.signal.throwIfAborted();
+          // codex will not start when a server it no longer has is switched off by name, and a
+          // server added since the check must be both offered and switched off correctly.
+          const report = execution.provider === 'codex'
+            ? await refreshCodexServers(execution.workspacePath, checked, abort.signal)
+            : checked;
           abort.signal.throwIfAborted();
           return runCliExecution(run, buildTaskPrompt(db, profiles, task, report), context, report);
         })();
