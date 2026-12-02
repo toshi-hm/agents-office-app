@@ -73,3 +73,11 @@
   color: var(--muted);
   font-size: 12px;
 }
+.empty--action {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  margin: auto 0;
+  padding: 24px 8px;
+}

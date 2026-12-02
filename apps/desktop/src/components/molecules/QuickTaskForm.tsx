@@ -10,17 +10,21 @@ export function QuickTaskForm({
   agent,
   actions,
   title = 'かんたん依頼',
+  onAssigned,
 }: {
   agent: Agent;
   actions: OfficeActions;
   title?: string;
+  onAssigned?: () => void;
 }) {
   const [prompt, setPrompt] = useState('');
   const busy = actions.isBusy(`assign:${agent.id}`);
   const submit = async (event?: FormEvent) => {
     event?.preventDefault();
     if (!prompt.trim() || busy) return;
-    if (await actions.assign(agent.id, prompt)) setPrompt('');
+    if (!(await actions.assign(agent.id, prompt))) return;
+    setPrompt('');
+    onAssigned?.();
   };
   return (
     <form className="card quick-assign" onSubmit={(event) => void submit(event)}>

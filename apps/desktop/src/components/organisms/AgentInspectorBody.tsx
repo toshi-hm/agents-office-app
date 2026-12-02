@@ -1,14 +1,34 @@
+import { useEffect, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
 import type { Agent, ExecutionLog, OfficeSnapshot } from '@agents-office-app/domain';
 import { getPendingApprovals } from '../../lib/view/summaries.ts';
-import { getCurrentTask } from '../../lib/view/task-helpers.ts';
+import { getCurrentTask, isTaskActive } from '../../lib/view/task-helpers.ts';
 import type { OfficeActions } from '../actions.ts';
 import { AgentSettingsCard } from '../molecules/AgentSettingsCard.tsx';
 import { AgentStatsCard } from '../molecules/AgentStatsCard.tsx';
 import { ApprovalCard } from '../molecules/ApprovalCard.tsx';
 import { CurrentTaskCard } from '../molecules/CurrentTaskCard.tsx';
+import { InspectorTabs, inspectorPanelId, inspectorTabId } from '../molecules/InspectorTabs.tsx';
+import type { InspectorTab } from '../molecules/InspectorTabs.tsx';
 import { QuickTaskForm } from '../molecules/QuickTaskForm.tsx';
 
-/** Approvals first, then asking for work, the current task and the agent's settings. */
+const Panel = ({ id, active, children }: { id: InspectorTab; active: boolean; children: ReactNode }) => (
+  // Every panel stays mounted so a draft or the chat's scroll position survives a tab switch.
+  <div
+    id={inspectorPanelId(id)}
+    className={`inspector__panel inspector__panel--${id}`}
+    role="tabpanel"
+    aria-labelledby={inspectorTabId(id)}
+    hidden={!active}
+  >
+    {children}
+  </div>
+);
+
+/**
+ * Approvals stay above the tabs; the tabs fit the rest into the window without scrolling the
+ * inspector: asking for work, the request conversation with its reply box, and the agent itself.
+ */
 export function AgentInspectorBody({
   snapshot,
   agent,
@@ -28,24 +48,46 @@ export function AgentInspectorBody({
   const chosen = taskId ? snapshot.tasks.find((t) => t.id === taskId && t.agentId === agent.id) : undefined;
   const task = chosen ?? getCurrentTask(snapshot.tasks, agent.id);
   const queued = snapshot.tasks.filter((t) => t.agentId === agent.id && t.status === 'queued');
+  // A new agent has nothing to talk about yet, so it opens on asking for work.
+  const [tab, setTab] = useState<InspectorTab>(task ? 'conversation' : 'quick');
+
+  // Opening a request from anywhere (the task list, a handoff, the picker) shows its conversation.
+  const shownTaskId = useRef(taskId);
+  useEffect(() => {
+    if (taskId && taskId !== shownTaskId.current) setTab('conversation');
+    shownTaskId.current = taskId;
+  }, [taskId]);
+
   return (
     <>
-      {approvals.map((approval) => (
-        <ApprovalCard key={approval.id} approval={approval} actions={actions} />
-      ))}
-      <QuickTaskForm agent={agent} actions={actions} />
-      <CurrentTaskCard
-        task={task}
-        history={task && !history.includes(task) ? [task, ...history] : history}
-        allTasks={snapshot.tasks}
-        executions={snapshot.executions}
-        agents={snapshot.agents}
-        queuedCount={queued.length}
-        logs={logs}
-        actions={actions}
-      />
-      <AgentStatsCard agentId={agent.id} work={snapshot.agentWork?.[agent.id]} executions={snapshot.executions} />
-      <AgentSettingsCard agent={agent} actions={actions} />
+      {approvals.length > 0 && (
+        <div className="inspector__approvals">
+          {approvals.map((approval) => (
+            <ApprovalCard key={approval.id} approval={approval} actions={actions} />
+          ))}
+        </div>
+      )}
+      <InspectorTabs tab={tab} live={task ? isTaskActive(task.status) : false} onChange={setTab} />
+      <Panel id="quick" active={tab === 'quick'}>
+        <QuickTaskForm agent={agent} actions={actions} onAssigned={() => setTab('conversation')} />
+      </Panel>
+      <Panel id="conversation" active={tab === 'conversation'}>
+        <CurrentTaskCard
+          task={task}
+          history={task && !history.includes(task) ? [task, ...history] : history}
+          allTasks={snapshot.tasks}
+          executions={snapshot.executions}
+          agents={snapshot.agents}
+          queuedCount={queued.length}
+          logs={logs}
+          actions={actions}
+          onAskNew={() => setTab('quick')}
+        />
+      </Panel>
+      <Panel id="settings" active={tab === 'settings'}>
+        <AgentSettingsCard agent={agent} actions={actions} />
+        <AgentStatsCard agentId={agent.id} work={snapshot.agentWork?.[agent.id]} executions={snapshot.executions} />
+      </Panel>
     </>
   );
 }

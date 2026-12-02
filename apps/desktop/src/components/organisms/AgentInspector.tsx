@@ -23,7 +23,7 @@ export function AgentInspector({
         <p className="empty">読み込み中…</p>
       ) : agent ? (
         // Keyed so drafts and confirmations never carry over to another agent.
-        <div key={agent.id} className="inspector__scroll">
+        <div key={agent.id} className="inspector__agent">
           <AgentInspectorHeader
             agent={agent}
             activity={snapshot.agentActivities[agent.id] ?? 'idle'}

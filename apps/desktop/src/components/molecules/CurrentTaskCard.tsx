@@ -20,6 +20,7 @@ export function CurrentTaskCard({
   queuedCount,
   logs,
   actions,
+  onAskNew,
 }: {
   task: Task | null;
   /** The agent's requests, newest first, for the picker. */
@@ -30,6 +31,8 @@ export function CurrentTaskCard({
   queuedCount: number;
   logs: readonly ExecutionLog[];
   actions: OfficeActions;
+  /** Leads to asking for work when there is no request to talk about yet. */
+  onAskNew?: () => void;
 }) {
   const agentsById = new Map(agents.map((agent) => [agent.id, agent]));
   const taskLogs = task ? getTaskLogs(logs, task.id) : [];
@@ -64,9 +67,11 @@ export function CurrentTaskCard({
       </div>
       {task ? (
         <>
-          <TaskSummary task={task} queuedCount={queuedCount} actions={actions} />
-          <TaskTiming task={task} execution={runs[0]} logs={taskLogs} />
-          <SubtaskList subtasks={subtasks} agents={agents} actions={actions} />
+          <div className="conversation-meta">
+            <TaskSummary task={task} queuedCount={queuedCount} actions={actions} />
+            <TaskTiming task={task} execution={runs[0]} logs={taskLogs} />
+            <SubtaskList subtasks={subtasks} agents={agents} actions={actions} />
+          </div>
           {/* Each key resets its own state when another request opens; siblings must not share one. */}
           <Conversation
             key={`conversation:${task.id}`}
@@ -76,10 +81,23 @@ export function CurrentTaskCard({
             onOpenTask={actions.openTask}
             onSelectAgent={actions.select}
           />
-          {!task.parentTaskId && !task.archivedAt && <ChatComposer key={`composer:${task.id}`} task={task} actions={actions} />}
+          {task.parentTaskId || task.archivedAt ? (
+            <p className="chat-composer__note">
+              {task.archivedAt ? 'アーカイブした依頼には追加の指示を送れません' : '社員どうしの依頼には追加の指示を送れません'}
+            </p>
+          ) : (
+            <ChatComposer key={`composer:${task.id}`} task={task} actions={actions} />
+          )}
         </>
       ) : (
-        <p className="empty">まだ依頼はありません</p>
+        <div className="empty empty--action">
+          <p>まだ依頼はありません</p>
+          {onAskNew && (
+            <button type="button" className="button button--primary" onClick={onAskNew}>
+              かんたん依頼を書く
+            </button>
+          )}
+        </div>
       )}
     </section>
   );
