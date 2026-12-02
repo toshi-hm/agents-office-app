@@ -4,7 +4,7 @@ import { chmodSync, mkdtempSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createIntegrationChecker, type RunCommand } from './create-integration-checker.ts';
-import { listCodexServers } from './list-codex-servers.ts';
+import { refreshCodexServers } from './refresh-codex-servers.ts';
 import { matchIntegrations } from './match-integrations.ts';
 import { parseAgyServers, parseClaudeServers, parseCodexServers } from './parse-servers.ts';
 
@@ -148,26 +148,44 @@ describe('integration checker', () => {
 });
 
 describe('codex servers just before a run', () => {
-  test('lists them in the workspace, and falls back to the last check when codex cannot answer', async () => {
+  test('replaces codex servers with those it loads in the workspace, keeping the rest of the check', async () => {
     const directory = realpathSync(mkdtempSync(join(tmpdir(), 'agents-office-codex-list-')));
     const oldPath = process.env.PATH;
     process.env.PATH = directory + ':' + oldPath;
     try {
-      const fallback = matchIntegrations({}, { ghSignedIn: false, checkedAt: 'earlier', errors: [] });
+      const checked = matchIntegrations(
+        { claude: parseClaudeServers(CLAUDE_LIST), codex: parseCodex(CODEX_LIST) },
+        { ghSignedIn: true, checkedAt: 'earlier', errors: [] },
+      );
       // codex loads a trusted workspace's own servers, so the list is taken in the task's folder.
       await Bun.write(join(directory, 'codex'), `#!/bin/sh
 if [ "$PWD" = "${directory}" ]; then echo '[{"name":"note","enabled":true,"transport":{"type":"stdio","command":"/x/playwright-mcp"}}]'; else exit 1; fi
 `);
       chmodSync(join(directory, 'codex'), 0o755);
-      const listed = await listCodexServers(directory, fallback);
-      expect(listed?.services.find((service) => service.id === 'note')?.links).toEqual([
+      const fresh = (await refreshCodexServers(directory, checked))!;
+      const links = (id: string) => fresh.services.find((service) => service.id === id)!.links;
+      expect(links('note')).toEqual([
+        { provider: 'claude', kind: 'mcp', server: 'note', state: 'connected' },
         { provider: 'codex', kind: 'mcp', server: 'note', state: 'connected' },
       ]);
-      expect(blockedServers('codex', [], listed)).toEqual(['note']);
-      expect(await listCodexServers(tmpdir(), fallback)).toBe(fallback);
+      // supabase was removed from codex since the check: switching it off would stop codex starting.
+      expect(links('supabase')).toEqual([]);
+      expect(links('github').map((link) => link.provider)).toEqual(['claude', 'codex', 'agy']);
+      expect(blockedServers('codex', [], fresh)).toEqual(['note']);
+      expect(usableIntegrations('codex', ['note'], fresh)).toEqual(['note']);
+      expect(await refreshCodexServers(tmpdir(), checked)).toBe(checked);
     } finally {
       process.env.PATH = oldPath;
       rmSync(directory, { recursive: true, force: true });
     }
+  });
+
+  test('a bare command is looked up in the PATH the server sets', () => {
+    const output = JSON.stringify([
+      { name: 'note', enabled: true, transport: { type: 'stdio', command: 'playwright-mcp', env: { PATH: '/opt/x' } } },
+    ]);
+    const seen: (string | undefined)[] = [];
+    expect(parseCodexServers(output, (_, path) => (seen.push(path), path === '/opt/x'))[0]!.state).toBe('connected');
+    expect(seen).toEqual(['/opt/x']);
   });
 });

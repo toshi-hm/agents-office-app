@@ -1,6 +1,5 @@
 import { blockedServers } from '@agents-office-app/domain';
 import type { IntegrationReport } from '@agents-office-app/domain';
-import { listCodexServers } from '../integrations/list-codex-servers.ts';
 import { buildCliCommand } from './build-cli-command.ts';
 import { createOutputReader } from './create-output-reader.ts';
 import { consumeProcessStream } from './stream-output.ts';
@@ -16,15 +15,12 @@ export async function runCliExecution(
   const { execution, abort } = run;
   const isAgy = execution.provider === 'agy';
   const agyHint = ' Check that agy is installed, signed in, and supports --print in this workspace.';
-  // A server codex no longer has must not be switched off by name, or codex will not start.
-  const current = execution.provider === 'codex' ? await listCodexServers(execution.workspacePath, integrations) : integrations;
-  abort.signal.throwIfAborted();
   let child: Child;
   try {
     const settings = db.getSettings();
     const args = buildCliCommand(execution, prompt, {
       macFileAccess: settings.macFileAccess,
-      blockedServers: blockedServers(execution.provider, settings.integrations, current),
+      blockedServers: blockedServers(execution.provider, settings.integrations, integrations),
     });
     const executable = Bun.which(execution.provider, { PATH: process.env.PATH });
     if (!executable) throw new Error('Executable not found on PATH');
