@@ -3,7 +3,7 @@ import {
   createTauriBridge,
   getBrowserBackendConfig,
   isTauriRuntime,
-} from './lib/tauri-bridge.ts';
+} from './infrastructure/tauri/index.ts';
 
 function nativeBridge() {
   const calls: [string, unknown][] = [];

@@ -1,37 +1,30 @@
 import { AGY_MODEL_EFFORTS } from '@agents-office-app/domain';
 import { describe, expect, test } from 'bun:test';
-import { isSubmitKey, matchShortcut } from './lib/shortcuts.ts';
-import { nextTheme, parseThemePreference, resolveTheme } from './lib/theme.ts';
-import { describeIntegration, toggleIntegration } from './lib/view/integrations.ts';
-import { buildSettingsInput } from './lib/view/settings-input.ts';
+import { createAgentForm, validateAgentForm } from './domain/agent/agent-form.ts';
+import { buildCreateAgentInput, buildUpdateAgentInput } from './domain/agent/agent-input.ts';
+import { getDefaultTargetAgentId, groupAgentsByTeam } from './domain/agent/group-agents.ts';
 import {
   DEFAULT_MODELS,
   PROVIDER_MODELS,
   getModelForProvider,
   getModelOptions,
-} from './lib/view/models.ts';
+} from './domain/agent/provider-models.ts';
+import { getPendingApprovals } from './domain/approval/pending-approvals.ts';
+import { stripAnsi, toLogSegments } from './domain/conversation/log-segments.ts';
+import { formatSlotMeter, getTraySummary } from './domain/office/office-summary.ts';
+import { describeIntegration, toggleIntegration } from './domain/settings/integrations.ts';
+import { buildSettingsInput } from './domain/settings/settings-input.ts';
+import { formatRelativeTime, shortenPath } from './domain/shared/format-utils.ts';
+import { isSubmitKey, matchShortcut } from './domain/shell/shortcuts.ts';
+import { nextTheme, parseThemePreference, resolveTheme } from './domain/shell/theme.ts';
+import { filterTasks, getCurrentTask } from './domain/task/task-filter.ts';
 import {
-  buildCreateAgentInput,
   buildTaskInput,
-  buildUpdateAgentInput,
   changeTaskProvider,
-  createAgentForm,
   createTaskForm,
   deriveTaskTitle,
-  filterTasks,
-  formatRelativeTime,
-  formatSlotMeter,
-  getCurrentTask,
-  getDefaultTargetAgentId,
-  getPendingApprovals,
-  getTraySummary,
-  groupAgentsByTeam,
   retargetTaskForm,
-  shortenPath,
-  stripAnsi,
-  toLogSegments,
-  validateAgentForm,
-} from './lib/view-helpers.ts';
+} from './domain/task/task-form.ts';
 import { TEAMS, agent, approval, log, snapshot, task } from './test-fixtures.ts';
 
 describe('roster helpers', () => {

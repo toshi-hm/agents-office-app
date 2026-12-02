@@ -1,27 +1,32 @@
 import { useState } from 'react';
 import type { Agent, Team } from '@agents-office-app/domain';
-import { useDialogForm } from '../../hooks/useDialogForm.ts';
-import { createAgentForm, validateAgentForm } from '../../lib/view/agent-form.ts';
-import type { AgentForm } from '../../lib/view/agent-form.ts';
+import { useDialogForm } from '../../application/hooks/useDialogForm.ts';
+import { createAgentForm, validateAgentForm } from '../../domain/agent/agent-form.ts';
+import type { AgentForm } from '../../domain/agent/agent-form.ts';
+import { resizeAvatar } from '../../infrastructure/avatar/resize-avatar.ts';
 import { AgentFormFields } from '../molecules/AgentFormFields.tsx';
-import { ModalDialog } from '../molecules/ModalDialog.tsx';
+import { ModalDialog } from './ModalDialog.tsx';
 
-export function AgentModal({
+export const AgentModal = ({
   agent,
+  savedAvatarUrl,
   teams,
   canBrowse,
   onPickDirectory,
+  onResizeAvatar = resizeAvatar,
   onSubmit,
   onClose,
 }: {
   /** Undefined creates a new agent. */
   agent: Agent | undefined;
+  savedAvatarUrl?: string | null | undefined;
   teams: readonly Team[];
   canBrowse: boolean;
   onPickDirectory: (current: string) => Promise<string | null>;
+  onResizeAvatar?: (file: File) => Promise<Blob>;
   onSubmit: (form: AgentForm) => Promise<void>;
   onClose: () => void;
-}) {
+}) => {
   const [form, setForm] = useState(() => createAgentForm(agent, teams));
   const { busy, error, submit, browse } = useDialogForm(onPickDirectory);
   const patch = (next: Partial<AgentForm>) => setForm((current) => ({ ...current, ...next }));
@@ -38,8 +43,10 @@ export function AgentModal({
       <AgentFormFields
         form={form}
         agent={agent}
+        savedAvatarUrl={savedAvatarUrl}
         teams={teams}
         canBrowse={canBrowse}
+        onResizeAvatar={onResizeAvatar}
         onPatch={patch}
         onBrowse={() =>
           browse(form.workspacePath, (workspacePath) => patch({ workspacePath }))
@@ -47,4 +54,4 @@ export function AgentModal({
       />
     </ModalDialog>
   );
-}
+};

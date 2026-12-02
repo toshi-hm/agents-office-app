@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 const DISARM_AFTER_MS = 3500;
 
 /** Two-step button instead of a blocking browser dialog. */
-export function ConfirmButton({
+export const ConfirmButton = ({
   children,
   confirmLabel,
   onConfirm,
@@ -16,7 +16,7 @@ export function ConfirmButton({
   onConfirm: () => void;
   disabled?: boolean;
   className?: string;
-}) {
+}) => {
   const [armed, setArmed] = useState(false);
   useEffect(() => {
     if (!armed) return;
@@ -37,4 +37,4 @@ export function ConfirmButton({
       {armed ? confirmLabel : children}
     </button>
   );
-}
+};

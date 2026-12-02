@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
-import { createAvatarSource } from './lib/avatar/avatar-cache.ts';
-import { centreSquare } from './lib/avatar/resize-avatar.ts';
+import { centreSquare } from './domain/avatar/crop-avatar.ts';
+import { createAvatarSource } from './infrastructure/avatar/avatar-cache.ts';
 
 describe('createAvatarSource', () => {
   test('fetches each version once and releases the URL a newer picture replaces', async () => {

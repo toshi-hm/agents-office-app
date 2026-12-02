@@ -4,8 +4,8 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import type { Execution } from '@agents-office-app/domain';
 import { Markdown } from './components/atoms/Markdown.tsx';
 import { LogContent } from './components/molecules/LogContent.tsx';
-import { formatDuration } from './lib/view/format-utils.ts';
-import { describeTaskTiming } from './lib/view/task-timing.ts';
+import { formatDuration } from './domain/shared/format-utils.ts';
+import { describeTaskTiming } from './domain/task/task-timing.ts';
 import { log, task } from './test-fixtures.ts';
 
 const render = (text: string) => renderToStaticMarkup(createElement(Markdown, { text }));

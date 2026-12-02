@@ -1,11 +1,13 @@
 import { OfficeViewport, type SceneSpeeches } from '@agents-office-app/office-scene';
 import type { OfficeSnapshot } from '@agents-office-app/domain';
-import type { ConnectionState } from '../../lib/api/store-state.ts';
-import type { ResolvedTheme } from '../../lib/theme.ts';
+import { getPendingApprovals } from '../../domain/approval/pending-approvals.ts';
+import type { ConnectionState } from '../../domain/office/connection.ts';
+import { countByActivity } from '../../domain/office/office-summary.ts';
+import type { ResolvedTheme } from '../../domain/shell/theme.ts';
 import { ConnectionCard } from '../molecules/ConnectionCard.tsx';
 import { StatusBar } from '../molecules/StatusBar.tsx';
 
-export function CenterStage({
+export const CenterStage = ({
   snapshot,
   speeches,
   connection,
@@ -25,7 +27,19 @@ export function CenterStage({
   deskVisit?: { agentId: string } | null;
   onSelect: (id: string | null) => void;
   onRetry: () => void;
-}) {
+}) => {
+  const counts = snapshot ? countByActivity(snapshot) : null;
+  const statusSummary =
+    snapshot && counts
+      ? {
+          workingCount: counts.working,
+          queuedTasks: snapshot.health.queuedTasks,
+          pendingApprovals: getPendingApprovals(snapshot.approvals).length,
+          errorCount: counts.error,
+          externalSessionsCount: snapshot.health.externalSessionsCount,
+        }
+      : null;
+
   return (
     <main className="stage">
       {snapshot ? (
@@ -42,7 +56,7 @@ export function CenterStage({
       ) : (
         <ConnectionCard connection={connection} error={error} onRetry={onRetry} />
       )}
-      <StatusBar snapshot={snapshot} connection={connection} onRetry={onRetry} />
+      <StatusBar connection={connection} summary={statusSummary} onRetry={onRetry} />
     </main>
   );
-}
+};

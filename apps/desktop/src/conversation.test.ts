@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import type { Execution } from '@agents-office-app/domain';
-import { buildConversation } from './lib/view/conversation.ts';
-import { latestSpeech, speechDurationMs } from './lib/view/speech.ts';
+import { buildConversation } from './domain/conversation/build-conversation.ts';
+import { latestSpeech, speechDurationMs } from './domain/conversation/speech.ts';
 import { log, task } from './test-fixtures.ts';
 
 const run = (id: string, patch: Partial<Execution> = {}): Execution => ({

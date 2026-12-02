@@ -1,5 +1,5 @@
 import type { ExecutionLog } from '@agents-office-app/domain';
-import { toLogSegments } from '../../lib/view/log-segments.ts';
+import { toLogSegments } from '../../domain/conversation/log-segments.ts';
 import { Markdown } from '../atoms/Markdown.tsx';
 
 /** Answers (stdout) as rich text; progress and errors as plain terminal lines. */

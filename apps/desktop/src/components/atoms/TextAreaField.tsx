@@ -3,7 +3,7 @@ import { FieldGroup } from './FieldGroup.tsx';
 
 type TextAreaProps = Omit<TextareaHTMLAttributes<HTMLTextAreaElement>, 'onChange'>;
 
-export function TextAreaField({
+export const TextAreaField = ({
   label,
   onChange,
   ...textarea
@@ -11,10 +11,8 @@ export function TextAreaField({
   label: string;
   onChange: (value: string) => void;
   'data-autofocus'?: boolean;
-}) {
-  return (
-    <FieldGroup label={label}>
-      <textarea {...textarea} onChange={(event) => onChange(event.currentTarget.value)} />
-    </FieldGroup>
-  );
-}
+}) => (
+  <FieldGroup label={label}>
+    <textarea {...textarea} onChange={(event) => onChange(event.currentTarget.value)} />
+  </FieldGroup>
+);

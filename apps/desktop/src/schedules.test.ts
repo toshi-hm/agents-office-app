@@ -6,11 +6,10 @@ import { ScheduleModal } from './components/organisms/ScheduleModal.tsx';
 import {
   buildScheduleInput,
   createScheduleForm,
-  describeWeekdays,
-  formatScheduledTime,
   toggleWeekday,
   validateScheduleForm,
-} from './lib/view/schedules.ts';
+} from './domain/schedule/schedule-form.ts';
+import { describeWeekdays, formatScheduledTime } from './domain/schedule/schedule-format.ts';
 import { TEAMS, agent } from './test-fixtures.ts';
 
 // Tuesday 1 December 2026, local time.

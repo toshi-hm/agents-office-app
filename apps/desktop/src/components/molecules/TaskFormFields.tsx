@@ -1,13 +1,17 @@
 import type { Agent } from '@agents-office-app/domain';
-import { TITLE_LIMIT, changeTaskProvider, deriveTaskTitle } from '../../lib/view/task-form.ts';
-import type { TaskForm } from '../../lib/view/task-form.ts';
+import {
+  TITLE_LIMIT,
+  changeTaskProvider,
+  deriveTaskTitle,
+} from '../../domain/task/task-form.ts';
+import type { TaskForm } from '../../domain/task/task-form.ts';
 import { TextAreaField } from '../atoms/TextAreaField.tsx';
 import { TextField } from '../atoms/TextField.tsx';
 import { WorkspaceField } from '../atoms/WorkspaceField.tsx';
 import { ProviderModelFields } from './ProviderModelFields.tsx';
 
 /** What to do and how to run it. Updates are functional so no keystroke is lost. */
-export function TaskFormFields({
+export const TaskFormFields = ({
   form,
   agent,
   canBrowse,
@@ -19,7 +23,7 @@ export function TaskFormFields({
   canBrowse: boolean;
   onUpdate: (update: (current: TaskForm) => TaskForm) => void;
   onBrowse: () => void;
-}) {
+}) => {
   const patch = (next: Partial<TaskForm>) => onUpdate((current) => ({ ...current, ...next }));
   return (
     <>
@@ -58,4 +62,4 @@ export function TaskFormFields({
       />
     </>
   );
-}
+};

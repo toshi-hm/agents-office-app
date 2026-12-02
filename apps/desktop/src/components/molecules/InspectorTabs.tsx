@@ -1,7 +1,8 @@
 import type { KeyboardEvent } from 'react';
 import { MessageSquare, Send, Settings2 } from 'lucide-react';
+import type { InspectorTab } from '../../domain/shell/ui-state.ts';
 
-export type InspectorTab = 'quick' | 'conversation' | 'settings';
+export type { InspectorTab };
 
 const TABS: readonly { id: InspectorTab; label: string; Icon: typeof Send }[] = [
   { id: 'quick', label: 'かんたん依頼', Icon: Send },
@@ -33,7 +34,12 @@ export const InspectorTabs = ({
     document.getElementById(inspectorTabId(next.id))?.focus();
   };
   return (
-    <div className="segmented segmented--inspector" role="tablist" aria-label="社員の表示" onKeyDown={move}>
+    <div
+      className="segmented segmented--inspector"
+      role="tablist"
+      aria-label="社員の表示"
+      onKeyDown={move}
+    >
       {TABS.map(({ id, label, Icon }) => (
         <button
           key={id}

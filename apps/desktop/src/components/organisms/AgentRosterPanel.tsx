@@ -1,17 +1,19 @@
 import type { OfficeSnapshot } from '@agents-office-app/domain';
-import { groupAgentsByTeam } from '../../lib/view/group-agents.ts';
-import type { OfficeActions } from '../actions.ts';
+import type { OfficeActions } from '../../application/actions/office-actions.ts';
+import { groupAgentsByTeam } from '../../domain/agent/group-agents.ts';
 import { TeamSection } from '../molecules/TeamSection.tsx';
 
-export function AgentRosterPanel({
+export const AgentRosterPanel = ({
   snapshot,
+  avatarUrls,
   selectedId,
   actions,
 }: {
   snapshot: OfficeSnapshot;
+  avatarUrls?: Readonly<Record<string, string>> | undefined;
   selectedId: string | null;
   actions: OfficeActions;
-}) {
+}) => {
   const groups = groupAgentsByTeam(snapshot.teams, snapshot.agents);
   return (
     <>
@@ -20,6 +22,7 @@ export function AgentRosterPanel({
           key={team.id}
           team={team}
           agents={agents}
+          avatarUrls={avatarUrls}
           activities={snapshot.agentActivities}
           selectedId={selectedId}
           onSelect={actions.select}
@@ -27,4 +30,4 @@ export function AgentRosterPanel({
       ))}
     </>
   );
-}
+};
