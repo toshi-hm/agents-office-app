@@ -173,7 +173,8 @@ if [ "$PWD" = "${directory}" ]; then echo '[{"name":"note","enabled":true,"trans
       expect(links('github').map((link) => link.provider)).toEqual(['claude', 'codex', 'agy']);
       expect(blockedServers('codex', [], fresh)).toEqual(['note']);
       expect(usableIntegrations('codex', ['note'], fresh)).toEqual(['note']);
-      expect(await refreshCodexServers(tmpdir(), checked)).toBe(checked);
+      // An older report could miss a server added since, so the run is stopped instead.
+      await expect(refreshCodexServers(tmpdir(), checked)).rejects.toThrow('codex の MCP サーバーを確認できない');
     } finally {
       process.env.PATH = oldPath;
       rmSync(directory, { recursive: true, force: true });

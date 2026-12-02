@@ -20,6 +20,7 @@ test('launches each CLI in the task workspace, captures both streams, and escala
       await Bun.write(executable, [
         '#!/usr/bin/env bun',
         "const args = process.argv.slice(2);",
+        "if (args.join(' ') === 'mcp list --json') { console.log('[]'); process.exit(0); }",
         "if (args.includes('block')) process.on('SIGTERM', () => console.error('ignored SIGTERM'));",
         'console.log(JSON.stringify({ args, cwd: process.cwd() }));',
         "console.error('diagnostic');",

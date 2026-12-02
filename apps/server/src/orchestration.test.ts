@@ -15,6 +15,7 @@ import { createRunner } from './runner.ts';
  */
 const FAKE_CLI = `#!/usr/bin/env bun
 const cli = process.argv[1].split('/').at(-1);
+if (process.argv.slice(2).join(' ') === 'mcp list --json') { console.log('[]'); process.exit(0); }
 const prompt = process.argv.at(-1).replace(/^--print=/, '');
 // The line naming the parent request is context, not part of this request.
 const request = prompt.split('【依頼内容】').at(-1).replace(/^\\s*依頼元:.*$/m, '');
