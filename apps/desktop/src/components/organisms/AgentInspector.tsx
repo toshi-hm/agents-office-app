@@ -8,12 +8,18 @@ export function AgentInspector({
   snapshot,
   agent,
   taskId,
+  taskOpens = 0,
+  onNavigate,
   logs,
   actions,
 }: {
   snapshot: OfficeSnapshot | null;
   agent: Agent | null;
   taskId: string | null;
+  /** Bumped on every explicit open of a request, which brings its conversation tab up. */
+  taskOpens?: number;
+  /** Told when the user switches tabs, so a late result does not override that choice. */
+  onNavigate?: () => void;
   logs: readonly ExecutionLog[];
   actions: OfficeActions;
 }) {
@@ -23,13 +29,13 @@ export function AgentInspector({
         <p className="empty">読み込み中…</p>
       ) : agent ? (
         // Keyed so drafts and confirmations never carry over to another agent.
-        <div key={agent.id} className="inspector__scroll">
+        <div key={agent.id} className="inspector__agent">
           <AgentInspectorHeader
             agent={agent}
             activity={snapshot.agentActivities[agent.id] ?? 'idle'}
             onClose={() => actions.select(null)}
           />
-          <AgentInspectorBody snapshot={snapshot} agent={agent} taskId={taskId} logs={logs} actions={actions} />
+          <AgentInspectorBody snapshot={snapshot} agent={agent} taskId={taskId} taskOpens={taskOpens} onNavigate={onNavigate} logs={logs} actions={actions} />
         </div>
       ) : (
         <OfficeOverviewPanel snapshot={snapshot} actions={actions} />

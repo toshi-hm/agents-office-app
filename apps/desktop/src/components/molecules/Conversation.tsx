@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ArrowDown, Check, Copy, CornerDownRight } from 'lucide-react';
 import { TASK_STATUS_LABELS, formatAffiliation, type Agent } from '@agents-office-app/domain';
 import type { ConversationEntry, Speaker } from '../../lib/view/conversation.ts';
@@ -91,6 +91,17 @@ export const Conversation = ({
     const element = container.current;
     if (element && following) element.scrollTop = element.scrollHeight;
   }, [following, entries.length, last?.key, lastSize]);
+
+  // The log changes size when its tab opens or the window resizes; stay on the latest message.
+  useEffect(() => {
+    const element = container.current;
+    if (!element || !following || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(() => {
+      element.scrollTop = element.scrollHeight;
+    });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [following]);
 
   const agentOf = (speaker: Speaker) =>
     speaker.kind === 'agent' ? agents.get(speaker.agentId) : undefined;

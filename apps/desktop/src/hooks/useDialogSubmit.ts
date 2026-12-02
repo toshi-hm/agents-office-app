@@ -10,11 +10,15 @@ export type DialogSubmitContext = Readonly<{
   store: OfficeStore;
   push: PushToast;
   select: (agentId: string) => void;
+  /** Opens the conversation of a request just created. */
+  showTask: (agentId: string, taskId: string) => void;
+  /** Changes whenever the user navigates; compare before and after awaiting to respect it. */
+  navigationMark: () => number;
   close: () => void;
 }>;
 
 /** Saves what a form dialog collected, then selects the agent it concerned. */
-export function useDialogSubmit({ api, store, push, select, close }: DialogSubmitContext) {
+export function useDialogSubmit({ api, store, push, select, showTask, navigationMark, close }: DialogSubmitContext) {
   return {
     submitSettings: async (changes: UpdateSettingsInput) => {
       if (!Object.keys(changes).length) return close();
@@ -24,9 +28,13 @@ export function useDialogSubmit({ api, store, push, select, close }: DialogSubmi
       push({ tone: 'success', title: '設定を保存しました' });
     },
     async submitTask(input: CreateTaskInput) {
+      const mark = navigationMark();
       const task = await api.createTask(input);
       close();
       push({ tone: 'success', title: '仕事を依頼しました', body: task.title });
+      // Open it before the refresh so no older reply box stays usable meanwhile; the inspector shows
+      // it as loading until it arrives. A choice made while waiting wins over the new request.
+      if (navigationMark() === mark) showTask(task.agentId, task.id);
       await store.refresh();
     },
     async submitAgent(editing: Agent | undefined, form: AgentForm) {

@@ -2,7 +2,70 @@
 .inspector {
   display: flex;
   flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
   border-left: 1px solid var(--border);
+}
+/* A selected agent fits the inspector without scrolling it: the header, any approvals and the
+   tab bar keep their size, and the open tab takes the rest. */
+.inspector__agent {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  height: 100%;
+  min-height: 0;
+  /* Only a very short window scrolls here; the tabs below keep their controls reachable. */
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 14px 14px 12px;
+}
+.inspector__agent > * {
+  flex: none;
+}
+.inspector__approvals {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 38%;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+/* The open tab fills the rest but never shrinks below its controls; in a short window the
+   inspector scrolls instead of clipping the send buttons. */
+.inspector__agent > .inspector__panel {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  height: 0;
+  min-height: 220px;
+}
+.inspector__agent > .inspector__panel--conversation {
+  min-height: 260px;
+}
+.inspector__agent > .inspector__panel[hidden] {
+  display: none;
+}
+/* Settings rarely outgrow the window; when they do, only this tab scrolls. */
+.inspector__panel--settings {
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.inspector__panel--settings > * {
+  flex: none;
+}
+.inspector__panel--quick > .quick-assign {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+.quick-assign textarea {
+  flex: 1 1 auto;
+  min-height: 72px;
+  resize: none;
+}
+.inspector__panel--conversation > .card--conversation {
+  flex: 1 1 auto;
+  min-height: 0;
 }
 .inspector__scroll {
   display: flex;
