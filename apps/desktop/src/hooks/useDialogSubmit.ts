@@ -28,13 +28,14 @@ export function useDialogSubmit({ api, store, push, select, showTask, navigation
       push({ tone: 'success', title: '設定を保存しました' });
     },
     async submitTask(input: CreateTaskInput) {
+      const mark = navigationMark();
       const task = await api.createTask(input);
       close();
       push({ tone: 'success', title: '仕事を依頼しました', body: task.title });
-      const mark = navigationMark();
-      await store.refresh();
-      // The dialog is closed during the refresh; a choice made meanwhile wins over the new request.
+      // Open it before the refresh so no older reply box stays usable meanwhile; the inspector shows
+      // it as loading until it arrives. A choice made while waiting wins over the new request.
       if (navigationMark() === mark) showTask(task.agentId, task.id);
+      await store.refresh();
     },
     async submitAgent(editing: Agent | undefined, form: AgentForm) {
       const saved = editing

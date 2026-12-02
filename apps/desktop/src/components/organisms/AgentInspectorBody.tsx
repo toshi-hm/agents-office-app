@@ -34,6 +34,7 @@ export function AgentInspectorBody({
   agent,
   taskId,
   taskOpens = 0,
+  onNavigate,
   logs,
   actions,
 }: {
@@ -43,6 +44,8 @@ export function AgentInspectorBody({
   taskId: string | null;
   /** Bumped on every explicit open of a request, which brings its conversation tab up. */
   taskOpens?: number;
+  /** Told when the user switches tabs, so a late result does not override that choice. */
+  onNavigate?: () => void;
   logs: readonly ExecutionLog[];
   actions: OfficeActions;
 }) {
@@ -65,6 +68,11 @@ export function AgentInspectorBody({
     seenOpens.current = taskOpens;
   }, [taskOpens]);
 
+  const choose = (next: InspectorTab) => {
+    onNavigate?.();
+    setTab(next);
+  };
+
   return (
     <>
       {approvals.length > 0 && (
@@ -74,7 +82,7 @@ export function AgentInspectorBody({
           ))}
         </div>
       )}
-      <InspectorTabs tab={tab} live={task ? isTaskActive(task.status) : false} onChange={setTab} />
+      <InspectorTabs tab={tab} live={task ? isTaskActive(task.status) : false} onChange={choose} />
       <Panel id="quick" active={tab === 'quick'}>
         <QuickTaskForm agent={agent} actions={actions} />
       </Panel>
@@ -89,7 +97,7 @@ export function AgentInspectorBody({
           logs={logs}
           actions={actions}
           loading={loading}
-          onAskNew={() => setTab('quick')}
+          onAskNew={() => choose('quick')}
         />
       </Panel>
       <Panel id="settings" active={tab === 'settings'}>

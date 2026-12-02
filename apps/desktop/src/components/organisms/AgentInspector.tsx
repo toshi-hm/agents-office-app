@@ -9,6 +9,7 @@ export function AgentInspector({
   agent,
   taskId,
   taskOpens = 0,
+  onNavigate,
   logs,
   actions,
 }: {
@@ -17,6 +18,8 @@ export function AgentInspector({
   taskId: string | null;
   /** Bumped on every explicit open of a request, which brings its conversation tab up. */
   taskOpens?: number;
+  /** Told when the user switches tabs, so a late result does not override that choice. */
+  onNavigate?: () => void;
   logs: readonly ExecutionLog[];
   actions: OfficeActions;
 }) {
@@ -32,7 +35,7 @@ export function AgentInspector({
             activity={snapshot.agentActivities[agent.id] ?? 'idle'}
             onClose={() => actions.select(null)}
           />
-          <AgentInspectorBody snapshot={snapshot} agent={agent} taskId={taskId} taskOpens={taskOpens} logs={logs} actions={actions} />
+          <AgentInspectorBody snapshot={snapshot} agent={agent} taskId={taskId} taskOpens={taskOpens} onNavigate={onNavigate} logs={logs} actions={actions} />
         </div>
       ) : (
         <OfficeOverviewPanel snapshot={snapshot} actions={actions} />

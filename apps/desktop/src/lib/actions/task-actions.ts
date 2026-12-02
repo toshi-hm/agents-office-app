@@ -42,10 +42,10 @@ export function createTaskActions({
         // Only the request itself: every setting follows the agent on the server.
         const task = await api.createTask({ title, prompt: text, agentId, kind: 'task' });
         push({ tone: 'success', title: '仕事を依頼しました', body: title, agentId });
-        await store.refresh();
         // A follow-up instruction should go to the request just sent, not to older work, unless the
-        // user has moved on to something else meanwhile.
+        // user has moved on to something else meanwhile. It shows as loading until the refresh.
         if (navigationMark() === mark) showTask(agentId, task.id);
+        await store.refresh();
       }),
   };
 }

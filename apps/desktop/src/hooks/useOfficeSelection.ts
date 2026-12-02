@@ -19,6 +19,10 @@ export function useOfficeSelection(store: OfficeStore, state: OfficeState) {
   /** Moves on whenever the user picks something, so late results do not pull the view back. */
   const navigation = useRef(0);
   const navigationMark = useCallback(() => navigation.current, []);
+  /** For choices that stay inside a panel, such as switching the inspector's tab. */
+  const noteNavigation = useCallback(() => {
+    navigation.current += 1;
+  }, []);
   const select = useCallback((id: string | null) => {
     navigation.current += 1;
     setDeskVisit(null);
@@ -89,6 +93,7 @@ export function useOfficeSelection(store: OfficeStore, state: OfficeState) {
     openTask,
     showTask,
     navigationMark,
+    noteNavigation,
     selectedLogs: (selectedId ? state.logs[selectedId] : undefined) ?? NO_LOGS,
     tab,
     setTab,

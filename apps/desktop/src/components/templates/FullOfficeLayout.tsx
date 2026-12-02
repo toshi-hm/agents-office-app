@@ -72,6 +72,7 @@ export function FullOfficeLayout(props: {
           agent={selected}
           taskId={selection.taskId}
           taskOpens={selection.taskOpens}
+          onNavigate={selection.noteNavigation}
           logs={selectedLogs}
           actions={actions}
         />
