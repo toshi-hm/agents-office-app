@@ -38,14 +38,13 @@ const GOOGLE_NOTE = 'Codex と Antigravity から Google の公式サーバー�
  * note has no public API, so the agents drive a browser through Playwright MCP. Its profile keeps
  * the sign-in the user makes once; the default of the nix package is a fresh profile every run.
  *
- * Google refuses to sign in to a browser Playwright launches (it is marked as automated), so the
- * user signs in from Google Chrome started by hand, and the agents use the same Chrome. Playwright
- * starts Chrome with a mock keychain and a basic password store; the hand-started Chrome must use
- * them too, or the agents' Chrome cannot read the saved cookies.
+ * Users sign in from a dedicated Chrome profile. The manual launch uses the same keychain and
+ * password-store options as Playwright so that Chrome can read the saved cookies in both modes.
+ * Keep Chrome headed: note rejected the draft-creation preflight in headless Chrome.
  */
 const NOTE_BROWSER_PROFILE = '"$HOME/Library/Application Support/AgentsOffice/note-browser"';
 const CHROME = '"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"';
-const NOTE_SERVER = `-- playwright-mcp --headless --browser chrome`;
+const NOTE_SERVER = `-- playwright-mcp --browser chrome --idle-timeout 300000`;
 
 const remote = (name: string, url: string): readonly string[] => [
   `claude mcp add --scope user --transport http ${name} ${url}`,
@@ -115,12 +114,12 @@ export const INTEGRATIONS: readonly IntegrationDefinition[] = [
         `claude mcp add --scope user note -e PLAYWRIGHT_MCP_USER_DATA_DIR=${NOTE_BROWSER_PROFILE} ${NOTE_SERVER}`,
         `codex mcp add note --env PLAYWRIGHT_MCP_USER_DATA_DIR=${NOTE_BROWSER_PROFILE} ${NOTE_SERVER}`,
       ],
-      note: 'note には公開の API がないため、社員は専用ブラウザを操作します。このブラウザは note.com 以外のサイトも開けるので、オンにすると一般的なブラウザ操作も許可することになります（note 以外のログイン情報は持ちません）。'
+      note: 'note には公開の API がないため、社員は専用ブラウザを操作します。このブラウザは note.com 以外のサイトも開けるので、オンにすると一般的なブラウザ操作も許可することになります。'
         + '先に Google Chrome を入れ、nixpkgs の playwright-mcp を PATH に置きます（例: home-manager の home.packages に追加）。'
-        + '1行目で専用の Chrome が開くので、note にログインし、Chrome を終了（⌘Q）してから使います。ログインが切れたら1行目をやり直します。'
-        + 'Google でログインした場合は、終了の前に同じ Chrome で https://accounts.google.com/Logout を開き、Google からログアウトします（note のログインは残ります）。Google のログインが残ると、社員が Gmail などにも入れてしまいます。'
+        + '1行目で開く専用の Chrome で、note のメールアドレスとパスワードを使ってログインします。Chrome を終了（⌘Q）してから使います。ログインが切れたら1行目をやり直します。'
+        + 'このプロファイルで他のサービスにログインすると、社員もそのログイン状態を使えます。Google などの外部アカウントでのログインは避けてください。すでに使った場合は専用 Chrome の設定で該当サービスのサイトデータを削除してから連携を有効にします。'
         + '以前の手順で登録した note サーバーは、claude mcp remove --scope user note と codex mcp remove note で消してから登録し直します。'
-        + 'ログイン中は社員がこのブラウザを使えません。',
+        + '社員が note を操作すると Chrome のウィンドウが開きます。ログイン用の Chrome を開いている間は、社員は同じプロファイルを使えません。',
     },
   },
 ];
