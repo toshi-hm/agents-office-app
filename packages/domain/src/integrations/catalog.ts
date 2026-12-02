@@ -37,9 +37,15 @@ const GOOGLE_NOTE = 'Codex と Antigravity から Google の公式サーバー�
 /**
  * note has no public API, so the agents drive a browser through Playwright MCP. Its profile keeps
  * the sign-in the user makes once; the default of the nix package is a fresh profile every run.
+ *
+ * Google refuses to sign in to a browser Playwright launches (it is marked as automated), so the
+ * user signs in from Google Chrome started by hand, and the agents use the same Chrome. Playwright
+ * starts Chrome with a mock keychain and a basic password store; the hand-started Chrome must use
+ * them too, or the agents' Chrome cannot read the saved cookies.
  */
 const NOTE_BROWSER_PROFILE = '"$HOME/Library/Application Support/AgentsOffice/note-browser"';
-const NOTE_SERVER = `-- playwright-mcp --headless`;
+const CHROME = '"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"';
+const NOTE_SERVER = `-- playwright-mcp --headless --browser chrome`;
 
 const remote = (name: string, url: string): readonly string[] => [
   `claude mcp add --scope user --transport http ${name} ${url}`,
@@ -104,13 +110,13 @@ export const INTEGRATIONS: readonly IntegrationDefinition[] = [
     ],
     setup: {
       commands: [
-        `playwright open --user-data-dir ${NOTE_BROWSER_PROFILE} https://note.com/login`,
+        `${CHROME} --user-data-dir=${NOTE_BROWSER_PROFILE} --use-mock-keychain --password-store=basic --no-first-run --no-default-browser-check https://note.com/login`,
         `claude mcp add --scope user note -e PLAYWRIGHT_MCP_USER_DATA_DIR=${NOTE_BROWSER_PROFILE} ${NOTE_SERVER}`,
         `codex mcp add note --env PLAYWRIGHT_MCP_USER_DATA_DIR=${NOTE_BROWSER_PROFILE} ${NOTE_SERVER}`,
       ],
       note: 'note には公開の API がないため、社員は専用ブラウザを操作します。このブラウザは note.com 以外のサイトも開けるので、オンにすると一般的なブラウザ操作も許可することになります（note 以外のログイン情報は持ちません）。'
-        + '先に nixpkgs の playwright-test（playwright コマンド）と playwright-mcp を入れ、PATH に置きます（例: home-manager の home.packages に追加）。'
-        + '1行目で開いたブラウザで note にログインし、閉じてから使います。ログインが切れたら1行目をやり直します。'
+        + '先に Google Chrome を入れ、nixpkgs の playwright-mcp を PATH に置きます（例: home-manager の home.packages に追加）。'
+        + '1行目で専用の Chrome が開くので、note にログインし（Google でのログインも可）、Chrome を終了（⌘Q）してから使います。ログインが切れたら1行目をやり直します。'
         + 'ログイン中は社員がこのブラウザを使えません。',
     },
   },
