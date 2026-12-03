@@ -6,6 +6,7 @@ type Loaded = Readonly<Record<string, Readonly<{ version: string; url: string }>
 
 const NONE: Loaded = Object.freeze({});
 const RETRY_MS = 3_000;
+const MAX_RETRY_MS = 60_000;
 
 /**
  * Resolves cached avatar object URLs for all agents at the page boundary, so atoms and molecules
@@ -32,14 +33,15 @@ export const useAgentAvatars = (
     );
     let active = true;
     const timers: ReturnType<typeof setTimeout>[] = [];
-    const load = (agent: Agent & { avatarUpdatedAt: string }, retried: boolean) => {
+    const load = (agent: Agent & { avatarUpdatedAt: string }, delay: number) => {
       void source(agent.id, agent.avatarUpdatedAt).then(
         (url) => {
           if (!active) return;
           if (!url) {
-            // A failed request leaves the cache, so one more try (for example, one that was still
-            // on its way when the connection came back) asks the server again.
-            if (!retried) timers.push(setTimeout(() => active && load(agent, true), RETRY_MS));
+            // A failed request leaves the cache, so trying again asks the server anew. The wait
+            // doubles up to a minute, so a picture comes back once the server recovers without
+            // the page asking for it constantly.
+            timers.push(setTimeout(() => active && load(agent, Math.min(delay * 2, MAX_RETRY_MS)), delay));
             return;
           }
           setLoaded((current) =>
@@ -51,7 +53,7 @@ export const useAgentAvatars = (
         () => undefined,
       );
     };
-    for (const agent of withAvatars) load(agent, false);
+    for (const agent of withAvatars) load(agent, RETRY_MS);
     return () => {
       active = false;
       timers.forEach(clearTimeout);
