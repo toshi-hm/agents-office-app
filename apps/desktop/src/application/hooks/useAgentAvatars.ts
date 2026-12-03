@@ -32,7 +32,8 @@ export const useAgentAvatars = (
       (agent): agent is Agent & { avatarUpdatedAt: string } => Boolean(agent.avatarUpdatedAt),
     );
     let active = true;
-    const timers: ReturnType<typeof setTimeout>[] = [];
+    // Only waits still pending are kept; each removes itself when it fires.
+    const timers = new Set<ReturnType<typeof setTimeout>>();
     const load = (agent: Agent & { avatarUpdatedAt: string }, delay: number) => {
       void source(agent.id, agent.avatarUpdatedAt).then(
         (url) => {
@@ -41,7 +42,11 @@ export const useAgentAvatars = (
             // A failed request leaves the cache, so trying again asks the server anew. The wait
             // doubles up to a minute, so a picture comes back once the server recovers without
             // the page asking for it constantly.
-            timers.push(setTimeout(() => active && load(agent, Math.min(delay * 2, MAX_RETRY_MS)), delay));
+            const timer = setTimeout(() => {
+              timers.delete(timer);
+              if (active) load(agent, Math.min(delay * 2, MAX_RETRY_MS));
+            }, delay);
+            timers.add(timer);
             return;
           }
           setLoaded((current) =>

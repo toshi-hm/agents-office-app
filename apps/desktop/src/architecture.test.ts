@@ -67,10 +67,10 @@ const extractImports = (content: string): string[] => {
   // allow block comments between the keywords, as in `import /* note */ type { A }`.
   // (TypeScript 7 has no JavaScript API, so its own parser cannot be used here.)
   const typesAsValues = content
-    .replace(/\b(import|export)((?:\s|\/\*[\s\S]*?\*\/)+)type\b((?:\s|\/\*[\s\S]*?\*\/)*)(?=[{*])/g, '$1$2$3')
-    .replace(/\bimport((?:\s|\/\*[\s\S]*?\*\/)+)type\s+(?=[A-Za-z_$][\w$]*\s*(?:,|from\b))/g, 'import$1')
+    .replace(/\b(import|export)((?:\s|\/\*[\s\S]*?\*\/|\/\/[^\n]*)+)type\b((?:\s|\/\*[\s\S]*?\*\/|\/\/[^\n]*)*)(?=[{*])/g, '$1$2$3')
+    .replace(/\bimport((?:\s|\/\*[\s\S]*?\*\/|\/\/[^\n]*)+)type\s+(?=[A-Za-z_$][\w$]*\s*(?:,|from\b))/g, 'import$1')
     // `{ type X }` marks X as a type; `{ type as alias }` imports a value named `type`.
-    .replace(/([{,](?:\s|\/\*[\s\S]*?\*\/)*)type((?:\s|\/\*[\s\S]*?\*\/)+)(?!as\b)(?=[A-Za-z_$])/g, '$1$2');
+    .replace(/([{,](?:\s|\/\*[\s\S]*?\*\/|\/\/[^\n]*)*)type((?:\s|\/\*[\s\S]*?\*\/|\/\/[^\n]*)+)(?!as\b)(?=[A-Za-z_$])/g, '$1$2');
   // Bun adds the JSX runtime to files with JSX; those count only when the source names them.
   const synthetic = (path: string) =>
     /^react(?:\/jsx-(?:dev-)?runtime)?$/.test(path) && !['\'', '"', '`'].some((q) => content.includes(q + path + q));
@@ -176,8 +176,16 @@ describe('import scanner', () => {
       "import { type as kind } from './kinds.ts';",
       "import { helper, type /* the port */ Port } from '../../application/ports.ts';",
       "import { /* only */ type Other } from '../../application/other.ts';",
+      "import // a note",
+      "  type { Lined } from '../../application/lined.ts';",
+      "import {",
+      "  type // the port",
+      "    Named,",
+      "} from '../../application/named.ts';",
     ].join('\n');
     expect(extractImports(source).sort()).toEqual([
+      '../../application/lined.ts',
+      '../../application/named.ts',
       '../../application/other.ts',
       '../../application/ports.ts',
       '../../infrastructure/api.ts',
