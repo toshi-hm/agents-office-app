@@ -62,10 +62,13 @@ const importTypes = (content: string): string[] => {
  * change is harmless, as the parser skips them anyway. Import types are found separately.
  */
 const extractImports = (content: string): string[] => {
-  const typesAsValues = content
+  // Comments are blanked first, so `import /* note */ type { A }` is rewritten like any other.
+  // (TypeScript 7 has no JavaScript API, so its own parser cannot be used here.)
+  const typesAsValues = maskComments(content).code
     .replace(/\b(import|export)\s+type\s*(?=[{*])/g, '$1 ')
     .replace(/\bimport\s+type\s+(?=[A-Za-z_$][\w$]*\s*(?:,|from\b))/g, 'import ')
-    .replace(/([{,]\s*)type\s+(?=[A-Za-z_$])/g, '$1');
+    // `{ type X }` marks X as a type; `{ type as alias }` imports a value named `type`.
+    .replace(/([{,]\s*)type\s+(?!as\b)(?=[A-Za-z_$])/g, '$1');
   const parsed = transpiler.scanImports(typesAsValues).map((entry) => entry.path);
   return [...new Set([...parsed, ...importTypes(content)])];
 };
@@ -143,6 +146,14 @@ describe('import scanner', () => {
       "import { Avatar } from './Avatar.tsx';",
     ].join('\n');
     expect(extractImports(source)).toEqual(['./Avatar.tsx']);
+  });
+
+  test('reads a type import with a comment inside, and a value named type', () => {
+    const source = [
+      "import /* only types */ type { Agent } from '../../infrastructure/api.ts';",
+      "import { type as kind } from './kinds.ts';",
+    ].join('\n');
+    expect(extractImports(source).sort()).toEqual(['../../infrastructure/api.ts', './kinds.ts']);
   });
 });
 
