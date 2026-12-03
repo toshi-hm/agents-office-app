@@ -16,18 +16,21 @@ const listTsFiles = (dir: string): string[] => {
   return results.sort();
 };
 
-/**
- * Each pattern stays within one statement: the bindings of a `from` import cannot contain a quote
- * or a semicolon, so a side-effect import before it is never swallowed into its match.
- */
-const IMPORT_PATTERNS = [
-  /\b(?:import|export)\s+(?:type\s+)?[^'";]*?\s+from\s+['"]([^'"]+)['"]/g,
-  /\bimport\s+['"]([^'"]+)['"]/g,
-  /\bimport\(\s*['"]([^'"]+)['"]\s*\)/g,
-];
+const transpiler = new Bun.Transpiler({ loader: 'tsx' });
 
-const extractImports = (content: string): string[] =>
-  IMPORT_PATTERNS.flatMap((pattern) => [...content.matchAll(pattern)].flatMap((match) => match[1] ?? []));
+/**
+ * Bun's parser skips imports inside comments and strings and reads every form of import (side
+ * effect, dynamic with options, re-export). It drops type-only imports, which still count as a
+ * dependency here, so the `type` markers are taken off first; inside comments or strings that
+ * change is harmless, as the parser skips them anyway.
+ */
+const extractImports = (content: string): string[] => {
+  const typesAsValues = content
+    .replace(/\b(import|export)\s+type\s*(?=[{*])/g, '$1 ')
+    .replace(/\bimport\s+type\s+(?=[A-Za-z_$][\w$]*\s*(?:,|from\b))/g, 'import ')
+    .replace(/([{,]\s*)type\s+(?=[A-Za-z_$])/g, '$1');
+  return transpiler.scanImports(typesAsValues).map((entry) => entry.path);
+};
 
 const checkForbiddenImports = (dir: string, forbidden: readonly RegExp[]): string[] => {
   const violations: string[] = [];
@@ -52,15 +55,32 @@ describe('import scanner', () => {
       "  Agent,",
       "} from '@agents-office-app/domain';",
       "export * from './index.ts';",
-      "const lazy = () => import('../organisms/Heavy.tsx');",
+      "const lazy = () => import('../organisms/Heavy.tsx', { with: { type: 'json' } });",
+      "import { type Port, helper } from '../../application/ports.ts';",
+      "export type { Shape } from '../templates/shape.ts';",
+      "import type Default from '../../infrastructure/default.ts';",
+      "export type Local = { type: 'x' };",
     ].join('\n');
     expect(extractImports(source).sort()).toEqual([
+      '../../application/ports.ts',
+      '../../infrastructure/default.ts',
       '../../infrastructure/polyfill.ts',
       '../organisms/Heavy.tsx',
+      '../templates/shape.ts',
       './Avatar.tsx',
       './index.ts',
       '@agents-office-app/domain',
     ]);
+  });
+
+  test('ignores imports that are commented out or inside strings', () => {
+    const source = [
+      "// import { Store } from '../../application/store/index.ts';",
+      "/* import '../../infrastructure/legacy.ts'; */",
+      "const example = \"import x from '../pages/Fake.tsx'\";",
+      "import { Avatar } from './Avatar.tsx';",
+    ].join('\n');
+    expect(extractImports(source)).toEqual(['./Avatar.tsx']);
   });
 });
 

@@ -21,7 +21,26 @@ describe('createAvatarSource', () => {
     expect(fetched).toEqual(['a1']);
 
     expect(await source('a1', 'v2')).toBe('blob:2');
-    await Promise.resolve();
+    await Bun.sleep(0);
+    expect(revoked).toEqual(['blob:1']);
+  });
+
+  test('keeps the old URL valid until the replacement has settled', async () => {
+    const revoked: string[] = [];
+    let finish: (image: Blob) => void = () => {};
+    let calls = 0;
+    const source = createAvatarSource(
+      () => (++calls === 1 ? Promise.resolve(new Blob(['x'])) : new Promise<Blob>((resolve) => { finish = resolve; })),
+      () => `blob:${calls}`,
+      (url) => revoked.push(url),
+    );
+    expect(await source('a1', 'v1')).toBe('blob:1');
+    const next = source('a1', 'v2');
+    await Bun.sleep(0);
+    expect(revoked).toEqual([]);
+    finish(new Blob(['y']));
+    expect(await next).toBe('blob:2');
+    await Bun.sleep(0);
     expect(revoked).toEqual(['blob:1']);
   });
 
