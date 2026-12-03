@@ -30,9 +30,6 @@ export const OfficePage = ({ bridge }: { bridge: TauriBridge }) => {
   const { api, store, state } = useOffice(bridge, notify);
   const { snapshot, connection, error } = state;
   const speeches = useSpeeches(snapshot, state.logs);
-  const avatarSource = useMemo(() => createAvatarSource(api.getAgentAvatar), [api]);
-  // Asked again when the connection is live once more; pictures already loaded come from the cache.
-  const avatarUrls = useAgentAvatars(snapshot?.agents ?? NO_AGENTS, avatarSource, connection === 'live');
   const { busy, run, fail } = useActionRunner(push);
   const {
     modal,
@@ -50,6 +47,15 @@ export const OfficePage = ({ bridge }: { bridge: TauriBridge }) => {
   });
   const selection = useOfficeSelection(store, state);
   const { selectedId, setSelectedId: select, visitDesk, showTask, navigationMark } = selection;
+  const avatarSource = useMemo(() => createAvatarSource(api.getAgentAvatar), [api]);
+  // The mini office shows a picture only in the selected agent's popover (dialogs open in the full
+  // office only), so it loads that one alone.
+  const shownAgents = useMemo(() => {
+    const agents = snapshot?.agents ?? NO_AGENTS;
+    return mode === 'mini' ? agents.filter((agent) => agent.id === selectedId) : agents;
+  }, [snapshot?.agents, mode, selectedId]);
+  // Asked again when the connection is live once more; pictures already loaded come from the cache.
+  const avatarUrls = useAgentAvatars(shownAgents, avatarSource, connection === 'live');
   const refresh = useCallback(() => void store.refresh(), [store]);
 
   useShortcuts(bridge, (command) =>

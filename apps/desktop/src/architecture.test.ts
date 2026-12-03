@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { readdirSync, readFileSync } from 'node:fs';
-import { join, relative, resolve } from 'node:path';
+import { dirname, join, relative, resolve } from 'node:path';
 
 const SRC_ROOT = resolve(import.meta.dir);
 
@@ -70,19 +70,39 @@ const extractImports = (content: string): string[] => {
   return [...new Set([...parsed, ...importTypes(content)])];
 };
 
+/**
+ * A relative import as the folder path it reaches under src, with slashes on both ends, so that a
+ * directory import (`../../application`, resolved by its index.ts) matches `/application/` too.
+ * Package imports stay as written.
+ */
+const resolveTarget = (file: string, spec: string): string =>
+  spec.startsWith('.') ? `/${relative(SRC_ROOT, resolve(dirname(file), spec))}/` : spec;
+
 const checkForbiddenImports = (dir: string, forbidden: readonly RegExp[]): string[] => {
   const violations: string[] = [];
   for (const file of listTsFiles(dir)) {
     const content = readFileSync(file, 'utf8');
     const rel = relative(SRC_ROOT, file);
     for (const spec of extractImports(content)) {
-      if (forbidden.some((rule) => rule.test(spec))) {
+      const target = resolveTarget(file, spec);
+      if (forbidden.some((rule) => rule.test(target))) {
         violations.push(`${rel} -> ${spec}`);
       }
     }
   }
   return violations;
 };
+
+describe('import targets', () => {
+  test('a directory import is checked by the folder it reaches', () => {
+    const atom = join(SRC_ROOT, 'components/atoms/Example.tsx');
+    expect(resolveTarget(atom, '../../application')).toBe('/application/');
+    expect(resolveTarget(atom, '../../application/hooks')).toBe('/application/hooks/');
+    expect(resolveTarget(atom, './Avatar.tsx')).toBe('/components/atoms/Avatar.tsx/');
+    expect(resolveTarget(atom, 'react')).toBe('react');
+    expect(/\/application\//.test(resolveTarget(atom, '../../application'))).toBe(true);
+  });
+});
 
 describe('import scanner', () => {
   test('finds side-effect, named and dynamic imports in any order', () => {
