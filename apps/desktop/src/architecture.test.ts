@@ -68,7 +68,7 @@ const extractImports = (content: string): string[] => {
   // (TypeScript 7 has no JavaScript API, so its own parser cannot be used here.)
   const typesAsValues = content
     .replace(/\b(import|export)((?:\s|\/\*[\s\S]*?\*\/|\/\/[^\n]*)+)type\b((?:\s|\/\*[\s\S]*?\*\/|\/\/[^\n]*)*)(?=[{*])/g, '$1$2$3')
-    .replace(/\bimport((?:\s|\/\*[\s\S]*?\*\/|\/\/[^\n]*)+)type\s+(?=[A-Za-z_$][\w$]*\s*(?:,|from\b))/g, 'import$1')
+    .replace(/\bimport((?:\s|\/\*[\s\S]*?\*\/|\/\/[^\n]*)+)type((?:\s|\/\*[\s\S]*?\*\/|\/\/[^\n]*)+)(?=[A-Za-z_$][\w$]*(?:\s|\/\*[\s\S]*?\*\/|\/\/[^\n]*)*(?:,|from\b))/g, 'import$1$2')
     // `{ type X }` marks X as a type; `{ type as alias }` imports a value named `type`.
     .replace(/([{,](?:\s|\/\*[\s\S]*?\*\/|\/\/[^\n]*)*)type((?:\s|\/\*[\s\S]*?\*\/|\/\/[^\n]*)+)(?!as\b)(?=[A-Za-z_$])/g, '$1$2');
   // Bun adds the JSX runtime to files with JSX; those count only when the source names them.
@@ -109,6 +109,9 @@ describe('import targets', () => {
     expect(resolveTarget(atom, './Avatar.tsx')).toBe('/components/atoms/Avatar.tsx/');
     expect(resolveTarget(atom, 'react')).toBe('react');
     expect(/\/application\//.test(resolveTarget(atom, '../../application'))).toBe(true);
+    // A store is matched by its folder, not by a name that happens to contain "store".
+    expect(/\/store\//.test(resolveTarget(atom, './RestoreButton.tsx'))).toBe(false);
+    expect(/\/store\//.test(resolveTarget(atom, '../../application/store'))).toBe(true);
   });
 });
 
@@ -176,6 +179,7 @@ describe('import scanner', () => {
       "import { type as kind } from './kinds.ts';",
       "import { helper, type /* the port */ Port } from '../../application/ports.ts';",
       "import { /* only */ type Other } from '../../application/other.ts';",
+      "import type /* port */ OfficeStore from '../../application/store/index.ts';",
       "import // a note",
       "  type { Lined } from '../../application/lined.ts';",
       "import {",
@@ -188,6 +192,7 @@ describe('import scanner', () => {
       '../../application/named.ts',
       '../../application/other.ts',
       '../../application/ports.ts',
+      '../../application/store/index.ts',
       '../../infrastructure/api.ts',
       './kinds.ts',
     ]);
@@ -204,7 +209,7 @@ describe('Atomic Design & DDD architecture boundaries', () => {
       /\/organisms\//,
       /\/templates\//,
       /\/pages\//,
-      /store/i,
+      /\/store\//,
       /office-actions/,
     ]);
     expect(violations).toEqual([]);
@@ -223,7 +228,7 @@ describe('Atomic Design & DDD architecture boundaries', () => {
       /\/organisms\//,
       /\/templates\//,
       /\/pages\//,
-      /store/i,
+      /\/store\//,
       /office-actions/,
     ]);
     expect(violations).toEqual([]);
@@ -240,7 +245,7 @@ describe('Atomic Design & DDD architecture boundaries', () => {
       /\/application\//,
       /\/infrastructure\//,
       /\/pages\//,
-      /store/i,
+      /\/store\//,
       /office-actions/,
     ]);
     expect(violations).toEqual([]);
