@@ -29,7 +29,7 @@ note には公開の API も公式の MCP サーバーもありません。そ�
 - nix の `playwright-mcp` は、既定では実行のたびに空のプロファイルを使う。`PLAYWRIGHT_MCP_USER_DATA_DIR` で専用プロファイル（`~/Library/Application Support/AgentsOffice/note-browser`）を指定し、ログインを保つ
 - Playwright は Chrome を `--use-mock-keychain --password-store=basic` 付きで起動する。手で起動する Chrome にも同じ指定を付けないと、保存した Cookie を社員側の Chrome が読めない
 - 次の1行目で開いた専用 Chrome で、note のメールアドレスとパスワードを使ってログインする。ログイン後に Chrome を終了（⌘Q）する。ログインが切れたら同じ手順を繰り返す
-- 外部アカウントでのログインは、他のサービスのログイン状態も専用プロファイルに保存する場合がある。すでに Google でログインした場合は、専用 Chrome の設定で Google と YouTube のサイトデータを削除する。ログアウトだけで済ませず、サイトデータを削除してから連携を有効にする
+- 外部アカウントでのログインは、他のサービスのログイン状態も専用プロファイルに保存する場合がある。すでに Google でログインした場合は、専用 Chrome の設定で Google と YouTube のサイトデータを削除する。Chrome にパスワードを保存していれば、それも削除する（設定 › パスワードマネージャー）。サイトデータを消してもパスワードは残る。ログアウトだけで済ませず、両方を削除してから連携を有効にする
 - 以前の手順（Chromium または非表示の Chrome）で登録した `note` サーバーは、`claude mcp remove --scope user note` と `codex mcp remove note` で消してから登録し直す。同じ名前では上書きできない
 
 ```sh

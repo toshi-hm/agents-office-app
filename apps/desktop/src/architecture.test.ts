@@ -70,7 +70,7 @@ const extractImports = (content: string): string[] => {
     .replace(/\b(import|export)((?:\s|\/\*[\s\S]*?\*\/)+)type\b((?:\s|\/\*[\s\S]*?\*\/)*)(?=[{*])/g, '$1$2$3')
     .replace(/\bimport((?:\s|\/\*[\s\S]*?\*\/)+)type\s+(?=[A-Za-z_$][\w$]*\s*(?:,|from\b))/g, 'import$1')
     // `{ type X }` marks X as a type; `{ type as alias }` imports a value named `type`.
-    .replace(/([{,]\s*)type\s+(?!as\b)(?=[A-Za-z_$])/g, '$1');
+    .replace(/([{,](?:\s|\/\*[\s\S]*?\*\/)*)type((?:\s|\/\*[\s\S]*?\*\/)+)(?!as\b)(?=[A-Za-z_$])/g, '$1$2');
   // Bun adds the JSX runtime to files with JSX; those count only when the source names them.
   const synthetic = (path: string) =>
     /^react(?:\/jsx-(?:dev-)?runtime)?$/.test(path) && !['\'', '"', '`'].some((q) => content.includes(q + path + q));
@@ -172,8 +172,15 @@ describe('import scanner', () => {
     const source = [
       "import /* only types */ type { Agent } from '../../infrastructure/api.ts';",
       "import { type as kind } from './kinds.ts';",
+      "import { helper, type /* the port */ Port } from '../../application/ports.ts';",
+      "import { /* only */ type Other } from '../../application/other.ts';",
     ].join('\n');
-    expect(extractImports(source).sort()).toEqual(['../../infrastructure/api.ts', './kinds.ts']);
+    expect(extractImports(source).sort()).toEqual([
+      '../../application/other.ts',
+      '../../application/ports.ts',
+      '../../infrastructure/api.ts',
+      './kinds.ts',
+    ]);
   });
 });
 
