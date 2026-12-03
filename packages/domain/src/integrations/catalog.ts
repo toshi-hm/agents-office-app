@@ -44,7 +44,9 @@ const GOOGLE_NOTE = 'Codex と Antigravity から Google の公式サーバー�
  */
 const NOTE_BROWSER_PROFILE = '"$HOME/Library/Application Support/AgentsOffice/note-browser"';
 const CHROME = '"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"';
-const NOTE_SERVER = `-- playwright-mcp --browser chrome --idle-timeout 300000`;
+// An hour without a tool call before the browser closes, so a pause for approval before saving
+// does not lose an edit. Agents close it themselves once the draft is saved and checked.
+const NOTE_SERVER = `-- playwright-mcp --browser chrome --idle-timeout 3600000`;
 
 const remote = (name: string, url: string): readonly string[] => [
   `claude mcp add --scope user --transport http ${name} ${url}`,
@@ -109,6 +111,7 @@ export const INTEGRATIONS: readonly IntegrationDefinition[] = [
       '専用ブラウザは同時に1つの仕事しか使えない。使用中で開けないときは、少し待って再試行し、それでも開けなければ報告する',
       '本文はキーボードでカーソルを動かすと意図しない位置に入ることがある。保存したら新しいタブで編集画面を開き直し、タイトルと本文が意図どおりか確かめてから報告する',
       '保存したあとにページを移ると「変更が保存されていない」確認が出ることがある。そのときは移動をやめ、新しいタブで内容を確かめる',
+      '承認待ちなどで手を止める前に、編集中の内容は下書き保存しておく。仕事を終えたらブラウザを閉じ（browser_close）、ほかの仕事が使えるようにする',
     ],
     setup: {
       commands: [

@@ -34,8 +34,8 @@ note には公開の API も公式の MCP サーバーもありません。そ�
 
 ```sh
 "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --user-data-dir="$HOME/Library/Application Support/AgentsOffice/note-browser" --use-mock-keychain --password-store=basic --no-first-run --no-default-browser-check https://note.com/login
-claude mcp add --scope user note -e PLAYWRIGHT_MCP_USER_DATA_DIR="$HOME/Library/Application Support/AgentsOffice/note-browser" -- playwright-mcp --browser chrome --idle-timeout 300000
-codex mcp add note --env PLAYWRIGHT_MCP_USER_DATA_DIR="$HOME/Library/Application Support/AgentsOffice/note-browser" -- playwright-mcp --browser chrome --idle-timeout 300000
+claude mcp add --scope user note -e PLAYWRIGHT_MCP_USER_DATA_DIR="$HOME/Library/Application Support/AgentsOffice/note-browser" -- playwright-mcp --browser chrome --idle-timeout 3600000
+codex mcp add note --env PLAYWRIGHT_MCP_USER_DATA_DIR="$HOME/Library/Application Support/AgentsOffice/note-browser" -- playwright-mcp --browser chrome --idle-timeout 3600000
 ```
 
 - 接続状況の確認でわかるのは、サーバーが起動するかどうかまで。note にログインしているかは分からない。社員はログイン画面が出たら、ID やパスワードを入れずに報告する
