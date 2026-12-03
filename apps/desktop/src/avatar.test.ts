@@ -31,6 +31,22 @@ describe('createAvatarSource', () => {
     });
     expect(await source('a1', 'v1')).toBeNull();
   });
+
+  test('asks again after a failure, but not after a success', async () => {
+    let calls = 0;
+    const source = createAvatarSource(
+      async () => {
+        calls++;
+        if (calls === 1) throw new Error('offline');
+        return new Blob(['x']);
+      },
+      () => 'blob:ok',
+    );
+    expect(await source('a1', 'v1')).toBeNull();
+    expect(await source('a1', 'v1')).toBe('blob:ok');
+    expect(await source('a1', 'v1')).toBe('blob:ok');
+    expect(calls).toBe(2);
+  });
 });
 
 describe('centreSquare', () => {

@@ -31,7 +31,8 @@ export const OfficePage = ({ bridge }: { bridge: TauriBridge }) => {
   const { snapshot, connection, error } = state;
   const speeches = useSpeeches(snapshot, state.logs);
   const avatarSource = useMemo(() => createAvatarSource(api.getAgentAvatar), [api]);
-  const avatarUrls = useAgentAvatars(snapshot?.agents ?? NO_AGENTS, avatarSource);
+  // Asked again when the connection is live once more; pictures already loaded come from the cache.
+  const avatarUrls = useAgentAvatars(snapshot?.agents ?? NO_AGENTS, avatarSource, connection === 'live');
   const { busy, run, fail } = useActionRunner(push);
   const {
     modal,

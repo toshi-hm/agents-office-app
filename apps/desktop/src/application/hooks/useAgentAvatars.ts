@@ -12,6 +12,8 @@ const EMPTY_AVATARS: Readonly<Record<string, string>> = Object.freeze({});
 export const useAgentAvatars = (
   agents: readonly Agent[],
   source: AvatarSource,
+  /** Changes when the connection comes back, so pictures that failed to load are asked for again. */
+  retryKey: unknown = null,
 ): Readonly<Record<string, string>> => {
   const [urls, setUrls] = useState<Readonly<Record<string, string>>>(EMPTY_AVATARS);
   const signature = agents
@@ -48,7 +50,7 @@ export const useAgentAvatars = (
     return () => {
       active = false;
     };
-  }, [signature, source]);
+  }, [signature, source, retryKey]);
 
   return urls;
 };

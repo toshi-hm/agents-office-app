@@ -13,7 +13,12 @@ export const createAvatarSource = (
     if (cached?.version === version) return cached.url;
     // A newer picture replaces the old one, so its URL is released.
     void cached?.url.then((url) => url && revoke(url));
-    const url = fetchImage(agentId).then(toUrl, () => null);
+    const url = fetchImage(agentId).then(toUrl, () => {
+      // Only pictures that arrived are kept, so a failure (such as a brief disconnect) is retried
+      // on the next request instead of hiding the picture for the rest of the session.
+      if (entries.get(agentId)?.url === url) entries.delete(agentId);
+      return null;
+    });
     entries.set(agentId, { version, url });
     return url;
   };
