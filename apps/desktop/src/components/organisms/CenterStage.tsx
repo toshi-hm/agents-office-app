@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { OfficeViewport, type SceneSpeeches } from '@agents-office-app/office-scene';
 import type { OfficeSnapshot } from '@agents-office-app/domain';
 import { getPendingApprovals } from '../../domain/approval/pending-approvals.ts';
@@ -7,7 +8,10 @@ import type { ResolvedTheme } from '../../domain/shell/theme.ts';
 import { ConnectionCard } from '../molecules/ConnectionCard.tsx';
 import { StatusBar } from '../molecules/StatusBar.tsx';
 
-export const CenterStage = ({
+/**
+ * The 3D office. Memoized: it takes no avatar pictures, so their arrival does not redraw it.
+ */
+export const CenterStage = memo(({
   snapshot,
   speeches,
   connection,
@@ -59,4 +63,4 @@ export const CenterStage = ({
       <StatusBar connection={connection} summary={statusSummary} onRetry={onRetry} />
     </main>
   );
-};
+});

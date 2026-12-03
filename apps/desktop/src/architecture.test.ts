@@ -85,6 +85,25 @@ const hasExplicitAny = (content: string, file?: string): boolean => {
 const resolveTarget = (file: string, spec: string): string =>
   spec.startsWith('.') ? `/${relative(SRC_ROOT, resolve(dirname(file), spec))}/` : spec;
 
+/**
+ * A `function` declaration or expression (generators included); arrow functions are the rule.
+ * ESTree also writes a method body (`constructor() {}`, `get x() {}`) as a FunctionExpression,
+ * which has no `function` keyword, so those are left out.
+ */
+const usesFunctionKeyword = (content: string, file?: string): boolean => {
+  let found = false;
+  const methodBodies = new Set<unknown>();
+  // Parents are visited before their children, so a method's body is known before it is reached.
+  visit(parse(content, file), (node) => {
+    const isMethod = node.type === 'MethodDefinition' || node.type === 'TSAbstractMethodDefinition'
+      || (node.type === 'Property' && (node.method === true || node.kind === 'get' || node.kind === 'set'));
+    if (isMethod) methodBodies.add(node.value);
+    if (node.type === 'FunctionDeclaration') found = true;
+    if (node.type === 'FunctionExpression' && !methodBodies.has(node)) found = true;
+  });
+  return found;
+};
+
 const checkForbiddenImports = (dir: string, forbidden: readonly RegExp[]): string[] => {
   const violations: string[] = [];
   for (const file of listTsFiles(dir)) {
@@ -125,6 +144,19 @@ describe('explicit any', () => {
     expect(hasExplicitAny('// value: any;')).toBe(false);
     expect(hasExplicitAny("const text = 'value: any;';")).toBe(false);
     expect(hasExplicitAny('const map: Record<string, any> = {};')).toBe(true);
+  });
+});
+
+describe('function keyword', () => {
+  test('finds declarations and expressions, not the word in comments or text', () => {
+    expect(usesFunctionKeyword('export default function Page() { return null; }')).toBe(true);
+    expect(usesFunctionKeyword('const handler = function () {};')).toBe(true);
+    expect(usesFunctionKeyword('/*\nfunction old() {}\n*/\nconst a = () => 1;')).toBe(false);
+    expect(usesFunctionKeyword('const text = `\nfunction is a word`;')).toBe(false);
+    expect(usesFunctionKeyword('const ok = () => 1;')).toBe(false);
+    expect(usesFunctionKeyword('class A { constructor() {} get x() { return 1; } run() {} }')).toBe(false);
+    expect(usesFunctionKeyword('const o = { run() {}, get x() { return 1; } };')).toBe(false);
+    expect(usesFunctionKeyword('const o = { run: function () {} };')).toBe(true);
   });
 });
 
@@ -302,7 +334,7 @@ describe('Atomic Design & DDD architecture boundaries', () => {
     for (const file of files) {
       const content = readFileSync(file, 'utf8');
       const rel = relative(SRC_ROOT, file);
-      if (/^\s*(?:export\s+)?(?:async\s+)?function\b/m.test(content)) {
+      if (usesFunctionKeyword(content, file)) {
         functionDecls.push(rel);
       }
       if (hasExplicitAny(content, file)) {

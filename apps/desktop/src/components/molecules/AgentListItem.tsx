@@ -1,10 +1,12 @@
+import { memo } from 'react';
 import { ACTIVITY_LABELS, ROLE_LABELS } from '@agents-office-app/domain';
 import type { Agent, AgentActivity } from '@agents-office-app/domain';
 import { ActivityDot } from '../atoms/ActivityDot.tsx';
 import { Avatar } from '../atoms/Avatar.tsx';
 import { ProviderBadge } from '../atoms/ProviderBadge.tsx';
 
-export const AgentListItem = ({
+/** One roster row. Memoized, so a picture arriving for another agent does not redraw it. */
+export const AgentListItem = memo(({
   agent,
   avatarUrl,
   activity,
@@ -38,4 +40,4 @@ export const AgentListItem = ({
       </span>
     </button>
   </li>
-);
+));

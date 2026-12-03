@@ -7,6 +7,7 @@ type Loaded = Readonly<Record<string, Readonly<{ version: string; url: string }>
 const NONE: Loaded = Object.freeze({});
 const RETRY_MS = 3_000;
 const MAX_RETRY_MS = 60_000;
+const BATCH_MS = 50;
 
 /**
  * Resolves cached avatar object URLs for all agents at the page boundary, so atoms and molecules
@@ -32,6 +33,23 @@ export const useAgentAvatars = (
       (agent): agent is Agent & { avatarUpdatedAt: string } => Boolean(agent.avatarUpdatedAt),
     );
     let active = true;
+    // Pictures that arrive close together are shown in one update, so the office is not redrawn
+    // once per picture on a cold start.
+    const arrived = new Map<string, Readonly<{ version: string; url: string }>>();
+    let flushTimer: ReturnType<typeof setTimeout> | null = null;
+    const flushSoon = () => {
+      if (flushTimer) return;
+      flushTimer = setTimeout(() => {
+        flushTimer = null;
+        if (!active || arrived.size === 0) return;
+        const batch = [...arrived];
+        arrived.clear();
+        setLoaded((current) => {
+          const changed = batch.filter(([id, entry]) => current[id]?.url !== entry.url);
+          return changed.length ? { ...current, ...Object.fromEntries(changed) } : current;
+        });
+      }, BATCH_MS);
+    };
     // Only waits still pending are kept; each removes itself when it fires.
     const timers = new Set<ReturnType<typeof setTimeout>>();
     const load = (agent: Agent & { avatarUpdatedAt: string }, delay: number) => {
@@ -49,11 +67,8 @@ export const useAgentAvatars = (
             timers.add(timer);
             return;
           }
-          setLoaded((current) =>
-            current[agent.id]?.url === url
-              ? current
-              : { ...current, [agent.id]: { version: agent.avatarUpdatedAt, url } },
-          );
+          arrived.set(agent.id, { version: agent.avatarUpdatedAt, url });
+          flushSoon();
         },
         () => undefined,
       );
@@ -62,6 +77,7 @@ export const useAgentAvatars = (
     return () => {
       active = false;
       timers.forEach(clearTimeout);
+      if (flushTimer) clearTimeout(flushTimer);
     };
   }, [signature, source, retryKey]);
 
