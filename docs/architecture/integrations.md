@@ -24,21 +24,28 @@ URL を持つサーバーはホストだけで判定します。名前が似て�
 
 note には公開の API も公式の MCP サーバーもありません。そこで、社員は Playwright MCP（`playwright-mcp`）でブラウザを操作し、note.com の記事を下書き・編集・公開します。
 
-- nixpkgs の `playwright-mcp` と、ログインに使う `playwright`（パッケージ名は `playwright-test`）を入れ、PATH に置く（例: home-manager の `home.packages` に追加）。アプリが起動する CLI の PATH には `~/.nix-profile/bin` が入る。2つは同じ nixpkgs から入れ、同じ Chromium を使う
+- nixpkgs の `playwright-mcp` を PATH に置く（例: home-manager の `home.packages` に追加）。アプリが起動する CLI の PATH には `~/.nix-profile/bin` が入る
+- ブラウザは Google Chrome（`/Applications/Google Chrome.app`）を使う（`--browser chrome`）。非表示の Chrome では note の新規下書き作成が CORS エラーで止まるため、社員の操作中も Chrome を表示する
 - nix の `playwright-mcp` は、既定では実行のたびに空のプロファイルを使う。`PLAYWRIGHT_MCP_USER_DATA_DIR` で専用プロファイル（`~/Library/Application Support/AgentsOffice/note-browser`）を指定し、ログインを保つ
-- 利用者は一度だけ、次のコマンドで開いたブラウザから note にログインし、閉じる。ログインが切れたらやり直す
+- Playwright は Chrome を `--use-mock-keychain --password-store=basic` 付きで起動する。手で起動する Chrome にも同じ指定を付けないと、保存した Cookie を社員側の Chrome が読めない
+- 次の1行目で開いた専用 Chrome で、note のメールアドレスとパスワードを使ってログインする。ログイン後に Chrome を終了（⌘Q）する。ログインが切れたら同じ手順を繰り返す
+- 外部アカウントでのログインは、他のサービスのログイン状態も専用プロファイルに保存する場合がある。すでに Google でログインした場合は、専用 Chrome の設定で Google と YouTube のサイトデータを削除する。Chrome にパスワードを保存していれば、それも削除する（設定 › パスワードマネージャー）。サイトデータを消してもパスワードは残る。ログアウトだけで済ませず、両方を削除してから連携を有効にする
+- 以前の手順（Chromium または非表示の Chrome）で登録した `note` サーバーは、`claude mcp remove --scope user note` と `codex mcp remove note` で消してから登録し直す。同じ名前では上書きできない
 
 ```sh
-playwright open --user-data-dir "$HOME/Library/Application Support/AgentsOffice/note-browser" https://note.com/login
-claude mcp add --scope user note -e PLAYWRIGHT_MCP_USER_DATA_DIR="$HOME/Library/Application Support/AgentsOffice/note-browser" -- playwright-mcp --headless
-codex mcp add note --env PLAYWRIGHT_MCP_USER_DATA_DIR="$HOME/Library/Application Support/AgentsOffice/note-browser" -- playwright-mcp --headless
+"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --user-data-dir="$HOME/Library/Application Support/AgentsOffice/note-browser" --use-mock-keychain --password-store=basic --no-first-run --no-default-browser-check https://note.com/login
+claude mcp add --scope user note -e PLAYWRIGHT_MCP_USER_DATA_DIR="$HOME/Library/Application Support/AgentsOffice/note-browser" -- playwright-mcp --browser chrome --idle-timeout 3600000
+codex mcp add note --env PLAYWRIGHT_MCP_USER_DATA_DIR="$HOME/Library/Application Support/AgentsOffice/note-browser" -- playwright-mcp --browser chrome --idle-timeout 3600000
 ```
 
 - 接続状況の確認でわかるのは、サーバーが起動するかどうかまで。note にログインしているかは分からない。社員はログイン画面が出たら、ID やパスワードを入れずに報告する
 - 「社員に使わせるサービス」で note をオフにすると、claude では確認の結果に関係なく `note` という名前のサーバーを止める。確認のあとに登録したサーバーも止めるためで、note.com とは別の `note` という名前のサーバーも止まる
 - codex は一覧の取得時にサーバーを起動しないため、コマンド名（パスを含まないもの）が PATH（サーバーが PATH を指定していればその値）に見つからなければ「応答なし」として扱う
-- 1つのプロファイルは、同時に1つのブラウザしか開けない。複数の note の仕事が重なると、後の仕事はブラウザを開けない
-- Playwright MCP は汎用のブラウザなので、note.com 以外のサイトも開ける。note をオンにすることは、一般的なブラウザ操作の許可も兼ねる。専用プロファイルには note 以外のログイン情報がない
+- 1つのプロファイルは、同時に1つのブラウザしか開けない。複数の note の仕事が重なると、後の仕事はブラウザを開けない。ログイン用の Chrome を開いているあいだも同じ
+- `note` はユーザー全体に登録するので、起動中のすべての Claude Code と Codex のセッションが、それぞれ `note` サーバーを持つ。ブラウザを開くのは使ったときだけだが、同時に使うと上と同じ理由で後のほうが開けない
+- ログインのとき、Chrome のパスワード保存は「使用しない」を選ぶ。保存したパスワードは、Google からログアウトしたあともプロファイルに残る
+- 2026-12-03 に、社員と同じ設定で下書きの作成・編集・保存を確かめた（記事の状態は `draft`）。本文の途中にカーソルを置く操作は不安定で、追記が意図しない位置に入った。社員には、保存後に新しいタブで開き直して内容を確かめるよう伝える。保存後にページを移ると、未保存の確認（beforeunload）が出ることがある
+- Playwright MCP は汎用のブラウザなので、note.com 以外のサイトも開ける。note をオンにすることは、一般的なブラウザ操作の許可も兼ねる。専用プロファイルは note にのみ使う
 - 投稿の決まりはほかのサービスと同じで、公開は依頼で明示されたときだけ行う。明示がなければ下書き保存にとどめる
 
 ## 接続状況の確認

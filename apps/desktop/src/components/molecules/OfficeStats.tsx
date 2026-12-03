@@ -1,32 +1,30 @@
-import type { OfficeSnapshot } from '@agents-office-app/domain';
-import { countByActivity } from '../../lib/view/summaries.ts';
-
-export function OfficeStats({
-  snapshot,
+export const OfficeStats = ({
+  workingCount,
+  queuedTasks,
   pendingApprovals,
+  externalSessionsCount,
 }: {
-  snapshot: OfficeSnapshot;
+  workingCount: number;
+  queuedTasks: number;
   pendingApprovals: number;
-}) {
-  const counts = countByActivity(snapshot);
-  return (
-    <dl className="stats">
-      <div>
-        <dt>作業中</dt>
-        <dd>{counts.working}</dd>
-      </div>
-      <div>
-        <dt>順番待ち</dt>
-        <dd>{snapshot.health.queuedTasks}</dd>
-      </div>
-      <div data-alert={pendingApprovals > 0}>
-        <dt>承認待ち</dt>
-        <dd>{pendingApprovals}</dd>
-      </div>
-      <div>
-        <dt>外部CLI</dt>
-        <dd>{snapshot.health.externalSessionsCount}</dd>
-      </div>
-    </dl>
-  );
-}
+  externalSessionsCount: number;
+}) => (
+  <dl className="stats">
+    <div>
+      <dt>作業中</dt>
+      <dd>{workingCount}</dd>
+    </div>
+    <div>
+      <dt>順番待ち</dt>
+      <dd>{queuedTasks}</dd>
+    </div>
+    <div data-alert={pendingApprovals > 0}>
+      <dt>承認待ち</dt>
+      <dd>{pendingApprovals}</dd>
+    </div>
+    <div>
+      <dt>外部CLI</dt>
+      <dd>{externalSessionsCount}</dd>
+    </div>
+  </dl>
+);

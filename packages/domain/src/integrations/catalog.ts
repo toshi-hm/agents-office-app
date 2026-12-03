@@ -37,9 +37,16 @@ const GOOGLE_NOTE = 'Codex と Antigravity から Google の公式サーバー�
 /**
  * note has no public API, so the agents drive a browser through Playwright MCP. Its profile keeps
  * the sign-in the user makes once; the default of the nix package is a fresh profile every run.
+ *
+ * Users sign in from a dedicated Chrome profile. The manual launch uses the same keychain and
+ * password-store options as Playwright so that Chrome can read the saved cookies in both modes.
+ * Keep Chrome headed: note rejected the draft-creation preflight in headless Chrome.
  */
 const NOTE_BROWSER_PROFILE = '"$HOME/Library/Application Support/AgentsOffice/note-browser"';
-const NOTE_SERVER = `-- playwright-mcp --headless`;
+const CHROME = '"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"';
+// An hour without a tool call before the browser closes, so a pause for approval before saving
+// does not lose an edit. Agents close it themselves once the draft is saved and checked.
+const NOTE_SERVER = `-- playwright-mcp --browser chrome --idle-timeout 3600000`;
 
 const remote = (name: string, url: string): readonly string[] => [
   `claude mcp add --scope user --transport http ${name} ${url}`,
@@ -100,18 +107,26 @@ export const INTEGRATIONS: readonly IntegrationDefinition[] = [
     rules: [
       'note.com はブラウザ操作のツール（サーバー名 note）で扱う。記事は editor.note.com で書き、既定は「下書き保存」にする',
       'ログイン画面が出たら、ID やパスワードを入力せずに、ログインが必要だと報告する',
+      'note.com 以外のサイトで、ログインが必要な操作をしない。Google などのアカウントのページを開かない',
       '専用ブラウザは同時に1つの仕事しか使えない。使用中で開けないときは、少し待って再試行し、それでも開けなければ報告する',
+      '本文はキーボードでカーソルを動かすと意図しない位置に入ることがある。保存したら新しいタブで編集画面を開き直し、タイトルと本文が意図どおりか確かめてから報告する',
+      '保存したあとにページを移ると「変更が保存されていない」確認が出ることがある。そのときは移動をやめ、新しいタブで内容を確かめる',
+      '依頼で保存してよいとされている編集は、承認待ちなどで手を止める前に下書き保存しておく。保存の前に確認を求められている編集は note に書き込まず、変更案として報告で示す（既存の下書きも上書きしない）',
+      '仕事を終えたらブラウザを閉じ（browser_close）、ほかの仕事が使えるようにする',
     ],
     setup: {
       commands: [
-        `playwright open --user-data-dir ${NOTE_BROWSER_PROFILE} https://note.com/login`,
+        `${CHROME} --user-data-dir=${NOTE_BROWSER_PROFILE} --use-mock-keychain --password-store=basic --no-first-run --no-default-browser-check https://note.com/login`,
         `claude mcp add --scope user note -e PLAYWRIGHT_MCP_USER_DATA_DIR=${NOTE_BROWSER_PROFILE} ${NOTE_SERVER}`,
         `codex mcp add note --env PLAYWRIGHT_MCP_USER_DATA_DIR=${NOTE_BROWSER_PROFILE} ${NOTE_SERVER}`,
       ],
-      note: 'note には公開の API がないため、社員は専用ブラウザを操作します。このブラウザは note.com 以外のサイトも開けるので、オンにすると一般的なブラウザ操作も許可することになります（note 以外のログイン情報は持ちません）。'
-        + '先に nixpkgs の playwright-test（playwright コマンド）と playwright-mcp を入れ、PATH に置きます（例: home-manager の home.packages に追加）。'
-        + '1行目で開いたブラウザで note にログインし、閉じてから使います。ログインが切れたら1行目をやり直します。'
-        + 'ログイン中は社員がこのブラウザを使えません。',
+      note: 'note には公開の API がないため、社員は専用ブラウザを操作します。このブラウザは note.com 以外のサイトも開けるので、オンにすると一般的なブラウザ操作も許可することになります。'
+        + '先に Google Chrome を入れ、nixpkgs の playwright-mcp を PATH に置きます（例: home-manager の home.packages に追加）。'
+        + '1行目で開く専用の Chrome で、note のメールアドレスとパスワードを使ってログインします。Chrome を終了（⌘Q）してから使います。ログインが切れたら1行目をやり直します。'
+        + 'ログインのとき、Chrome のパスワード保存は「使用しない」を選びます。'
+        + 'このプロファイルで他のサービスにログインすると、社員もそのログイン状態を使えます。Google などの外部アカウントでのログインは避けてください。すでに使った場合は、専用 Chrome の設定で該当サービスのサイトデータと保存済みのパスワード（設定 › パスワードマネージャー）を削除してから連携を有効にします。'
+        + '以前の手順で登録した note サーバーは、claude mcp remove --scope user note と codex mcp remove note で消してから登録し直します。'
+        + '社員が note を操作すると Chrome のウィンドウが開きます。操作の途中で閉じないでください。ログイン用の Chrome を開いている間は、社員は同じプロファイルを使えません。',
     },
   },
 ];

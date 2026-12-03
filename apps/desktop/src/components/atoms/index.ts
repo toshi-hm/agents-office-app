@@ -3,6 +3,7 @@ export { ActivityDot } from './ActivityDot.tsx';
 export { Avatar } from './Avatar.tsx';
 export { ColorSwatches } from './ColorSwatches.tsx';
 export { ConfirmButton } from './ConfirmButton.tsx';
+export { CopyButton } from './CopyButton.tsx';
 export { FieldGroup } from './FieldGroup.tsx';
 export { IconButton } from './IconButton.tsx';
 export { Markdown } from './Markdown.tsx';

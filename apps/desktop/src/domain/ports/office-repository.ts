@@ -1,0 +1,60 @@
+import type {
+  Agent,
+  ApprovalDecision,
+  ApprovalRequest,
+  CreateAgentInput,
+  CreateScheduleInput,
+  CreateTaskInput,
+  ExecutionLog,
+  FileAccessArea,
+  IntegrationReport,
+  OfficeSettings,
+  OfficeSnapshot,
+  Task,
+  TaskSchedule,
+  UpdateAgentInput,
+  UpdateScheduleInput,
+  UpdateSettingsInput,
+} from '@agents-office-app/domain';
+
+export type DemoKind = 'kickoff' | 'approval' | 'stop_all';
+
+/** Backend API repository port matching docs/architecture/api-contract.md. */
+export type OfficeRepository = Readonly<{
+  resetConfig: () => void;
+  eventsUrl: () => Promise<string>;
+  getSnapshot: () => Promise<OfficeSnapshot>;
+  createAgent: (input: CreateAgentInput) => Promise<Agent>;
+  updateAgent: (agentId: string, input: UpdateAgentInput) => Promise<Agent>;
+  deleteAgent: (agentId: string) => Promise<void>;
+  getAgentAvatar: (agentId: string) => Promise<Blob>;
+  setAgentAvatar: (agentId: string, image: Blob) => Promise<Agent>;
+  clearAgentAvatar: (agentId: string) => Promise<Agent>;
+  getFileAccess: () => Promise<FileAccessArea[]>;
+  getIntegrations: () => Promise<IntegrationReport | null>;
+  checkIntegrations: () => Promise<IntegrationReport>;
+  updateSettings: (input: UpdateSettingsInput) => Promise<OfficeSettings>;
+  createTask: (input: CreateTaskInput) => Promise<Task>;
+  archiveTask: (taskId: string, archived: boolean) => Promise<unknown>;
+  instructTask: (taskId: string, prompt: string) => Promise<unknown>;
+  stopTask: (taskId: string) => Promise<Task>;
+  getTaskLogs: (taskId: string, limit?: number) => Promise<ExecutionLog[]>;
+  getAgentLogs: (agentId: string, limit?: number) => Promise<ExecutionLog[]>;
+  decideApproval: (approvalId: string, decision: ApprovalDecision) => Promise<ApprovalRequest>;
+  createSchedule: (input: CreateScheduleInput) => Promise<TaskSchedule>;
+  updateSchedule: (scheduleId: string, input: UpdateScheduleInput) => Promise<TaskSchedule>;
+  deleteSchedule: (scheduleId: string) => Promise<void>;
+  runSchedule: (scheduleId: string) => Promise<Task>;
+  runDemo: (kind?: DemoKind) => Promise<{ ok: true; startedTaskIds: string[] }>;
+}>;
+
+/** Live reactive office state store port. */
+export type OfficeStore = Readonly<{
+  getState: () => import('../office/office-state.ts').OfficeState;
+  subscribe: (listener: () => void) => () => void;
+  start: () => void;
+  stop: () => void;
+  refresh: () => Promise<void>;
+  loadTaskLogs: (taskId: string) => Promise<void>;
+  loadAgentLogs: (agentId: string) => Promise<void>;
+}>;

@@ -1,16 +1,17 @@
 import { GripHorizontal, Maximize2, Tags } from 'lucide-react';
 import type { LabelMode } from '@agents-office-app/office-scene';
 import type { OfficeSnapshot } from '@agents-office-app/domain';
-import type { ConnectionState } from '../../lib/api/store-state.ts';
-import { CONNECTION_LABELS } from '../../lib/view/connection-labels.ts';
-import { countByActivity, getPendingApprovals } from '../../lib/view/summaries.ts';
-import type { OfficeActions } from '../actions.ts';
+import type { OfficeActions } from '../../application/actions/office-actions.ts';
+import { getPendingApprovals } from '../../domain/approval/pending-approvals.ts';
+import { CONNECTION_LABELS } from '../../domain/office/connection.ts';
+import type { ConnectionState } from '../../domain/office/connection.ts';
+import { countByActivity } from '../../domain/office/office-summary.ts';
 import { IconButton } from '../atoms/IconButton.tsx';
 import { PinButton } from '../atoms/PinButton.tsx';
 import { MiniApprovalButton } from '../molecules/MiniApprovalButton.tsx';
 
 /** The mini window's floating bar and drag strip. */
-export function MiniOfficeHud(props: {
+export const MiniOfficeHud = (props: {
   snapshot: OfficeSnapshot | null;
   connection: ConnectionState;
   labelMode: LabelMode;
@@ -19,7 +20,7 @@ export function MiniOfficeHud(props: {
   onLabelModeChange: (mode: LabelMode) => void;
   onTogglePin: () => void;
   onExpand: () => void;
-}) {
+}) => {
   const { snapshot, connection, labelMode, pinned, actions, onExpand } = props;
   const counts = snapshot ? countByActivity(snapshot) : null;
   const approvals = snapshot ? getPendingApprovals(snapshot.approvals) : [];
@@ -57,4 +58,4 @@ export function MiniOfficeHud(props: {
       </div>
     </>
   );
-}
+};

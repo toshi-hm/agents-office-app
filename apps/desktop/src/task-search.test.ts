@@ -3,9 +3,9 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { TaskSearchField } from './components/molecules/TaskSearchField.tsx';
 import { TaskListPanel } from './components/organisms/TaskListPanel.tsx';
-import type { OfficeActions } from './components/actions.ts';
-import { isClearSearchKey } from './lib/shortcuts.ts';
-import { parseTaskQuery, searchTasks } from './lib/view/task-helpers.ts';
+import type { OfficeActions } from './application/actions/office-actions.ts';
+import { isClearSearchKey } from './domain/shell/shortcuts.ts';
+import { parseTaskQuery, searchTasks } from './domain/task/task-search.ts';
 import { agent, snapshot, task } from './test-fixtures.ts';
 
 const names = new Map([

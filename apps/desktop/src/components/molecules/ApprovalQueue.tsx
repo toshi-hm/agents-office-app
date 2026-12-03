@@ -1,18 +1,21 @@
 import { ShieldAlert } from 'lucide-react';
-import type { Agent, ApprovalRequest } from '@agents-office-app/domain';
-import type { OfficeActions } from '../actions.ts';
+import type { Agent, ApprovalDecision, ApprovalRequest } from '@agents-office-app/domain';
 import { ApprovalCard } from './ApprovalCard.tsx';
 
 /** Every pending approval in the office, oldest first. */
-export function ApprovalQueue({
+export const ApprovalQueue = ({
   approvals,
   agents,
-  actions,
+  isApprovalBusy,
+  onDecide,
+  onSelectAgent,
 }: {
   approvals: readonly ApprovalRequest[];
   agents: readonly Agent[];
-  actions: OfficeActions;
-}) {
+  isApprovalBusy: (approvalId: string) => boolean;
+  onDecide: (approvalId: string, decision: ApprovalDecision) => void;
+  onSelectAgent: (agentId: string) => void;
+}) => {
   const names = new Map(agents.map((agent) => [agent.id, agent.displayName]));
   return (
     <section>
@@ -28,10 +31,12 @@ export function ApprovalQueue({
             key={approval.id}
             approval={approval}
             agentName={names.get(approval.agentId) ?? '社員'}
-            actions={actions}
+            busy={isApprovalBusy(approval.id)}
+            onDecide={onDecide}
+            onSelectAgent={onSelectAgent}
           />
         ))
       )}
     </section>
   );
-}
+};

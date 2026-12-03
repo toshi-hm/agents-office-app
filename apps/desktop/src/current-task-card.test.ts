@@ -1,8 +1,8 @@
 import { describe, expect, test } from 'bun:test';
 import { createElement, isValidElement, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import type { OfficeActions } from './components/actions.ts';
-import { CurrentTaskCard } from './components/molecules/CurrentTaskCard.tsx';
+import type { OfficeActions } from './application/actions/office-actions.ts';
+import { CurrentTaskCard } from './components/organisms/CurrentTaskCard.tsx';
 import { agent, task } from './test-fixtures.ts';
 
 const noop = () => {};

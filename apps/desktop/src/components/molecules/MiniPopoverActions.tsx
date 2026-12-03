@@ -1,63 +1,66 @@
 import { Check } from 'lucide-react';
 import { OFFICE_APPROVAL_TOOL } from '@agents-office-app/domain';
-import type { ApprovalRequest, Task } from '@agents-office-app/domain';
-import type { OfficeActions } from '../actions.ts';
+import type { ApprovalDecision, ApprovalRequest, Task } from '@agents-office-app/domain';
 
 /** What can be done about the selected agent without leaving the mini office. */
-export function MiniPopoverActions({
+export const MiniPopoverActions = ({
   approval,
   activeTask,
-  actions,
+  approvalBusy,
+  stopBusy,
+  onDecide,
+  onStopTask,
   onExpand,
 }: {
   approval: ApprovalRequest | undefined;
   activeTask: Task | null;
-  actions: OfficeActions;
+  approvalBusy: boolean;
+  stopBusy: boolean;
+  onDecide: (approvalId: string, decision: ApprovalDecision) => void;
+  onStopTask: (taskId: string) => void;
   onExpand: () => void;
-}) {
-  return (
-    <div className="mini-popover__actions">
-      <button type="button" className="link" onClick={onExpand}>
-        詳細を開く
+}) => (
+  <div className="mini-popover__actions">
+    <button type="button" className="link" onClick={onExpand}>
+      詳細を開く
+    </button>
+    {activeTask && (
+      <button
+        type="button"
+        className="button button--danger-quiet"
+        disabled={stopBusy}
+        onClick={() => onStopTask(activeTask.id)}
+      >
+        停止
       </button>
-      {activeTask && (
+    )}
+    {approval && (
+      <>
         <button
           type="button"
-          className="button button--danger-quiet"
-          disabled={actions.isBusy(`stop:${activeTask.id}`)}
-          onClick={() => actions.stopTask(activeTask.id)}
+          className="button button--deny"
+          disabled={approvalBusy}
+          onClick={() => onDecide(approval.id, 'deny')}
         >
-          停止
+          却下
         </button>
-      )}
-      {approval && (
-        <>
+        {approval.toolName === OFFICE_APPROVAL_TOOL ? (
+          // The popover cannot show what would change, so allowing happens in the full office.
+          <button type="button" className="button button--allow" onClick={onExpand}>
+            内容を確認
+          </button>
+        ) : (
           <button
             type="button"
-            className="button button--deny"
-            disabled={actions.isBusy(`approval:${approval.id}`)}
-            onClick={() => actions.decide(approval.id, 'deny')}
+            className="button button--allow"
+            disabled={approvalBusy}
+            onClick={() => onDecide(approval.id, 'allow')}
           >
-            却下
+            <Check size={13} aria-hidden="true" />
+            許可
           </button>
-          {approval.toolName === OFFICE_APPROVAL_TOOL ? (
-            // The popover cannot show what would change, so allowing happens in the full office.
-            <button type="button" className="button button--allow" onClick={onExpand}>
-              内容を確認
-            </button>
-          ) : (
-            <button
-              type="button"
-              className="button button--allow"
-              disabled={actions.isBusy(`approval:${approval.id}`)}
-              onClick={() => actions.decide(approval.id, 'allow')}
-            >
-              <Check size={13} aria-hidden="true" />
-              許可
-            </button>
-          )}
-        </>
-      )}
-    </div>
-  );
-}
+        )}
+      </>
+    )}
+  </div>
+);

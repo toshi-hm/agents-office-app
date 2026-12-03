@@ -1,20 +1,22 @@
 import type { OfficeSnapshot } from '@agents-office-app/domain';
-import { getPendingApprovals } from '../../lib/view/summaries.ts';
-import type { OfficeActions } from '../actions.ts';
+import type { OfficeActions } from '../../application/actions/office-actions.ts';
+import { getPendingApprovals } from '../../domain/approval/pending-approvals.ts';
+import { countByActivity } from '../../domain/office/office-summary.ts';
 import { ApprovalQueue } from '../molecules/ApprovalQueue.tsx';
 import { DemoCard } from '../molecules/DemoCard.tsx';
 import { OfficeStats } from '../molecules/OfficeStats.tsx';
 import { QuickTaskForm } from '../molecules/QuickTaskForm.tsx';
 
 /** Shown in the inspector while no agent is selected. */
-export function OfficeOverviewPanel({
+export const OfficeOverviewPanel = ({
   snapshot,
   actions,
 }: {
   snapshot: OfficeSnapshot;
   actions: OfficeActions;
-}) {
+}) => {
   const approvals = getPendingApprovals(snapshot.approvals);
+  const counts = countByActivity(snapshot);
   const president = snapshot.agents.find((agent) => agent.role === 'president');
   return (
     <div className="inspector__scroll">
@@ -25,10 +27,29 @@ export function OfficeOverviewPanel({
           <p className="notice notice--error">バックエンドが縮退運転中です。</p>
         )}
       </header>
-      {president && <QuickTaskForm agent={president} actions={actions} title="社長に依頼" />}
-      <OfficeStats snapshot={snapshot} pendingApprovals={approvals.length} />
-      <ApprovalQueue approvals={approvals} agents={snapshot.agents} actions={actions} />
-      <DemoCard actions={actions} />
+      {president && (
+        <QuickTaskForm
+          agent={president}
+          busy={actions.isBusy(`assign:${president.id}`)}
+          onAssign={actions.assign}
+          onOpenTaskModal={actions.openTaskModal}
+          title="社長に依頼"
+        />
+      )}
+      <OfficeStats
+        workingCount={counts.working}
+        queuedTasks={snapshot.health.queuedTasks}
+        pendingApprovals={approvals.length}
+        externalSessionsCount={snapshot.health.externalSessionsCount}
+      />
+      <ApprovalQueue
+        approvals={approvals}
+        agents={snapshot.agents}
+        isApprovalBusy={(approvalId) => actions.isBusy(`approval:${approvalId}`)}
+        onDecide={actions.decide}
+        onSelectAgent={actions.select}
+      />
+      <DemoCard busy={actions.isBusy('demo')} onRunDemo={actions.runDemo} />
     </div>
   );
-}
+};

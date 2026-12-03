@@ -1,22 +1,24 @@
 import { useEffect, useId, useState } from 'react';
 import { ImagePlus, X } from 'lucide-react';
-import type { Agent } from '@agents-office-app/domain';
-import { resizeAvatar } from '../../lib/avatar/resize-avatar.ts';
-import type { AvatarChange } from '../../lib/view/agent-form.ts';
+import type { AvatarChange } from '../../domain/agent/agent-form.ts';
 import { Avatar } from '../atoms/Avatar.tsx';
 
 /** Picks, previews and removes the face picture; nothing is uploaded until the form is saved. */
 export const AvatarField = ({
-  agent,
+  hasSavedAvatar,
+  savedAvatarUrl,
   displayName,
   avatarColor,
   value,
+  onResizeAvatar,
   onChange,
 }: {
-  agent: Agent | undefined;
+  hasSavedAvatar: boolean;
+  savedAvatarUrl?: string | null | undefined;
   displayName: string;
   avatarColor: string;
   value: AvatarChange;
+  onResizeAvatar: (file: File) => Promise<Blob>;
   onChange: (next: AvatarChange) => void;
 }) => {
   const inputId = useId();
@@ -33,16 +35,14 @@ export const AvatarField = ({
     return () => URL.revokeObjectURL(url);
   }, [value]);
 
-  const hasSaved = Boolean(agent?.avatarUpdatedAt);
-  const shown = value.kind === 'set' ? preview : value.kind === 'remove' ? null : undefined;
-  const hasPicture = value.kind === 'set' || (value.kind === 'keep' && hasSaved);
-  const sample = { ...(agent ?? {}), displayName: displayName || '?', avatarColor } as Agent;
+  const shownUrl = value.kind === 'set' ? preview : value.kind === 'remove' ? null : savedAvatarUrl;
+  const hasPicture = value.kind === 'set' || (value.kind === 'keep' && hasSavedAvatar);
 
   const choose = async (file: File | undefined) => {
     if (!file) return;
     setError(null);
     try {
-      onChange({ kind: 'set', image: await resizeAvatar(file) });
+      onChange({ kind: 'set', image: await onResizeAvatar(file) });
     } catch {
       setError('この画像は読み込めませんでした。PNG か JPEG を選んでください');
     }
@@ -52,7 +52,7 @@ export const AvatarField = ({
     <div className="field">
       <span>顔画像</span>
       <div className="avatar-field">
-        <Avatar agent={sample} size="lg" preview={shown} />
+        <Avatar name={displayName || '?'} color={avatarColor} src={shownUrl} size="lg" />
         <div className="avatar-field__actions">
           <label className="button" htmlFor={inputId}>
             <ImagePlus size={14} aria-hidden="true" />
@@ -72,7 +72,7 @@ export const AvatarField = ({
             <button
               type="button"
               className="button"
-              onClick={() => onChange(hasSaved ? { kind: 'remove' } : { kind: 'keep' })}
+              onClick={() => onChange(hasSavedAvatar ? { kind: 'remove' } : { kind: 'keep' })}
             >
               <X size={14} aria-hidden="true" />
               外す
@@ -80,7 +80,11 @@ export const AvatarField = ({
           ) : null}
         </div>
       </div>
-      {error ? <p className="notice notice--error" role="alert">{error}</p> : null}
+      {error ? (
+        <p className="notice notice--error" role="alert">
+          {error}
+        </p>
+      ) : null}
     </div>
   );
 };

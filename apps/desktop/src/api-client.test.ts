@@ -1,14 +1,13 @@
 import { describe, expect, test } from 'bun:test';
-import {
-  ApiError,
-  SILENCE_TIMEOUT_MS,
-  createApiClient,
-  createOfficeStore,
-  mergeLogs,
-  parseSseEvent,
-  reconnectDelay,
-} from './lib/api-client.ts';
-import type { EventSourceLike, OfficeNotification, Timers } from './lib/api-client.ts';
+import { createOfficeStore } from './application/store/create-office-store.ts';
+import { parseSseEvent } from './domain/office/office-events.ts';
+import { mergeLogs } from './domain/office/office-logs.ts';
+import type { OfficeNotification } from './domain/office/office-notifications.ts';
+import { SILENCE_TIMEOUT_MS, reconnectDelay } from './domain/office/reconnect-policy.ts';
+import { ApiError } from './infrastructure/api/errors.ts';
+import type { EventSourceLike } from './infrastructure/api/event-source.ts';
+import { createApiClient } from './infrastructure/api/http-client.ts';
+import type { Timers } from './infrastructure/api/timers.ts';
 import { approval, log, snapshot, task } from './test-fixtures.ts';
 
 type Call = { url: string; init: RequestInit | undefined };

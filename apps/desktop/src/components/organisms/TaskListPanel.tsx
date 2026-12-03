@@ -1,19 +1,20 @@
 import { useState, type ReactNode } from 'react';
 import type { OfficeSnapshot, Task } from '@agents-office-app/domain';
-import { filterTasks, searchTasks } from '../../lib/view/task-helpers.ts';
-import type { TaskFilter } from '../../lib/view/task-helpers.ts';
-import type { OfficeActions } from '../actions.ts';
+import type { OfficeActions } from '../../application/actions/office-actions.ts';
+import { filterTasks } from '../../domain/task/task-filter.ts';
+import type { TaskFilter } from '../../domain/task/task-filter.ts';
+import { searchTasks } from '../../domain/task/task-search.ts';
 import { TaskFilterBar } from '../molecules/TaskFilterBar.tsx';
 import { TaskListItem } from '../molecules/TaskListItem.tsx';
 import { TaskSearchField } from '../molecules/TaskSearchField.tsx';
 
-export function TaskListPanel({
+export const TaskListPanel = ({
   snapshot,
   actions,
 }: {
   snapshot: OfficeSnapshot;
   actions: OfficeActions;
-}) {
+}) => {
   const [openId, setOpenId] = useState<string | null>(null);
   const [filter, setFilter] = useState<TaskFilter>('all');
   const [query, setQuery] = useState('');
@@ -46,15 +47,22 @@ export function TaskListPanel({
           task={task}
           agentName={names.get(task.agentId) ?? '退職した社員'}
           selected={openId === task.id}
+          stopBusy={actions.isBusy(`stop:${task.id}`)}
+          archiveBusy={actions.isBusy(`archive:${task.id}`)}
           inArchive={filter === 'archived'}
           onOpen={() => {
             // The conversation opens in the inspector, next to the office.
             setOpenId(task.id);
             actions.openTask(task.id);
           }}
-          actions={actions}
+          onStop={actions.stopTask}
+          onArchive={actions.archiveTask}
         />
-        {children && <ul className="subtasks" aria-label="部下への依頼">{children.map(renderTask)}</ul>}
+        {children && (
+          <ul className="subtasks" aria-label="部下への依頼">
+            {children.map(renderTask)}
+          </ul>
+        )}
       </li>
     );
   };
@@ -64,7 +72,11 @@ export function TaskListPanel({
       <TaskFilterBar filter={filter} onChange={setFilter} />
       {/* One region stays mounted so screen readers hear every change of the result. */}
       <p className="task-search__count" aria-live="polite">
-        {searched ? (roots.length ? `${tasks.length}件が一致` : `「${searched}」に一致する仕事はありません`) : ''}
+        {searched
+          ? roots.length
+            ? `${tasks.length}件が一致`
+            : `「${searched}」に一致する仕事はありません`
+          : ''}
       </p>
       {roots.length === 0 ? (
         !searched && <p className="empty">該当する仕事はありません</p>
@@ -73,4 +85,4 @@ export function TaskListPanel({
       )}
     </>
   );
-}
+};

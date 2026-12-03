@@ -1,5 +1,5 @@
 import { Search, X } from 'lucide-react';
-import { isClearSearchKey } from '../../lib/shortcuts.ts';
+import { isClearSearchKey } from '../../domain/shell/shortcuts.ts';
 import { IconButton } from '../atoms/IconButton.tsx';
 
 export const TaskSearchField = ({
@@ -16,7 +16,7 @@ export const TaskSearchField = ({
       value={query}
       placeholder="題名・内容・担当者で検索"
       aria-label="仕事を検索"
-      onChange={(event) => onChange(event.target.value)}
+      onChange={(event) => onChange(event.currentTarget.value)}
       onKeyDown={(event) => {
         if (query && isClearSearchKey(event.nativeEvent)) {
           event.stopPropagation();
@@ -25,7 +25,12 @@ export const TaskSearchField = ({
       }}
     />
     {query && (
-      <IconButton className="task-search__clear" aria-label="検索をクリア" title="クリア" onClick={() => onChange('')}>
+      <IconButton
+        className="task-search__clear"
+        aria-label="検索をクリア"
+        title="クリア"
+        onClick={() => onChange('')}
+      >
         <X size={12} aria-hidden="true" />
       </IconButton>
     )}

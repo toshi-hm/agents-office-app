@@ -1,13 +1,13 @@
 import { describe, expect, test } from 'bun:test';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import type { OfficeActions } from './components/actions.ts';
+import type { OfficeActions } from './application/actions/office-actions.ts';
 import { AgentInspector } from './components/organisms/AgentInspector.tsx';
 import { SettingsModal } from './components/organisms/SettingsModal.tsx';
 import { Sidebar } from './components/organisms/Sidebar.tsx';
 import { TaskModal } from './components/organisms/TaskModal.tsx';
 import { TitleBar } from './components/organisms/TitleBar.tsx';
-import { MiniOfficeLayout } from './components/templates/MiniOfficeLayout.tsx';
+import { MiniOfficePage } from './components/pages/MiniOfficePage.tsx';
 import { approval, log, snapshot, task } from './test-fixtures.ts';
 
 const noop = () => {};
@@ -156,7 +156,7 @@ describe('desktop screens', () => {
 
   test('mini office never allows a settings change without showing it', () => {
     const html = renderToStaticMarkup(
-      createElement(MiniOfficeLayout, {
+      createElement(MiniOfficePage, {
         speeches: {},
         snapshot: snapshot({ approvals: [approval('ap1', { toolName: 'office.update' })] }),
         connection: 'live',
@@ -177,7 +177,7 @@ describe('desktop screens', () => {
 
   test('mini office offers approval and expand from the popover', () => {
     const html = renderToStaticMarkup(
-      createElement(MiniOfficeLayout, {
+      createElement(MiniOfficePage, {
         speeches: {},
         snapshot: busy,
         connection: 'live',
