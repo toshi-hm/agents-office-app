@@ -75,9 +75,6 @@ export const AgentInspectorBody = ({
   // its way. Falling back to older work would put its reply box under the wrong request.
   const loading = taskId !== null && !snapshot.tasks.some((t) => t.id === taskId);
   const task = loading ? null : (chosen ?? getCurrentTask(snapshot.tasks, agent.id));
-  const taskLive = task ? isTaskActive(task.status) : false;
-  const taskClock = useNow(fixedNow === undefined && taskLive, 1000);
-  const taskNow = fixedNow ?? taskClock;
   const queued = snapshot.tasks.filter((t) => t.agentId === agent.id && t.status === 'queued');
   const stats = summarizeAgentWork(snapshot.agentWork?.[agent.id], snapshot.executions, agent.id, now);
   // A new agent has nothing to talk about yet, so it opens on asking for work.
@@ -135,7 +132,7 @@ export const AgentInspectorBody = ({
           logs={logs}
           actions={actions}
           loading={loading}
-          now={taskNow}
+          now={fixedNow}
           onAskNew={() => choose('quick')}
         />
       </Panel>

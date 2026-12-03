@@ -16,14 +16,18 @@ const listTsFiles = (dir: string): string[] => {
   return results.sort();
 };
 
-const extractImports = (content: string): string[] => {
-  const specs: string[] = [];
-  const pattern = /\b(?:import|export)\s+(?:type\s+)?(?:[\s\S]*?\s+from\s+)?['"]([^'"]+)['"]/g;
-  for (const match of content.matchAll(pattern)) {
-    if (match[1]) specs.push(match[1]);
-  }
-  return specs;
-};
+/**
+ * Each pattern stays within one statement: the bindings of a `from` import cannot contain a quote
+ * or a semicolon, so a side-effect import before it is never swallowed into its match.
+ */
+const IMPORT_PATTERNS = [
+  /\b(?:import|export)\s+(?:type\s+)?[^'";]*?\s+from\s+['"]([^'"]+)['"]/g,
+  /\bimport\s+['"]([^'"]+)['"]/g,
+  /\bimport\(\s*['"]([^'"]+)['"]\s*\)/g,
+];
+
+const extractImports = (content: string): string[] =>
+  IMPORT_PATTERNS.flatMap((pattern) => [...content.matchAll(pattern)].flatMap((match) => match[1] ?? []));
 
 const checkForbiddenImports = (dir: string, forbidden: readonly RegExp[]): string[] => {
   const violations: string[] = [];
@@ -38,6 +42,27 @@ const checkForbiddenImports = (dir: string, forbidden: readonly RegExp[]): strin
   }
   return violations;
 };
+
+describe('import scanner', () => {
+  test('finds side-effect, named and dynamic imports in any order', () => {
+    const source = [
+      "import '../../infrastructure/polyfill.ts';",
+      "import { Avatar } from './Avatar.tsx';",
+      "import type {",
+      "  Agent,",
+      "} from '@agents-office-app/domain';",
+      "export * from './index.ts';",
+      "const lazy = () => import('../organisms/Heavy.tsx');",
+    ].join('\n');
+    expect(extractImports(source).sort()).toEqual([
+      '../../infrastructure/polyfill.ts',
+      '../organisms/Heavy.tsx',
+      './Avatar.tsx',
+      './index.ts',
+      '@agents-office-app/domain',
+    ]);
+  });
+});
 
 describe('Atomic Design & DDD architecture boundaries', () => {
   test('Atoms never import stores, hooks, application, infrastructure, or upper UI layers', () => {

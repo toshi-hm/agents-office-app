@@ -7,8 +7,8 @@ import { isTaskActive } from '../../domain/task/task-filter.ts';
 import { ChatComposer } from '../molecules/ChatComposer.tsx';
 import { SubtaskList } from '../molecules/SubtaskList.tsx';
 import { TaskSummary } from '../molecules/TaskSummary.tsx';
-import { TaskTiming } from '../molecules/TaskTiming.tsx';
 import { Conversation } from './Conversation.tsx';
+import { LiveTaskTiming } from './LiveTaskTiming.tsx';
 
 /** One of the agent's requests as a conversation, with a picker to switch between requests. */
 export const CurrentTaskCard = ({
@@ -22,7 +22,7 @@ export const CurrentTaskCard = ({
   logs,
   actions,
   loading = false,
-  now = Date.now(),
+  now: fixedNow,
   onAskNew,
 }: {
   task: Task | null;
@@ -37,12 +37,15 @@ export const CurrentTaskCard = ({
   actions: OfficeActions;
   /** The chosen request has not reached the snapshot yet. */
   loading?: boolean;
-  /** Current timestamp in milliseconds, supplied by the parent organism. */
+  /** For deterministic tests; otherwise the time of each render, and the timing line keeps its own clock. */
   now?: number | undefined;
   /** Leads to asking for work when there is no request to talk about yet. */
   onAskNew?: () => void;
 }) => {
   const live = task ? isTaskActive(task.status) : false;
+  // Read on every render so the picker's relative times stay fresh after a refresh, even when no
+  // clock is ticking for an inactive request.
+  const now = fixedNow ?? Date.now();
 
   const agentsById = new Map(agents.map((agent) => [agent.id, agent]));
   const taskLogs = task ? getTaskLogs(logs, task.id) : [];
@@ -89,7 +92,7 @@ export const CurrentTaskCard = ({
               stopBusy={actions.isBusy(`stop:${task.id}`)}
               onStop={actions.stopTask}
             />
-            <TaskTiming task={task} execution={runs[0]} logs={taskLogs} now={now} />
+            <LiveTaskTiming task={task} execution={runs[0]} logs={taskLogs} now={fixedNow} />
             <SubtaskList subtasks={subtasks} agents={agents} onSelectAgent={actions.select} />
           </div>
           {/* Each key resets its own state when another request opens; siblings must not share one. */}

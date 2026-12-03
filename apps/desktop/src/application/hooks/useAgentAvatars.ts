@@ -6,7 +6,8 @@ const EMPTY_AVATARS: Readonly<Record<string, string>> = Object.freeze({});
 
 /**
  * Resolves cached avatar object URLs for all agents at the page boundary, so atoms and molecules
- * receive plain URL strings via props without reading context or stores.
+ * receive plain URL strings via props without reading context or stores. Each avatar is shown as
+ * soon as its own request finishes, so one slow image never holds back the others.
  */
 export const useAgentAvatars = (
   agents: readonly Agent[],
@@ -19,27 +20,31 @@ export const useAgentAvatars = (
     .join('|');
 
   useEffect(() => {
-    if (!signature) {
-      setUrls(EMPTY_AVATARS);
-      return;
-    }
-    let active = true;
     const withAvatars = agents.filter(
       (agent): agent is Agent & { avatarUpdatedAt: string } => Boolean(agent.avatarUpdatedAt),
     );
-    void Promise.all(
-      withAvatars.map(async (agent) => {
-        const url = await source(agent.id, agent.avatarUpdatedAt);
-        return [agent.id, url] as const;
-      }),
-    ).then((entries) => {
-      if (!active) return;
-      const next: Record<string, string> = {};
-      for (const [id, url] of entries) {
-        if (url) next[id] = url;
-      }
-      setUrls(next);
+    const wanted = new Set(withAvatars.map((agent) => agent.id));
+    // Agents without an avatar (any more) fall back to their initials straight away; the others
+    // keep their current image until the new version arrives.
+    setUrls((current) => {
+      const kept = Object.entries(current).filter(([id]) => wanted.has(id));
+      return kept.length === Object.keys(current).length ? current : Object.fromEntries(kept);
     });
+    let active = true;
+    for (const agent of withAvatars) {
+      void source(agent.id, agent.avatarUpdatedAt).then(
+        (url) => {
+          if (!active) return;
+          setUrls((current) => {
+            if (url) return current[agent.id] === url ? current : { ...current, [agent.id]: url };
+            if (!(agent.id in current)) return current;
+            const { [agent.id]: _removed, ...rest } = current;
+            return rest;
+          });
+        },
+        () => undefined,
+      );
+    }
     return () => {
       active = false;
     };
