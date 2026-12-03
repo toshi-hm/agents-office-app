@@ -51,7 +51,7 @@ const maskComments = (content: string): { code: string; strings: Array<[number, 
 const importTypes = (content: string): string[] => {
   const { code, strings } = maskComments(content);
   const inString = (at: number) => strings.some(([from, to]) => at > from && at < to);
-  return [...code.matchAll(/\bimport\(\s*['"]([^'"]+)['"]/g)]
+  return [...code.matchAll(/\bimport\s*\(\s*['"`]([^'"`]+)['"`]/g)]
     .filter((match) => !inString(match.index))
     .flatMap((match) => match[1] ?? []);
 };
@@ -127,12 +127,14 @@ describe('import scanner', () => {
       "import type Default from '../../infrastructure/default.ts';",
       "export type Local = { type: 'x' };",
       "type Api = import('../../infrastructure/api/index.ts').OfficeApi;",
+      "type Spaced = import ('../../infrastructure/spaced.ts').Spaced;",
     ].join('\n');
     expect(extractImports(source).sort()).toEqual([
       '../../application/ports.ts',
       '../../infrastructure/api/index.ts',
       '../../infrastructure/default.ts',
       '../../infrastructure/polyfill.ts',
+      '../../infrastructure/spaced.ts',
       '../organisms/Heavy.tsx',
       '../templates/shape.ts',
       './Avatar.tsx',
