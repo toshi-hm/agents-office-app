@@ -20,7 +20,8 @@ const transpiler = new Bun.Transpiler({ loader: 'tsx' });
 
 /**
  * Blanks out comments, keeping every other character in place, and lists where string literals
- * are, so that a later search can tell code from text.
+ * are, so that a text search for import types can tell code from text. It is not a TSX tokenizer
+ * (`//` in JSX text counts as a comment), so it only narrows that search and never feeds the parser.
  */
 const maskComments = (content: string): { code: string; strings: Array<[number, number]> } => {
   const out = content.split('');
@@ -62,14 +63,17 @@ const importTypes = (content: string): string[] => {
  * change is harmless, as the parser skips them anyway. Import types are found separately.
  */
 const extractImports = (content: string): string[] => {
-  // Comments are blanked first, so `import /* note */ type { A }` is rewritten like any other.
+  // The source goes to the parser as written (JSX text such as a URL stays intact); the rewrites
+  // allow block comments between the keywords, as in `import /* note */ type { A }`.
   // (TypeScript 7 has no JavaScript API, so its own parser cannot be used here.)
-  const typesAsValues = maskComments(content).code
-    .replace(/\b(import|export)\s+type\s*(?=[{*])/g, '$1 ')
-    .replace(/\bimport\s+type\s+(?=[A-Za-z_$][\w$]*\s*(?:,|from\b))/g, 'import ')
+  const typesAsValues = content
+    .replace(/\b(import|export)((?:\s|\/\*[\s\S]*?\*\/)+)type\b((?:\s|\/\*[\s\S]*?\*\/)*)(?=[{*])/g, '$1$2$3')
+    .replace(/\bimport((?:\s|\/\*[\s\S]*?\*\/)+)type\s+(?=[A-Za-z_$][\w$]*\s*(?:,|from\b))/g, 'import$1')
     // `{ type X }` marks X as a type; `{ type as alias }` imports a value named `type`.
     .replace(/([{,]\s*)type\s+(?!as\b)(?=[A-Za-z_$])/g, '$1');
-  const parsed = transpiler.scanImports(typesAsValues).map((entry) => entry.path);
+  // Bun adds the JSX runtime to files with JSX; only imports written in the source count.
+  const written = (path: string) => content.includes(`'${path}'`) || content.includes(`"${path}"`);
+  const parsed = transpiler.scanImports(typesAsValues).map((entry) => entry.path).filter(written);
   return [...new Set([...parsed, ...importTypes(content)])];
 };
 
@@ -146,6 +150,15 @@ describe('import scanner', () => {
       "import { Avatar } from './Avatar.tsx';",
     ].join('\n');
     expect(extractImports(source)).toEqual(['./Avatar.tsx']);
+  });
+
+  test('keeps JSX text intact, even with // in it', () => {
+    const source = [
+      "import { Avatar } from './Avatar.tsx';",
+      'export const Link = () => <p>See https://example.com for more</p>;',
+      "import type { Agent } from '../../infrastructure/api.ts';",
+    ].join('\n');
+    expect(extractImports(source).sort()).toEqual(['../../infrastructure/api.ts', './Avatar.tsx']);
   });
 
   test('reads a type import with a comment inside, and a value named type', () => {
