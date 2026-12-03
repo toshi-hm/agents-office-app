@@ -71,9 +71,10 @@ const extractImports = (content: string): string[] => {
     .replace(/\bimport((?:\s|\/\*[\s\S]*?\*\/)+)type\s+(?=[A-Za-z_$][\w$]*\s*(?:,|from\b))/g, 'import$1')
     // `{ type X }` marks X as a type; `{ type as alias }` imports a value named `type`.
     .replace(/([{,]\s*)type\s+(?!as\b)(?=[A-Za-z_$])/g, '$1');
-  // Bun adds the JSX runtime to files with JSX; only imports written in the source count.
-  const written = (path: string) => content.includes(`'${path}'`) || content.includes(`"${path}"`);
-  const parsed = transpiler.scanImports(typesAsValues).map((entry) => entry.path).filter(written);
+  // Bun adds the JSX runtime to files with JSX; those count only when the source names them.
+  const synthetic = (path: string) =>
+    /^react(?:\/jsx-(?:dev-)?runtime)?$/.test(path) && !['\'', '"', '`'].some((q) => content.includes(q + path + q));
+  const parsed = transpiler.scanImports(typesAsValues).map((entry) => entry.path).filter((path) => !synthetic(path));
   return [...new Set([...parsed, ...importTypes(content)])];
 };
 
@@ -150,6 +151,12 @@ describe('import scanner', () => {
       "import { Avatar } from './Avatar.tsx';",
     ].join('\n');
     expect(extractImports(source)).toEqual(['./Avatar.tsx']);
+  });
+
+  test('reads a dynamic import written with backticks', () => {
+    expect(extractImports("const load = () => import(`../../application/store/index.ts`);")).toEqual([
+      '../../application/store/index.ts',
+    ]);
   });
 
   test('keeps JSX text intact, even with // in it', () => {
