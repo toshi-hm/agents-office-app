@@ -1,18 +1,18 @@
 import { Monitor, Moon, Sun } from 'lucide-react';
-import { THEME_LABELS, nextTheme } from '../../lib/theme.ts';
-import type { ThemePreference } from '../../lib/theme.ts';
+import { THEME_LABELS, nextTheme } from '../../domain/shell/theme.ts';
+import type { ThemePreference } from '../../domain/shell/theme.ts';
 import { IconButton } from '../atoms/IconButton.tsx';
 
 const THEME_ICONS = { light: Sun, dark: Moon, system: Monitor } as const;
 
 /** Cycles light → dark → system. */
-export function ThemeToggle({
+export const ThemeToggle = ({
   theme,
   onChange,
 }: {
   theme: ThemePreference;
   onChange: (theme: ThemePreference) => void;
-}) {
+}) => {
   const ThemeIcon = THEME_ICONS[theme];
   return (
     <IconButton
@@ -23,4 +23,4 @@ export function ThemeToggle({
       <ThemeIcon size={15} aria-hidden="true" />
     </IconButton>
   );
-}
+};

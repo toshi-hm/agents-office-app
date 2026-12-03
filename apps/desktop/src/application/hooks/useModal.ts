@@ -1,0 +1,25 @@
+import { useCallback, useState } from 'react';
+import type { OfficeSnapshot } from '@agents-office-app/domain';
+import type { ModalState } from '../../domain/shell/ui-state.ts';
+
+export type { ModalState };
+
+/** Which form dialog is open. */
+export const useModal = (snapshot: OfficeSnapshot | null) => {
+  const [modal, setModal] = useState<ModalState>(null);
+  const openTaskModal = useCallback(
+    (agentId?: string) => {
+      if (!snapshot) return;
+      setModal({ type: 'task', agentId });
+    },
+    [snapshot],
+  );
+  const openAgentModal = useCallback(
+    (agentId?: string) => setModal({ type: 'agent', agentId }),
+    [],
+  );
+  const openSettingsModal = useCallback(() => setModal({ type: 'settings' }), []);
+  const openSchedulesModal = useCallback(() => setModal({ type: 'schedules' }), []);
+  const closeModal = useCallback(() => setModal(null), []);
+  return { modal, openTaskModal, openAgentModal, openSettingsModal, openSchedulesModal, closeModal };
+};

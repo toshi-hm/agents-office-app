@@ -1,14 +1,17 @@
 import { useState } from 'react';
 import { SendHorizontal } from 'lucide-react';
-import type { Task } from '@agents-office-app/domain';
-import type { OfficeActions } from '../actions.ts';
 
 /** The reply box under a conversation. Enter adds a line (safe with Japanese input); ⌘Enter sends. */
-export const ChatComposer = ({ task, actions }: { task: Task; actions: OfficeActions }) => {
+export const ChatComposer = ({
+  busy,
+  onSend,
+}: {
+  busy: boolean;
+  onSend: (prompt: string) => Promise<boolean>;
+}) => {
   const [prompt, setPrompt] = useState('');
-  const busy = actions.isBusy(`instruct:${task.id}`);
   const send = async () => {
-    if (!busy && prompt.trim() && (await actions.instructTask(task.id, prompt))) setPrompt('');
+    if (!busy && prompt.trim() && (await onSend(prompt))) setPrompt('');
   };
   return (
     <form
@@ -26,7 +29,11 @@ export const ChatComposer = ({ task, actions }: { task: Task; actions: OfficeAct
         placeholder="追加の指示を送る（⌘Enter で送信）"
         onChange={(event) => setPrompt(event.currentTarget.value)}
         onKeyDown={(event) => {
-          if (event.key === 'Enter' && (event.metaKey || event.ctrlKey) && !event.nativeEvent.isComposing) {
+          if (
+            event.key === 'Enter' &&
+            (event.metaKey || event.ctrlKey) &&
+            !event.nativeEvent.isComposing
+          ) {
             event.preventDefault();
             void send();
           }

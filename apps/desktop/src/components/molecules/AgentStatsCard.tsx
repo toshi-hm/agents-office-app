@@ -1,25 +1,16 @@
-import type { AgentWorkRecord, Execution } from '@agents-office-app/domain';
-import { useNow } from '../../hooks/useNow.ts';
-import { summarizeAgentWork } from '../../lib/view/agent-stats.ts';
-import { formatDuration, formatRelativeTime } from '../../lib/view/format-utils.ts';
+import type { AgentWorkStats } from '../../domain/agent/agent-stats.ts';
+import { formatDuration, formatRelativeTime } from '../../domain/shared/format-utils.ts';
 
 const BAR_MAX_HEIGHT = 36;
 
+/** Pure display card for an agent's work statistics; all stats and clock time arrive via props. */
 export const AgentStatsCard = ({
-  agentId,
-  work,
-  executions,
-  now: fixedNow,
+  stats,
+  now,
 }: {
-  agentId: string;
-  work: AgentWorkRecord | undefined;
-  executions: readonly Execution[];
-  /** For tests; the card otherwise follows the clock so the week moves on at midnight. */
-  now?: number;
+  stats: AgentWorkStats;
+  now: number;
 }) => {
-  const clock = useNow(fixedNow === undefined, 60_000);
-  const now = fixedNow ?? clock;
-  const stats = summarizeAgentWork(work, executions, agentId, now);
   const peak = Math.max(1, ...stats.daily.map((day) => day.count));
   const weekTotal = stats.daily.reduce((sum, day) => sum + day.count, 0);
   const chartLabel = `直近7日の完了数: ${stats.daily
@@ -48,21 +39,29 @@ export const AgentStatsCard = ({
         <dt>平均の実行時間</dt>
         <dd>{stats.averageRunMs === null ? '—' : formatDuration(stats.averageRunMs)}</dd>
         <dt>最後の完了</dt>
-        <dd>{stats.lastCompletedAt ? formatRelativeTime(stats.lastCompletedAt, now) : 'まだありません'}</dd>
+        <dd>
+          {stats.lastCompletedAt ? formatRelativeTime(stats.lastCompletedAt, now) : 'まだありません'}
+        </dd>
       </dl>
       <figure className="week-chart">
         <figcaption className="week-chart__caption">直近7日の完了 {weekTotal}件</figcaption>
         <ol className="week-chart__bars" aria-label={chartLabel}>
           {stats.daily.map((day) => (
             <li key={day.date} className="week-chart__day" title={`${day.date}: ${day.count}件`}>
-              <span className="week-chart__count" aria-hidden="true">{day.count || ''}</span>
+              <span className="week-chart__count" aria-hidden="true">
+                {day.count || ''}
+              </span>
               <span
                 className="week-chart__bar"
                 aria-hidden="true"
                 data-empty={day.count === 0 || undefined}
-                style={{ height: day.count ? Math.max(4, (day.count / peak) * BAR_MAX_HEIGHT) : 2 }}
+                style={{
+                  height: day.count ? Math.max(4, (day.count / peak) * BAR_MAX_HEIGHT) : 2,
+                }}
               />
-              <span className="week-chart__label" aria-hidden="true">{day.label}</span>
+              <span className="week-chart__label" aria-hidden="true">
+                {day.label}
+              </span>
             </li>
           ))}
         </ol>

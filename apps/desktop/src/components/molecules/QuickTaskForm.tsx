@@ -2,25 +2,27 @@ import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { Send } from 'lucide-react';
 import type { Agent } from '@agents-office-app/domain';
-import { isSubmitKey } from '../../lib/shortcuts.ts';
-import type { OfficeActions } from '../actions.ts';
+import { isSubmitKey } from '../../domain/shell/shortcuts.ts';
 
 /** One text box that hands the agent a task with its default settings. */
-export function QuickTaskForm({
+export const QuickTaskForm = ({
   agent,
-  actions,
+  busy,
+  onAssign,
+  onOpenTaskModal,
   title = 'かんたん依頼',
 }: {
   agent: Agent;
-  actions: OfficeActions;
+  busy: boolean;
+  onAssign: (agentId: string, prompt: string) => Promise<boolean>;
+  onOpenTaskModal: (agentId: string) => void;
   title?: string;
-}) {
+}) => {
   const [prompt, setPrompt] = useState('');
-  const busy = actions.isBusy(`assign:${agent.id}`);
   const submit = async (event?: FormEvent) => {
     event?.preventDefault();
     if (!prompt.trim() || busy) return;
-    if (await actions.assign(agent.id, prompt)) setPrompt('');
+    if (await onAssign(agent.id, prompt)) setPrompt('');
   };
   return (
     <form className="card quick-assign" onSubmit={(event) => void submit(event)}>
@@ -38,7 +40,7 @@ export function QuickTaskForm({
         }}
       />
       <div className="button-row button-row--between">
-        <button type="button" className="link" onClick={() => actions.openTaskModal(agent.id)}>
+        <button type="button" className="link" onClick={() => onOpenTaskModal(agent.id)}>
           詳しく指定する
         </button>
         <button type="submit" className="button button--primary" disabled={!prompt.trim() || busy}>
@@ -49,4 +51,4 @@ export function QuickTaskForm({
       </div>
     </form>
   );
-}
+};

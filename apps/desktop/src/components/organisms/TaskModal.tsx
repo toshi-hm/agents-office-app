@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react';
 import type { CreateTaskInput, OfficeSnapshot } from '@agents-office-app/domain';
-import { useDialogForm } from '../../hooks/useDialogForm.ts';
-import { buildTaskInput, createTaskForm, retargetTaskForm } from '../../lib/view/task-form.ts';
-import { ModalDialog } from '../molecules/ModalDialog.tsx';
+import { useDialogForm } from '../../application/hooks/useDialogForm.ts';
+import { buildTaskInput, createTaskForm, retargetTaskForm } from '../../domain/task/task-form.ts';
 import { TaskAssigneeField } from '../molecules/TaskAssigneeField.tsx';
 import { TaskFormFields } from '../molecules/TaskFormFields.tsx';
+import { ModalDialog } from './ModalDialog.tsx';
 
-export function TaskModal({
+export const TaskModal = ({
   snapshot,
   agentId,
   canBrowse,
@@ -22,7 +22,7 @@ export function TaskModal({
   onVisitDesk?: (id: string) => void;
   onSubmit: (input: CreateTaskInput) => Promise<void>;
   onClose: () => void;
-}) {
+}) => {
   const find = (id: string) => snapshot.agents.find((agent) => agent.id === id);
   // Captured once: snapshot refreshes must never overwrite what is being typed.
   const [form, setForm] = useState(() => createTaskForm(find(agentId)));
@@ -61,4 +61,4 @@ export function TaskModal({
       />
     </ModalDialog>
   );
-}
+};

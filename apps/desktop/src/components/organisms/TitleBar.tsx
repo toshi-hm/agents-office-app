@@ -1,6 +1,6 @@
 import { Minimize2, ShieldAlert } from 'lucide-react';
 import type { OfficeHealth } from '@agents-office-app/domain';
-import type { ThemePreference } from '../../lib/theme.ts';
+import type { ThemePreference } from '../../domain/shell/theme.ts';
 import { PinButton } from '../atoms/PinButton.tsx';
 import { OfficeCommandButtons } from '../molecules/OfficeCommandButtons.tsx';
 import { SlotMeter } from '../molecules/SlotMeter.tsx';
@@ -24,7 +24,7 @@ export type TitleBarProps = {
   onThemeChange: (theme: ThemePreference) => void;
 };
 
-export function TitleBar(props: TitleBarProps) {
+export const TitleBar = (props: TitleBarProps) => {
   const { health, pendingApprovals, pinned, theme } = props;
   // Tauri drags only from the element carrying the attribute, so passive children repeat it.
   return (
@@ -62,4 +62,4 @@ export function TitleBar(props: TitleBarProps) {
       <ThemeToggle theme={theme} onChange={props.onThemeChange} />
     </header>
   );
-}
+};

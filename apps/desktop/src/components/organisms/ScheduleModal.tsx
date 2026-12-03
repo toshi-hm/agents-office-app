@@ -1,23 +1,28 @@
 import { useRef, useState } from 'react';
 import { SCHEDULE_PROMPT_LIMIT } from '@agents-office-app/domain';
-import type { Agent, CreateScheduleInput, TaskSchedule, Team, UpdateScheduleInput } from '@agents-office-app/domain';
-import { useDialogForm } from '../../hooks/useDialogForm.ts';
-import { useNow } from '../../hooks/useNow.ts';
+import type {
+  Agent,
+  CreateScheduleInput,
+  TaskSchedule,
+  Team,
+  UpdateScheduleInput,
+} from '@agents-office-app/domain';
+import { useDialogForm } from '../../application/hooks/useDialogForm.ts';
+import { useNow } from '../../application/hooks/useNow.ts';
 import {
-  WEEKDAY_NAMES,
-  WEEKDAY_ORDER,
   buildScheduleInput,
   createScheduleForm,
   toggleWeekday,
   validateScheduleForm,
-} from '../../lib/view/schedules.ts';
-import type { ScheduleForm } from '../../lib/view/schedules.ts';
+} from '../../domain/schedule/schedule-form.ts';
+import type { ScheduleForm } from '../../domain/schedule/schedule-form.ts';
+import { WEEKDAY_NAMES, WEEKDAY_ORDER } from '../../domain/schedule/schedule-format.ts';
 import { FieldGroup } from '../atoms/FieldGroup.tsx';
 import { TextAreaField } from '../atoms/TextAreaField.tsx';
 import { TextField } from '../atoms/TextField.tsx';
-import { ModalDialog } from '../molecules/ModalDialog.tsx';
 import { ScheduleListItem } from '../molecules/ScheduleListItem.tsx';
 import { TaskAssigneeField } from '../molecules/TaskAssigneeField.tsx';
+import { ModalDialog } from './ModalDialog.tsx';
 
 export type ScheduleHandlers = Readonly<{
   onCreate: (input: CreateScheduleInput) => Promise<void>;
@@ -57,7 +62,8 @@ export const ScheduleModal = ({
   const names = new Map(agents.map((agent) => [agent.id, agent.displayName]));
   const agentIds = new Set(names.keys());
   const problem = validateScheduleForm(form, agentIds);
-  const update = (patch: Partial<ScheduleForm>) => setForm((current) => ({ ...current, ...patch }));
+  const update = (patch: Partial<ScheduleForm>) =>
+    setForm((current) => ({ ...current, ...patch }));
 
   const startEditing = (schedule: TaskSchedule) => {
     if (editingId === schedule.id) return stopEditing();
@@ -102,8 +108,8 @@ export const ScheduleModal = ({
       onClose={onClose}
     >
       <p className="field-hint">
-        決まった曜日と時刻に、社員へ同じ依頼を送ります。アプリが起動している間だけ動きます。
-        Mac のスリープなどで15分以上遅れた回は飛ばします。
+        決まった曜日と時刻に、社員へ同じ依頼を送ります。アプリが起動している間だけ動きます。 Mac
+        のスリープなどで15分以上遅れた回は飛ばします。
       </p>
       {schedules.length === 0 ? (
         <p className="empty">まだ定期依頼はありません</p>
@@ -118,7 +124,9 @@ export const ScheduleModal = ({
               editing={editingId === schedule.id}
               // While the form is saving, nothing may switch or remove what it is saving.
               busy={saving || pending.has(schedule.id)}
-              onToggle={(enabled) => onRow(schedule.id, () => handlers.onUpdate(schedule.id, { enabled }))}
+              onToggle={(enabled) =>
+                onRow(schedule.id, () => handlers.onUpdate(schedule.id, { enabled }))
+              }
               onRunNow={() => onRow(schedule.id, () => handlers.onRunNow(schedule.id))}
               onEdit={() => startEditing(schedule)}
               onDelete={() =>

@@ -5,7 +5,7 @@ import {
   areTrayStatesEqual,
   buildTrayState,
   serializeTrayState,
-} from './lib/view/tray-state.ts';
+} from './domain/office/tray-state.ts';
 import { agent, approval, snapshot, task } from './test-fixtures.ts';
 
 describe('buildTrayState', () => {

@@ -2,7 +2,7 @@ import { Pin, PinOff } from 'lucide-react';
 import { IconButton } from './IconButton.tsx';
 
 /** Always-on-top toggle shared by the title bar and the mini office. */
-export function PinButton({
+export const PinButton = ({
   pinned,
   iconSize,
   onToggle,
@@ -10,7 +10,7 @@ export function PinButton({
   pinned: boolean;
   iconSize: number;
   onToggle: () => void;
-}) {
+}) => {
   const PinIcon = pinned ? Pin : PinOff;
   return (
     <IconButton
@@ -22,4 +22,4 @@ export function PinButton({
       <PinIcon size={iconSize} aria-hidden="true" />
     </IconButton>
   );
-}
+};

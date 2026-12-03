@@ -1,18 +1,28 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { Agent, ExecutionLog, OfficeSnapshot } from '@agents-office-app/domain';
-import { getPendingApprovals } from '../../lib/view/summaries.ts';
-import { getCurrentTask, isTaskActive } from '../../lib/view/task-helpers.ts';
-import type { OfficeActions } from '../actions.ts';
+import type { OfficeActions } from '../../application/actions/office-actions.ts';
+import { useNow } from '../../application/hooks/useNow.ts';
+import { summarizeAgentWork } from '../../domain/agent/agent-stats.ts';
+import { getPendingApprovals } from '../../domain/approval/pending-approvals.ts';
+import type { InspectorTab } from '../../domain/shell/ui-state.ts';
+import { getCurrentTask, isTaskActive } from '../../domain/task/task-filter.ts';
 import { AgentSettingsCard } from '../molecules/AgentSettingsCard.tsx';
 import { AgentStatsCard } from '../molecules/AgentStatsCard.tsx';
 import { ApprovalCard } from '../molecules/ApprovalCard.tsx';
-import { CurrentTaskCard } from '../molecules/CurrentTaskCard.tsx';
 import { InspectorTabs, inspectorPanelId, inspectorTabId } from '../molecules/InspectorTabs.tsx';
-import type { InspectorTab } from '../molecules/InspectorTabs.tsx';
 import { QuickTaskForm } from '../molecules/QuickTaskForm.tsx';
+import { CurrentTaskCard } from './CurrentTaskCard.tsx';
 
-const Panel = ({ id, active, children }: { id: InspectorTab; active: boolean; children: ReactNode }) => (
+const Panel = ({
+  id,
+  active,
+  children,
+}: {
+  id: InspectorTab;
+  active: boolean;
+  children: ReactNode;
+}) => (
   // Every panel stays mounted so a draft or the chat's scroll position survives a tab switch.
   <div
     id={inspectorPanelId(id)}
@@ -29,17 +39,20 @@ const Panel = ({ id, active, children }: { id: InspectorTab; active: boolean; ch
  * Approvals stay above the tabs; the tabs fit the rest into the window without scrolling the
  * inspector: asking for work, the request conversation with its reply box, and the agent itself.
  */
-export function AgentInspectorBody({
+export const AgentInspectorBody = ({
   snapshot,
   agent,
+  avatarUrls,
   taskId,
   taskOpens = 0,
   onNavigate,
   logs,
   actions,
+  now: fixedNow,
 }: {
   snapshot: OfficeSnapshot;
   agent: Agent;
+  avatarUrls?: Readonly<Record<string, string>> | undefined;
   /** The request to show; null shows the agent's current one. */
   taskId: string | null;
   /** Bumped on every explicit open of a request, which brings its conversation tab up. */
@@ -48,15 +61,25 @@ export function AgentInspectorBody({
   onNavigate?: () => void;
   logs: readonly ExecutionLog[];
   actions: OfficeActions;
-}) {
+  /** For deterministic tests; otherwise follows the clock once a minute. */
+  now?: number | undefined;
+}) => {
+  const statsClock = useNow(fixedNow === undefined, 60_000);
+  const now = fixedNow ?? statsClock;
   const approvals = getPendingApprovals(snapshot.approvals, agent.id);
   const history = snapshot.tasks.filter((t) => t.agentId === agent.id && !t.archivedAt);
-  const chosen = taskId ? snapshot.tasks.find((t) => t.id === taskId && t.agentId === agent.id) : undefined;
+  const chosen = taskId
+    ? snapshot.tasks.find((t) => t.id === taskId && t.agentId === agent.id)
+    : undefined;
   // Requests are never deleted, so a chosen one missing here has just been created and is still on
   // its way. Falling back to older work would put its reply box under the wrong request.
   const loading = taskId !== null && !snapshot.tasks.some((t) => t.id === taskId);
   const task = loading ? null : (chosen ?? getCurrentTask(snapshot.tasks, agent.id));
+  const taskLive = task ? isTaskActive(task.status) : false;
+  const taskClock = useNow(fixedNow === undefined && taskLive, 1000);
+  const taskNow = fixedNow ?? taskClock;
   const queued = snapshot.tasks.filter((t) => t.agentId === agent.id && t.status === 'queued');
+  const stats = summarizeAgentWork(snapshot.agentWork?.[agent.id], snapshot.executions, agent.id, now);
   // A new agent has nothing to talk about yet, so it opens on asking for work.
   const [tab, setTab] = useState<InspectorTab>(task || loading ? 'conversation' : 'quick');
 
@@ -78,13 +101,27 @@ export function AgentInspectorBody({
       {approvals.length > 0 && (
         <div className="inspector__approvals">
           {approvals.map((approval) => (
-            <ApprovalCard key={approval.id} approval={approval} actions={actions} />
+            <ApprovalCard
+              key={approval.id}
+              approval={approval}
+              busy={actions.isBusy(`approval:${approval.id}`)}
+              onDecide={actions.decide}
+            />
           ))}
         </div>
       )}
-      <InspectorTabs tab={tab} live={task ? isTaskActive(task.status) : false} onChange={choose} />
+      <InspectorTabs
+        tab={tab}
+        live={task ? isTaskActive(task.status) : false}
+        onChange={choose}
+      />
       <Panel id="quick" active={tab === 'quick'}>
-        <QuickTaskForm agent={agent} actions={actions} />
+        <QuickTaskForm
+          agent={agent}
+          busy={actions.isBusy(`assign:${agent.id}`)}
+          onAssign={actions.assign}
+          onOpenTaskModal={actions.openTaskModal}
+        />
       </Panel>
       <Panel id="conversation" active={tab === 'conversation'}>
         <CurrentTaskCard
@@ -93,17 +130,26 @@ export function AgentInspectorBody({
           allTasks={snapshot.tasks}
           executions={snapshot.executions}
           agents={snapshot.agents}
+          avatarUrls={avatarUrls}
           queuedCount={queued.length}
           logs={logs}
           actions={actions}
           loading={loading}
+          now={taskNow}
           onAskNew={() => choose('quick')}
         />
       </Panel>
       <Panel id="settings" active={tab === 'settings'}>
-        <AgentSettingsCard agent={agent} actions={actions} />
-        <AgentStatsCard agentId={agent.id} work={snapshot.agentWork?.[agent.id]} executions={snapshot.executions} />
+        <AgentSettingsCard
+          agent={agent}
+          deleteBusy={actions.isBusy(`delete:${agent.id}`)}
+          onEdit={actions.openAgentModal}
+          onDelete={actions.deleteAgent}
+          onOpenInFinder={actions.openInFinder}
+          onOpenInTerminal={actions.openInTerminal}
+        />
+        <AgentStatsCard stats={stats} now={now} />
       </Panel>
     </>
   );
-}
+};

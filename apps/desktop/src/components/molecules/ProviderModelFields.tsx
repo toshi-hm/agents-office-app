@@ -1,7 +1,7 @@
 import { PROVIDER_LABELS } from '@agents-office-app/domain';
 import type { Agent, ProviderKind, ReasoningEffort } from '@agents-office-app/domain';
-import { getModelOptions } from '../../lib/view/models.ts';
-import { EFFORTS, EFFORT_LABELS, PROVIDERS } from '../../lib/view/options.ts';
+import { getModelOptions } from '../../domain/agent/provider-models.ts';
+import { EFFORTS, EFFORT_LABELS, PROVIDERS } from '../../domain/agent/provider-options.ts';
 import { SelectField } from '../atoms/SelectField.tsx';
 
 export const ProviderModelFields = ({

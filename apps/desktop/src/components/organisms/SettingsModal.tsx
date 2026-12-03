@@ -1,14 +1,20 @@
 import { useState } from 'react';
 import { COMMON_PROMPT_LIMIT } from '@agents-office-app/domain';
 import type {
-  FileAccessArea, IntegrationId, IntegrationReport, OfficeSettings, UpdateSettingsInput,
+  FileAccessArea,
+  IntegrationId,
+  IntegrationReport,
+  OfficeSettings,
+  UpdateSettingsInput,
 } from '@agents-office-app/domain';
-import { useDialogForm } from '../../hooks/useDialogForm.ts';
-import { buildSettingsInput } from '../../lib/view/settings-input.ts';
+import { useDialogForm } from '../../application/hooks/useDialogForm.ts';
+import { useFileAccessCheck } from '../../application/hooks/useFileAccessCheck.ts';
+import { useIntegrationCheck } from '../../application/hooks/useIntegrationCheck.ts';
+import { buildSettingsInput } from '../../domain/settings/settings-input.ts';
 import { TextAreaField } from '../atoms/TextAreaField.tsx';
 import { FileAccessFields } from '../molecules/FileAccessFields.tsx';
 import { IntegrationFields } from '../molecules/IntegrationFields.tsx';
-import { ModalDialog } from '../molecules/ModalDialog.tsx';
+import { ModalDialog } from './ModalDialog.tsx';
 
 export const SettingsModal = ({
   settings,
@@ -35,6 +41,8 @@ export const SettingsModal = ({
   const [macFileAccess, setMacFileAccess] = useState(opened.macFileAccess);
   const [integrations, setIntegrations] = useState<readonly IntegrationId[]>(opened.integrations);
   const { busy, error, submit } = useDialogForm(async () => null);
+  const fileAccess = useFileAccessCheck(onCheckFileAccess, onOpenSystemSettings);
+  const integrationCheck = useIntegrationCheck(onLoadIntegrations, onCheckIntegrations);
 
   return (
     <ModalDialog
@@ -43,7 +51,9 @@ export const SettingsModal = ({
       canSubmit={!busy}
       error={error}
       onSubmit={() =>
-        void submit(() => onSubmit(buildSettingsInput(opened, { commonPrompt, macFileAccess, integrations })))
+        void submit(() =>
+          onSubmit(buildSettingsInput(opened, { commonPrompt, macFileAccess, integrations })),
+        )
       }
       onClose={onClose}
     >
@@ -62,15 +72,20 @@ export const SettingsModal = ({
       <FileAccessFields
         enabled={macFileAccess}
         canOpenSettings={canOpenSystemSettings}
+        areas={fileAccess.areas}
+        checking={fileAccess.checking}
+        failure={fileAccess.failure}
         onChange={setMacFileAccess}
-        onCheck={onCheckFileAccess}
-        onOpenSettings={onOpenSystemSettings}
+        onCheck={() => void fileAccess.check()}
+        onOpenSettings={() => void fileAccess.openSettings()}
       />
       <IntegrationFields
         enabled={integrations}
+        report={integrationCheck.report}
+        checking={integrationCheck.checking}
+        failure={integrationCheck.failure}
         onChange={setIntegrations}
-        onLoad={onLoadIntegrations}
-        onCheck={onCheckIntegrations}
+        onCheck={() => void integrationCheck.check()}
       />
     </ModalDialog>
   );

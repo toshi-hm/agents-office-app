@@ -2,11 +2,11 @@ import type { Execution } from '@agents-office-app/domain';
 import { describe, expect, test } from 'bun:test';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import type { OfficeActions } from './components/actions.ts';
+import type { OfficeActions } from './application/actions/office-actions.ts';
 import { AgentStatsCard } from './components/molecules/AgentStatsCard.tsx';
 import { AgentInspectorBody } from './components/organisms/AgentInspectorBody.tsx';
+import { summarizeAgentWork } from './domain/agent/agent-stats.ts';
 import { agent, snapshot } from './test-fixtures.ts';
-import { summarizeAgentWork } from './lib/view/agent-stats.ts';
 
 // Noon local time, so a day earlier or later stays within the same local day.
 const NOW = new Date(2026, 11, 1, 12, 0, 0).getTime();
@@ -79,9 +79,8 @@ describe('agent work stats', () => {
   });
 
   test('the card shows the counts and reads the chart out as numbers', () => {
-    const html = renderToStaticMarkup(createElement(AgentStatsCard, {
-      agentId: 'a1', work, executions, now: NOW,
-    }));
+    const stats = summarizeAgentWork(work, executions, 'a1', NOW);
+    const html = renderToStaticMarkup(createElement(AgentStatsCard, { stats, now: NOW }));
     expect(html).toContain('実績');
     expect(html).toContain('83%');
     expect(html).toContain('2分0秒');
