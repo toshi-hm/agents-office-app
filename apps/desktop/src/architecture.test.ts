@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
+import { parseAst } from 'rolldown/parseAst';
 
 const SRC_ROOT = resolve(import.meta.dir);
 
@@ -16,66 +17,64 @@ const listTsFiles = (dir: string): string[] => {
   return results.sort();
 };
 
-const transpiler = new Bun.Transpiler({ loader: 'tsx' });
+type Node = { type?: unknown; [key: string]: unknown };
 
-/**
- * Blanks out comments, keeping every other character in place, and lists where string literals
- * are, so that a text search for import types can tell code from text. It is not a TSX tokenizer
- * (`//` in JSX text counts as a comment), so it only narrows that search and never feeds the parser.
- */
-const maskComments = (content: string): { code: string; strings: Array<[number, number]> } => {
-  const out = content.split('');
-  const strings: Array<[number, number]> = [];
-  let i = 0;
-  while (i < content.length) {
-    const char = content[i]!;
-    const next = content[i + 1];
-    if (char === '/' && next === '/') {
-      while (i < content.length && content[i] !== '\n') out[i++] = ' ';
-    } else if (char === '/' && next === '*') {
-      const close = content.indexOf('*/', i + 2);
-      const stop = close === -1 ? content.length : close + 2;
-      for (; i < stop; i++) if (out[i] !== '\n') out[i] = ' ';
-    } else if (char === "'" || char === '"' || char === '`') {
-      const start = i++;
-      while (i < content.length && content[i] !== char) i += content[i] === '\\' ? 2 : 1;
-      strings.push([start, ++i]);
-    } else {
-      i++;
-    }
+/** Walks every node of a syntax tree. */
+const visit = (node: unknown, seen: (node: Node) => void): void => {
+  if (Array.isArray(node)) {
+    for (const child of node) visit(child, seen);
+  } else if (node && typeof node === 'object') {
+    if (typeof (node as Node).type === 'string') seen(node as Node);
+    for (const child of Object.values(node)) visit(child, seen);
   }
-  return { code: out.join(''), strings };
 };
 
-/** `import('…')` in a type position (`type Api = import('./api.ts').Api`), which the parser erases. */
-const importTypes = (content: string): string[] => {
-  const { code, strings } = maskComments(content);
-  const inString = (at: number) => strings.some(([from, to]) => at > from && at < to);
-  return [...code.matchAll(/\bimport\s*\(\s*['"`]([^'"`]+)['"`]/g)]
-    .filter((match) => !inString(match.index))
-    .flatMap((match) => match[1] ?? []);
+/** The module a source node names: a string literal, or a template literal with no `${}`. */
+const moduleName = (source: unknown): string | null => {
+  if (!source || typeof source !== 'object') return null;
+  const node = source as Node;
+  if (node.type === 'Literal' && typeof node.value === 'string') return node.value;
+  if (node.type === 'TemplateLiteral' && Array.isArray(node.expressions) && node.expressions.length === 0) {
+    const [quasi] = node.quasis as { value: { cooked: string | null } }[];
+    return quasi?.value.cooked ?? null;
+  }
+  return null;
 };
+
+const MODULE_NODES = new Set([
+  'ImportDeclaration', // includes `import type`
+  'ExportNamedDeclaration',
+  'ExportAllDeclaration',
+  'ImportExpression', // `import('…')`
+  'TSImportType', // `type A = import('…').A`
+]);
 
 /**
- * Bun's parser skips imports inside comments and strings and reads every form of import (side
- * effect, dynamic with options, re-export). It drops type-only imports, which still count as a
- * dependency here, so the `type` markers are taken off first; inside comments or strings that
- * change is harmless, as the parser skips them anyway. Import types are found separately.
+ * Every module a file depends on, read from its TSX syntax tree (rolldown's parser, the one Vite
+ * builds with): imports of values and of types, re-exports, dynamic imports and import types.
+ * Comments, strings and JSX text are not code, so nothing in them counts.
  */
-const extractImports = (content: string): string[] => {
-  // The source goes to the parser as written (JSX text such as a URL stays intact); the rewrites
-  // allow block comments between the keywords, as in `import /* note */ type { A }`.
-  // (TypeScript 7 has no JavaScript API, so its own parser cannot be used here.)
-  const typesAsValues = content
-    .replace(/\b(import|export)((?:\s|\/\*[\s\S]*?\*\/|\/\/[^\n]*)+)type\b((?:\s|\/\*[\s\S]*?\*\/|\/\/[^\n]*)*)(?=[{*])/g, '$1$2$3')
-    .replace(/\bimport((?:\s|\/\*[\s\S]*?\*\/|\/\/[^\n]*)+)type((?:\s|\/\*[\s\S]*?\*\/|\/\/[^\n]*)+)(?=[A-Za-z_$][\w$]*(?:\s|\/\*[\s\S]*?\*\/|\/\/[^\n]*)*(?:,|from\b))/g, 'import$1$2')
-    // `{ type X }` marks X as a type; `{ type as alias }` imports a value named `type`.
-    .replace(/([{,](?:\s|\/\*[\s\S]*?\*\/|\/\/[^\n]*)*)type((?:\s|\/\*[\s\S]*?\*\/|\/\/[^\n]*)+)(?!as\b)(?=[A-Za-z_$])/g, '$1$2');
-  // Bun adds the JSX runtime to files with JSX; those count only when the source names them.
-  const synthetic = (path: string) =>
-    /^react(?:\/jsx-(?:dev-)?runtime)?$/.test(path) && !['\'', '"', '`'].some((q) => content.includes(q + path + q));
-  const parsed = transpiler.scanImports(typesAsValues).map((entry) => entry.path).filter((path) => !synthetic(path));
-  return [...new Set([...parsed, ...importTypes(content)])];
+const parse = (content: string, file = 'file.tsx') =>
+  parseAst(content, { lang: file.endsWith('.ts') ? 'ts' : 'tsx' }, file);
+
+const extractImports = (content: string, file?: string): string[] => {
+  const found: string[] = [];
+  visit(parse(content, file), (node) => {
+    if (MODULE_NODES.has(node.type as string)) {
+      const name = moduleName(node.source);
+      if (name) found.push(name);
+    }
+  });
+  return [...new Set(found)];
+};
+
+/** `any` written as a type anywhere in the file. */
+const hasExplicitAny = (content: string, file?: string): boolean => {
+  let found = false;
+  visit(parse(content, file), (node) => {
+    if (node.type === 'TSAnyKeyword') found = true;
+  });
+  return found;
 };
 
 /**
@@ -86,28 +85,12 @@ const extractImports = (content: string): string[] => {
 const resolveTarget = (file: string, spec: string): string =>
   spec.startsWith('.') ? `/${relative(SRC_ROOT, resolve(dirname(file), spec))}/` : spec;
 
-/**
- * `any` in a type position: after a colon or `as`, as a type argument, or as a whole type alias.
- * The word must end the type (`;`, `,`, `)`, `>`, `[`, `|`, `&`, `=`, `}` or the line), so JSX
- * text such as `<p>Result: any</p>` does not count. Comments are blanked first.
- */
-const hasExplicitAny = (content: string): boolean => {
-  const code = maskComments(content).code;
-  const end = '(?=\\s*(?:[;,)>\\[|&=}]|$))';
-  return [
-    new RegExp(`:\\s*any\\b${end}`, 'm'),
-    new RegExp(`\\bas\\s+any\\b${end}`, 'm'),
-    /<\s*any\s*[,>]/,
-    new RegExp(`\\btype\\s+[A-Za-z_$][\\w$]*(?:<[^>]*>)?\\s*=\\s*any\\b${end}`, 'm'),
-  ].some((pattern) => pattern.test(code));
-};
-
 const checkForbiddenImports = (dir: string, forbidden: readonly RegExp[]): string[] => {
   const violations: string[] = [];
   for (const file of listTsFiles(dir)) {
     const content = readFileSync(file, 'utf8');
     const rel = relative(SRC_ROOT, file);
-    for (const spec of extractImports(content)) {
+    for (const spec of extractImports(content, file)) {
       const target = resolveTarget(file, spec);
       if (forbidden.some((rule) => rule.test(target))) {
         violations.push(`${rel} -> ${spec}`);
@@ -140,6 +123,8 @@ describe('explicit any', () => {
     expect(hasExplicitAny('const list: any[] = [];')).toBe(true);
     expect(hasExplicitAny('export const R = () => <p>Result: any</p>;')).toBe(false);
     expect(hasExplicitAny('// value: any;')).toBe(false);
+    expect(hasExplicitAny("const text = 'value: any;';")).toBe(false);
+    expect(hasExplicitAny('const map: Record<string, any> = {};')).toBe(true);
   });
 });
 
@@ -190,6 +175,14 @@ describe('import scanner', () => {
     expect(extractImports("const load = () => import(`../../application/store/index.ts`);")).toEqual([
       '../../application/store/index.ts',
     ]);
+  });
+
+  test('reads an import type after JSX text with an apostrophe', () => {
+    const source = [
+      "export const Wait = () => <p>Don't wait</p>;",
+      "type Api = import('../../infrastructure/api.ts').Api;",
+    ].join('\n');
+    expect(extractImports(source)).toEqual(['../../infrastructure/api.ts']);
   });
 
   test('keeps JSX text intact, even with // in it', () => {
@@ -312,7 +305,7 @@ describe('Atomic Design & DDD architecture boundaries', () => {
       if (/^\s*(?:export\s+)?(?:async\s+)?function\b/m.test(content)) {
         functionDecls.push(rel);
       }
-      if (hasExplicitAny(content)) {
+      if (hasExplicitAny(content, file)) {
         anyUsages.push(rel);
       }
     }
