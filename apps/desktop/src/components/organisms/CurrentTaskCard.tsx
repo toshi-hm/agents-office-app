@@ -1,13 +1,12 @@
 import type { Agent, Execution, ExecutionLog, Task } from '@agents-office-app/domain';
 import type { OfficeActions } from '../../application/actions/office-actions.ts';
-import { buildConversation } from '../../domain/conversation/build-conversation.ts';
 import { getTaskLogs } from '../../domain/conversation/log-segments.ts';
 import { formatRelativeTime } from '../../domain/shared/format-utils.ts';
 import { isTaskActive } from '../../domain/task/task-filter.ts';
 import { ChatComposer } from '../molecules/ChatComposer.tsx';
 import { SubtaskList } from '../molecules/SubtaskList.tsx';
 import { TaskSummary } from '../molecules/TaskSummary.tsx';
-import { Conversation } from './Conversation.tsx';
+import { TaskConversation } from './TaskConversation.tsx';
 import { LiveTaskTiming } from './LiveTaskTiming.tsx';
 
 /** One of the agent's requests as a conversation, with a picker to switch between requests. */
@@ -47,21 +46,10 @@ export const CurrentTaskCard = ({
   // clock is ticking for an inactive request.
   const now = fixedNow ?? Date.now();
 
-  const agentsById = new Map(agents.map((agent) => [agent.id, agent]));
   const taskLogs = task ? getTaskLogs(logs, task.id) : [];
   const runs = task ? executions.filter((run) => run.taskId === task.id) : [];
   // Subtasks read best in the order they were handed out.
   const subtasks = task ? allTasks.filter((t) => t.parentTaskId === task.id).reverse() : [];
-  const parent = task?.parentTaskId ? allTasks.find((t) => t.id === task.parentTaskId) : undefined;
-  const entries = task
-    ? buildConversation({
-        task,
-        executions: runs,
-        logs: taskLogs,
-        subtasks,
-        requesterId: parent?.agentId ?? null,
-      })
-    : [];
 
   return (
     <section className="card card--conversation">
@@ -96,10 +84,13 @@ export const CurrentTaskCard = ({
             <SubtaskList subtasks={subtasks} agents={agents} onSelectAgent={actions.select} />
           </div>
           {/* Each key resets its own state when another request opens; siblings must not share one. */}
-          <Conversation
+          <TaskConversation
             key={`conversation:${task.id}`}
-            entries={entries}
-            agents={agentsById}
+            task={task}
+            allTasks={allTasks}
+            executions={executions}
+            logs={logs}
+            agents={agents}
             avatarUrls={avatarUrls}
             live={live}
             onOpenTask={actions.openTask}

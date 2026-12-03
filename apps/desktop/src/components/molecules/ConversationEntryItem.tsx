@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { CornerDownRight } from 'lucide-react';
 import { TASK_STATUS_LABELS, formatAffiliation, type Agent } from '@agents-office-app/domain';
 import type { ConversationEntry, Speaker } from '../../domain/conversation/build-conversation.ts';
@@ -31,19 +32,28 @@ const WorkLogs = ({ logs }: { logs: (ConversationEntry & { kind: 'message' })['w
     </details>
   ) : null;
 
-/** Single timeline entry in a request's conversation feed. */
-export const ConversationEntryItem = ({
+/** The agent whose picture an entry shows, if any. */
+export const avatarAgentOf = (entry: ConversationEntry): string | undefined => {
+  if (entry.kind === 'message') return entry.speaker.kind === 'agent' ? entry.speaker.agentId : undefined;
+  return entry.kind === 'typing' ? entry.agentId : undefined;
+};
+
+/**
+ * Single timeline entry in a request's conversation feed. It takes only the one picture it shows
+ * and is memoized, so a picture arriving for someone else does not redraw (and re-parse) it.
+ */
+export const ConversationEntryItem = memo(({
   entry,
   daySeparator,
   agents,
-  avatarUrls,
+  avatarUrl,
   onOpenTask,
   onSelectAgent,
 }: {
   entry: ConversationEntry;
   daySeparator: string | null;
   agents: ReadonlyMap<string, Agent>;
-  avatarUrls?: Readonly<Record<string, string>> | undefined;
+  avatarUrl?: string | undefined;
   onOpenTask: (taskId: string) => void;
   onSelectAgent: (agentId: string) => void;
 }) => {
@@ -74,9 +84,7 @@ export const ConversationEntryItem = ({
               <Avatar
                 name={agentOf(entry.speaker)?.displayName}
                 color={agentOf(entry.speaker)?.avatarColor}
-                src={
-                  entry.speaker.kind === 'agent' ? avatarUrls?.[entry.speaker.agentId] : undefined
-                }
+                src={avatarUrl}
                 size="md"
               />
             </button>
@@ -117,7 +125,7 @@ export const ConversationEntryItem = ({
             <Avatar
               name={agents.get(entry.agentId)?.displayName}
               color={agents.get(entry.agentId)?.avatarColor}
-              src={avatarUrls?.[entry.agentId]}
+              src={avatarUrl}
               size="md"
             />
           </span>
@@ -140,4 +148,4 @@ export const ConversationEntryItem = ({
       )}
     </li>
   );
-};
+});

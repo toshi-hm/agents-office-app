@@ -86,6 +86,22 @@ const extractImports = (content: string): string[] => {
 const resolveTarget = (file: string, spec: string): string =>
   spec.startsWith('.') ? `/${relative(SRC_ROOT, resolve(dirname(file), spec))}/` : spec;
 
+/**
+ * `any` in a type position: after a colon or `as`, as a type argument, or as a whole type alias.
+ * The word must end the type (`;`, `,`, `)`, `>`, `[`, `|`, `&`, `=`, `}` or the line), so JSX
+ * text such as `<p>Result: any</p>` does not count. Comments are blanked first.
+ */
+const hasExplicitAny = (content: string): boolean => {
+  const code = maskComments(content).code;
+  const end = '(?=\\s*(?:[;,)>\\[|&=}]|$))';
+  return [
+    new RegExp(`:\\s*any\\b${end}`, 'm'),
+    new RegExp(`\\bas\\s+any\\b${end}`, 'm'),
+    /<\s*any\s*[,>]/,
+    new RegExp(`\\btype\\s+[A-Za-z_$][\\w$]*(?:<[^>]*>)?\\s*=\\s*any\\b${end}`, 'm'),
+  ].some((pattern) => pattern.test(code));
+};
+
 const checkForbiddenImports = (dir: string, forbidden: readonly RegExp[]): string[] => {
   const violations: string[] = [];
   for (const file of listTsFiles(dir)) {
@@ -112,6 +128,18 @@ describe('import targets', () => {
     // A store is matched by its folder, not by a name that happens to contain "store".
     expect(/\/store\//.test(resolveTarget(atom, './RestoreButton.tsx'))).toBe(false);
     expect(/\/store\//.test(resolveTarget(atom, '../../application/store'))).toBe(true);
+  });
+});
+
+describe('explicit any', () => {
+  test('counts any as a type, not as text in JSX', () => {
+    expect(hasExplicitAny('const a = (value: any) => value;')).toBe(true);
+    expect(hasExplicitAny('const b = data as any;')).toBe(true);
+    expect(hasExplicitAny('const c = new Map<any, string>();')).toBe(true);
+    expect(hasExplicitAny('type Result = any;')).toBe(true);
+    expect(hasExplicitAny('const list: any[] = [];')).toBe(true);
+    expect(hasExplicitAny('export const R = () => <p>Result: any</p>;')).toBe(false);
+    expect(hasExplicitAny('// value: any;')).toBe(false);
   });
 });
 
@@ -284,7 +312,7 @@ describe('Atomic Design & DDD architecture boundaries', () => {
       if (/^\s*(?:export\s+)?(?:async\s+)?function\b/m.test(content)) {
         functionDecls.push(rel);
       }
-      if (/:\s*any\b|\bas\s+any\b|<any>/.test(content)) {
+      if (hasExplicitAny(content)) {
         anyUsages.push(rel);
       }
     }

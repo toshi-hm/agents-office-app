@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ArrowDown } from 'lucide-react';
 import type { Agent } from '@agents-office-app/domain';
 import type { ConversationEntry } from '../../domain/conversation/build-conversation.ts';
-import { ConversationEntryItem } from '../molecules/ConversationEntryItem.tsx';
+import { ConversationEntryItem, avatarAgentOf } from '../molecules/ConversationEntryItem.tsx';
 
 const BOTTOM_SLACK_PX = 32;
 
@@ -88,7 +88,10 @@ export const Conversation = ({
                 entry={entry}
                 daySeparator={separator}
                 agents={agents}
-                avatarUrls={avatarUrls}
+                avatarUrl={(() => {
+                  const id = avatarAgentOf(entry);
+                  return id ? avatarUrls?.[id] : undefined;
+                })()}
                 onOpenTask={onOpenTask}
                 onSelectAgent={onSelectAgent}
               />
