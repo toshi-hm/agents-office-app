@@ -19,17 +19,55 @@ const listTsFiles = (dir: string): string[] => {
 const transpiler = new Bun.Transpiler({ loader: 'tsx' });
 
 /**
+ * Blanks out comments, keeping every other character in place, and lists where string literals
+ * are, so that a later search can tell code from text.
+ */
+const maskComments = (content: string): { code: string; strings: Array<[number, number]> } => {
+  const out = content.split('');
+  const strings: Array<[number, number]> = [];
+  let i = 0;
+  while (i < content.length) {
+    const char = content[i]!;
+    const next = content[i + 1];
+    if (char === '/' && next === '/') {
+      while (i < content.length && content[i] !== '\n') out[i++] = ' ';
+    } else if (char === '/' && next === '*') {
+      const close = content.indexOf('*/', i + 2);
+      const stop = close === -1 ? content.length : close + 2;
+      for (; i < stop; i++) if (out[i] !== '\n') out[i] = ' ';
+    } else if (char === "'" || char === '"' || char === '`') {
+      const start = i++;
+      while (i < content.length && content[i] !== char) i += content[i] === '\\' ? 2 : 1;
+      strings.push([start, ++i]);
+    } else {
+      i++;
+    }
+  }
+  return { code: out.join(''), strings };
+};
+
+/** `import('…')` in a type position (`type Api = import('./api.ts').Api`), which the parser erases. */
+const importTypes = (content: string): string[] => {
+  const { code, strings } = maskComments(content);
+  const inString = (at: number) => strings.some(([from, to]) => at > from && at < to);
+  return [...code.matchAll(/\bimport\(\s*['"]([^'"]+)['"]/g)]
+    .filter((match) => !inString(match.index))
+    .flatMap((match) => match[1] ?? []);
+};
+
+/**
  * Bun's parser skips imports inside comments and strings and reads every form of import (side
  * effect, dynamic with options, re-export). It drops type-only imports, which still count as a
  * dependency here, so the `type` markers are taken off first; inside comments or strings that
- * change is harmless, as the parser skips them anyway.
+ * change is harmless, as the parser skips them anyway. Import types are found separately.
  */
 const extractImports = (content: string): string[] => {
   const typesAsValues = content
     .replace(/\b(import|export)\s+type\s*(?=[{*])/g, '$1 ')
     .replace(/\bimport\s+type\s+(?=[A-Za-z_$][\w$]*\s*(?:,|from\b))/g, 'import ')
     .replace(/([{,]\s*)type\s+(?=[A-Za-z_$])/g, '$1');
-  return transpiler.scanImports(typesAsValues).map((entry) => entry.path);
+  const parsed = transpiler.scanImports(typesAsValues).map((entry) => entry.path);
+  return [...new Set([...parsed, ...importTypes(content)])];
 };
 
 const checkForbiddenImports = (dir: string, forbidden: readonly RegExp[]): string[] => {
@@ -60,9 +98,11 @@ describe('import scanner', () => {
       "export type { Shape } from '../templates/shape.ts';",
       "import type Default from '../../infrastructure/default.ts';",
       "export type Local = { type: 'x' };",
+      "type Api = import('../../infrastructure/api/index.ts').OfficeApi;",
     ].join('\n');
     expect(extractImports(source).sort()).toEqual([
       '../../application/ports.ts',
+      '../../infrastructure/api/index.ts',
       '../../infrastructure/default.ts',
       '../../infrastructure/polyfill.ts',
       '../organisms/Heavy.tsx',
@@ -78,6 +118,8 @@ describe('import scanner', () => {
       "// import { Store } from '../../application/store/index.ts';",
       "/* import '../../infrastructure/legacy.ts'; */",
       "const example = \"import x from '../pages/Fake.tsx'\";",
+      "// type Old = import('../../infrastructure/old.ts').Old;",
+      "const text = \"import('../../infrastructure/text.ts')\";",
       "import { Avatar } from './Avatar.tsx';",
     ].join('\n');
     expect(extractImports(source)).toEqual(['./Avatar.tsx']);

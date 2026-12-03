@@ -5,6 +5,7 @@ import type { AvatarSource } from '../../domain/avatar/types.ts';
 type Loaded = Readonly<Record<string, Readonly<{ version: string; url: string }>>>;
 
 const NONE: Loaded = Object.freeze({});
+const RETRY_MS = 3_000;
 
 /**
  * Resolves cached avatar object URLs for all agents at the page boundary, so atoms and molecules
@@ -30,10 +31,17 @@ export const useAgentAvatars = (
       (agent): agent is Agent & { avatarUpdatedAt: string } => Boolean(agent.avatarUpdatedAt),
     );
     let active = true;
-    for (const agent of withAvatars) {
+    const timers: ReturnType<typeof setTimeout>[] = [];
+    const load = (agent: Agent & { avatarUpdatedAt: string }, retried: boolean) => {
       void source(agent.id, agent.avatarUpdatedAt).then(
         (url) => {
-          if (!active || !url) return;
+          if (!active) return;
+          if (!url) {
+            // A failed request leaves the cache, so one more try (for example, one that was still
+            // on its way when the connection came back) asks the server again.
+            if (!retried) timers.push(setTimeout(() => active && load(agent, true), RETRY_MS));
+            return;
+          }
           setLoaded((current) =>
             current[agent.id]?.url === url
               ? current
@@ -42,9 +50,11 @@ export const useAgentAvatars = (
         },
         () => undefined,
       );
-    }
+    };
+    for (const agent of withAvatars) load(agent, false);
     return () => {
       active = false;
+      timers.forEach(clearTimeout);
     };
   }, [signature, source, retryKey]);
 
