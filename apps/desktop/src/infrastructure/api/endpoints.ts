@@ -66,6 +66,8 @@ export const createEndpoints = (request: RequestFn, requestBinary: BinaryRequest
       request('POST', `/api/tasks/${id(taskId)}/instruct`, { prompt }),
     stopTask: async (taskId: string) =>
       (await request<{ task: Task }>('POST', `/api/tasks/${id(taskId)}/stop`)).task,
+    retryTask: async (taskId: string) =>
+      (await request<{ task: Task }>('POST', `/api/tasks/${id(taskId)}/retry`)).task,
     getTaskLogs: (taskId: string, limit = 200) => getLogs('tasks', taskId, limit),
     getAgentLogs: (agentId: string, limit = 200) => getLogs('agents', agentId, limit),
     decideApproval: async (approvalId: string, decision: ApprovalDecision) =>

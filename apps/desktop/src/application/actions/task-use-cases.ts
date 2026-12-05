@@ -12,7 +12,7 @@ export const createTaskUseCases = ({
   navigationMark,
 }: ActionContext): Pick<
   OfficeActions,
-  'decide' | 'stopTask' | 'assign' | 'archiveTask' | 'instructTask'
+  'decide' | 'stopTask' | 'retryTask' | 'assign' | 'archiveTask' | 'instructTask'
 > => ({
   decide: (approvalId, decision) =>
     void run(`approval:${approvalId}`, async () => {
@@ -22,6 +22,14 @@ export const createTaskUseCases = ({
   stopTask: (taskId) =>
     void run(`stop:${taskId}`, async () => {
       await api.stopTask(taskId);
+      await store.refresh();
+    }),
+  retryTask: (taskId) =>
+    void run(`retry:${taskId}`, async () => {
+      const mark = navigationMark();
+      const task = await api.retryTask(taskId);
+      push({ tone: 'success', title: '仕事をもう一度依頼しました', body: task.title, agentId: task.agentId });
+      if (navigationMark() === mark) showTask(task.agentId, task.id);
       await store.refresh();
     }),
   archiveTask: (taskId, archived) =>

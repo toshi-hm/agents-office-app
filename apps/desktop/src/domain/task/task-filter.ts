@@ -10,6 +10,9 @@ const ACTIVE_TASK_ORDER: Partial<Record<TaskStatus, number>> = {
 export const isTaskActive = (status: TaskStatus): boolean =>
   ACTIVE_TASK_ORDER[status] !== undefined;
 
+export const canRetryTask = (task: Task): boolean =>
+  !task.parentTaskId && (task.status === 'failed' || task.status === 'cancelled');
+
 /** The task the inspector shows: live work first, otherwise the most recently touched one. */
 export const getCurrentTask = (tasks: readonly Task[], agentId: string): Task | null => {
   const mine = tasks.filter((task) => task.agentId === agentId && !task.archivedAt);

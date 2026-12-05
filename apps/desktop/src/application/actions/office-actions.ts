@@ -10,6 +10,7 @@ export type OfficeActions = Readonly<{
   archiveTask: (taskId: string, archived: boolean) => void;
   instructTask: (taskId: string, prompt: string) => Promise<boolean>;
   stopTask: (taskId: string) => void;
+  retryTask: (taskId: string) => void;
   assign: (agentId: string, prompt: string) => Promise<boolean>;
   openTaskModal: (agentId?: string) => void;
   openAgentModal: (agentId?: string) => void;

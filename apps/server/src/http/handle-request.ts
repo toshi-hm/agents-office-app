@@ -11,6 +11,7 @@ import { getSnapshot } from './routes/get-snapshot.ts';
 import { health } from './routes/health.ts';
 import { launchDemoScenario } from './routes/launch-demo-scenario.ts';
 import { listLogs } from './routes/list-logs.ts';
+import { retryTask } from './routes/retry-task.ts';
 import { createSchedule, deleteSchedule, runSchedule, updateSchedule } from './routes/schedules.ts';
 import { stopTask } from './routes/stop-task.ts';
 import { streamEvents } from './routes/stream-events.ts';
@@ -75,6 +76,7 @@ export async function handleRequest(
     return listLogs(collection === 'tasks' ? 'task' : 'agent', id, url, json, services);
   }
   if (collection === 'tasks' && method === 'POST') {
+    if (action === 'retry') return retryTask(id, json, services);
     if (action === 'archive' || action === 'restore') {
       const task = services.db.setTaskArchived(id, action === 'archive');
       services.changed();

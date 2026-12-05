@@ -1,5 +1,9 @@
 import { expect, test } from 'bun:test';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import type { Agent, ApprovalRequest, ExecutionLog, OfficeSnapshot, OfficeSseEvent, Task } from '@agents-office-app/domain';
+import { openOfficeDb } from './db/open-db.ts';
 import { createOfficeServer, type OfficeServerOptions } from './server.ts';
 
 function setup(options: Partial<OfficeServerOptions> = {}) {
@@ -77,6 +81,61 @@ test('health, authentication, CORS, agent CRUD, and request validation', async (
     expect((await office.snapshot()).agents.some(({ id }) => id === agent.id)).toBe(false);
   } finally {
     await office.close();
+  }
+});
+
+test('retry creates a fresh request only for a failed or cancelled root task with an existing agent', async () => {
+  const directory = mkdtempSync(join(tmpdir(), 'agents-office-retry-'));
+  const dbPath = join(directory, 'office.sqlite');
+  try {
+    const db = openOfficeDb(dbPath);
+    const input = {
+      title: 'Original title', prompt: 'Original prompt', agentId: 'agent-demo',
+      kind: 'consultation', workspacePath: directory,
+    } as const;
+    const failed = db.finishTask(db.createTask(input).id, 'failed', 'Original error');
+    const cancelled = db.finishTask(db.createTask(input).id, 'cancelled', null);
+    db.setTaskArchived(cancelled.id, true);
+    const succeeded = db.finishTask(db.createTask(input).id, 'succeeded', 'Original result');
+    const child = db.finishTask(db.createTask(input, failed.id).id, 'failed', 'Child error');
+    const agent = db.createAgent({ displayName: 'Former agent', role: 'employee', provider: 'demo', teamId: 'team-dev' });
+    const orphan = db.finishTask(db.createTask({ ...input, agentId: agent.id }).id, 'cancelled', null);
+    db.deleteAgent(agent.id);
+    db.close();
+
+    const office = setup({ dbPath });
+    try {
+      const retry = (id: string) => office.api('/tasks/' + id + '/retry', 'POST');
+      const before = (await office.snapshot()).tasks;
+      expect((await retry('missing')).status).toBe(404);
+      for (const original of [succeeded, child, orphan]) {
+        expect((await retry(original.id)).status).toBe(409);
+      }
+      expect((await office.snapshot()).tasks).toEqual(before);
+
+      for (const original of [failed, cancelled]) {
+        const response = await retry(original.id);
+        expect(response.status).toBe(201);
+        const { task } = await response.json() as { task: Task };
+        expect(task.id).not.toBe(original.id);
+        expect(task).toMatchObject({
+          ...input, status: 'queued', parentTaskId: null, archivedAt: null,
+          errorMessage: null, completedAt: null, resultSummary: null,
+        });
+        await office.waitFor((state) => state.tasks.find(({ id, status }) => id === task.id && status === 'succeeded'));
+      }
+      const after = (await office.snapshot()).tasks;
+      expect(after).toHaveLength(before.length + 2);
+      for (const original of before) expect(after.find(({ id }) => id === original.id)).toEqual(original);
+
+      const active = await office.task(input.agentId, 'Approve');
+      await office.waitFor((state) => state.tasks.find(({ id, status }) => id === active.id && status === 'waiting_approval'));
+      expect((await retry(active.id)).status).toBe(409);
+    } finally {
+      await office.close();
+    }
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
   }
 });
 
