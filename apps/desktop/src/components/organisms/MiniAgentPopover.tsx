@@ -46,13 +46,14 @@ export const MiniAgentPopover = ({
           <b>{approval.toolName}</b> {approval.summary}
           {pending.length > 1 && `（ほか${pending.length - 1}件）`}
         </p>
-      ) : externalSession && !activeTask ? (
-        <p className="mini-popover__text" title={externalSession.command}>
-          {describeExternalLocation(externalSession)}
-        </p>
-      ) : (
+      ) : activeTask || !externalSession ? (
         <p className="mini-popover__text">
           {activeTask ? activeTask.title : '進行中の仕事はありません'}
+        </p>
+      ) : null}
+      {externalSession && (
+        <p className="mini-popover__text" title={externalSession.command}>
+          {describeExternalLocation(externalSession)}
         </p>
       )}
       <MiniPopoverActions

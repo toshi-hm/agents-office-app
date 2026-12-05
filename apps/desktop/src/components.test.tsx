@@ -242,6 +242,26 @@ describe('desktop screens', () => {
       }),
     );
     expect(mini).toContain('Claude Code・~/work/site');
+
+    // A queued office request must not hide where the agent works right now.
+    const queued = renderToStaticMarkup(
+      createElement(MiniOfficePage, {
+        speeches: {},
+        snapshot: { ...outside, tasks: [task('t9', { status: 'queued', title: '待機中の依頼' })] },
+        connection: 'live',
+        error: null,
+        selectedId: 'a1',
+        theme: 'light',
+        native: false,
+        pinned: false,
+        actions,
+        onTogglePin: noop,
+        onExpand: noop,
+        onRetry: noop,
+      }),
+    );
+    expect(queued).toContain('待機中の依頼');
+    expect(queued).toContain('Claude Code・~/work/site');
   });
 
   test('mini office never allows a settings change without showing it', () => {
