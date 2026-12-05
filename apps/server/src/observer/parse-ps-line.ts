@@ -9,7 +9,11 @@ const detectProvider = (command: string) => {
   return match[1] as ExternalSession['provider'];
 };
 
-export const parseProcessLine = (line: string, managedPids: ReadonlySet<number>, observedAt: string): ExternalSession | undefined => {
+export const parseProcessLine = (
+  line: string,
+  managedPids: ReadonlySet<number>,
+  observedAt: string,
+): ExternalSession | undefined => {
   const match = /^\s*(\d+)\s+(\S+)(?:\s+(.+))?$/.exec(line);
   if (!match) return undefined;
   const pid = Number(match[1]);
@@ -20,7 +24,9 @@ export const parseProcessLine = (line: string, managedPids: ReadonlySet<number>,
   const first = args[0]?.replace(/^['"]|['"]$/g, '') ?? '';
   const script = args[1]?.replace(/^['"]|['"]$/g, '') ?? '';
   const interpreter = /(?:^|\/)(?:node|bun)(?:\.exe)?$/.test(executable);
-  const provider = detectProvider(executable) ?? detectProvider(first) ??
+  const provider =
+    detectProvider(executable) ??
+    detectProvider(first) ??
     (interpreter && /(?:^|\/)(claude|codex|agy)\.(?:js|mjs|cjs)$/.test(script)
       ? detectProvider(script.replace(/\.(?:js|mjs|cjs)$/, ''))
       : undefined);

@@ -19,7 +19,8 @@ const text = (value: unknown, name: string, limit = CONTENT_LIMIT): string => {
 const agentInput = (fields: Record<string, unknown>): Record<string, unknown> => {
   for (const [name, value] of Object.entries(fields)) {
     const rule = (agentFields as Record<string, (v: unknown) => boolean>)[name];
-    if (!Object.hasOwn(agentFields, name) || !rule?.(value)) throw new Error(`項目 ${name} が不正です`);
+    if (!Object.hasOwn(agentFields, name) || !rule?.(value))
+      throw new Error(`項目 ${name} が不正です`);
   }
   return fields;
 };
@@ -86,8 +87,10 @@ export const applyOfficeActions = (
     if (type === 'update_agent') {
       const input = agentInput(fields) as UpdateAgentInput;
       const next = { ...agent, ...input };
-      if (agent.role === 'president' && next.role !== 'president') throw new Error('社長の役職は変えられません');
-      if (agent.role !== 'president' && next.role === 'president') throw new Error('社長は1人だけです');
+      if (agent.role === 'president' && next.role !== 'president')
+        throw new Error('社長の役職は変えられません');
+      if (agent.role !== 'president' && next.role === 'president')
+        throw new Error('社長は1人だけです');
       if (input.provider !== undefined || input.model !== undefined) requireKnownModel(next);
       return `社員を更新: ${db.updateAgent(agent.id, input).displayName}`;
     }

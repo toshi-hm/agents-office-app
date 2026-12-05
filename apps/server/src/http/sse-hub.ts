@@ -1,7 +1,8 @@
 import type { OfficeSnapshot, OfficeSseEvent } from '@agents-office-app/domain';
 
 const encoder = new TextEncoder();
-const eventData = (event: OfficeSseEvent) => encoder.encode('data: ' + JSON.stringify(event) + '\n\n');
+const eventData = (event: OfficeSseEvent) =>
+  encoder.encode('data: ' + JSON.stringify(event) + '\n\n');
 
 export const createSseHub = () => {
   const subscribers = new Set<ReadableStreamDefaultController<Uint8Array>>();

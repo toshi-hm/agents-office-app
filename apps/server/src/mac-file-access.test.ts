@@ -32,13 +32,18 @@ describe('Mac-wide file operations', () => {
 
   test('never allow rm or a wildcard, and keep the rules the user saved', () => {
     const path = join(root, 'settings.json');
-    writeFileSync(path, JSON.stringify({ permissions: { allow: ['command(ls)'], deny: ['command(curl)'] } }));
+    writeFileSync(
+      path,
+      JSON.stringify({ permissions: { allow: ['command(ls)'], deny: ['command(curl)'] } }),
+    );
     const { permissions } = JSON.parse(buildAgyFileSettings(path));
     expect(permissions.deny).toEqual(['command(curl)']);
     expect(permissions.allow).toContain('command(ls)');
     expect(permissions.allow).toContain('unsandboxed(mv)');
     expect(permissions.allow.join(' ')).not.toMatch(/\(rm\)|\*/);
-    expect(JSON.parse(buildAgyFileSettings(join(root, 'missing.json'))).permissions.allow).toContain('command(cp)');
+    expect(
+      JSON.parse(buildAgyFileSettings(join(root, 'missing.json'))).permissions.allow,
+    ).toContain('command(cp)');
   });
 
   test('tell the agent how to handle files, and no agent action can switch them on', () => {
@@ -65,7 +70,10 @@ describe('Mac-wide file operations', () => {
     try {
       const areas = await checkFileAccess(root);
       expect(areas.map(({ id, readable }) => [id, readable])).toEqual([
-        ['desktop', true], ['documents', false], ['downloads', null], ['fullDisk', null],
+        ['desktop', true],
+        ['documents', false],
+        ['downloads', null],
+        ['fullDisk', null],
       ]);
     } finally {
       chmodSync(join(root, 'Documents'), 0o700);

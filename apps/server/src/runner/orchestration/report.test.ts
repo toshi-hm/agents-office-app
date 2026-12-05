@@ -46,14 +46,20 @@ describe('unavailable models', () => {
   test('recognises limits and unknown models', () => {
     expect(isModelUnavailable('claude', "You've hit your limit · resets 3pm")).toBe(true);
     expect(isModelUnavailable('agy', 'RESOURCE_EXHAUSTED: quota')).toBe(true);
-    expect(isModelUnavailable('codex', "ERROR: The 'x' model is not supported when using Codex")).toBe(true);
-    expect(isModelUnavailable('codex', 'Could not start codex in /w: Executable not found on PATH')).toBe(true);
+    expect(
+      isModelUnavailable('codex', "ERROR: The 'x' model is not supported when using Codex"),
+    ).toBe(true);
+    expect(
+      isModelUnavailable('codex', 'Could not start codex in /w: Executable not found on PATH'),
+    ).toBe(true);
   });
 
   test('does not treat ordinary failures as a reason to switch', () => {
     expect(isModelUnavailable('claude', 'Tests failed: 2 errors')).toBe(false);
     // Output of a command codex ran may mention limits.
-    expect(isModelUnavailable('codex', 'exec: grep\n  src/api.ts: // rate limit handling')).toBe(false);
+    expect(isModelUnavailable('codex', 'exec: grep\n  src/api.ts: // rate limit handling')).toBe(
+      false,
+    );
     expect(isModelUnavailable('demo', 'rate limit')).toBe(false);
   });
 });

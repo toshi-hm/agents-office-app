@@ -11,7 +11,10 @@ export const isSeatedActivity = (activity: AgentActivity): boolean => {
 };
 
 /** Where the character will end up for this activity (camera follow target). */
-export const getDestination = (placement: ScenePlacement, activity: AgentActivity): ScenePosition => {
+export const getDestination = (
+  placement: ScenePlacement,
+  activity: AgentActivity,
+): ScenePosition => {
   return isSeatedActivity(activity) ? placement.chairPosition : placement.position;
 };
 

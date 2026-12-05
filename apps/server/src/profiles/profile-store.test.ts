@@ -5,7 +5,12 @@ import { join } from 'node:path';
 import type { Agent } from '@agents-office-app/domain';
 import { createProfileStore } from './profile-store.ts';
 
-const agent = { id: 'agent-1', displayName: '開発担当', role: 'employee', teamName: '開発部' } as Agent;
+const agent = {
+  id: 'agent-1',
+  displayName: '開発担当',
+  role: 'employee',
+  teamName: '開発部',
+} as Agent;
 let root = '';
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), 'agents-office-profiles-'));

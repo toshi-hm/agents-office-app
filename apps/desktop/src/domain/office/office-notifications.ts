@@ -20,8 +20,7 @@ export const approvalNotification = (
 });
 
 export const taskNotification = (task: Task, agentName: string): OfficeNotification => {
-  const outcome =
-    task.status === 'succeeded' ? '完了' : task.status === 'failed' ? '失敗' : '停止';
+  const outcome = task.status === 'succeeded' ? '完了' : task.status === 'failed' ? '失敗' : '停止';
   return {
     kind: 'task',
     title: `${agentName}の仕事が${outcome}しました`,

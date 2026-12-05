@@ -45,9 +45,13 @@ export const createEndpoints = (request: RequestFn, requestBinary: BinaryRequest
     getAgentAvatar: async (agentId: string) =>
       (await requestBinary('GET', `/api/agents/${id(agentId)}/avatar`)).blob(),
     setAgentAvatar: async (agentId: string, image: Blob) =>
-      ((await (await requestBinary('POST', `/api/agents/${id(agentId)}/avatar`, image)).json()) as {
-        agent: Agent;
-      }).agent,
+      (
+        (await (
+          await requestBinary('POST', `/api/agents/${id(agentId)}/avatar`, image)
+        ).json()) as {
+          agent: Agent;
+        }
+      ).agent,
     clearAgentAvatar: async (agentId: string) =>
       (await request<{ agent: Agent }>('DELETE', `/api/agents/${id(agentId)}/avatar`)).agent,
     getFileAccess: async () =>
@@ -81,8 +85,13 @@ export const createEndpoints = (request: RequestFn, requestBinary: BinaryRequest
     createSchedule: async (input: CreateScheduleInput) =>
       (await request<{ schedule: TaskSchedule }>('POST', '/api/schedules', input)).schedule,
     updateSchedule: async (scheduleId: string, input: UpdateScheduleInput) =>
-      (await request<{ schedule: TaskSchedule }>('PATCH', `/api/schedules/${id(scheduleId)}`, input))
-        .schedule,
+      (
+        await request<{ schedule: TaskSchedule }>(
+          'PATCH',
+          `/api/schedules/${id(scheduleId)}`,
+          input,
+        )
+      ).schedule,
     deleteSchedule: async (scheduleId: string) => {
       await request<{ ok: true }>('DELETE', `/api/schedules/${id(scheduleId)}`);
     },

@@ -141,7 +141,8 @@ const loadAsset = async (name: string) => {
   delete json.images;
   delete json.textures;
   delete json.materials;
-  for (const mesh of json.meshes) for (const primitive of mesh.primitives) delete primitive.material;
+  for (const mesh of json.meshes)
+    for (const primitive of mesh.primitives) delete primitive.material;
   let text = JSON.stringify(json);
   text += ' '.repeat((4 - (Buffer.byteLength(text) % 4)) % 4);
   const chunk = Buffer.from(text);
@@ -226,7 +227,9 @@ describe('the bundled character rig', () => {
       if (!(object instanceof Mesh)) return;
       const positions = object.geometry.attributes.position!;
       for (let i = 0; i < positions.count; i += 1) {
-        const vertex = new Vector3().fromBufferAttribute(positions, i).applyMatrix4(object.matrixWorld);
+        const vertex = new Vector3()
+          .fromBufferAttribute(positions, i)
+          .applyMatrix4(object.matrixWorld);
         if (vertex.y > 0.6) backrestFront = Math.min(backrestFront, vertex.z);
       }
     });

@@ -3,9 +3,7 @@ import type { BackendConfig, BridgeCommands } from '../../domain/ports/desktop-b
 
 export const DEFAULT_BACKEND_URL = 'http://127.0.0.1:4318';
 
-export const getBrowserBackendConfig = (
-  env: Readonly<Record<string, unknown>>,
-): BackendConfig => {
+export const getBrowserBackendConfig = (env: Readonly<Record<string, unknown>>): BackendConfig => {
   const url = env['VITE_AGENTS_OFFICE_URL'];
   const token = env['VITE_AGENTS_OFFICE_TOKEN'];
   return {

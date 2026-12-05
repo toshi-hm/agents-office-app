@@ -8,7 +8,10 @@ export const readCliProcessIdentity = (pid: number): CliProcessIdentity | null =
   });
   if (result.exitCode !== 0) return null;
   // lstart has five fields in the C locale. comm can contain spaces.
-  const match = result.stdout.toString().trim().match(/^(\d+)\s+(\S+\s+\S+\s+\d+\s+\S+\s+\d+)\s+(.+)$/);
+  const match = result.stdout
+    .toString()
+    .trim()
+    .match(/^(\d+)\s+(\S+\s+\S+\s+\d+\s+\S+\s+\d+)\s+(.+)$/);
   if (!match || Number(match[1]) !== pid) return null;
   return { command: match[3]!, startedAt: match[2]! };
 };

@@ -61,7 +61,9 @@ const snapshot = (tasks: readonly Task[]): OfficeSnapshot => ({
 
 describe('buildWidgetFeed', () => {
   test('counts every task while listing a capped, newest-first set per status', () => {
-    const done = Array.from({ length: WIDGET_TASKS_PER_STATUS + 5 }, (_, i) => task(i, 'succeeded'));
+    const done = Array.from({ length: WIDGET_TASKS_PER_STATUS + 5 }, (_, i) =>
+      task(i, 'succeeded'),
+    );
     const feed = buildWidgetFeed(snapshot([...done, task(0, 'running')]));
 
     expect(feed.taskTotals.succeeded).toBe(WIDGET_TASKS_PER_STATUS + 5);
@@ -107,8 +109,12 @@ describe('buildWidgetFeed', () => {
     const feed = buildWidgetFeed(snapshot([task(1, 'running')]));
 
     expect(Object.keys(sample).sort()).toEqual(Object.keys(feed).sort());
-    expect(Object.keys(sample.agents[0] ?? {}).sort()).toEqual(Object.keys(feed.agents[0] ?? {}).sort());
-    expect(Object.keys(sample.tasks[0] ?? {}).sort()).toEqual(Object.keys(feed.tasks[0] ?? {}).sort());
+    expect(Object.keys(sample.agents[0] ?? {}).sort()).toEqual(
+      Object.keys(feed.agents[0] ?? {}).sort(),
+    );
+    expect(Object.keys(sample.tasks[0] ?? {}).sort()).toEqual(
+      Object.keys(feed.tasks[0] ?? {}).sort(),
+    );
     expect(Object.keys(sample.taskTotals).sort()).toEqual(Object.keys(feed.taskTotals).sort());
   });
 });

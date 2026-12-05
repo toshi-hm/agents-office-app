@@ -1,4 +1,5 @@
-const allowedOrigin = /^(?:http:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?|tauri:\/\/localhost|http:\/\/tauri\.localhost)$/;
+const allowedOrigin =
+  /^(?:http:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?|tauri:\/\/localhost|http:\/\/tauri\.localhost)$/;
 
 export const applyCorsHeaders = (request: Request) => {
   const headers = new Headers({ Vary: 'Origin' });

@@ -19,11 +19,36 @@ notes-sync: npx notes-mcp - ✔ Connected
 `;
 
 const CODEX_LIST = JSON.stringify([
-  { name: 'supabase', enabled: true, auth_status: 'o_auth', transport: { type: 'streamable_http', url: 'https://mcp.supabase.com/mcp' } },
-  { name: 'notion', enabled: true, auth_status: 'not_logged_in', transport: { type: 'streamable_http', url: 'https://mcp.notion.com/mcp' } },
-  { name: 'linear', enabled: false, auth_status: 'o_auth', transport: { type: 'streamable_http', url: 'https://mcp.linear.app/mcp' } },
-  { name: 'node_repl', enabled: true, auth_status: 'unsupported', transport: { type: 'stdio', command: '/bin/node' } },
-  { name: 'note', enabled: true, auth_status: 'unsupported', transport: { type: 'stdio', command: 'playwright-mcp' } },
+  {
+    name: 'supabase',
+    enabled: true,
+    auth_status: 'o_auth',
+    transport: { type: 'streamable_http', url: 'https://mcp.supabase.com/mcp' },
+  },
+  {
+    name: 'notion',
+    enabled: true,
+    auth_status: 'not_logged_in',
+    transport: { type: 'streamable_http', url: 'https://mcp.notion.com/mcp' },
+  },
+  {
+    name: 'linear',
+    enabled: false,
+    auth_status: 'o_auth',
+    transport: { type: 'streamable_http', url: 'https://mcp.linear.app/mcp' },
+  },
+  {
+    name: 'node_repl',
+    enabled: true,
+    auth_status: 'unsupported',
+    transport: { type: 'stdio', command: '/bin/node' },
+  },
+  {
+    name: 'note',
+    enabled: true,
+    auth_status: 'unsupported',
+    transport: { type: 'stdio', command: 'playwright-mcp' },
+  },
 ]);
 /** playwright-mcp is not installed; a command with a path is not looked up. */
 const parseCodex = (output: string) => parseCodexServers(output, () => false);
@@ -31,7 +56,11 @@ const parseCodex = (output: string) => parseCodexServers(output, () => false);
 describe('reading the CLI lists', () => {
   test('claude: name, target and state of each server', () => {
     expect(parseClaudeServers(CLAUDE_LIST)).toEqual([
-      { name: 'claude.ai Gmail', target: 'https://gmailmcp.googleapis.com/mcp/v1', state: 'connected' },
+      {
+        name: 'claude.ai Gmail',
+        target: 'https://gmailmcp.googleapis.com/mcp/v1',
+        state: 'connected',
+      },
       { name: 'claude.ai Notion', target: 'https://mcp.notion.com/mcp', state: 'needs_auth' },
       { name: 'my-notion-proxy', target: 'https://example.com/mcp', state: 'connected' },
       { name: 'slack-local', target: 'npx -y slack-mcp', state: 'failed' },
@@ -42,14 +71,20 @@ describe('reading the CLI lists', () => {
 
   test('codex: switched off and signed out servers are told apart', () => {
     expect(parseCodex(CODEX_LIST).map(({ name, state }) => [name, state])).toEqual([
-      ['supabase', 'connected'], ['notion', 'needs_auth'], ['linear', 'disabled'], ['node_repl', 'connected'], ['note', 'failed'],
+      ['supabase', 'connected'],
+      ['notion', 'needs_auth'],
+      ['linear', 'disabled'],
+      ['node_repl', 'connected'],
+      ['note', 'failed'],
     ]);
     expect(() => parseCodex('{}')).toThrow();
   });
 
   test('agy: an empty list and a line per server', () => {
     expect(parseAgyServers('No MCP servers configured.\n')).toEqual([]);
-    expect(parseAgyServers('notion: https://mcp.notion.com/mcp (http)\n').map(({ name }) => name)).toEqual(['notion']);
+    expect(
+      parseAgyServers('notion: https://mcp.notion.com/mcp (http)\n').map(({ name }) => name),
+    ).toEqual(['notion']);
   });
 });
 
@@ -68,7 +103,9 @@ describe('matching servers to services', () => {
   });
 
   test('a local server counts by its name', () => {
-    expect(links('slack')).toEqual([{ provider: 'claude', kind: 'mcp', server: 'slack-local', state: 'failed' }]);
+    expect(links('slack')).toEqual([
+      { provider: 'claude', kind: 'mcp', server: 'slack-local', state: 'failed' },
+    ]);
   });
 
   test('note is the browser server named note, not any name containing it', () => {
@@ -87,12 +124,17 @@ describe('matching servers to services', () => {
 
   test('a signed-in gh serves GitHub in every CLI', () => {
     expect(links('github').map((link) => [link.provider, link.kind])).toEqual([
-      ['claude', 'shell'], ['codex', 'shell'], ['agy', 'shell'],
+      ['claude', 'shell'],
+      ['codex', 'shell'],
+      ['agy', 'shell'],
     ]);
   });
 
   test('only connected services are offered, and only off ones are blocked', () => {
-    expect(usableIntegrations('claude', ['gmail', 'notion', 'github'], report)).toEqual(['gmail', 'github']);
+    expect(usableIntegrations('claude', ['gmail', 'notion', 'github'], report)).toEqual([
+      'gmail',
+      'github',
+    ]);
     expect(usableIntegrations('codex', ['supabase', 'linear'], report)).toEqual(['supabase']);
     expect(usableIntegrations('demo', ['gmail'], report)).toEqual([]);
     expect(usableIntegrations('agy', ['gmail'], null)).toEqual(['gmail']);
@@ -158,9 +200,12 @@ describe('codex servers just before a run', () => {
         { ghSignedIn: true, checkedAt: 'earlier', errors: [] },
       );
       // codex loads a trusted workspace's own servers, so the list is taken in the task's folder.
-      await Bun.write(join(directory, 'codex'), `#!/bin/sh
+      await Bun.write(
+        join(directory, 'codex'),
+        `#!/bin/sh
 if [ "$PWD" = "${directory}" ]; then echo '[{"name":"note","enabled":true,"transport":{"type":"stdio","command":"/x/playwright-mcp"}}]'; else exit 1; fi
-`);
+`,
+      );
       chmodSync(join(directory, 'codex'), 0o755);
       const fresh = (await refreshCodexServers(directory, checked))!;
       const links = (id: string) => fresh.services.find((service) => service.id === id)!.links;
@@ -174,7 +219,9 @@ if [ "$PWD" = "${directory}" ]; then echo '[{"name":"note","enabled":true,"trans
       expect(blockedServers('codex', [], fresh)).toEqual(['note']);
       expect(usableIntegrations('codex', ['note'], fresh)).toEqual(['note']);
       // An older report could miss a server added since, so the run is stopped instead.
-      await expect(refreshCodexServers(tmpdir(), checked)).rejects.toThrow('codex の MCP サーバーを確認できない');
+      await expect(refreshCodexServers(tmpdir(), checked)).rejects.toThrow(
+        'codex の MCP サーバーを確認できない',
+      );
     } finally {
       process.env.PATH = oldPath;
       rmSync(directory, { recursive: true, force: true });
@@ -183,13 +230,23 @@ if [ "$PWD" = "${directory}" ]; then echo '[{"name":"note","enabled":true,"trans
 
   test('a bare command is looked up in the PATH the server sets', () => {
     const output = JSON.stringify([
-      { name: 'note', enabled: true, transport: { type: 'stdio', command: 'playwright-mcp', env: { PATH: '/opt/x' } } },
+      {
+        name: 'note',
+        enabled: true,
+        transport: { type: 'stdio', command: 'playwright-mcp', env: { PATH: '/opt/x' } },
+      },
     ]);
     const seen: (string | undefined)[] = [];
-    expect(parseCodexServers(output, (_, path) => (seen.push(path), path === '/opt/x'))[0]!.state).toBe('connected');
+    expect(
+      parseCodexServers(output, (_, path) => (seen.push(path), path === '/opt/x'))[0]!.state,
+    ).toBe('connected');
     expect(seen).toEqual(['/opt/x']);
     const relative = JSON.stringify([
-      { name: 'note', enabled: true, transport: { type: 'stdio', command: 'playwright-mcp', env: { PATH: './bin:/opt/x' } } },
+      {
+        name: 'note',
+        enabled: true,
+        transport: { type: 'stdio', command: 'playwright-mcp', env: { PATH: './bin:/opt/x' } },
+      },
     ]);
     // A relative entry depends on where the server starts, so it is not judged here.
     expect(parseCodexServers(relative, () => false)[0]!.state).toBe('connected');

@@ -7,7 +7,11 @@ export const TextField = ({
   label,
   onChange,
   ...input
-}: InputProps & { label: string; onChange: (value: string) => void; 'data-autofocus'?: boolean }) => (
+}: InputProps & {
+  label: string;
+  onChange: (value: string) => void;
+  'data-autofocus'?: boolean;
+}) => (
   <FieldGroup label={label}>
     <input type="text" {...input} onChange={(event) => onChange(event.currentTarget.value)} />
   </FieldGroup>

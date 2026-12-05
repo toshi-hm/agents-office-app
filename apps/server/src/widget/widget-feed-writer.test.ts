@@ -8,7 +8,8 @@ import { createOfficeServer } from '../server.ts';
 const directories: string[] = [];
 
 afterEach(() => {
-  for (const directory of directories.splice(0)) rmSync(directory, { recursive: true, force: true });
+  for (const directory of directories.splice(0))
+    rmSync(directory, { recursive: true, force: true });
 });
 
 const temporaryFeedPath = (): string => {
@@ -25,7 +26,10 @@ const readFeed = (path: string): WidgetFeed | undefined => {
   }
 };
 
-const waitForFeed = async (path: string, predicate: (feed: WidgetFeed) => boolean): Promise<WidgetFeed> => {
+const waitForFeed = async (
+  path: string,
+  predicate: (feed: WidgetFeed) => boolean,
+): Promise<WidgetFeed> => {
   for (let attempt = 0; attempt < 400; attempt += 1) {
     const feed = readFeed(path);
     if (feed && predicate(feed)) return feed;
@@ -43,7 +47,14 @@ test('writes the feed on start, after a change and on shutdown', async () => {
     token,
     demoStepMs: 5,
     observer: { readProcesses: async () => '' },
-    widgetFeed: { path, debounceMs: 5, reloadIntervalMs: 0, reload: () => { reloads += 1; } },
+    widgetFeed: {
+      path,
+      debounceMs: 5,
+      reloadIntervalMs: 0,
+      reload: () => {
+        reloads += 1;
+      },
+    },
   });
   try {
     const initial = await waitForFeed(path, () => true);
@@ -54,7 +65,12 @@ test('writes the feed on start, after a change and on shutdown', async () => {
     const response = await fetch(`${office.baseUrl}/api/tasks`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ title: 'ウィジェット確認', prompt: 'Work', agentId: 'agent-demo', provider: 'demo' }),
+      body: JSON.stringify({
+        title: 'ウィジェット確認',
+        prompt: 'Work',
+        agentId: 'agent-demo',
+        provider: 'demo',
+      }),
     });
     expect(response.status).toBe(201);
 

@@ -39,8 +39,14 @@ const work = {
   recentCompletions: [daysAgo(9), daysAgo(2), daysAgo(0), daysAgo(0)],
 };
 const executions = [
-  run('e1', { startedAt: new Date(NOW - 60_000).toISOString(), finishedAt: new Date(NOW).toISOString() }),
-  run('e2', { startedAt: new Date(NOW - 180_000).toISOString(), finishedAt: new Date(NOW).toISOString() }),
+  run('e1', {
+    startedAt: new Date(NOW - 60_000).toISOString(),
+    finishedAt: new Date(NOW).toISOString(),
+  }),
+  run('e2', {
+    startedAt: new Date(NOW - 180_000).toISOString(),
+    finishedAt: new Date(NOW).toISOString(),
+  }),
   run('e3', { status: 'failed', startedAt: daysAgo(3), finishedAt: daysAgo(0) }),
   run('e4', { agentId: 'a2', startedAt: daysAgo(3), finishedAt: daysAgo(0) }),
   run('e5', { status: 'active', finishedAt: null }),
@@ -91,15 +97,33 @@ describe('agent work stats', () => {
   test('the inspector still opens when an older server sends no record', () => {
     const noop = () => {};
     const actions: OfficeActions = {
-      select: noop, openTask: noop, decide: noop, stopTask: noop, archiveTask: noop, retryTask: noop,
-      instructTask: async () => true, assign: async () => true, openTaskModal: noop,
-      openAgentModal: noop, openSettingsModal: noop, deleteAgent: noop, openInFinder: noop,
-      openInTerminal: noop, runDemo: noop, isBusy: () => false,
+      select: noop,
+      openTask: noop,
+      decide: noop,
+      stopTask: noop,
+      archiveTask: noop,
+      retryTask: noop,
+      instructTask: async () => true,
+      assign: async () => true,
+      openTaskModal: noop,
+      openAgentModal: noop,
+      openSettingsModal: noop,
+      deleteAgent: noop,
+      openInFinder: noop,
+      openInTerminal: noop,
+      runDemo: noop,
+      isBusy: () => false,
     };
     const { agentWork: _omitted, ...older } = snapshot();
-    const html = renderToStaticMarkup(createElement(AgentInspectorBody, {
-      snapshot: older, agent: agent('a1'), taskId: null, logs: [], actions,
-    }));
+    const html = renderToStaticMarkup(
+      createElement(AgentInspectorBody, {
+        snapshot: older,
+        agent: agent('a1'),
+        taskId: null,
+        logs: [],
+        actions,
+      }),
+    );
     expect(html).toContain('実績');
     expect(html).toContain('まだありません');
   });

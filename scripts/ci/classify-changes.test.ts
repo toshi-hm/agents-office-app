@@ -60,7 +60,9 @@ describe('classifyChanges', () => {
   });
 
   test('ui or office-scene changes skip server tests and macOS tauri check', () => {
-    expect(classifyChanges(['apps/desktop/src/App.tsx', 'packages/office-scene/src/index.ts'])).toEqual({
+    expect(
+      classifyChanges(['apps/desktop/src/App.tsx', 'packages/office-scene/src/index.ts']),
+    ).toEqual({
       docs: false,
       typecheck: true,
       testDomain: false,

@@ -1,5 +1,14 @@
 import type { Database } from 'bun:sqlite';
-import type { AgentWorkRecord, ApprovalRequest, Execution, ExternalSession, OfficeSnapshot, Task, TaskMessage, Team } from '@agents-office-app/domain';
+import type {
+  AgentWorkRecord,
+  ApprovalRequest,
+  Execution,
+  ExternalSession,
+  OfficeSnapshot,
+  Task,
+  TaskMessage,
+  Team,
+} from '@agents-office-app/domain';
 import { RECENT_COMPLETION_DAYS } from '@agents-office-app/domain';
 import { deriveAgentActivities, deriveOfficeHealth } from '@agents-office-app/domain';
 import { agentQuery } from './agents.ts';
@@ -8,50 +17,82 @@ import { publicAgent, type AgentRow } from './mappers.ts';
 import { readSchedules } from './schedules.ts';
 import { readSettings } from './settings.ts';
 
-export const buildOfficeSnapshot = (sql: Database, externalSessions: readonly ExternalSession[]): OfficeSnapshot => {
+export const buildOfficeSnapshot = (
+  sql: Database,
+  externalSessions: readonly ExternalSession[],
+): OfficeSnapshot => {
   const teams = sql.query<Team, []>('SELECT * FROM teams ORDER BY sortOrder').all();
-  const agents = sql.query<AgentRow, []>(
-    agentQuery + ' WHERE deletedAt IS NULL ORDER BY teams.sortOrder, agents.rowid',
-  ).all().map(publicAgent);
+  const agents = sql
+    .query<AgentRow, []>(
+      agentQuery + ' WHERE deletedAt IS NULL ORDER BY teams.sortOrder, agents.rowid',
+    )
+    .all()
+    .map(publicAgent);
   const messages = new Map<string, TaskMessage[]>();
-  for (const { taskId, ...message } of sql.query<TaskMessage & { taskId: string }, []>(
-    'SELECT id, taskId, kind, text FROM task_context WHERE kind IS NOT NULL ORDER BY id',
-  ).all()) {
+  for (const { taskId, ...message } of sql
+    .query<TaskMessage & { taskId: string }, []>(
+      'SELECT id, taskId, kind, text FROM task_context WHERE kind IS NOT NULL ORDER BY id',
+    )
+    .all()) {
     const thread = messages.get(taskId) ?? [];
     thread.push(message);
     messages.set(taskId, thread);
   }
-  const tasks = sql.query<Task, []>(`SELECT id, title, prompt, kind, status, agentId, provider, model,
+  const tasks = sql
+    .query<Task, []>(`SELECT id, title, prompt, kind, status, agentId, provider, model,
     effort, workspacePath, createdAt, updatedAt, completedAt, resultSummary, errorMessage,
-    parentTaskId, archivedAt FROM tasks ORDER BY createdAt DESC, rowid DESC`).all().map((task) => {
-    const thread = messages.get(task.id);
-    return thread ? { ...task, messages: thread } : task;
-  });
-  const executions = sql.query<Execution, []>(`SELECT id, taskId, agentId, slotNo, provider, model, effort, pid,
+    parentTaskId, archivedAt FROM tasks ORDER BY createdAt DESC, rowid DESC`)
+    .all()
+    .map((task) => {
+      const thread = messages.get(task.id);
+      return thread ? { ...task, messages: thread } : task;
+    });
+  const executions = sql
+    .query<Execution, []>(`SELECT id, taskId, agentId, slotNo, provider, model, effort, pid,
     status, workspacePath, startedAt, finishedAt, exitCode, summary, instructionRevision, failureReason
-    FROM executions ORDER BY startedAt DESC, rowid DESC`).all();
+    FROM executions ORDER BY startedAt DESC, rowid DESC`)
+    .all();
   const schedules = readSchedules(sql);
-  const approvals = sql.query<ApprovalRequest, []>('SELECT * FROM approvals ORDER BY createdAt DESC, rowid DESC').all();
+  const approvals = sql
+    .query<ApprovalRequest, []>('SELECT * FROM approvals ORDER BY createdAt DESC, rowid DESC')
+    .all();
   return {
-    observedAt: now(), settings: readSettings(sql), agents, teams, tasks, schedules, executions, approvals, externalSessions,
+    observedAt: now(),
+    settings: readSettings(sql),
+    agents,
+    teams,
+    tasks,
+    schedules,
+    executions,
+    approvals,
+    externalSessions,
     health: deriveOfficeHealth(tasks, executions, approvals, externalSessions),
     agentActivities: deriveAgentActivities(agents, executions, approvals, tasks, externalSessions),
     agentWork: readAgentWork(sql),
   };
 };
 
-type WorkDraft = { -readonly [K in keyof AgentWorkRecord]: AgentWorkRecord[K] } & { recentCompletions: string[] };
+type WorkDraft = { -readonly [K in keyof AgentWorkRecord]: AgentWorkRecord[K] } & {
+  recentCompletions: string[];
+};
 
 /** Every agent's finished requests, from the record that reopening a request leaves alone. */
 export const readAgentWork = (sql: Database, at = Date.now()): Record<string, AgentWorkRecord> => {
   const work: Record<string, WorkDraft> = {};
-  const of = (agentId: string) => work[agentId] ??= {
-    succeeded: 0, failed: 0, cancelled: 0, lastCompletedAt: null, recentCompletions: [],
-  };
-  for (const row of sql.query<{ agentId: string; status: string; count: number; last: string }, []>(
-    `SELECT agentId, status, COUNT(*) AS count, MAX(completedAt) AS last FROM task_completions
+  const of = (agentId: string) =>
+    (work[agentId] ??= {
+      succeeded: 0,
+      failed: 0,
+      cancelled: 0,
+      lastCompletedAt: null,
+      recentCompletions: [],
+    });
+  for (const row of sql
+    .query<{ agentId: string; status: string; count: number; last: string }, []>(
+      `SELECT agentId, status, COUNT(*) AS count, MAX(completedAt) AS last FROM task_completions
       GROUP BY agentId, status`,
-  ).all()) {
+    )
+    .all()) {
     const record = of(row.agentId);
     if (row.status === 'succeeded') {
       record.succeeded = row.count;
@@ -61,10 +102,12 @@ export const readAgentWork = (sql: Database, at = Date.now()): Record<string, Ag
     if (row.status === 'cancelled') record.cancelled = row.count;
   }
   const since = new Date(at - RECENT_COMPLETION_DAYS * 86_400_000).toISOString();
-  for (const { agentId, completedAt } of sql.query<{ agentId: string; completedAt: string }, [string]>(
-    `SELECT agentId, completedAt FROM task_completions
+  for (const { agentId, completedAt } of sql
+    .query<{ agentId: string; completedAt: string }, [string]>(
+      `SELECT agentId, completedAt FROM task_completions
       WHERE status = 'succeeded' AND completedAt >= ? ORDER BY completedAt, id`,
-  ).all(since)) {
+    )
+    .all(since)) {
     of(agentId).recentCompletions.push(completedAt);
   }
   return work;

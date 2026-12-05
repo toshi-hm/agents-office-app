@@ -22,7 +22,13 @@ export const backupOfficeDb = (sql: Database, path: string) => {
       // A concurrent startup may have published today's copy while this one was being made.
       linkSync(copy, destination);
     } catch (error) {
-      if (!(error instanceof Error && 'code' in error && error.code === 'EEXIST' && hasDailyBackup())) throw error;
+      if (!(
+        error instanceof Error &&
+        'code' in error &&
+        error.code === 'EEXIST' &&
+        hasDailyBackup()
+      ))
+        throw error;
     }
   } finally {
     rmSync(temporary, { recursive: true, force: true });
@@ -33,5 +39,6 @@ export const backupOfficeDb = (sql: Database, path: string) => {
     .map((entry) => entry.name)
     .sort()
     .reverse();
-  for (const obsolete of backups.slice(generations)) rmSync(join(directory, obsolete), { force: true });
+  for (const obsolete of backups.slice(generations))
+    rmSync(join(directory, obsolete), { force: true });
 };

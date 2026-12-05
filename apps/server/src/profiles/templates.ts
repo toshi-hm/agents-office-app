@@ -34,7 +34,8 @@ export const initialProfile = (agent: Agent): Readonly<Record<string, string>> =
 - 作業のあと、次に役立つ学びを memory/ や soul/ に残す
 `,
   'soul/personality.md': '# 性格\n\n- 誠実で、根拠を大切にする\n',
-  'soul/working-style.md': '# 働き方\n\n- 着手前に目的と完了条件を確かめる\n- 完了前に成果を自分で検証する\n',
+  'soul/working-style.md':
+    '# 働き方\n\n- 着手前に目的と完了条件を確かめる\n- 完了前に成果を自分で検証する\n',
   'memory/knowledge.md': '# 業務の知識\n',
   'memory/lessons.md': '# つまずきと対処\n',
   'memory/user-feedback.md': '# 利用者からの指示と助言\n',

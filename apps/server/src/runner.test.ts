@@ -12,28 +12,42 @@ test('launches each CLI in the task workspace, captures both streams, and escala
   process.env.PATH = directory + ':' + oldPath;
   const db = openOfficeDb();
   const events: OfficeSseEvent[] = [];
-  const runner = createRunner(db, (event) => events.push(event), () => {});
+  const runner = createRunner(
+    db,
+    (event) => events.push(event),
+    () => {},
+  );
   try {
     const providers = ['claude', 'codex', 'agy'] as const;
     for (const provider of providers) {
       const executable = join(directory, provider);
-      await Bun.write(executable, [
-        '#!/usr/bin/env bun',
-        "const args = process.argv.slice(2);",
-        "if (args.join(' ') === 'mcp list --json') { console.log('[]'); process.exit(0); }",
-        "if (args.includes('block')) process.on('SIGTERM', () => console.error('ignored SIGTERM'));",
-        'console.log(JSON.stringify({ args, cwd: process.cwd() }));',
-        "console.error('diagnostic');",
-        "if (args.includes('block')) setInterval(() => {}, 1000);",
-        "else if (args.includes('--print=fail')) process.exitCode = 17;",
-      ].join('\n'));
+      await Bun.write(
+        executable,
+        [
+          '#!/usr/bin/env bun',
+          'const args = process.argv.slice(2);',
+          "if (args.join(' ') === 'mcp list --json') { console.log('[]'); process.exit(0); }",
+          "if (args.includes('block')) process.on('SIGTERM', () => console.error('ignored SIGTERM'));",
+          'console.log(JSON.stringify({ args, cwd: process.cwd() }));',
+          "console.error('diagnostic');",
+          "if (args.includes('block')) setInterval(() => {}, 1000);",
+          "else if (args.includes('--print=fail')) process.exitCode = 17;",
+        ].join('\n'),
+      );
       chmodSync(executable, 0o755);
     }
 
     const enqueue = (provider: ProviderKind, prompt: string) => {
-      return runner.enqueue([{
-        agentId: 'agent-demo', title: 'CLI', prompt, provider, model: 'test-model', workspacePath: directory,
-      }])[0]!;
+      return runner.enqueue([
+        {
+          agentId: 'agent-demo',
+          title: 'CLI',
+          prompt,
+          provider,
+          model: 'test-model',
+          workspacePath: directory,
+        },
+      ])[0]!;
     };
 
     const waitUntil = async (predicate: () => boolean) => {
@@ -45,32 +59,82 @@ test('launches each CLI in the task workspace, captures both streams, and escala
     };
 
     const expected = {
-      claude: ['-p', '--output-format', 'stream-json', '--verbose', '--model', 'test-model', '--permission-mode', 'auto', '--allowedTools=WebSearch,WebFetch',
+      claude: [
+        '-p',
+        '--output-format',
+        'stream-json',
+        '--verbose',
+        '--model',
+        'test-model',
+        '--permission-mode',
+        'auto',
+        '--allowedTools=WebSearch,WebFetch',
         // Every service starts switched off, so claude's own connectors are refused.
-        '--disallowedTools=' + ['Gmail', 'Google_Calendar', 'Google_Drive', 'Supabase', 'Notion', 'GitHub', 'Slack', 'Linear']
-          .map((name) => 'mcp__claude_ai_' + name).join(',') + ',mcp__note',
-        '--effort', 'medium', '--', '-example'],
-      codex: ['exec', '--approve-for-me', '--skip-git-repo-check', '-m', 'test-model', '-c', 'model_reasoning_effort="medium"', '-c', 'web_search="live"', '--', '-example'],
+        '--disallowedTools=' +
+          [
+            'Gmail',
+            'Google_Calendar',
+            'Google_Drive',
+            'Supabase',
+            'Notion',
+            'GitHub',
+            'Slack',
+            'Linear',
+          ]
+            .map((name) => 'mcp__claude_ai_' + name)
+            .join(',') +
+          ',mcp__note',
+        '--effort',
+        'medium',
+        '--',
+        '-example',
+      ],
+      codex: [
+        'exec',
+        '--approve-for-me',
+        '--skip-git-repo-check',
+        '-m',
+        'test-model',
+        '-c',
+        'model_reasoning_effort="medium"',
+        '-c',
+        'web_search="live"',
+        '--',
+        '-example',
+      ],
       agy: ['--output-format', 'stream-json', '--model', 'test-model', '--print=-example'],
     };
     for (const provider of providers) {
       const task = enqueue(provider, '-example');
       await waitUntil(() => ['succeeded', 'failed'].includes(db.requireTask(task.id).status));
       const output = db.listLogs('task', task.id);
-      expect({ status: db.requireTask(task.id).status, logs: output.map(({ text }) => text) })
-        .toMatchObject({ status: 'succeeded' });
-      expect(output.filter(({ stream }) => stream === 'stdout').map(({ text }) => text).join('')).toContain(
-        JSON.stringify({ args: expected[provider], cwd: directory }),
-      );
-      expect(events.some((event) => event.type === 'log' && event.log.taskId === task.id && event.log.stream === 'stderr')).toBe(true);
+      expect({
+        status: db.requireTask(task.id).status,
+        logs: output.map(({ text }) => text),
+      }).toMatchObject({ status: 'succeeded' });
+      expect(
+        output
+          .filter(({ stream }) => stream === 'stdout')
+          .map(({ text }) => text)
+          .join(''),
+      ).toContain(JSON.stringify({ args: expected[provider], cwd: directory }));
+      expect(
+        events.some(
+          (event) =>
+            event.type === 'log' && event.log.taskId === task.id && event.log.stream === 'stderr',
+        ),
+      ).toBe(true);
     }
 
     db.updateSettings({ commonPrompt: 'shared rule' });
     const guided = enqueue('codex', 'do it');
     await waitUntil(() => db.requireTask(guided.id).status === 'succeeded');
-    expect(db.listLogs('task', guided.id).map(({ text }) => text).join('')).toContain(
-      JSON.stringify('【共通の指示】\nshared rule\n\n【依頼内容】\ndo it'),
-    );
+    expect(
+      db
+        .listLogs('task', guided.id)
+        .map(({ text }) => text)
+        .join(''),
+    ).toContain(JSON.stringify('【共通の指示】\nshared rule\n\n【依頼内容】\ndo it'));
     db.updateSettings({ commonPrompt: '' });
 
     const failed = enqueue('agy', 'fail');
@@ -79,7 +143,9 @@ test('launches each CLI in the task workspace, captures both streams, and escala
     expect(db.snapshot().executions.find(({ taskId }) => taskId === failed.id)?.exitCode).toBe(17);
 
     const blocked = enqueue('codex', 'block');
-    await waitUntil(() => db.listLogs('task', blocked.id).some(({ stream }) => stream === 'stdout'));
+    await waitUntil(() =>
+      db.listLogs('task', blocked.id).some(({ stream }) => stream === 'stdout'),
+    );
     const [pid] = runner.managedPids();
     expect(pid).toBeGreaterThan(0);
     const begin = performance.now();

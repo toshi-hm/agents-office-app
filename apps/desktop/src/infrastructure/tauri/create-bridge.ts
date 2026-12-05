@@ -21,8 +21,7 @@ export const createTauriBridge = (dependencies: BridgeDependencies = {}): TauriB
   const scope = 'scope' in dependencies ? dependencies.scope : globalThis.window;
   const isNative = isTauriRuntime(scope);
   const invoke: InvokeFn = dependencies.invoke ?? ((command, args) => tauriInvoke(command, args));
-  const listen: ListenFn =
-    dependencies.listen ?? ((event, handler) => tauriListen(event, handler));
+  const listen: ListenFn = dependencies.listen ?? ((event, handler) => tauriListen(event, handler));
   const env = dependencies.env ?? readEnv();
   const commands = isNative ? createNativeBridge(invoke, listen) : createBrowserBridge(env);
   return { isNative, ...commands };

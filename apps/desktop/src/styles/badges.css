@@ -44,7 +44,10 @@
   padding: 0 6px;
   border: 1px solid var(--border);
   border-radius: 5px;
-  font: 600 10px/16px ui-monospace, 'SF Mono', monospace;
+  font:
+    600 10px/16px ui-monospace,
+    'SF Mono',
+    monospace;
 }
 .provider-badge__dot {
   width: 6px;

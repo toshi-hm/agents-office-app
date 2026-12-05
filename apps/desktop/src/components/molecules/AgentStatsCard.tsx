@@ -4,13 +4,7 @@ import { formatDuration, formatRelativeTime } from '../../domain/shared/format-u
 const BAR_MAX_HEIGHT = 36;
 
 /** Pure display card for an agent's work statistics; all stats and clock time arrive via props. */
-export const AgentStatsCard = ({
-  stats,
-  now,
-}: {
-  stats: AgentWorkStats;
-  now: number;
-}) => {
+export const AgentStatsCard = ({ stats, now }: { stats: AgentWorkStats; now: number }) => {
   const peak = Math.max(1, ...stats.daily.map((day) => day.count));
   const weekTotal = stats.daily.reduce((sum, day) => sum + day.count, 0);
   const chartLabel = `直近7日の完了数: ${stats.daily
@@ -40,7 +34,9 @@ export const AgentStatsCard = ({
         <dd>{stats.averageRunMs === null ? '—' : formatDuration(stats.averageRunMs)}</dd>
         <dt>最後の完了</dt>
         <dd>
-          {stats.lastCompletedAt ? formatRelativeTime(stats.lastCompletedAt, now) : 'まだありません'}
+          {stats.lastCompletedAt
+            ? formatRelativeTime(stats.lastCompletedAt, now)
+            : 'まだありません'}
         </dd>
       </dl>
       <figure className="week-chart">

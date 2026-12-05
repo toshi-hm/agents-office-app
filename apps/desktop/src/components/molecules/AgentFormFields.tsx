@@ -58,9 +58,7 @@ export const AgentFormFields = ({
       model={form.model}
       effort={form.effort}
       agent={agent}
-      onProvider={(provider) =>
-        onPatch({ provider, model: getModelForProvider(provider, agent) })
-      }
+      onProvider={(provider) => onPatch({ provider, model: getModelForProvider(provider, agent) })}
       onModel={(model) => onPatch({ model })}
       onEffort={(effort) => onPatch({ effort })}
     />

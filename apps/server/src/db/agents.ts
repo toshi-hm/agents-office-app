@@ -22,17 +22,24 @@ export const agentQuery = `SELECT agents.*, teams.name AS teamName, agent_avatar
 const AVATAR_SIGNATURES: readonly (readonly [string, (bytes: Uint8Array) => boolean])[] = [
   ['image/png', (b) => b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47],
   ['image/jpeg', (b) => b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff],
-  ['image/webp', (b) => String.fromCharCode(...b.slice(0, 4)) === 'RIFF' && String.fromCharCode(...b.slice(8, 12)) === 'WEBP'],
+  [
+    'image/webp',
+    (b) =>
+      String.fromCharCode(...b.slice(0, 4)) === 'RIFF' &&
+      String.fromCharCode(...b.slice(8, 12)) === 'WEBP',
+  ],
 ];
 export const AVATAR_MAX_BYTES = 512 * 1024;
 
 export type AgentAvatar = Readonly<{ mime: string; data: Uint8Array; updatedAt: string }>;
 
 export const createAgentQueries = (sql: Database) => {
-  const team = (id: string) => sql.query<Team, [string]>('SELECT * FROM teams WHERE id = ?').get(id);
-  const agent = (id: string) => sql.query<AgentRow, [string]>(
-    agentQuery + ' WHERE agents.id = ? AND deletedAt IS NULL',
-  ).get(id);
+  const team = (id: string) =>
+    sql.query<Team, [string]>('SELECT * FROM teams WHERE id = ?').get(id);
+  const agent = (id: string) =>
+    sql
+      .query<AgentRow, [string]>(agentQuery + ' WHERE agents.id = ? AND deletedAt IS NULL')
+      .get(id);
   const requireAgent = (id: string) => {
     const row = agent(id);
     if (!row) throw new OfficeError(404, 'Agent not found');
@@ -51,10 +58,23 @@ export const createAgentQueries = (sql: Database) => {
   const createAgent = (input: CreateAgentInput, id = crypto.randomUUID() as string): Agent => {
     const group = resolveTeam(input.role, input.teamId);
     const timestamp = now();
-    sql.run(`INSERT INTO agents (id, displayName, role, teamId, provider, model, effort, workspacePath,
+    sql.run(
+      `INSERT INTO agents (id, displayName, role, teamId, provider, model, effort, workspacePath,
       avatarColor, createdAt, updatedAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    [id, input.displayName, input.role, group?.id ?? null, input.provider, input.model ?? '', input.effort ?? 'medium',
-      input.workspacePath ?? defaultWorkspace, input.avatarColor ?? group?.color ?? PRESIDENT_COLOR, timestamp, timestamp]);
+      [
+        id,
+        input.displayName,
+        input.role,
+        group?.id ?? null,
+        input.provider,
+        input.model ?? '',
+        input.effort ?? 'medium',
+        input.workspacePath ?? defaultWorkspace,
+        input.avatarColor ?? group?.color ?? PRESIDENT_COLOR,
+        timestamp,
+        timestamp,
+      ],
+    );
     return requireAgent(id);
   };
 
@@ -62,16 +82,35 @@ export const createAgentQueries = (sql: Database) => {
     const current = requireAgent(id);
     const next = { ...current, ...input };
     const group = resolveTeam(next.role, next.teamId);
-    sql.run(`UPDATE agents SET displayName = ?, role = ?, teamId = ?, provider = ?, model = ?, effort = ?,
+    sql.run(
+      `UPDATE agents SET displayName = ?, role = ?, teamId = ?, provider = ?, model = ?, effort = ?,
       workspacePath = ?, avatarColor = ?, statusNote = ?, updatedAt = ? WHERE id = ?`,
-    [next.displayName, next.role, group?.id ?? null, next.provider, next.model, next.effort, next.workspacePath,
-      next.avatarColor, next.statusNote, now(), id]);
+      [
+        next.displayName,
+        next.role,
+        group?.id ?? null,
+        next.provider,
+        next.model,
+        next.effort,
+        next.workspacePath,
+        next.avatarColor,
+        next.statusNote,
+        now(),
+        id,
+      ],
+    );
     return requireAgent(id);
   };
 
   const deleteAgent = (id: string) => {
     requireAgent(id);
-    if (sql.query(`SELECT 1 FROM tasks WHERE agentId = ? AND status IN ('queued', 'running', 'waiting_approval', 'delegated')`).get(id)) {
+    if (
+      sql
+        .query(
+          `SELECT 1 FROM tasks WHERE agentId = ? AND status IN ('queued', 'running', 'waiting_approval', 'delegated')`,
+        )
+        .get(id)
+    ) {
       throw new OfficeError(409, 'Agent has unfinished tasks');
     }
     sql.run('UPDATE agents SET deletedAt = ? WHERE id = ?', [now(), id]);
@@ -84,9 +123,11 @@ export const createAgentQueries = (sql: Database) => {
     }
     const mime = AVATAR_SIGNATURES.find(([, matches]) => matches(data))?.[0];
     if (!mime) throw new OfficeError(415, 'Avatar must be a PNG, JPEG or WebP image');
-    sql.run(`INSERT INTO agent_avatars (agentId, mime, data, updatedAt) VALUES (?, ?, ?, ?)
+    sql.run(
+      `INSERT INTO agent_avatars (agentId, mime, data, updatedAt) VALUES (?, ?, ?, ?)
       ON CONFLICT(agentId) DO UPDATE SET mime = excluded.mime, data = excluded.data, updatedAt = excluded.updatedAt`,
-    [id, mime, data, now()]);
+      [id, mime, data, now()],
+    );
     return requireAgent(id);
   };
 
@@ -98,12 +139,22 @@ export const createAgentQueries = (sql: Database) => {
 
   const getAgentAvatar = (id: string): AgentAvatar => {
     requireAgent(id);
-    const row = sql.query<AgentAvatar, [string]>(
-      'SELECT mime, data, updatedAt FROM agent_avatars WHERE agentId = ?',
-    ).get(id);
+    const row = sql
+      .query<AgentAvatar, [string]>(
+        'SELECT mime, data, updatedAt FROM agent_avatars WHERE agentId = ?',
+      )
+      .get(id);
     if (!row) throw new OfficeError(404, 'Avatar not found');
     return row;
   };
 
-  return { createAgent, updateAgent, deleteAgent, requireAgent, setAgentAvatar, clearAgentAvatar, getAgentAvatar };
+  return {
+    createAgent,
+    updateAgent,
+    deleteAgent,
+    requireAgent,
+    setAgentAvatar,
+    clearAgentAvatar,
+    getAgentAvatar,
+  };
 };

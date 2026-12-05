@@ -6,7 +6,10 @@ import { logServerError } from '../log-server-error.ts';
 export type SchedulerOptions = Readonly<{
   db: Pick<OfficeDb, 'listSchedules' | 'requireSchedule' | 'markScheduleRun'>;
   /** Creates the tasks; `record` must be saved in the same transaction. */
-  enqueue: (inputs: readonly CreateTaskInput[], record: (tasks: readonly Task[]) => void) => readonly Task[];
+  enqueue: (
+    inputs: readonly CreateTaskInput[],
+    record: (tasks: readonly Task[]) => void,
+  ) => readonly Task[];
   changed: () => void;
   now?: () => Date;
   /** How often schedules are checked. Omit or 0 to check only when `tick` is called. */
@@ -14,7 +17,13 @@ export type SchedulerOptions = Readonly<{
 }>;
 
 /** Sends each schedule's request to its agent when its time comes. */
-export const createScheduler = ({ db, enqueue, changed, now = () => new Date(), intervalMs = 0 }: SchedulerOptions) => {
+export const createScheduler = ({
+  db,
+  enqueue,
+  changed,
+  now = () => new Date(),
+  intervalMs = 0,
+}: SchedulerOptions) => {
   const send = (schedule: TaskSchedule, at: Date, onTime: boolean): Task => {
     try {
       // The run is recorded with the task, so a restart cannot send the same time twice.

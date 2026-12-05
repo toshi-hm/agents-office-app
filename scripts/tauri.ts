@@ -19,9 +19,7 @@ if (hasCargo) {
   cmd = ['bunx', 'tauri', ...args];
 } else if (Bun.which('nix') !== null) {
   const hmFlake = resolve(homedir(), '.config/home-manager');
-  const inputsFrom = existsSync(resolve(hmFlake, 'flake.nix'))
-    ? ['--inputs-from', hmFlake]
-    : [];
+  const inputsFrom = existsSync(resolve(hmFlake, 'flake.nix')) ? ['--inputs-from', hmFlake] : [];
   cmd = [
     'nix',
     'shell',

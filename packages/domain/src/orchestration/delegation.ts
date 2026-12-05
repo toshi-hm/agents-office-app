@@ -10,10 +10,13 @@ export const getDelegates = (agent: Agent, agents: readonly Agent[]): readonly A
     agents.filter((other) => other.role === 'dept_manager').map((other) => other.teamId),
   );
   return agents.filter((other) => {
-    if (other.id === agent.id || other.provider === 'demo' || other.role === 'president') return false;
+    if (other.id === agent.id || other.provider === 'demo' || other.role === 'president')
+      return false;
     if (agent.role === 'president') {
       return other.role === 'dept_manager' || !headedTeams.has(other.teamId);
     }
-    return agent.role === 'dept_manager' && other.role === 'employee' && other.teamId === agent.teamId;
+    return (
+      agent.role === 'dept_manager' && other.role === 'employee' && other.teamId === agent.teamId
+    );
   });
 };

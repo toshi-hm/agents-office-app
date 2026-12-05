@@ -42,17 +42,27 @@ export const parseCodexServers = (
   if (!Array.isArray(parsed)) throw new Error('codex mcp list did not return a list');
   return (parsed as CodexServer[]).flatMap((server) => {
     if (typeof server.name !== 'string') return [];
-    const target = [server.transport?.url, server.transport?.command].find((value) => typeof value === 'string');
+    const target = [server.transport?.url, server.transport?.command].find(
+      (value) => typeof value === 'string',
+    );
     const { url, command, env } = server.transport ?? {};
     // The server's own PATH, when it sets one, is where codex looks for the command. A relative
     // entry depends on where the server starts, so such a PATH is not checked.
     const path = typeof env?.PATH === 'string' ? env.PATH : undefined;
-    const checkable = typeof url !== 'string' && typeof command === 'string' && !command.includes('/')
-      && !path?.split(':').some((entry) => !entry.startsWith('/'));
+    const checkable =
+      typeof url !== 'string' &&
+      typeof command === 'string' &&
+      !command.includes('/') &&
+      !path?.split(':').some((entry) => !entry.startsWith('/'));
     const missing = checkable && !exists(command as string, path);
-    const state: IntegrationState = server.enabled === false
-      ? 'disabled'
-      : missing ? 'failed' : server.auth_status === 'not_logged_in' ? 'needs_auth' : 'connected';
+    const state: IntegrationState =
+      server.enabled === false
+        ? 'disabled'
+        : missing
+          ? 'failed'
+          : server.auth_status === 'not_logged_in'
+            ? 'needs_auth'
+            : 'connected';
     return [{ name: server.name, target: (target as string | undefined) ?? '', state }];
   });
 };

@@ -48,10 +48,7 @@ export const createNativeBridge = (invoke: InvokeFn, listen: ListenFn): BridgeCo
   },
 
   pickWorkspaceDirectory: async (defaultPath) => {
-    const picked = await invoke(
-      'pick_workspace_directory',
-      defaultPath ? { defaultPath } : {},
-    );
+    const picked = await invoke('pick_workspace_directory', defaultPath ? { defaultPath } : {});
     return typeof picked === 'string' && picked ? picked : null;
   },
 

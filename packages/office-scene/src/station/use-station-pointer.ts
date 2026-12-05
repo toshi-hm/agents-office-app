@@ -3,7 +3,9 @@ import type { ThreeEvent } from '@react-three/fiber';
 
 /** Click selects the member; hovering shows a pointer cursor. */
 export const useStationPointer = (
-  memberId: string, onSelect: (id: string) => void, onHover: (active: boolean) => void,
+  memberId: string,
+  onSelect: (id: string) => void,
+  onHover: (active: boolean) => void,
 ) => {
   useEffect(
     () => () => {

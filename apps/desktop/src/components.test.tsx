@@ -107,7 +107,15 @@ describe('desktop screens', () => {
         actions,
       }),
     );
-    for (const text of ['許可', '却下', 'git push', 'リリース作業', '停止', 'かんたん依頼', '赤い出力']) {
+    for (const text of [
+      '許可',
+      '却下',
+      'git push',
+      'リリース作業',
+      '停止',
+      'かんたん依頼',
+      '赤い出力',
+    ]) {
       expect(html).toContain(text);
     }
     expect(html).not.toContain('line 2');
@@ -116,21 +124,36 @@ describe('desktop screens', () => {
 
   test('inspector splits an agent into tabs and opens on the conversation when there is one', () => {
     const html = renderToStaticMarkup(
-      createElement(AgentInspector, { snapshot: busy, agent: busy.agents[0]!, taskId: null, logs: [], actions }),
+      createElement(AgentInspector, {
+        snapshot: busy,
+        agent: busy.agents[0]!,
+        taskId: null,
+        logs: [],
+        actions,
+      }),
     );
     for (const label of ['かんたん依頼', '依頼の会話', '社員の設定']) expect(html).toContain(label);
-    const panel = (id: string) => html.match(new RegExp(`<div id="inspector-panel-${id}"[^>]*>`))?.[0] ?? '';
+    const panel = (id: string) =>
+      html.match(new RegExp(`<div id="inspector-panel-${id}"[^>]*>`))?.[0] ?? '';
     expect(panel('conversation')).not.toContain('hidden');
     expect(panel('quick')).toContain('hidden');
     expect(panel('settings')).toContain('hidden');
     // The reply box sits inside the conversation tab, so it stays on screen with the chat.
-    expect(html.indexOf('追加の指示')).toBeGreaterThan(html.indexOf('id="inspector-panel-conversation"'));
+    expect(html.indexOf('追加の指示')).toBeGreaterThan(
+      html.indexOf('id="inspector-panel-conversation"'),
+    );
     expect(html.indexOf('追加の指示')).toBeLessThan(html.indexOf('id="inspector-panel-settings"'));
   });
 
   test('inspector waits for a just-created request instead of offering a reply to older work', () => {
     const html = renderToStaticMarkup(
-      createElement(AgentInspector, { snapshot: busy, agent: busy.agents[0]!, taskId: 'new', logs: [], actions }),
+      createElement(AgentInspector, {
+        snapshot: busy,
+        agent: busy.agents[0]!,
+        taskId: 'new',
+        logs: [],
+        actions,
+      }),
     );
     expect(html).toContain('依頼を読み込み中');
     expect(html).not.toContain('追加の指示');
@@ -140,7 +163,13 @@ describe('desktop screens', () => {
   test('inspector opens on asking for work when the agent has no request yet', () => {
     const idle = snapshot();
     const html = renderToStaticMarkup(
-      createElement(AgentInspector, { snapshot: idle, agent: idle.agents[0]!, taskId: null, logs: [], actions }),
+      createElement(AgentInspector, {
+        snapshot: idle,
+        agent: idle.agents[0]!,
+        taskId: null,
+        logs: [],
+        actions,
+      }),
     );
     expect(html.match(/<div id="inspector-panel-quick"[^>]*>/)?.[0]).not.toContain('hidden');
     expect(html).toContain('かんたん依頼を書く');
@@ -148,7 +177,13 @@ describe('desktop screens', () => {
 
   test('inspector without a selection summarises the office', () => {
     const html = renderToStaticMarkup(
-      createElement(AgentInspector, { snapshot: busy, agent: null, taskId: null, logs: [], actions }),
+      createElement(AgentInspector, {
+        snapshot: busy,
+        agent: null,
+        taskId: null,
+        logs: [],
+        actions,
+      }),
     );
     expect(html).toContain('承認の順番待ち');
     expect(html).toContain('社員a1からの依頼');
@@ -218,17 +253,32 @@ describe('desktop screens', () => {
 
 describe('settings dialog', () => {
   test('shows log retention and lists every external service with setup help', () => {
-    const html = renderToStaticMarkup(createElement(SettingsModal, {
-      settings: { commonPrompt: '', macFileAccess: false, integrations: ['gmail'], logRetentionDays: 30 },
-      canOpenSystemSettings: false,
-      onCheckFileAccess: async () => [],
-      onOpenSystemSettings: async () => undefined,
-      onLoadIntegrations: async () => null,
-      onCheckIntegrations: async () => ({ checkedAt: '', services: [], errors: [] }),
-      onSubmit: async () => {},
-      onClose: noop,
-    }));
-    for (const label of ['外部サービス連携', 'Gmail', 'Google カレンダー', 'Supabase', 'Notion', 'GitHub', 'Slack']) {
+    const html = renderToStaticMarkup(
+      createElement(SettingsModal, {
+        settings: {
+          commonPrompt: '',
+          macFileAccess: false,
+          integrations: ['gmail'],
+          logRetentionDays: 30,
+        },
+        canOpenSystemSettings: false,
+        onCheckFileAccess: async () => [],
+        onOpenSystemSettings: async () => undefined,
+        onLoadIntegrations: async () => null,
+        onCheckIntegrations: async () => ({ checkedAt: '', services: [], errors: [] }),
+        onSubmit: async () => {},
+        onClose: noop,
+      }),
+    );
+    for (const label of [
+      '外部サービス連携',
+      'Gmail',
+      'Google カレンダー',
+      'Supabase',
+      'Notion',
+      'GitHub',
+      'Slack',
+    ]) {
       expect(html).toContain(label);
     }
     expect(html).toContain('実行ログの保持日数');

@@ -8,9 +8,7 @@ export const SceneLights = ({ floor, dark }: { floor: OfficeLayout['floor']; dar
   return (
     <>
       <ambientLight intensity={dark ? 0.55 : 0.95} color={dark ? '#b9c2ff' : '#fff6e8'} />
-      <hemisphereLight
-        args={dark ? ['#8f9be0', '#4a3b34', 0.55] : ['#fff1d6', '#8d9a7c', 0.75]}
-      />
+      <hemisphereLight args={dark ? ['#8f9be0', '#4a3b34', 0.55] : ['#fff1d6', '#8d9a7c', 0.75]} />
       <SunLight shadowExtent={Math.hypot(halfWidth, halfDepth) + 0.5} dark={dark} />
       {dark && (
         <pointLight

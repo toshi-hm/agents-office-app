@@ -14,19 +14,24 @@ const setupScheduler = (start: Date) => {
   let changes = 0;
   const scheduler = createScheduler({
     db,
-    enqueue: (inputs, record) => db.sql.transaction(() => {
-      const tasks = inputs.map((input) => db.createTask(input));
-      record(tasks);
-      sent.push(...tasks);
-      return tasks;
-    })(),
+    enqueue: (inputs, record) =>
+      db.sql.transaction(() => {
+        const tasks = inputs.map((input) => db.createTask(input));
+        record(tasks);
+        sent.push(...tasks);
+        return tasks;
+      })(),
     changed: () => changes++,
     now: () => clock,
   });
   return {
-    db, scheduler, sent,
+    db,
+    scheduler,
+    sent,
     changes: () => changes,
-    setClock: (next: Date) => { clock = next; },
+    setClock: (next: Date) => {
+      clock = next;
+    },
   };
 };
 
@@ -34,10 +39,17 @@ test('sends the request once when its time comes, and again on the next chosen d
   const office = setupScheduler(at(1, 8));
   try {
     const schedule = office.db.createSchedule({
-      title: '朝のメール確認', prompt: '未読メールを要約する', agentId: 'agent-demo', time: '09:00', weekdays: [1, 2, 3, 4, 5],
+      title: '朝のメール確認',
+      prompt: '未読メールを要約する',
+      agentId: 'agent-demo',
+      time: '09:00',
+      weekdays: [1, 2, 3, 4, 5],
     });
     // The schedule is saved now, so a time earlier today would not count.
-    office.db.sql.run('UPDATE schedules SET updatedAt = ? WHERE id = ?', [at(1, 8).toISOString(), schedule.id]);
+    office.db.sql.run('UPDATE schedules SET updatedAt = ? WHERE id = ?', [
+      at(1, 8).toISOString(),
+      schedule.id,
+    ]);
 
     expect(office.scheduler.tick()).toBe(0);
     office.setClock(at(1, 9, 0));
@@ -67,7 +79,11 @@ test('sending by hand before the check does not skip the time it came for', () =
   const office = setupScheduler(at(1, 8));
   try {
     const schedule = office.db.createSchedule({
-      title: '朝の確認', prompt: '確認する', agentId: 'agent-demo', time: '09:00', weekdays: [2],
+      title: '朝の確認',
+      prompt: '確認する',
+      agentId: 'agent-demo',
+      time: '09:00',
+      weekdays: [2],
     });
     office.db.sql.run('UPDATE schedules SET updatedAt = ?', [at(1, 8).toISOString()]);
     office.setClock(at(1, 9, 0));
@@ -84,16 +100,26 @@ test('sending by hand before the check does not skip the time it came for', () =
 test('checks once right after starting, so a time missed while closed can still be sent', async () => {
   const db = openOfficeDb();
   const sent: Task[] = [];
-  const schedule = db.createSchedule({ title: '朝', prompt: 'やる', agentId: 'agent-demo', time: '09:00', weekdays: [2] });
-  db.sql.run('UPDATE schedules SET updatedAt = ? WHERE id = ?', [at(1, 8).toISOString(), schedule.id]);
+  const schedule = db.createSchedule({
+    title: '朝',
+    prompt: 'やる',
+    agentId: 'agent-demo',
+    time: '09:00',
+    weekdays: [2],
+  });
+  db.sql.run('UPDATE schedules SET updatedAt = ? WHERE id = ?', [
+    at(1, 8).toISOString(),
+    schedule.id,
+  ]);
   const scheduler = createScheduler({
     db,
-    enqueue: (inputs, record) => db.sql.transaction(() => {
-      const tasks = inputs.map((input) => db.createTask(input));
-      record(tasks);
-      sent.push(...tasks);
-      return tasks;
-    })(),
+    enqueue: (inputs, record) =>
+      db.sql.transaction(() => {
+        const tasks = inputs.map((input) => db.createTask(input));
+        record(tasks);
+        sent.push(...tasks);
+        return tasks;
+      })(),
     changed: () => {},
     now: () => at(1, 9, 14),
     intervalMs: 60_000,
@@ -110,21 +136,34 @@ test('checks once right after starting, so a time missed while closed can still 
 test('the task and the record of its run are saved together', () => {
   const db = openOfficeDb();
   try {
-    const schedule = db.createSchedule({ title: '朝', prompt: 'やる', agentId: 'agent-demo', time: '09:00', weekdays: [2] });
-    db.sql.run('UPDATE schedules SET updatedAt = ? WHERE id = ?', [at(1, 8).toISOString(), schedule.id]);
+    const schedule = db.createSchedule({
+      title: '朝',
+      prompt: 'やる',
+      agentId: 'agent-demo',
+      time: '09:00',
+      weekdays: [2],
+    });
+    db.sql.run('UPDATE schedules SET updatedAt = ? WHERE id = ?', [
+      at(1, 8).toISOString(),
+      schedule.id,
+    ]);
     const scheduler = createScheduler({
       db,
       // A crash right after the record: the transaction must take the task back with it.
-      enqueue: (inputs, record) => db.sql.transaction(() => {
-        record(inputs.map((input) => db.createTask(input)));
-        throw new Error('killed');
-      })(),
+      enqueue: (inputs, record) =>
+        db.sql.transaction(() => {
+          record(inputs.map((input) => db.createTask(input)));
+          throw new Error('killed');
+        })(),
       changed: () => {},
       now: () => at(1, 9, 1),
     });
     scheduler.tick();
     expect(db.snapshot().tasks).toHaveLength(0);
-    expect(db.requireSchedule(schedule.id)).toMatchObject({ lastTaskId: null, lastRunAt: at(1, 9, 1).toISOString() });
+    expect(db.requireSchedule(schedule.id)).toMatchObject({
+      lastTaskId: null,
+      lastRunAt: at(1, 9, 1).toISOString(),
+    });
   } finally {
     db.close();
   }
@@ -138,7 +177,9 @@ test('a failing check is logged and the timer keeps going', async () => {
         calls++;
         throw new Error('database is locked');
       },
-      requireSchedule: () => { throw new Error('unused'); },
+      requireSchedule: () => {
+        throw new Error('unused');
+      },
       markScheduleRun: () => {},
     },
     enqueue: () => [],
@@ -164,7 +205,10 @@ test('a schedule whose agent has left records the miss and keeps the others goin
     office.setClock(at(1, 9, 2));
     expect(office.scheduler.tick()).toBe(2);
     expect(office.sent.map(({ title }) => title)).toEqual(['在籍者']);
-    expect(office.db.requireSchedule(gone.id)).toMatchObject({ lastRunAt: at(1, 9, 2).toISOString(), lastTaskId: null });
+    expect(office.db.requireSchedule(gone.id)).toMatchObject({
+      lastRunAt: at(1, 9, 2).toISOString(),
+      lastTaskId: null,
+    });
     expect(office.db.requireSchedule(kept.id).lastTaskId).toBe(office.sent[0]!.id);
     expect(office.scheduler.tick()).toBe(0);
   } finally {
@@ -176,15 +220,27 @@ test('a schedule whose agent has left records the miss and keeps the others goin
 test('schedules are managed over HTTP and can be run at once', async () => {
   const token = 'test-secret';
   const office = createOfficeServer({
-    port: 0, token, demoStepMs: 5, observer: { readProcesses: async () => '' }, schedules: { intervalMs: 0 },
+    port: 0,
+    token,
+    demoStepMs: 5,
+    observer: { readProcesses: async () => '' },
+    schedules: { intervalMs: 0 },
   });
-  const api = (path: string, method = 'GET', data?: unknown) => fetch(office.baseUrl + '/api' + path, {
-    method, headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
-    body: data === undefined ? undefined : JSON.stringify(data),
-  });
+  const api = (path: string, method = 'GET', data?: unknown) =>
+    fetch(office.baseUrl + '/api' + path, {
+      method,
+      headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+      body: data === undefined ? undefined : JSON.stringify(data),
+    });
   const snapshot = async (): Promise<OfficeSnapshot> => (await api('/snapshot')).json();
   try {
-    const input = { title: '週報', prompt: '今週の作業をまとめる', agentId: 'agent-demo', time: '17:30', weekdays: [5] };
+    const input = {
+      title: '週報',
+      prompt: '今週の作業をまとめる',
+      agentId: 'agent-demo',
+      time: '17:30',
+      weekdays: [5],
+    };
     for (const invalid of [
       { ...input, time: '25:00' },
       { ...input, weekdays: [] },
@@ -198,19 +254,29 @@ test('schedules are managed over HTTP and can be run at once', async () => {
 
     const created = await api('/schedules', 'POST', { ...input, weekdays: [5, 1] });
     expect(created.status).toBe(201);
-    const { schedule } = await created.json() as { schedule: TaskSchedule };
-    expect(schedule).toMatchObject({ title: '週報', time: '17:30', weekdays: [1, 5], enabled: true, lastRunAt: null });
+    const { schedule } = (await created.json()) as { schedule: TaskSchedule };
+    expect(schedule).toMatchObject({
+      title: '週報',
+      time: '17:30',
+      weekdays: [1, 5],
+      enabled: true,
+      lastRunAt: null,
+    });
     expect((await snapshot()).schedules).toEqual([schedule]);
 
     const paused = await api('/schedules/' + schedule.id, 'PATCH', { enabled: false });
-    expect((await paused.json() as { schedule: TaskSchedule }).schedule.enabled).toBe(false);
+    expect(((await paused.json()) as { schedule: TaskSchedule }).schedule.enabled).toBe(false);
     expect((await api('/schedules/' + schedule.id, 'PATCH', {})).status).toBe(400);
     expect((await api('/schedules/missing', 'PATCH', { enabled: true })).status).toBe(404);
 
     const run = await api('/schedules/' + schedule.id + '/run', 'POST');
     expect(run.status).toBe(201);
-    const { task } = await run.json() as { task: Task };
-    expect(task).toMatchObject({ title: '週報', prompt: '今週の作業をまとめる', agentId: 'agent-demo' });
+    const { task } = (await run.json()) as { task: Task };
+    expect(task).toMatchObject({
+      title: '週報',
+      prompt: '今週の作業をまとめる',
+      agentId: 'agent-demo',
+    });
     const after = await snapshot();
     expect(after.schedules?.[0]?.lastTaskId).toBe(task.id);
     expect(after.tasks.some(({ id }) => id === task.id)).toBe(true);

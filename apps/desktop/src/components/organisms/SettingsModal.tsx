@@ -56,7 +56,14 @@ export const SettingsModal = ({
       error={error}
       onSubmit={() =>
         void submit(() =>
-          onSubmit(buildSettingsInput(opened, { commonPrompt, macFileAccess, integrations, logRetentionDays })),
+          onSubmit(
+            buildSettingsInput(opened, {
+              commonPrompt,
+              macFileAccess,
+              integrations,
+              logRetentionDays,
+            }),
+          ),
         )
       }
       onClose={onClose}

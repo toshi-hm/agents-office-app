@@ -1,5 +1,10 @@
 import { INTEGRATIONS } from '@agents-office-app/domain';
-import type { CliProvider, IntegrationDefinition, IntegrationLink, IntegrationReport } from '@agents-office-app/domain';
+import type {
+  CliProvider,
+  IntegrationDefinition,
+  IntegrationLink,
+  IntegrationReport,
+} from '@agents-office-app/domain';
 import type { ListedServer } from './parse-servers.ts';
 
 const hostOf = (target: string): string | null => {
@@ -23,15 +28,27 @@ export type ListedByProvider = Readonly<Partial<Record<CliProvider, readonly Lis
 
 export const matchIntegrations = (
   listed: ListedByProvider,
-  { ghSignedIn, checkedAt, errors }: Pick<IntegrationReport, 'checkedAt' | 'errors'> & { ghSignedIn: boolean },
+  {
+    ghSignedIn,
+    checkedAt,
+    errors,
+  }: Pick<IntegrationReport, 'checkedAt' | 'errors'> & { ghSignedIn: boolean },
 ): IntegrationReport => ({
   checkedAt,
   errors,
   services: INTEGRATIONS.map((service) => {
-    const links: IntegrationLink[] = (Object.entries(listed) as [CliProvider, readonly ListedServer[]][])
-      .flatMap(([provider, servers]) => servers
+    const links: IntegrationLink[] = (
+      Object.entries(listed) as [CliProvider, readonly ListedServer[]][]
+    ).flatMap(([provider, servers]) =>
+      servers
         .filter((server) => belongs(service, server))
-        .map((server) => ({ provider, kind: 'mcp' as const, server: server.name, state: server.state })));
+        .map((server) => ({
+          provider,
+          kind: 'mcp' as const,
+          server: server.name,
+          state: server.state,
+        })),
+    );
     if (service.shellTool === 'gh' && ghSignedIn) {
       for (const provider of ['claude', 'codex', 'agy'] as const) {
         links.push({ provider, kind: 'shell', server: 'gh', state: 'connected' });

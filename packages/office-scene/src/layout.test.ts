@@ -14,11 +14,7 @@ const expectInsideFloor = (layout: OfficeLayout) => {
   const halfWidth = layout.floor.width / 2;
   const halfDepth = layout.floor.depth / 2;
   for (const placement of layout.members) {
-    for (const [x, , z] of [
-      placement.position,
-      placement.deskPosition,
-      placement.chairPosition,
-    ]) {
+    for (const [x, , z] of [placement.position, placement.deskPosition, placement.chairPosition]) {
       expect(Math.abs(x)).toBeLessThan(halfWidth - 0.2);
       expect(Math.abs(z)).toBeLessThan(halfDepth - 0.2);
     }
@@ -128,7 +124,10 @@ describe('buildOfficeLayout', () => {
   });
 
   test('still gives a president who is filed under a team their own seat', () => {
-    const layout = buildOfficeLayout([member('ceo', 'exec', 'president'), member('sec', 'exec')], TEAMS);
+    const layout = buildOfficeLayout(
+      [member('ceo', 'exec', 'president'), member('sec', 'exec')],
+      TEAMS,
+    );
     const ceo = layout.members.find((p) => p.member.id === 'ceo')!;
     const sec = layout.members.find((p) => p.member.id === 'sec')!;
     expect(ceo.zoneId).toBe('president');

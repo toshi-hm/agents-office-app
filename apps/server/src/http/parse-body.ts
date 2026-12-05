@@ -2,9 +2,13 @@ import { OfficeError } from '../db/error.ts';
 
 type Body = Record<string, unknown>;
 type Rule = (value: unknown) => boolean;
-const nonEmpty: Rule = (value) => typeof value === 'string' && value.trim().length > 0 && !value.includes('\0');
+const nonEmpty: Rule = (value) =>
+  typeof value === 'string' && value.trim().length > 0 && !value.includes('\0');
 export const text: Rule = (value) => typeof value === 'string' && !value.includes('\0');
-export const oneOf = (...values: string[]): Rule => (value) => typeof value === 'string' && values.includes(value);
+export const oneOf =
+  (...values: string[]): Rule =>
+  (value) =>
+    typeof value === 'string' && values.includes(value);
 const settings = {
   provider: oneOf('claude', 'codex', 'agy', 'demo'),
   model: text,
@@ -19,10 +23,19 @@ export const agentFields = {
   ...settings,
 };
 export const taskFields = {
-  title: nonEmpty, prompt: nonEmpty, agentId: nonEmpty, kind: oneOf('task', 'consultation', 'proposal'), ...settings,
+  title: nonEmpty,
+  prompt: nonEmpty,
+  agentId: nonEmpty,
+  kind: oneOf('task', 'consultation', 'proposal'),
+  ...settings,
 };
 
-export const readJsonBody = async <T>(request: Request, fields: Record<string, Rule>, required: string[] = [], optional = false) => {
+export const readJsonBody = async <T>(
+  request: Request,
+  fields: Record<string, Rule>,
+  required: string[] = [],
+  optional = false,
+) => {
   const raw = await request.text();
   let parsed: unknown;
   try {

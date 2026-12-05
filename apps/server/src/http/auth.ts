@@ -11,6 +11,8 @@ export const isAuthorized = (request: Request, url: URL, token: string): boolean
   const authorization = request.headers.get('Authorization');
   const bearer = authorization?.startsWith('Bearer ') ? authorization.slice(7) : null;
   const eventToken =
-    request.method === 'GET' && url.pathname === '/api/events' ? url.searchParams.get('token') : null;
+    request.method === 'GET' && url.pathname === '/api/events'
+      ? url.searchParams.get('token')
+      : null;
   return tokensMatch(bearer, token) || tokensMatch(eventToken, token);
 };

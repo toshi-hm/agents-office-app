@@ -35,11 +35,7 @@ export const sampleActivityEffect = (
           : null;
   const animate = !reducedMotion;
   const pulse =
-    beacon === null
-      ? 0
-      : animate
-        ? 0.5 + 0.5 * Math.sin(time * PULSE_SPEED[beacon] + phase)
-        : 0.75;
+    beacon === null ? 0 : animate ? 0.5 + 0.5 * Math.sin(time * PULSE_SPEED[beacon] + phase) : 0.75;
   return {
     bob: working && animate ? Math.sin(time * 4.1 + phase) * 0.012 : 0,
     typing: working && animate ? Math.sin(time * 13 + phase) : 0,

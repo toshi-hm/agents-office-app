@@ -54,4 +54,3 @@ export const DEFAULT_MODELS: Readonly<Record<ProviderKind, string>> = {
   agy: 'gemini-4-neon',
   demo: '',
 };
-

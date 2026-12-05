@@ -15,7 +15,13 @@ export type ConversationEntry =
       workLogs: readonly ExecutionLog[];
     }>
   | Readonly<{ kind: 'handoff'; key: string; from: string; task: Task; at: string }>
-  | Readonly<{ kind: 'notice'; key: string; tone: 'error' | 'info'; text: string; at: string | null }>
+  | Readonly<{
+      kind: 'notice';
+      key: string;
+      tone: 'error' | 'info';
+      text: string;
+      at: string | null;
+    }>
   /** The agent is still working on the latest turn. */
   | Readonly<{ kind: 'typing'; key: string; agentId: string; workLogs: readonly ExecutionLog[] }>;
 
@@ -59,7 +65,9 @@ export const buildConversation = ({
   /** Requests this task handed to other agents, any order. */
   subtasks: readonly Task[];
 }): readonly ConversationEntry[] => {
-  const requester: Speaker = requesterId ? { kind: 'agent', agentId: requesterId } : { kind: 'user' };
+  const requester: Speaker = requesterId
+    ? { kind: 'agent', agentId: requesterId }
+    : { kind: 'user' };
   const entries: ConversationEntry[] = [];
   // Runs known only from their output (not in the snapshot yet) still get their turn.
   const known = new Set(executions.map((run) => run.id));
@@ -83,7 +91,9 @@ export const buildConversation = ({
       summary: null,
     });
   }
-  const runs = [...executions, ...orphans.values()].sort((a, b) => a.startedAt.localeCompare(b.startedAt));
+  const runs = [...executions, ...orphans.values()].sort((a, b) =>
+    a.startedAt.localeCompare(b.startedAt),
+  );
   const instructions = (task.messages ?? []).filter((message) => message.kind === 'instruction');
   const replies = (task.messages ?? []).filter((message) => message.kind === 'reply');
   const handoffs = [...subtasks].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
@@ -108,7 +118,13 @@ export const buildConversation = ({
     while (handoffIndex < handoffs.length) {
       const next = handoffs[handoffIndex]!;
       if (time !== null && next.createdAt >= time) break;
-      entries.push({ kind: 'handoff', key: `handoff:${next.id}`, from: task.agentId, task: next, at: next.createdAt });
+      entries.push({
+        kind: 'handoff',
+        key: `handoff:${next.id}`,
+        from: task.agentId,
+        task: next,
+        at: next.createdAt,
+      });
       handoffIndex += 1;
     }
   };
@@ -156,10 +172,22 @@ export const buildConversation = ({
   addHandoffsBefore(null);
 
   if (task.status === 'failed' && task.errorMessage) {
-    entries.push({ kind: 'notice', key: `error:${task.id}`, tone: 'error', text: task.errorMessage, at: task.completedAt });
+    entries.push({
+      kind: 'notice',
+      key: `error:${task.id}`,
+      tone: 'error',
+      text: task.errorMessage,
+      at: task.completedAt,
+    });
   }
   if (task.status === 'cancelled') {
-    entries.push({ kind: 'notice', key: `cancelled:${task.id}`, tone: 'info', text: '停止しました', at: task.completedAt });
+    entries.push({
+      kind: 'notice',
+      key: `cancelled:${task.id}`,
+      tone: 'info',
+      text: '停止しました',
+      at: task.completedAt,
+    });
   }
   return entries;
 };

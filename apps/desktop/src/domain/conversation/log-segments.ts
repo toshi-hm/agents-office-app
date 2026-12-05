@@ -19,11 +19,10 @@ export const toLogSegments = (logs: readonly ExecutionLog[]): readonly LogSegmen
   for (const log of logs) {
     const group = `${log.executionId}:${log.stream}`;
     const last =
-      log.stream === 'stdout'
-        ? runs.filter((run) => run.stream !== 'stderr').at(-1)
-        : runs.at(-1);
+      log.stream === 'stdout' ? runs.filter((run) => run.stream !== 'stderr').at(-1) : runs.at(-1);
     if (last?.group === group) last.raw += log.text;
-    else runs.push({ key: `${log.executionId}:${log.id}`, group, stream: log.stream, raw: log.text });
+    else
+      runs.push({ key: `${log.executionId}:${log.id}`, group, stream: log.stream, raw: log.text });
   }
   return runs.map(({ key, stream, raw }, index) => {
     const text = stripAnsi(raw);

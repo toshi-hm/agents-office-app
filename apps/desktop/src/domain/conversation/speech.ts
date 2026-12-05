@@ -54,6 +54,12 @@ export const latestSpeech = (
   const plain = toPlainText(lines.map((log) => log.text).join(''));
   if (!plain) return null;
   const chars = [...plain];
-  const text = chars.length > MAX_SPEECH_CHARS ? `…${chars.slice(-MAX_SPEECH_CHARS).join('')}` : plain;
-  return { key: `${latest.executionId}:${last.id}`, text, durationMs: speechDurationMs(text), order: last.id };
+  const text =
+    chars.length > MAX_SPEECH_CHARS ? `…${chars.slice(-MAX_SPEECH_CHARS).join('')}` : plain;
+  return {
+    key: `${latest.executionId}:${last.id}`,
+    text,
+    durationMs: speechDurationMs(text),
+    order: last.id,
+  };
 };

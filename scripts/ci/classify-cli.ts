@@ -41,6 +41,4 @@ const outputFile = process.env.GITHUB_OUTPUT;
 if (outputFile) {
   appendFileSync(outputFile, `${lines.join('\n')}\n`);
 }
-console.log(
-  JSON.stringify({ changedCount: changed?.length ?? null, forceAll, matrix }, null, 2),
-);
+console.log(JSON.stringify({ changedCount: changed?.length ?? null, forceAll, matrix }, null, 2));

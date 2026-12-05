@@ -2,13 +2,7 @@ import { useState } from 'react';
 import { Check, Copy } from 'lucide-react';
 
 /** Copies text to the clipboard and briefly confirms. */
-export const CopyButton = ({
-  text,
-  label = '発言をコピー',
-}: {
-  text: string;
-  label?: string;
-}) => {
+export const CopyButton = ({ text, label = '発言をコピー' }: { text: string; label?: string }) => {
   const [copied, setCopied] = useState(false);
   return (
     <button

@@ -29,8 +29,8 @@ export const useAgentAvatars = (
     .join('|');
 
   useEffect(() => {
-    const withAvatars = agents.filter(
-      (agent): agent is Agent & { avatarUpdatedAt: string } => Boolean(agent.avatarUpdatedAt),
+    const withAvatars = agents.filter((agent): agent is Agent & { avatarUpdatedAt: string } =>
+      Boolean(agent.avatarUpdatedAt),
     );
     let active = true;
     // Pictures that arrive close together are shown in one update, so the office is not redrawn

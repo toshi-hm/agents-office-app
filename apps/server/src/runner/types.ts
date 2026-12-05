@@ -1,4 +1,9 @@
-import type { ApprovalDecision, Execution, LogStream, OfficeSseEvent } from '@agents-office-app/domain';
+import type {
+  ApprovalDecision,
+  Execution,
+  LogStream,
+  OfficeSseEvent,
+} from '@agents-office-app/domain';
 import type { OfficeDb } from '../db/open-db.ts';
 
 export type Child = ReturnType<typeof Bun.spawn<'ignore', 'pipe', 'pipe'>>;

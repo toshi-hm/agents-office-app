@@ -44,7 +44,11 @@
   padding: 1px 4px;
   border-radius: 4px;
   background: var(--surface-sunken);
-  font: 0.92em ui-monospace, 'SF Mono', Menlo, monospace;
+  font:
+    0.92em ui-monospace,
+    'SF Mono',
+    Menlo,
+    monospace;
 }
 .markdown pre {
   overflow-x: auto;

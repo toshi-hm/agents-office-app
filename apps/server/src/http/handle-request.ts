@@ -20,7 +20,11 @@ import { updateAgent } from './routes/update-agent.ts';
 import { updateSettings } from './routes/update-settings.ts';
 
 export const handleRequest = async (
-  request: Request, headers: Headers, disableIdleTimeout: () => void, token: string, services: RouteServices,
+  request: Request,
+  headers: Headers,
+  disableIdleTimeout: () => void,
+  token: string,
+  services: RouteServices,
 ) => {
   const url = new URL(request.url);
   const path = url.pathname;
@@ -36,10 +40,12 @@ export const handleRequest = async (
   services.requireOpen();
 
   if (method === 'GET' && path === '/api/snapshot') return getSnapshot(json, services);
-  if (method === 'GET' && path === '/api/events') return streamEvents(headers, disableIdleTimeout, services);
+  if (method === 'GET' && path === '/api/events')
+    return streamEvents(headers, disableIdleTimeout, services);
   if (method === 'POST' && path === '/api/agents') return createAgent(request, json, services);
   if (method === 'POST' && path === '/api/tasks') return createTask(request, json, services);
-  if (method === 'POST' && path === '/api/schedules') return createSchedule(request, json, services);
+  if (method === 'POST' && path === '/api/schedules')
+    return createSchedule(request, json, services);
   if (method === 'GET' && path === '/api/system/file-access') {
     // macOS may wait for the user to answer its permission dialog.
     disableIdleTimeout();
@@ -53,8 +59,10 @@ export const handleRequest = async (
     disableIdleTimeout();
     return json({ report: await services.integrations.check() });
   }
-  if (method === 'PATCH' && path === '/api/settings') return updateSettings(request, json, services);
-  if (method === 'POST' && path === '/api/demo/scenario') return launchDemoScenario(request, json, services);
+  if (method === 'PATCH' && path === '/api/settings')
+    return updateSettings(request, json, services);
+  if (method === 'POST' && path === '/api/demo/scenario')
+    return launchDemoScenario(request, json, services);
 
   const route = /^\/api\/(agents|tasks|approvals|schedules)\/([^/]+)(?:\/([^/]+))?$/.exec(path);
   if (!route) throw new OfficeError(404, 'Endpoint not found');
@@ -65,14 +73,20 @@ export const handleRequest = async (
   } catch {
     throw new OfficeError(400, 'Invalid resource ID');
   }
-  if (collection === 'agents' && !action && method === 'PATCH') return updateAgent(id, request, json, services);
-  if (collection === 'agents' && !action && method === 'DELETE') return deleteAgent(id, json, services);
+  if (collection === 'agents' && !action && method === 'PATCH')
+    return updateAgent(id, request, json, services);
+  if (collection === 'agents' && !action && method === 'DELETE')
+    return deleteAgent(id, json, services);
   if (collection === 'agents' && action === 'avatar') {
     if (method === 'GET') return getAgentAvatar(id, headers, services);
     if (method === 'POST') return setAgentAvatar(id, request, json, services);
     if (method === 'DELETE') return clearAgentAvatar(id, json, services);
   }
-  if (action === 'logs' && method === 'GET' && (collection === 'tasks' || collection === 'agents')) {
+  if (
+    action === 'logs' &&
+    method === 'GET' &&
+    (collection === 'tasks' || collection === 'agents')
+  ) {
     return listLogs(collection === 'tasks' ? 'task' : 'agent', id, url, json, services);
   }
   if (collection === 'tasks' && method === 'POST') {
@@ -83,15 +97,23 @@ export const handleRequest = async (
       return json({ task });
     }
     if (action === 'instruct') {
-      const { prompt } = await readJsonBody<{ prompt: string }>(request, {
-        prompt: (value) => typeof value === 'string' && !value.includes('\0') &&
-          value.trim().length > 0 && value.length <= 4000,
-      }, ['prompt']);
+      const { prompt } = await readJsonBody<{ prompt: string }>(
+        request,
+        {
+          prompt: (value) =>
+            typeof value === 'string' &&
+            !value.includes('\0') &&
+            value.trim().length > 0 &&
+            value.length <= 4000,
+        },
+        ['prompt'],
+      );
       services.requireOpen();
       return json({ task: services.runner.instruct(id, prompt.trim()) });
     }
   }
-  if (collection === 'tasks' && action === 'stop' && method === 'POST') return stopTask(id, json, services);
+  if (collection === 'tasks' && action === 'stop' && method === 'POST')
+    return stopTask(id, json, services);
   if (collection === 'schedules') {
     if (!action && method === 'PATCH') return updateSchedule(id, request, json, services);
     if (!action && method === 'DELETE') return deleteSchedule(id, json, services);

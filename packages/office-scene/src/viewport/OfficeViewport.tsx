@@ -23,10 +23,7 @@ export const OfficeViewport = (props: OfficeViewportProps) => {
   const layout = useOfficeLayout(members, teams);
   const recovery = useSceneRecovery();
   const canRender = graphicsEnabled && supportsWebGL2();
-  const [labelMode, changeLabelMode] = useLabelMode(
-    props.labelMode,
-    props.onLabelModeChange,
-  );
+  const [labelMode, changeLabelMode] = useLabelMode(props.labelMode, props.onLabelModeChange);
   const motion = useMotionPreference();
   const camera = useCameraState(selectedId, onSelect, props.deskVisit);
   const { moveCamera, select } = camera;

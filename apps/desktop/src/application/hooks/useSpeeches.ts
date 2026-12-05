@@ -15,7 +15,10 @@ export const useSpeeches = (
     if (!snapshot) return NO_SPEECHES;
     const speeches: Record<string, SceneSpeech> = {};
     for (const agent of snapshot.agents) {
-      const speech = latestSpeech(logs[agent.id] ?? [], snapshot.agentActivities[agent.id] ?? 'idle');
+      const speech = latestSpeech(
+        logs[agent.id] ?? [],
+        snapshot.agentActivities[agent.id] ?? 'idle',
+      );
       if (speech) speeches[agent.id] = speech;
     }
     return speeches;

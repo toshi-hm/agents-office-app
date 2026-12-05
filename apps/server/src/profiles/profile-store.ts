@@ -1,4 +1,11 @@
-import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import {
+  appendFileSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  writeFileSync,
+} from 'node:fs';
 import { dirname, join } from 'node:path';
 import type { Agent } from '@agents-office-app/domain';
 import { byteLength, tailBytes } from '../text-bytes.ts';
@@ -22,7 +29,9 @@ export const isProfileFile = (file: string): boolean => file === 'AGENTS.md' || 
 
 /** Long files keep their newest part, since notes are appended at the end. */
 const tail = (text: string, limit: number): string =>
-  text.length > limit ? `（前半を省略。長くなったら整理して書き直すこと）\n${text.slice(-limit)}` : text;
+  text.length > limit
+    ? `（前半を省略。長くなったら整理して書き直すこと）\n${text.slice(-limit)}`
+    : text;
 
 /**
  * Each agent's AGENTS.md, soul/ and memory/ under `root`. The server writes them, so growth does
@@ -55,7 +64,9 @@ export const createProfileStore = (root: string) => {
       const history = join(folder, '.history');
       mkdirSync(history, { recursive: true, mode: 0o700 });
       const stamp = new Date().toISOString().replace(/[:.]/g, '-');
-      writeFileSync(join(history, `${stamp}-${file.replace('/', '-')}`), readFileSync(path), { mode: 0o600 });
+      writeFileSync(join(history, `${stamp}-${file.replace('/', '-')}`), readFileSync(path), {
+        mode: 0o600,
+      });
     }
     writeFileSync(path, content.endsWith('\n') ? content : `${content}\n`, { mode: 0o600 });
   };
@@ -97,14 +108,22 @@ export const createProfileStore = (root: string) => {
     const folder = ensure(agent);
     const soul = listFiles(folder, 'soul');
     const memory = listFiles(folder, 'memory');
-    const budget = Math.max(0, maxBytes - ROLE_BYTES - HEADING_BYTES * (soul.length + memory.length + 3));
+    const budget = Math.max(
+      0,
+      maxBytes - ROLE_BYTES - HEADING_BYTES * (soul.length + memory.length + 3),
+    );
     const load = (file: string, limit: number, share: number) =>
       tailBytes(tail(readFileSync(join(folder, file), 'utf8').trim(), limit), share);
     const instructions = load('AGENTS.md', FILE_LIMIT, Math.floor(budget / 3));
-    const share = Math.floor((budget - byteLength(instructions)) / Math.max(1, soul.length + memory.length));
+    const share = Math.floor(
+      (budget - byteLength(instructions)) / Math.max(1, soul.length + memory.length),
+    );
     const section = (files: readonly string[]) =>
       files
-        .map((file) => `### ${file}\n${load(file, file === 'memory/journal.md' ? JOURNAL_LIMIT : FILE_LIMIT, share)}`)
+        .map(
+          (file) =>
+            `### ${file}\n${load(file, file === 'memory/journal.md' ? JOURNAL_LIMIT : FILE_LIMIT, share)}`,
+        )
         .join('\n\n');
     return [
       describeRole(agent),

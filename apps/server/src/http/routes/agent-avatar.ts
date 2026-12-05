@@ -20,7 +20,11 @@ export const setAgentAvatar = async (
   return json({ agent });
 };
 
-export const clearAgentAvatar = (id: string, json: JsonResponse, { db, changed }: AvatarServices) => {
+export const clearAgentAvatar = (
+  id: string,
+  json: JsonResponse,
+  { db, changed }: AvatarServices,
+) => {
   const agent = db.clearAgentAvatar(id);
   changed();
   return json({ agent });

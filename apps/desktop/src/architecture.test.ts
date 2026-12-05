@@ -60,7 +60,11 @@ const moduleName = (source: unknown): string | null => {
   if (!source || typeof source !== 'object') return null;
   const node = source as Node;
   if (node.type === 'Literal' && typeof node.value === 'string') return node.value;
-  if (node.type === 'TemplateLiteral' && Array.isArray(node.expressions) && node.expressions.length === 0) {
+  if (
+    node.type === 'TemplateLiteral' &&
+    Array.isArray(node.expressions) &&
+    node.expressions.length === 0
+  ) {
     const [quasi] = node.quasis as { value: { cooked: string | null } }[];
     return quasi?.value.cooked ?? null;
   }
@@ -121,8 +125,11 @@ const usesFunctionKeyword = (content: string, file?: string): boolean => {
   const methodBodies = new Set<unknown>();
   // Parents are visited before their children, so a method's body is known before it is reached.
   visit(parse(content, file), (node) => {
-    const isMethod = node.type === 'MethodDefinition' || node.type === 'TSAbstractMethodDefinition'
-      || (node.type === 'Property' && (node.method === true || node.kind === 'get' || node.kind === 'set'));
+    const isMethod =
+      node.type === 'MethodDefinition' ||
+      node.type === 'TSAbstractMethodDefinition' ||
+      (node.type === 'Property' &&
+        (node.method === true || node.kind === 'get' || node.kind === 'set'));
     if (isMethod) methodBodies.add(node.value);
     if (node.type === 'FunctionDeclaration') found = true;
     if (node.type === 'FunctionExpression' && !methodBodies.has(node)) found = true;
@@ -181,7 +188,9 @@ describe('function keyword', () => {
     expect(usesFunctionKeyword('/*\nfunction old() {}\n*/\nconst a = () => 1;')).toBe(false);
     expect(usesFunctionKeyword('const text = `\nfunction is a word`;')).toBe(false);
     expect(usesFunctionKeyword('const ok = () => 1;')).toBe(false);
-    expect(usesFunctionKeyword('class A { constructor() {} get x() { return 1; } run() {} }')).toBe(false);
+    expect(usesFunctionKeyword('class A { constructor() {} get x() { return 1; } run() {} }')).toBe(
+      false,
+    );
     expect(usesFunctionKeyword('const o = { run() {}, get x() { return 1; } };')).toBe(false);
     expect(usesFunctionKeyword('const o = { run: function () {} };')).toBe(true);
   });
@@ -207,8 +216,8 @@ describe('import scanner', () => {
     const source = [
       "import '../../infrastructure/polyfill.ts';",
       "import { Avatar } from './Avatar.tsx';",
-      "import type {",
-      "  Agent,",
+      'import type {',
+      '  Agent,',
       "} from '@agents-office-app/domain';",
       "export * from './index.ts';",
       "const lazy = () => import('../organisms/Heavy.tsx', { with: { type: 'json' } });",
@@ -237,18 +246,18 @@ describe('import scanner', () => {
     const source = [
       "// import { Store } from '../../application/store/index.ts';",
       "/* import '../../infrastructure/legacy.ts'; */",
-      "const example = \"import x from '../pages/Fake.tsx'\";",
+      'const example = "import x from \'../pages/Fake.tsx\'";',
       "// type Old = import('../../infrastructure/old.ts').Old;",
-      "const text = \"import('../../infrastructure/text.ts')\";",
+      'const text = "import(\'../../infrastructure/text.ts\')";',
       "import { Avatar } from './Avatar.tsx';",
     ].join('\n');
     expect(extractImports(source)).toEqual(['./Avatar.tsx']);
   });
 
   test('reads a dynamic import written with backticks', () => {
-    expect(extractImports("const load = () => import(`../../application/store/index.ts`);")).toEqual([
-      '../../application/store/index.ts',
-    ]);
+    expect(
+      extractImports('const load = () => import(`../../application/store/index.ts`);'),
+    ).toEqual(['../../application/store/index.ts']);
   });
 
   test('reads an import type after JSX text with an apostrophe', () => {
@@ -275,11 +284,11 @@ describe('import scanner', () => {
       "import { helper, type /* the port */ Port } from '../../application/ports.ts';",
       "import { /* only */ type Other } from '../../application/other.ts';",
       "import type /* port */ OfficeStore from '../../application/store/index.ts';",
-      "import // a note",
+      'import // a note',
       "  type { Lined } from '../../application/lined.ts';",
-      "import {",
-      "  type // the port",
-      "    Named,",
+      'import {',
+      '  type // the port',
+      '    Named,',
       "} from '../../application/named.ts';",
     ].join('\n');
     expect(extractImports(source).sort()).toEqual([

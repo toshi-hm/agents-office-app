@@ -2,7 +2,11 @@ import { OfficeError } from '../../db/error.ts';
 import type { JsonResponse, RouteServices } from './types.ts';
 
 export const listLogs = (
-  scope: 'task' | 'agent', id: string, url: URL, json: JsonResponse, { db }: Pick<RouteServices, 'db'>,
+  scope: 'task' | 'agent',
+  id: string,
+  url: URL,
+  json: JsonResponse,
+  { db }: Pick<RouteServices, 'db'>,
 ) => {
   const raw = url.searchParams.get('limit') ?? '200';
   const limit = Number(raw);

@@ -3,11 +3,18 @@ import { readCliProcessIdentity } from '../cli-process-group.ts';
 import { terminateChildProcess } from './terminate-child.ts';
 
 test('terminates the CLI directly when its process group does not exist', async () => {
-  const child = Bun.spawn([process.execPath, '-e', [
-    "process.on('SIGTERM', () => console.log('received SIGTERM'));",
-    "console.log('ready');",
-    'setInterval(() => {}, 1000);',
-  ].join('\n')], { stdout: 'pipe', stderr: 'pipe', timeout: 4_000, killSignal: 'SIGKILL' });
+  const child = Bun.spawn(
+    [
+      process.execPath,
+      '-e',
+      [
+        "process.on('SIGTERM', () => console.log('received SIGTERM'));",
+        "console.log('ready');",
+        'setInterval(() => {}, 1000);',
+      ].join('\n'),
+    ],
+    { stdout: 'pipe', stderr: 'pipe', timeout: 4_000, killSignal: 'SIGKILL' },
+  );
   const reader = child.stdout.getReader();
   const decoder = new TextDecoder();
   try {

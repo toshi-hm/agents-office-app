@@ -11,8 +11,12 @@ export const buildSettingsInput = (
   opened: OfficeSettings,
   form: OfficeSettings,
 ): UpdateSettingsInput => ({
-  ...(form.logRetentionDays !== opened.logRetentionDays ? { logRetentionDays: form.logRetentionDays } : {}),
+  ...(form.logRetentionDays !== opened.logRetentionDays
+    ? { logRetentionDays: form.logRetentionDays }
+    : {}),
   ...(form.commonPrompt !== opened.commonPrompt ? { commonPrompt: form.commonPrompt } : {}),
   ...(form.macFileAccess !== opened.macFileAccess ? { macFileAccess: form.macFileAccess } : {}),
-  ...(sameMembers(form.integrations, opened.integrations) ? {} : { integrations: form.integrations }),
+  ...(sameMembers(form.integrations, opened.integrations)
+    ? {}
+    : { integrations: form.integrations }),
 });

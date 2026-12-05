@@ -1,9 +1,5 @@
 import type { Agent } from '@agents-office-app/domain';
-import {
-  TITLE_LIMIT,
-  changeTaskProvider,
-  deriveTaskTitle,
-} from '../../domain/task/task-form.ts';
+import { TITLE_LIMIT, changeTaskProvider, deriveTaskTitle } from '../../domain/task/task-form.ts';
 import type { TaskForm } from '../../domain/task/task-form.ts';
 import { TextAreaField } from '../atoms/TextAreaField.tsx';
 import { TextField } from '../atoms/TextField.tsx';
