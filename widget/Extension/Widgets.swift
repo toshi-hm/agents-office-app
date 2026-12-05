@@ -2,22 +2,30 @@ import AppIntents
 import SwiftUI
 import WidgetKit
 
-extension TaskFilter: AppEnum {
-    static let typeDisplayRepresentation: TypeDisplayRepresentation = "タスクの状態"
-    static let caseDisplayRepresentations: [Self: DisplayRepresentation] = [
-        .completed: "完了",
-        .inProgress: "進行中",
-        .incomplete: "未完了",
-        .failedOrCancelled: "失敗と停止済み",
-    ]
-}
-
 struct TaskConfiguration: WidgetConfigurationIntent {
     static let title: LocalizedStringResource = "タスク一覧"
     static let description = IntentDescription("表示するタスクの状態を選びます。")
 
-    @Parameter(title: "表示する状態", default: [.incomplete])
-    var filters: [TaskFilter]
+    // One switch per state. An array of AppEnum values reached the extension as nil on
+    // macOS ("caseDisplayRepresentations entry ... not found"), so every choice was lost.
+    @Parameter(title: "完了", default: false)
+    var completed: Bool
+
+    @Parameter(title: "進行中", default: false)
+    var inProgress: Bool
+
+    @Parameter(title: "未完了", default: true)
+    var incomplete: Bool
+
+    @Parameter(title: "失敗と停止済み", default: false)
+    var failedOrCancelled: Bool
+
+    var filters: [TaskFilter] {
+        TaskFilter.selected(
+            completed: completed, inProgress: inProgress,
+            incomplete: incomplete, failedOrCancelled: failedOrCancelled
+        )
+    }
 }
 
 struct FeedEntry: TimelineEntry {
