@@ -2,9 +2,9 @@ import type { Task } from '@agents-office-app/domain';
 import { terminateChildProcess } from './terminate-child.ts';
 import type { Run, RunContext } from './types.ts';
 
-export async function stopTask(
+export const stopTask = async (
   id: string, running: ReadonlyMap<string, Run>, context: RunContext, dispatch: () => void,
-): Promise<Task> {
+): Promise<Task> => {
   const { db, publish, changed } = context;
   const task = db.requireTask(id);
   const run = running.get(id);
@@ -30,4 +30,4 @@ export async function stopTask(
   // A parent running again may still have subtasks from an earlier round.
   await stopSubtasks();
   return db.requireTask(id);
-}
+};

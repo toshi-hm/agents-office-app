@@ -30,19 +30,19 @@ test('launches each CLI in the task workspace, captures both streams, and escala
       chmodSync(executable, 0o755);
     }
 
-    function enqueue(provider: ProviderKind, prompt: string) {
+    const enqueue = (provider: ProviderKind, prompt: string) => {
       return runner.enqueue([{
         agentId: 'agent-demo', title: 'CLI', prompt, provider, model: 'test-model', workspacePath: directory,
       }])[0]!;
-    }
+    };
 
-    async function waitUntil(predicate: () => boolean) {
+    const waitUntil = async (predicate: () => boolean) => {
       for (let attempt = 0; attempt < 400; attempt++) {
         if (predicate()) return;
         await Bun.sleep(5);
       }
       throw new Error('Timed out waiting for CLI');
-    }
+    };
 
     const expected = {
       claude: ['-p', '--output-format', 'stream-json', '--verbose', '--model', 'test-model', '--permission-mode', 'auto', '--allowedTools=WebSearch,WebFetch',

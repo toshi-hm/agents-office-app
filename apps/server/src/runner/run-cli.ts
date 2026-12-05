@@ -11,9 +11,9 @@ import type { Child, ExecutionResult, Run, RunContext } from './types.ts';
 const ANSWER_LIMIT = 1_000_000;
 const ERROR_LIMIT = 4_000;
 
-export async function runCliExecution(
+export const runCliExecution = async (
   run: Run, prompt: string, { db, changed, log }: RunContext, integrations: IntegrationReport | null = null,
-): Promise<ExecutionResult> {
+): Promise<ExecutionResult> => {
   const { execution, abort } = run;
   const isAgy = execution.provider === 'agy';
   const agyHint = ' Check that agy is installed, signed in, and supports --print in this workspace.';
@@ -91,4 +91,4 @@ export async function runCliExecution(
   const answer = (report?.text ?? output).trimEnd();
   const summary = answer.slice(-2000).trim() || 'Completed successfully.';
   return { status: 'succeeded', summary, answer, exitCode: exit.value };
-}
+};

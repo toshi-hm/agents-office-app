@@ -14,14 +14,47 @@ describe('classifyChanges', () => {
     });
   });
 
-  test('server-only changes skip ui tests, domain tests, docs, and macOS tauri check', () => {
+  test('server TS source changes run ui tests for repo-wide architecture checks and skip domain, docs, and tauri', () => {
     expect(classifyChanges(['apps/server/src/http/cors.ts'])).toEqual({
+      docs: false,
+      typecheck: true,
+      testDomain: false,
+      testServer: true,
+      testUi: true,
+      buildJs: true,
+      tauriCheck: false,
+    });
+  });
+
+  test('non-source server changes skip ui tests, domain tests, docs, and macOS tauri check', () => {
+    expect(classifyChanges(['apps/server/package.json'])).toEqual({
       docs: false,
       typecheck: true,
       testDomain: false,
       testServer: true,
       testUi: false,
       buildJs: true,
+      tauriCheck: false,
+    });
+  });
+
+  test('scripts TS changes run ui tests for repo-wide architecture checks', () => {
+    expect(classifyChanges(['scripts/dev-web.ts'])).toEqual({
+      docs: false,
+      typecheck: true,
+      testDomain: false,
+      testServer: false,
+      testUi: true,
+      buildJs: false,
+      tauriCheck: false,
+    });
+    expect(classifyChanges(['scripts/ci/classify-changes.ts'])).toEqual({
+      docs: true,
+      typecheck: true,
+      testDomain: false,
+      testServer: false,
+      testUi: true,
+      buildJs: false,
       tauriCheck: false,
     });
   });
