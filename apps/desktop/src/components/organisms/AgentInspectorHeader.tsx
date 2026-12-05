@@ -1,7 +1,10 @@
 import { X } from 'lucide-react';
 import { ROLE_LABELS } from '@agents-office-app/domain';
 import type { Agent, AgentActivity, ExternalSession } from '@agents-office-app/domain';
-import { describeExternalLocation } from '../../domain/office/external-location.ts';
+import {
+  describeExternalLocation,
+  describeExternalSessionDetail,
+} from '../../domain/office/external-location.ts';
 import { ActivityBadge } from '../atoms/ActivityBadge.tsx';
 import { Avatar } from '../atoms/Avatar.tsx';
 import { IconButton } from '../atoms/IconButton.tsx';
@@ -31,7 +34,7 @@ export const AgentInspectorHeader = ({
         </p>
         <ActivityBadge activity={activity} />
         {activity === 'external' && externalSession && (
-          <p className="profile__external" title={externalSession.command}>
+          <p className="profile__external" title={describeExternalSessionDetail(externalSession)}>
             {describeExternalLocation(externalSession)}
           </p>
         )}

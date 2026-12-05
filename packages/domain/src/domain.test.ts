@@ -163,6 +163,22 @@ describe('deriveAgentActivities & deriveOfficeHealth', () => {
     expect(health.externalSessionsCount).toBe(1);
   });
 
+  test('does not match a sibling directory that only shares a prefix', () => {
+    const app: Agent = { ...agent, workspacePath: '/Users/user/work/app' };
+    const session = (cwd: string): ExternalSession => ({
+      pid: 1,
+      provider: 'claude',
+      command: 'claude',
+      cwd,
+      observedAt: '2026-11-26T00:00:05.000Z',
+    });
+    const match = (cwd: string) =>
+      deriveAgentActivities([app], [], [], [], [session(cwd)])['agent-1'];
+    expect(match('/Users/user/work/app-tools')).toBe('idle');
+    expect(match('/Users/user/work/app')).toBe('external');
+    expect(match('/Users/user/work/app/src')).toBe('external');
+  });
+
   test('matches external sessions 1-to-1 when cwd is unknown', () => {
     const secondAgent: Agent = { ...agent, id: 'agent-2', displayName: 'Claude 2号' };
     const unknownCwdSession: ExternalSession = {
