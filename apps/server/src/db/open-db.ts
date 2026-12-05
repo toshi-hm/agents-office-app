@@ -1,5 +1,6 @@
 import { Database } from 'bun:sqlite';
 import type { ExternalSession } from '@agents-office-app/domain';
+import { logServerError } from '../log-server-error.ts';
 import { createAgentQueries } from './agents.ts';
 import { createApprovalQueries } from './approvals.ts';
 import { backupOfficeDb } from './backup.ts';
@@ -21,7 +22,7 @@ export function openOfficeDb(path = ':memory:') {
       try {
         backupOfficeDb(sql, path);
       } catch (error) {
-        console.error('Database backup failed', error);
+        logServerError('Database backup failed', error);
       }
     }
     initializeSchema(sql);

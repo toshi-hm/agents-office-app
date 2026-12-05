@@ -114,7 +114,10 @@ test('logs a backup error and initializes the database anyway', () => {
     writeFileSync(join(directory, 'backups'), '');
     const db = openOfficeDb(join(directory, 'office.sqlite'));
     try {
-      expect(reportError).toHaveBeenCalledWith('Database backup failed', expect.any(Error));
+      expect(reportError).toHaveBeenNthCalledWith(
+        1,
+        expect.stringMatching(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z Database backup failed \(Error\)$/),
+      );
       expect(db.requireAgent('agent-president').role).toBe('president');
       expect(db.sql.query("SELECT name FROM sqlite_master WHERE name = 'task_completions'").get())
         .toEqual({ name: 'task_completions' });

@@ -3,14 +3,10 @@ mod native_ops;
 mod tray;
 mod window;
 
-use std::process::Child;
-use std::sync::{Arc, Mutex};
 use tauri::{Manager, RunEvent, WindowEvent};
 use tauri_plugin_autostart::MacosLauncher;
 
-use backend::{
-    get_backend_config, reload_widgets, shutdown_backend, spawn_bun_backend, ManagedBackend,
-};
+use backend::{get_backend_config, reload_widgets, ManagedBackend};
 use native_ops::{
     open_full_disk_access_settings, open_path_in_finder, open_path_in_terminal,
     pick_workspace_directory, send_native_notification,
@@ -22,9 +18,6 @@ use window::{set_always_on_top, set_window_mode, WindowLayoutState};
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    let backend_child_holder: Arc<Mutex<Option<Child>>> = Arc::new(Mutex::new(None));
-    let shutdown_ref = Arc::clone(&backend_child_holder);
-
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_notification::init())
@@ -34,24 +27,11 @@ pub fn run() {
         ))
         .manage(WindowLayoutState::new())
         .manage(TrayRenderCache::default())
-        .setup(move |app| {
+        .setup(|app| {
             let handle = app.handle().clone();
-            let backend = spawn_bun_backend(&handle)
-                .map_err(|err| std::io::Error::new(std::io::ErrorKind::Other, err))?;
-
-            if let (Ok(mut target), Ok(mut source)) =
-                (backend_child_holder.lock(), backend.child.lock())
-            {
-                *target = source.take();
-            }
-
-            app.manage(ManagedBackend {
-                base_url: backend.base_url,
-                token: backend.token,
-                child: Arc::clone(&backend_child_holder),
-            });
-
             setup_tray(&handle)?;
+            let backend = ManagedBackend::start(&handle).map_err(std::io::Error::other)?;
+            app.manage(backend);
             // The window starts hidden (tauri.conf.json) so a login launch stays in the menu bar.
             if !std::env::args().any(|arg| arg == LAUNCHED_AT_LOGIN_ARG) {
                 focus_main_window(&handle);
@@ -82,14 +62,14 @@ pub fn run() {
         .build(tauri::generate_context!())
         .expect("failed to build Agents Office Tauri application");
 
-    app.run(move |app_handle, event| match event {
+    app.run(|app_handle, event| match event {
         // Clicking the Dock icon brings back a closed window.
         RunEvent::Reopen {
             has_visible_windows: false,
             ..
         } => focus_main_window(app_handle),
         RunEvent::Exit => {
-            shutdown_backend(&shutdown_ref);
+            app_handle.state::<ManagedBackend>().shutdown();
             if reload_widgets() {
                 // Leave the host alive briefly while WidgetKit delivers its XPC request.
                 std::thread::sleep(std::time::Duration::from_millis(300));

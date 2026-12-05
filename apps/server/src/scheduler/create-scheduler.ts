@@ -1,6 +1,7 @@
 import { isScheduleDue } from '@agents-office-app/domain';
 import type { CreateTaskInput, Task, TaskSchedule } from '@agents-office-app/domain';
 import type { OfficeDb } from '../db.ts';
+import { logServerError } from '../log-server-error.ts';
 
 export type SchedulerOptions = Readonly<{
   db: Pick<OfficeDb, 'listSchedules' | 'requireSchedule' | 'markScheduleRun'>;
@@ -37,7 +38,7 @@ export const createScheduler = ({ db, enqueue, changed, now = () => new Date(), 
       try {
         send(schedule, at, true);
       } catch (error) {
-        console.error(`Schedule ${schedule.id} could not send its request`, error);
+        logServerError('Could not send a scheduled request', error);
       }
       sent++;
     }
@@ -57,7 +58,7 @@ export const createScheduler = ({ db, enqueue, changed, now = () => new Date(), 
     try {
       tick();
     } catch (error) {
-      console.error('Schedules could not be checked', error);
+      logServerError('Schedules could not be checked', error);
     }
   };
   const timer = intervalMs > 0 ? setInterval(check, intervalMs) : undefined;

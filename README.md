@@ -91,6 +91,12 @@ bun run tauri:dev
 
 > `cargo` / `rustc` が PATH にない場合でも、`scripts/tauri.ts` が Nix 経由で自動提供します。`nix develop` でシェルに入って実行することも可能です。
 
+Tauri アプリの起動時に `AGENTS_OFFICE_DATA_DIR` を指定すると、Bun バックエンドはそのフォルダにデータを保存します。
+
+### バックエンドのログ
+
+アプリが起動した Bun バックエンドの標準エラー出力は、`~/Library/Logs/AgentsOffice/server.log` に追記されます。バックエンドの起動時（自動再起動を含む）に 5 MB を超えていれば、`server.log.1` に移して新しいログを作ります。保存する履歴は1世代です。
+
 ### このMacへの配置
 
 ```sh

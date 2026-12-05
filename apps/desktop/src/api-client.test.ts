@@ -295,6 +295,34 @@ describe('createOfficeStore', () => {
     store.stop();
   });
 
+  test('uses the replacement backend address and token after the stream fails', async () => {
+    let config = { baseUrl: 'http://127.0.0.1:4318', token: 'first' };
+    const api = createApiClient(async () => config, async () => Response.json(snapshot()));
+    const clock = fakeTimers();
+    const sources: FakeSource[] = [];
+    const store = createOfficeStore({
+      api,
+      createEventSource: (url) => {
+        const source = new FakeSource(url);
+        sources.push(source);
+        return source;
+      },
+      timers: clock.timers,
+    });
+    store.start();
+    await settle();
+    expect(sources[0]?.url).toBe('http://127.0.0.1:4318/api/events?token=first');
+
+    sources[0]!.onerror?.({});
+    config = { baseUrl: 'http://127.0.0.1:4320', token: 'second' };
+    expect(clock.fire(reconnectDelay(1))).toBe(1);
+    await settle();
+    expect(sources[1]?.url).toBe('http://127.0.0.1:4320/api/events?token=second');
+    sources[1]!.onopen?.({});
+    expect(store.getState().connection).toBe('live');
+    store.stop();
+  });
+
   test('reconnects with backoff and eventually reports offline', async () => {
     const { store, sources, clock } = await startStore();
     for (let attempt = 1; attempt <= 4; attempt += 1) {

@@ -2,6 +2,7 @@ import { mkdirSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { createOfficeServer } from './server.ts';
+import { logServerError } from './log-server-error.ts';
 
 const rawPort = Bun.env.AGENTS_OFFICE_PORT ?? '4318';
 const port = Number(rawPort);
@@ -22,18 +23,18 @@ const office = createOfficeServer({
   },
 });
 
-function shutdown() {
-  void office.close().catch((error) => {
-    console.error(error);
+const shutdown = () => {
+  void office.close().catch((error: unknown) => {
+    logServerError('Backend shutdown failed', error);
     process.exitCode = 1;
   }).finally(() => {
     process.off('SIGINT', shutdown);
     process.off('SIGTERM', shutdown);
   });
-}
+};
 
 // Runs wait for this first check, so services the user switched off are off from the start.
-void office.integrations.check().catch((error: unknown) => console.error(error));
+void office.integrations.check().catch((error: unknown) => logServerError('Initial integration check failed', error));
 
 process.on('SIGINT', shutdown);
 process.on('SIGTERM', shutdown);

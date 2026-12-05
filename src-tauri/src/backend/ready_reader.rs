@@ -14,11 +14,6 @@ struct BackendLine {
     base_url: Option<String>,
 }
 
-fn kill_and_reap(child: &mut Child) {
-    let _ = child.kill();
-    let _ = child.wait();
-}
-
 pub fn spawn_ready_reader(stdout: ChildStdout) -> Receiver<Result<String, String>> {
     let (tx, rx) = mpsc::channel::<Result<String, String>>();
     std::thread::spawn(move || {
@@ -86,27 +81,25 @@ mod tests {
 pub fn wait_for_ready_url(
     child: &mut Child,
     rx: Receiver<Result<String, String>>,
+    stopping: impl Fn() -> bool,
 ) -> Result<String, String> {
     let deadline = Instant::now() + Duration::from_secs(12);
     loop {
+        if stopping() {
+            return Err("Bun backend startup cancelled".to_string());
+        }
         let remaining = deadline.saturating_duration_since(Instant::now());
         if remaining.is_zero() {
-            kill_and_reap(child);
             return Err("timed out waiting for Bun backend ready handshake".to_string());
         }
         match rx.recv_timeout(remaining.min(Duration::from_millis(250))) {
-            Ok(Ok(url)) => return Ok(url),
-            Ok(Err(err)) => {
-                kill_and_reap(child);
-                return Err(err);
-            }
+            Ok(result) => return result,
             Err(RecvTimeoutError::Timeout) => {
                 if let Ok(Some(status)) = child.try_wait() {
                     return Err(format!("Bun backend exited early with status {status}"));
                 }
             }
             Err(RecvTimeoutError::Disconnected) => {
-                kill_and_reap(child);
                 return Err("Bun backend stdout closed before ready".to_string());
             }
         }

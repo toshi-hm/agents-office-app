@@ -1,17 +1,17 @@
 mod locate;
+mod log;
 mod process;
 mod ready_reader;
+mod supervisor;
 mod widget_reload;
 
 use serde::Serialize;
-use std::process::Child;
-use std::sync::{Arc, Mutex};
 use tauri::State;
 
-pub use process::{shutdown_backend, spawn_bun_backend};
+pub use supervisor::ManagedBackend;
 pub use widget_reload::reload_widgets;
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct BackendConfig {
     pub base_url: String,
@@ -19,17 +19,7 @@ pub struct BackendConfig {
     pub platform: &'static str,
 }
 
-pub struct ManagedBackend {
-    pub base_url: String,
-    pub token: String,
-    pub child: Arc<Mutex<Option<Child>>>,
-}
-
 #[tauri::command]
-pub fn get_backend_config(backend: State<'_, ManagedBackend>) -> BackendConfig {
-    BackendConfig {
-        base_url: backend.base_url.clone(),
-        token: backend.token.clone(),
-        platform: "macos",
-    }
+pub fn get_backend_config(backend: State<'_, ManagedBackend>) -> Result<BackendConfig, String> {
+    backend.config()
 }

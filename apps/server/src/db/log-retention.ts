@@ -1,3 +1,4 @@
+import { logServerError } from '../log-server-error.ts';
 import type { OfficeDb } from './open-db.ts';
 
 const dayMs = 24 * 60 * 60 * 1000;
@@ -25,7 +26,7 @@ export const startLogRetention = (
         await Bun.sleep(0);
       }
     } catch (error) {
-      console.error('Execution logs could not be pruned', error);
+      logServerError('Execution logs could not be pruned', error);
     } finally {
       running = false;
     }
