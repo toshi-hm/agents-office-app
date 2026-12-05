@@ -23,15 +23,17 @@ export const useAgentAvatars = (
   retryKey: unknown = null,
 ): Readonly<Record<string, string>> => {
   const [loaded, setLoaded] = useState<Loaded>(NONE);
-  const signature = agents
-    .filter((agent) => Boolean(agent.avatarUpdatedAt))
-    .map((agent) => `${agent.id}:${agent.avatarUpdatedAt}`)
-    .join('|');
+  const signature = JSON.stringify(
+    agents.flatMap((agent) =>
+      agent.avatarUpdatedAt ? ([[agent.id, agent.avatarUpdatedAt]] as const) : [],
+    ),
+  );
+  const targets = useMemo(
+    () => JSON.parse(signature) as readonly (readonly [string, string])[],
+    [signature],
+  );
 
   useEffect(() => {
-    const withAvatars = agents.filter(
-      (agent): agent is Agent & { avatarUpdatedAt: string } => Boolean(agent.avatarUpdatedAt),
-    );
     let active = true;
     // Pictures that arrive close together are shown in one update, so the office is not redrawn
     // once per picture on a cold start.
@@ -52,8 +54,8 @@ export const useAgentAvatars = (
     };
     // Only waits still pending are kept; each removes itself when it fires.
     const timers = new Set<ReturnType<typeof setTimeout>>();
-    const load = (agent: Agent & { avatarUpdatedAt: string }, delay: number) => {
-      void source(agent.id, agent.avatarUpdatedAt).then(
+    const load = (id: string, version: string, delay: number) => {
+      void source(id, version).then(
         (url) => {
           if (!active) return;
           if (!url) {
@@ -62,31 +64,31 @@ export const useAgentAvatars = (
             // the page asking for it constantly.
             const timer = setTimeout(() => {
               timers.delete(timer);
-              if (active) load(agent, Math.min(delay * 2, MAX_RETRY_MS));
+              if (active) load(id, version, Math.min(delay * 2, MAX_RETRY_MS));
             }, delay);
             timers.add(timer);
             return;
           }
-          arrived.set(agent.id, { version: agent.avatarUpdatedAt, url });
+          arrived.set(id, { version, url });
           flushSoon();
         },
         () => undefined,
       );
     };
-    for (const agent of withAvatars) load(agent, RETRY_MS);
+    for (const [id, version] of targets) load(id, version, RETRY_MS);
     return () => {
       active = false;
       timers.forEach(clearTimeout);
       if (flushTimer) clearTimeout(flushTimer);
     };
-  }, [signature, source, retryKey]);
+  }, [targets, source, retryKey]);
 
   return useMemo(() => {
     const current: Record<string, string> = {};
-    for (const agent of agents) {
-      const entry = loaded[agent.id];
-      if (entry && agent.avatarUpdatedAt === entry.version) current[agent.id] = entry.url;
+    for (const [id, version] of targets) {
+      const entry = loaded[id];
+      if (entry && version === entry.version) current[id] = entry.url;
     }
     return current;
-  }, [loaded, signature]);
+  }, [loaded, targets]);
 };

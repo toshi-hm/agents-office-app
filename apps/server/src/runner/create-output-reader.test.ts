@@ -41,9 +41,17 @@ describe('claude events', () => {
   test('reports the final answer once, with refused tools and subagent steps', () => {
     const { send, reader, text } = collect('claude');
     send(
-      { ...assistant({ type: 'tool_use', name: 'Bash', input: { command: 'ls' } }), parent_tool_use_id: 'x' },
+      {
+        ...assistant({ type: 'tool_use', name: 'Bash', input: { command: 'ls' } }),
+        parent_tool_use_id: 'x',
+      },
       assistant({ type: 'text', text: '完了' }),
-      { type: 'result', result: '完了', is_error: false, permission_denials: [{ tool_name: 'WebFetch' }] },
+      {
+        type: 'result',
+        result: '完了',
+        is_error: false,
+        permission_denials: [{ tool_name: 'WebFetch' }],
+      },
     );
     expect(text()).toBe('  ↳ ▶ Bash: ls\n完了\n権限がなく実行できなかったツール: WebFetch\n');
     expect(reader.report()).toEqual({ text: '完了', failed: false });
@@ -68,7 +76,12 @@ describe('claude events', () => {
 
   test('keeps the reasons an error result lists', () => {
     const { send, reader } = collect('claude');
-    send({ type: 'result', subtype: 'error_during_execution', is_error: true, errors: ['usage limit reached'] });
+    send({
+      type: 'result',
+      subtype: 'error_during_execution',
+      is_error: true,
+      errors: ['usage limit reached'],
+    });
     expect(reader.report()).toEqual({ text: 'usage limit reached', failed: true });
   });
 
@@ -91,7 +104,12 @@ describe('agy events', () => {
   test('streams text and announces tools', () => {
     const { send, reader, text, clock } = collect('agy');
     send(
-      step({ step_type: 'tool', state: 'ACTIVE', tool_name: 'run_command', tool_info: { parameters: { CommandLine: 'ls' } } }),
+      step({
+        step_type: 'tool',
+        state: 'ACTIVE',
+        tool_name: 'run_command',
+        tool_info: { parameters: { CommandLine: 'ls' } },
+      }),
       delta('こん'),
     );
     expect(text()).toBe('▶ run_command: ls\nこん');
@@ -102,10 +120,10 @@ describe('agy events', () => {
     clock.now += 1000;
     send(delta('は'));
     expect(text()).toBe('▶ run_command: ls\nこんにちは');
-    send(
-      step({ step_type: 'agent_response', state: 'DONE', text_delta: '。' }),
-      { event: 'result', result: { status: 'SUCCESS', response: 'こんにちは。' } },
-    );
+    send(step({ step_type: 'agent_response', state: 'DONE', text_delta: '。' }), {
+      event: 'result',
+      result: { status: 'SUCCESS', response: 'こんにちは。' },
+    });
     expect(text()).toBe('▶ run_command: ls\nこんにちは。\n');
     expect(reader.report()).toEqual({ text: 'こんにちは。', failed: false });
   });

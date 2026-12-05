@@ -49,10 +49,16 @@ describe('roster helpers', () => {
   });
 
   test('sends no team for a president and requires one for everyone else', () => {
-    const president = { ...createAgentForm(undefined, TEAMS), displayName: '社長', role: 'president' as const };
+    const president = {
+      ...createAgentForm(undefined, TEAMS),
+      displayName: '社長',
+      role: 'president' as const,
+    };
     expect(buildCreateAgentInput(president).teamId).toBeNull();
     expect(validateAgentForm({ ...president, teamId: '' })).toBeNull();
-    expect(validateAgentForm({ ...president, role: 'employee', teamId: '' })).toBe('チームを選んでください');
+    expect(validateAgentForm({ ...president, role: 'employee', teamId: '' })).toBe(
+      'チームを選んでください',
+    );
   });
 
   test('targets the selection, then the president', () => {
@@ -90,7 +96,11 @@ describe('task helpers', () => {
     const grandchild = { ...parent, id: 'grandchild', parentTaskId: child.id };
     const tree = [{ ...parent, archivedAt: parent.updatedAt }, child, grandchild];
     expect(filterTasks(tree, 'all')).toEqual([]);
-    expect(filterTasks(tree, 'archived').map(({ id }) => id)).toEqual(['done', 'child', 'grandchild']);
+    expect(filterTasks(tree, 'archived').map(({ id }) => id)).toEqual([
+      'done',
+      'child',
+      'grandchild',
+    ]);
     expect(filterTasks([parent, child, grandchild], 'all')).toHaveLength(3);
   });
 
@@ -292,10 +302,17 @@ describe('theme', () => {
 });
 
 describe('settings input', () => {
-  const opened = { commonPrompt: 'a', macFileAccess: true, integrations: ['gmail'] as const, logRetentionDays: 30 };
+  const opened = {
+    commonPrompt: 'a',
+    macFileAccess: true,
+    integrations: ['gmail'] as const,
+    logRetentionDays: 30,
+  };
 
   test('sends only what changed, so a revoked access is not restored', () => {
-    expect(buildSettingsInput(opened, { ...opened, commonPrompt: 'b' })).toEqual({ commonPrompt: 'b' });
+    expect(buildSettingsInput(opened, { ...opened, commonPrompt: 'b' })).toEqual({
+      commonPrompt: 'b',
+    });
     expect(buildSettingsInput(opened, { ...opened, macFileAccess: false })).toEqual({
       macFileAccess: false,
     });
@@ -303,7 +320,9 @@ describe('settings input', () => {
   });
 
   test('sends the retention change, including zero, on its own', () => {
-    expect(buildSettingsInput(opened, { ...opened, logRetentionDays: 0 })).toEqual({ logRetentionDays: 0 });
+    expect(buildSettingsInput(opened, { ...opened, logRetentionDays: 0 })).toEqual({
+      logRetentionDays: 0,
+    });
   });
 
   test('sends the services only when the set changed', () => {
@@ -311,7 +330,9 @@ describe('settings input', () => {
     expect(buildSettingsInput(opened, { ...opened, integrations: ['gmail', 'notion'] })).toEqual({
       integrations: ['gmail', 'notion'],
     });
-    expect(buildSettingsInput(opened, { ...opened, integrations: [] })).toEqual({ integrations: [] });
+    expect(buildSettingsInput(opened, { ...opened, integrations: [] })).toEqual({
+      integrations: [],
+    });
   });
 });
 
@@ -373,17 +394,21 @@ describe('external services', () => {
   const report = {
     checkedAt: '2026-11-30T00:00:00.000Z',
     errors: [{ provider: 'agy', message: 'agy が見つかりません' }],
-    services: [{
-      id: 'github',
-      links: [
-        { provider: 'claude', kind: 'mcp', server: 'github', state: 'needs_auth' },
-        { provider: 'claude', kind: 'shell', server: 'gh', state: 'connected' },
-      ],
-    }],
+    services: [
+      {
+        id: 'github',
+        links: [
+          { provider: 'claude', kind: 'mcp', server: 'github', state: 'needs_auth' },
+          { provider: 'claude', kind: 'shell', server: 'gh', state: 'connected' },
+        ],
+      },
+    ],
   } as const;
 
   test('shows the most usable state per CLI, and unknown when a CLI could not be asked', () => {
-    expect(describeIntegration('github', report).map((cell) => [cell.provider, cell.state, cell.text])).toEqual([
+    expect(
+      describeIntegration('github', report).map((cell) => [cell.provider, cell.state, cell.text]),
+    ).toEqual([
       ['claude', 'connected', '接続済み（gh）'],
       ['codex', 'missing', '未接続'],
       ['agy', 'unknown', '未確認'],

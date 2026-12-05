@@ -47,23 +47,34 @@ const signApp = (identity: string) => {
   const nested = (folder: string, extension: string) => {
     const path = join(contents, folder);
     return existsSync(path)
-      ? readdirSync(path).filter((name) => name.endsWith(extension)).map((name) => join(path, name))
+      ? readdirSync(path)
+          .filter((name) => name.endsWith(extension))
+          .map((name) => join(path, name))
       : [];
   };
   // One codesign run signs the paths in order and asks for keychain access only once.
   run([
-    'codesign', '--force', '--sign', identity, '--preserve-metadata=entitlements',
-    ...nested('Frameworks', '.dylib'), ...nested('PlugIns', '.appex'), built,
+    'codesign',
+    '--force',
+    '--sign',
+    identity,
+    '--preserve-metadata=entitlements',
+    ...nested('Frameworks', '.dylib'),
+    ...nested('PlugIns', '.appex'),
+    built,
   ]);
   run(['codesign', '--verify', '--deep', '--strict', built]);
 };
 
 const findIdentity = (): string => {
   if (process.argv.includes('--adhoc')) return '-';
-  const identity = process.env.AGENTS_OFFICE_SIGN_IDENTITY ||
+  const identity =
+    process.env.AGENTS_OFFICE_SIGN_IDENTITY ||
     pickIdentity(read(['security', 'find-identity', '-p', 'codesigning']), CERTIFICATE_NAME);
   if (!identity) {
-    throw new Error(`証明書「${CERTIFICATE_NAME}」がありません。作成するか、--adhoc を指定してください。`);
+    throw new Error(
+      `証明書「${CERTIFICATE_NAME}」がありません。作成するか、--adhoc を指定してください。`,
+    );
   }
   return identity;
 };
@@ -115,7 +126,9 @@ const main = () => {
   if (!existsSync(built)) throw new Error(`ビルドがありません: ${built}`);
   // Installing a build without them would silently remove the widgets from this Mac.
   if (withWidgets && !existsSync(join(built, 'Contents/PlugIns/AgentsOfficeWidget.appex'))) {
-    throw new Error('このビルドにはウィジェットが入っていません。--skip-build を外すか、--no-widgets を指定してください。');
+    throw new Error(
+      'このビルドにはウィジェットが入っていません。--skip-build を外すか、--no-widgets を指定してください。',
+    );
   }
 
   console.log('署名します。キーチェーンの確認が出たら「許可」を選んでください。');

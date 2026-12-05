@@ -95,21 +95,26 @@ export const SpeechBubble = ({
         }}
         onTouchStart={takeOver}
         onKeyDown={(event) => {
-          if (['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' '].includes(event.key)) takeOver();
+          if (
+            ['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' '].includes(event.key)
+          )
+            takeOver();
         }}
       >
         {text}
       </div>
-      {open && <button
-        type="button"
-        className="ao-speech__open"
-        onClick={(event) => {
-          event.stopPropagation();
-          onSelect();
-        }}
-      >
-        会話を開く
-      </button>}
+      {open && (
+        <button
+          type="button"
+          className="ao-speech__open"
+          onClick={(event) => {
+            event.stopPropagation();
+            onSelect();
+          }}
+        >
+          会話を開く
+        </button>
+      )}
     </div>
   );
 };

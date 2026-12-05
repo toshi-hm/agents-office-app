@@ -19,31 +19,50 @@ export const refreshCodexServers = async (
   // Without codex the run fails to start anyway, with its own message.
   if (!executable) return report;
   const child = Bun.spawn([executable, 'mcp', 'list', '--json'], {
-    cwd, stdin: 'ignore', stdout: 'pipe', stderr: 'pipe', timeout: TIMEOUT_MS, signal,
+    cwd,
+    stdin: 'ignore',
+    stdout: 'pipe',
+    stderr: 'pipe',
+    timeout: TIMEOUT_MS,
+    signal,
   });
   const [exitCode, stdout, stderr] = await Promise.all([
-    child.exited, new Response(child.stdout).text(), new Response(child.stderr).text(),
+    child.exited,
+    new Response(child.stdout).text(),
+    new Response(child.stderr).text(),
   ]);
   signal?.throwIfAborted();
   let listed: ReturnType<typeof parseCodexServers>;
   try {
-    if (exitCode !== 0) throw new Error((stderr || stdout).trim().slice(0, 300) || 'exit code ' + exitCode);
+    if (exitCode !== 0)
+      throw new Error((stderr || stdout).trim().slice(0, 300) || 'exit code ' + exitCode);
     listed = parseCodexServers(stdout);
   } catch (error) {
-    throw new Error('codex の MCP サーバーを確認できないため、実行を止めました（codex mcp list --json: '
-      + (error instanceof Error ? error.message : String(error)) + '）');
+    throw new Error(
+      'codex の MCP サーバーを確認できないため、実行を止めました（codex mcp list --json: ' +
+        (error instanceof Error ? error.message : String(error)) +
+        '）',
+    );
   }
-  const fresh = matchIntegrations({ codex: listed }, {
-    ghSignedIn: false, checkedAt: new Date().toISOString(), errors: [],
-  });
-  const isCodexServer = (link: { provider: string; kind: string }) => link.provider === 'codex' && link.kind === 'mcp';
+  const fresh = matchIntegrations(
+    { codex: listed },
+    {
+      ghSignedIn: false,
+      checkedAt: new Date().toISOString(),
+      errors: [],
+    },
+  );
+  const isCodexServer = (link: { provider: string; kind: string }) =>
+    link.provider === 'codex' && link.kind === 'mcp';
   return {
     checkedAt: report?.checkedAt ?? fresh.checkedAt,
     errors: report?.errors.filter((error) => error.provider !== 'codex') ?? [],
     services: fresh.services.map((service) => ({
       id: service.id,
       links: [
-        ...(report?.services.find((cached) => cached.id === service.id)?.links.filter((link) => !isCodexServer(link)) ?? []),
+        ...(report?.services
+          .find((cached) => cached.id === service.id)
+          ?.links.filter((link) => !isCodexServer(link)) ?? []),
         ...service.links,
       ],
     })),

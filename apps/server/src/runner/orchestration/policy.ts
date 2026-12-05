@@ -15,4 +15,6 @@ export const canDelegate = (db: OfficeDb, task: Task): boolean =>
 
 /** Settings change only on a request the user gave the president directly. */
 export const canManageOffice = (db: OfficeDb, task: Task): boolean =>
-  !task.parentTaskId && task.provider !== 'demo' && db.requireAgent(task.agentId).role === 'president';
+  !task.parentTaskId &&
+  task.provider !== 'demo' &&
+  db.requireAgent(task.agentId).role === 'president';

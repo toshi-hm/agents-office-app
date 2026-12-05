@@ -18,8 +18,12 @@ test('seeds the office once and enables SQLite pragmas', () => {
       expect(snapshot.teams.map(({ name }) => name)).toEqual(['開発部', 'note部', 'YouTube部']);
       const president = snapshot.agents.find(({ role }) => role === 'president')!;
       expect([president.teamId, president.teamName]).toEqual([null, null]);
-      expect(new Set(snapshot.agents.map(({ provider }) => provider))).toEqual(new Set(['claude', 'codex', 'agy', 'demo']));
-      expect(snapshot.agents.every(({ workspacePath }) => workspacePath === defaultWorkspace)).toBe(true);
+      expect(new Set(snapshot.agents.map(({ provider }) => provider))).toEqual(
+        new Set(['claude', 'codex', 'agy', 'demo']),
+      );
+      expect(snapshot.agents.every(({ workspacePath }) => workspacePath === defaultWorkspace)).toBe(
+        true,
+      );
       expect(Object.fromEntries(snapshot.agents.map(({ id, model }) => [id, model]))).toEqual({
         'agent-president': 'claude-opus-5-5',
         'agent-dev-lead': 'gpt-6.1-terra',
@@ -81,7 +85,12 @@ test('moves the president out of the executive team and preserves the first back
       expect(db.requireAgent('d').teamId).toBe('team-dev');
       expect(db.sql.query('PRAGMA foreign_keys').get()).toEqual({ foreign_keys: 1 });
       // A department member can still be added, and never lands beside the president.
-      const added = db.createAgent({ displayName: '新人', role: 'employee', teamId: 'team-dev', provider: 'claude' });
+      const added = db.createAgent({
+        displayName: '新人',
+        role: 'employee',
+        teamId: 'team-dev',
+        provider: 'claude',
+      });
       expect(added.teamName).toBe('開発部');
     } finally {
       db.close();
@@ -90,11 +99,17 @@ test('moves the president out of the executive team and preserves the first back
     const reopened = openOfficeDb(path);
     try {
       expect(reopened.requireAgent('p').teamId).toBeNull();
-      expect(readdirSync(backupDir).sort()).toEqual(['manual.sqlite', ...oldBackups.slice(1), latest].sort());
+      expect(readdirSync(backupDir).sort()).toEqual(
+        ['manual.sqlite', ...oldBackups.slice(1), latest].sort(),
+      );
       const backup = new Database(join(backupDir, latest), { readonly: true });
       try {
-        expect(backup.query("SELECT teamId FROM agents WHERE id = 'p'").get()).toEqual({ teamId: 'team-exec' });
-        expect(backup.query("SELECT name FROM sqlite_master WHERE name = 'task_completions'").get()).toBeNull();
+        expect(backup.query("SELECT teamId FROM agents WHERE id = 'p'").get()).toEqual({
+          teamId: 'team-exec',
+        });
+        expect(
+          backup.query("SELECT name FROM sqlite_master WHERE name = 'task_completions'").get(),
+        ).toBeNull();
       } finally {
         backup.close();
       }
@@ -116,11 +131,14 @@ test('logs a backup error and initializes the database anyway', () => {
     try {
       expect(reportError).toHaveBeenNthCalledWith(
         1,
-        expect.stringMatching(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z Database backup failed \(Error\)$/),
+        expect.stringMatching(
+          /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z Database backup failed \(Error\)$/,
+        ),
       );
       expect(db.requireAgent('agent-president').role).toBe('president');
-      expect(db.sql.query("SELECT name FROM sqlite_master WHERE name = 'task_completions'").get())
-        .toEqual({ name: 'task_completions' });
+      expect(
+        db.sql.query("SELECT name FROM sqlite_master WHERE name = 'task_completions'").get(),
+      ).toEqual({ name: 'task_completions' });
     } finally {
       db.close();
     }
@@ -159,11 +177,24 @@ test('preserves task configuration and history and recovers interrupted executio
   const db = openOfficeDb();
   try {
     const agent = db.createAgent({
-      teamId: 'team-dev', displayName: 'Engineer', role: 'employee', provider: 'claude', model: 'sonnet',
+      teamId: 'team-dev',
+      displayName: 'Engineer',
+      role: 'employee',
+      provider: 'claude',
+      model: 'sonnet',
     });
-    const task = db.createTask({ agentId: agent.id, title: 'Change', prompt: 'Update docs', kind: 'proposal' });
-    expect(db.updateAgent(agent.id, { teamId: 'team-note', model: '', statusNote: 'Working' })).toMatchObject({
-      teamName: 'note部', model: '', statusNote: 'Working',
+    const task = db.createTask({
+      agentId: agent.id,
+      title: 'Change',
+      prompt: 'Update docs',
+      kind: 'proposal',
+    });
+    expect(
+      db.updateAgent(agent.id, { teamId: 'team-note', model: '', statusNote: 'Working' }),
+    ).toMatchObject({
+      teamName: 'note部',
+      model: '',
+      statusNote: 'Working',
     });
     expect(db.requireTask(task.id).model).toBe('sonnet');
     expect(() => db.deleteAgent(agent.id)).toThrow('Agent has unfinished tasks');
@@ -181,7 +212,10 @@ test('preserves task configuration and history and recovers interrupted executio
     expect(snapshot.health).toMatchObject({ slotsUsed: 0, pendingApprovals: 0, queuedTasks: 1 });
     expect(snapshot.executions[0]).toMatchObject({ status: 'failed', summary: 'server_restarted' });
     expect(snapshot.approvals[0]).toMatchObject({ id: approval.id, status: 'expired' });
-    expect(db.requireTask(task.id)).toMatchObject({ status: 'failed', errorMessage: 'server_restarted' });
+    expect(db.requireTask(task.id)).toMatchObject({
+      status: 'failed',
+      errorMessage: 'server_restarted',
+    });
     db.finishTask(queued.id, 'cancelled', null);
     db.deleteAgent(agent.id);
     expect(db.listLogs('task', task.id)).toEqual([first, last]);

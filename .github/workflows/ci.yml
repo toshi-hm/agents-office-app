@@ -20,6 +20,8 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       docs: ${{ steps.classify.outputs.docs }}
+      lint: ${{ steps.classify.outputs.lint }}
+      fmt: ${{ steps.classify.outputs.fmt }}
       typecheck: ${{ steps.classify.outputs.typecheck }}
       test_domain: ${{ steps.classify.outputs.test_domain }}
       test_server: ${{ steps.classify.outputs.test_server }}
@@ -55,6 +57,32 @@ jobs:
         run: bun run scripts/ci/check-docs.ts
       - name: Test CI change classifier
         run: bun test scripts/ci
+
+  lint:
+    name: Lint
+    needs: changes
+    if: needs.changes.outputs.lint == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
+      - run: bun install --frozen-lockfile
+      - run: bun run lint
+
+  fmt:
+    name: Format check
+    needs: changes
+    if: needs.changes.outputs.fmt == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
+      - run: bun install --frozen-lockfile
+      - run: bun run fmt:check
 
   typecheck:
     name: Typecheck
@@ -144,6 +172,8 @@ jobs:
     needs:
       - changes
       - docs
+      - lint
+      - fmt
       - typecheck
       - test-domain
       - test-server
@@ -157,6 +187,8 @@ jobs:
         env:
           RES_CHANGES: ${{ needs.changes.result }}
           RES_DOCS: ${{ needs.docs.result }}
+          RES_LINT: ${{ needs.lint.result }}
+          RES_FMT: ${{ needs.fmt.result }}
           RES_TYPECHECK: ${{ needs.typecheck.result }}
           RES_DOMAIN: ${{ needs.test-domain.result }}
           RES_SERVER: ${{ needs.test-server.result }}
@@ -170,6 +202,8 @@ jobs:
           | --- | --- |
           | changes | \`$RES_CHANGES\` |
           | docs | \`$RES_DOCS\` |
+          | lint | \`$RES_LINT\` |
+          | fmt | \`$RES_FMT\` |
           | typecheck | \`$RES_TYPECHECK\` |
           | test-domain | \`$RES_DOMAIN\` |
           | test-server | \`$RES_SERVER\` |
@@ -183,7 +217,7 @@ jobs:
             exit 1
           fi
 
-          for res in "$RES_DOCS" "$RES_TYPECHECK" "$RES_DOMAIN" "$RES_SERVER" "$RES_UI" "$RES_BUILD_JS" "$RES_TAURI"; do
+          for res in "$RES_DOCS" "$RES_LINT" "$RES_FMT" "$RES_TYPECHECK" "$RES_DOMAIN" "$RES_SERVER" "$RES_UI" "$RES_BUILD_JS" "$RES_TAURI"; do
             if [ "$res" = "failure" ] || [ "$res" = "cancelled" ]; then
               echo "CI failed: job result was $res"
               exit 1

@@ -6,7 +6,10 @@ import { join } from 'node:path';
  * File moving and copying, inside and outside agy's sandbox. `rm` is deliberately missing: agy has
  * no automatic reviewer here, so removal goes through the Trash, where the user can undo it.
  */
-const FILE_RULES = ['mv', 'cp', 'mkdir'].flatMap((name) => [`command(${name})`, `unsandboxed(${name})`]);
+const FILE_RULES = ['mv', 'cp', 'mkdir'].flatMap((name) => [
+  `command(${name})`,
+  `unsandboxed(${name})`,
+]);
 
 const USER_SETTINGS = join(homedir(), '.gemini', 'antigravity-cli', 'settings.json');
 

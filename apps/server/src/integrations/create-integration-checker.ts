@@ -1,6 +1,11 @@
 import type { CliProvider, IntegrationReport } from '@agents-office-app/domain';
 import { matchIntegrations, type ListedByProvider } from './match-integrations.ts';
-import { parseAgyServers, parseClaudeServers, parseCodexServers, type ListedServer } from './parse-servers.ts';
+import {
+  parseAgyServers,
+  parseClaudeServers,
+  parseCodexServers,
+  type ListedServer,
+} from './parse-servers.ts';
 
 /** `claude mcp list` contacts every server, which takes a while. */
 const TIMEOUT_MS = 60_000;
@@ -12,15 +17,25 @@ const runCommand: RunCommand = async (args) => {
   const executable = Bun.which(args[0]!, { PATH: process.env.PATH });
   if (!executable) throw new Error(args[0] + ' が見つかりません');
   const child = Bun.spawn([executable, ...args.slice(1)], {
-    stdin: 'ignore', stdout: 'pipe', stderr: 'pipe', timeout: TIMEOUT_MS,
+    stdin: 'ignore',
+    stdout: 'pipe',
+    stderr: 'pipe',
+    timeout: TIMEOUT_MS,
   });
   const [exitCode, stdout, stderr] = await Promise.all([
-    child.exited, new Response(child.stdout).text(), new Response(child.stderr).text(),
+    child.exited,
+    new Response(child.stdout).text(),
+    new Response(child.stderr).text(),
   ]);
   return { exitCode, stdout, stderr };
 };
 
-const LISTS: Readonly<Record<CliProvider, { args: readonly string[]; parse: (output: string) => readonly ListedServer[] }>> = {
+const LISTS: Readonly<
+  Record<
+    CliProvider,
+    { args: readonly string[]; parse: (output: string) => readonly ListedServer[] }
+  >
+> = {
   claude: { args: ['claude', 'mcp', 'list'], parse: parseClaudeServers },
   codex: { args: ['codex', 'mcp', 'list', '--json'], parse: parseCodexServers },
   agy: { args: ['agy', 'mcp', 'list'], parse: parseAgyServers },
@@ -39,7 +54,9 @@ export const createIntegrationChecker = ({ run = runCommand }: { run?: RunComman
   const list = async (provider: CliProvider): Promise<readonly ListedServer[]> => {
     const result = await run(LISTS[provider].args);
     if (result.exitCode !== 0) {
-      throw new Error((result.stderr || result.stdout).trim().slice(0, 300) || 'exit code ' + result.exitCode);
+      throw new Error(
+        (result.stderr || result.stdout).trim().slice(0, 300) || 'exit code ' + result.exitCode,
+      );
     }
     return LISTS[provider].parse(result.stdout);
   };
@@ -47,19 +64,26 @@ export const createIntegrationChecker = ({ run = runCommand }: { run?: RunComman
   const collect = async (): Promise<IntegrationReport> => {
     const errors: { provider: CliProvider | 'gh'; message: string }[] = [];
     const listed: Partial<Record<CliProvider, readonly ListedServer[]>> = {};
-    const gh = run(['gh', 'auth', 'status']).then((result) => result.exitCode === 0, (error: unknown) => {
-      errors.push({ provider: 'gh', message: describe(error) });
-      return false;
-    });
-    await Promise.all((Object.keys(LISTS) as CliProvider[]).map(async (provider) => {
-      try {
-        listed[provider] = await list(provider);
-      } catch (error) {
-        errors.push({ provider, message: describe(error) });
-      }
-    }));
+    const gh = run(['gh', 'auth', 'status']).then(
+      (result) => result.exitCode === 0,
+      (error: unknown) => {
+        errors.push({ provider: 'gh', message: describe(error) });
+        return false;
+      },
+    );
+    await Promise.all(
+      (Object.keys(LISTS) as CliProvider[]).map(async (provider) => {
+        try {
+          listed[provider] = await list(provider);
+        } catch (error) {
+          errors.push({ provider, message: describe(error) });
+        }
+      }),
+    );
     return matchIntegrations(listed as ListedByProvider, {
-      ghSignedIn: await gh, checkedAt: new Date().toISOString(), errors,
+      ghSignedIn: await gh,
+      checkedAt: new Date().toISOString(),
+      errors,
     });
   };
 
@@ -67,9 +91,11 @@ export const createIntegrationChecker = ({ run = runCommand }: { run?: RunComman
     current: () => report,
     /** Starts a check, or joins the one in progress. */
     check(): Promise<IntegrationReport> {
-      pending ??= collect().then((value) => (report = value)).finally(() => {
-        pending = null;
-      });
+      pending ??= collect()
+        .then((value) => (report = value))
+        .finally(() => {
+          pending = null;
+        });
       return pending;
     },
     /** The latest report, waiting for a check in progress. Never starts one. */

@@ -1,4 +1,10 @@
-import { ROLE_LABELS, type OfficeSnapshot, type Task, type TaskStatus, type WidgetFeed } from '../types/index.ts';
+import {
+  ROLE_LABELS,
+  type OfficeSnapshot,
+  type Task,
+  type TaskStatus,
+  type WidgetFeed,
+} from '../types/index.ts';
 
 export const WIDGET_TASKS_PER_STATUS = 20;
 export const WIDGET_APPROVAL_LIMIT = 20;
@@ -35,7 +41,9 @@ export const buildWidgetFeed = (snapshot: OfficeSnapshot, serverRunning = true):
     cancelled: 0,
   };
   // Archived tasks are hidden in the app, so the widgets leave them out too.
-  const newestFirst = snapshot.tasks.filter((task) => !task.archivedAt).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+  const newestFirst = snapshot.tasks
+    .filter((task) => !task.archivedAt)
+    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
   const listed = newestFirst.filter((task) => {
     taskTotals[task.status] += 1;
     return taskTotals[task.status] <= WIDGET_TASKS_PER_STATUS;

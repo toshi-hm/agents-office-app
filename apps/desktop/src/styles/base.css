@@ -11,8 +11,9 @@ body,
 body {
   background: var(--window);
   color: var(--text);
-  font-family: -apple-system, BlinkMacSystemFont, 'Hiragino Sans', 'Hiragino Kaku Gothic ProN',
-    system-ui, sans-serif;
+  font-family:
+    -apple-system, BlinkMacSystemFont, 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', system-ui,
+    sans-serif;
   font-size: 13px;
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
@@ -55,7 +56,10 @@ button:disabled {
   -webkit-user-select: none;
 }
 kbd {
-  font: 600 10px/1 ui-monospace, 'SF Mono', monospace;
+  font:
+    600 10px/1 ui-monospace,
+    'SF Mono',
+    monospace;
   opacity: 0.7;
 }
 

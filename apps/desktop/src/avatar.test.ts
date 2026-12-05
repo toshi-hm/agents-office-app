@@ -30,7 +30,12 @@ describe('createAvatarSource', () => {
     let finish: (image: Blob) => void = () => {};
     let calls = 0;
     const source = createAvatarSource(
-      () => (++calls === 1 ? Promise.resolve(new Blob(['x'])) : new Promise<Blob>((resolve) => { finish = resolve; })),
+      () =>
+        ++calls === 1
+          ? Promise.resolve(new Blob(['x']))
+          : new Promise<Blob>((resolve) => {
+              finish = resolve;
+            }),
       () => `blob:${calls}`,
       (url) => revoked.push(url),
     );

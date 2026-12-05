@@ -12,7 +12,11 @@ export const getFocusTarget = (position: ScenePosition): ScenePosition => {
   return [position[0], position[1] + 0.85, position[2]];
 };
 
-export const getFocusView = (position: ScenePosition, aspect: number, compact = false): CameraView => {
+export const getFocusView = (
+  position: ScenePosition,
+  aspect: number,
+  compact = false,
+): CameraView => {
   const target = getFocusTarget(position);
   const base = compact ? COMPACT_FOCUS_DISTANCE : FOCUS_DISTANCE;
   // Portrait viewports need to back off so the desk beside the character stays in view.

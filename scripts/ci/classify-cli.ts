@@ -29,6 +29,8 @@ const matrix = classifyChanges(changed ?? [], forceAll);
 
 const lines = [
   `docs=${matrix.docs}`,
+  `lint=${matrix.lint}`,
+  `fmt=${matrix.fmt}`,
   `typecheck=${matrix.typecheck}`,
   `test_domain=${matrix.testDomain}`,
   `test_server=${matrix.testServer}`,
@@ -41,6 +43,4 @@ const outputFile = process.env.GITHUB_OUTPUT;
 if (outputFile) {
   appendFileSync(outputFile, `${lines.join('\n')}\n`);
 }
-console.log(
-  JSON.stringify({ changedCount: changed?.length ?? null, forceAll, matrix }, null, 2),
-);
+console.log(JSON.stringify({ changedCount: changed?.length ?? null, forceAll, matrix }, null, 2));

@@ -76,7 +76,12 @@ export const AgentInspectorBody = ({
   const loading = taskId !== null && !snapshot.tasks.some((t) => t.id === taskId);
   const task = loading ? null : (chosen ?? getCurrentTask(snapshot.tasks, agent.id));
   const queued = snapshot.tasks.filter((t) => t.agentId === agent.id && t.status === 'queued');
-  const stats = summarizeAgentWork(snapshot.agentWork?.[agent.id], snapshot.executions, agent.id, now);
+  const stats = summarizeAgentWork(
+    snapshot.agentWork?.[agent.id],
+    snapshot.executions,
+    agent.id,
+    now,
+  );
   // A new agent has nothing to talk about yet, so it opens on asking for work.
   const [tab, setTab] = useState<InspectorTab>(task || loading ? 'conversation' : 'quick');
 
@@ -107,11 +112,7 @@ export const AgentInspectorBody = ({
           ))}
         </div>
       )}
-      <InspectorTabs
-        tab={tab}
-        live={task ? isTaskActive(task.status) : false}
-        onChange={choose}
-      />
+      <InspectorTabs tab={tab} live={task ? isTaskActive(task.status) : false} onChange={choose} />
       <Panel id="quick" active={tab === 'quick'}>
         <QuickTaskForm
           agent={agent}

@@ -10,11 +10,7 @@ export const Avatar = ({
   src?: string | null | undefined;
   size?: 'sm' | 'md' | 'lg';
 }) => (
-  <span
-    className={`avatar avatar--${size}`}
-    style={{ background: color }}
-    aria-hidden="true"
-  >
+  <span className={`avatar avatar--${size}`} style={{ background: color }} aria-hidden="true">
     {src ? <img className="avatar__image" src={src} alt="" /> : ([...name][0] ?? '?')}
   </span>
 );

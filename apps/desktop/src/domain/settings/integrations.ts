@@ -42,8 +42,9 @@ export const describeIntegration = (
     const state =
       !report || failedToAsk
         ? 'unknown'
-        : (RANK.find((rank) => links.some((link) => link.provider === provider && link.state === rank)) ??
-          'missing');
+        : (RANK.find((rank) =>
+            links.some((link) => link.provider === provider && link.state === rank),
+          ) ?? 'missing');
     const viaShell = links.some((link) => link.provider === provider && link.kind === 'shell');
     return {
       provider,

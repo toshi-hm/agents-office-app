@@ -66,7 +66,10 @@ export const applyEvent = (event: OfficeSseEvent, context: EventContext): void =
       const { task } = event;
       if (snapshot) {
         const previous = snapshot.tasks.find((item) => item.id === task.id);
-        context.setSnapshot({ ...snapshot, tasks: upsert(snapshot.tasks, { ...previous, ...task }) });
+        context.setSnapshot({
+          ...snapshot,
+          tasks: upsert(snapshot.tasks, { ...previous, ...task }),
+        });
       }
       // Subtasks report to their parent; the user hears once the whole request is over.
       if (!task.parentTaskId) {

@@ -3,7 +3,9 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
-const app = resolve(process.argv[2] ?? join(root, 'src-tauri/target/release/bundle/macos/Agents Office.app'));
+const app = resolve(
+  process.argv[2] ?? join(root, 'src-tauri/target/release/bundle/macos/Agents Office.app'),
+);
 const contents = join(app, 'Contents');
 const plugins = join(contents, 'PlugIns');
 const executables = join(contents, 'MacOS');
@@ -36,8 +38,15 @@ rmSync(library, { force: true });
 copyFileSync(sourceLibrary, library);
 
 run('/usr/bin/codesign', '--force', '--sign', '-', library);
-run('/usr/bin/codesign', '--force', '--sign', '-', '--entitlements',
-  join(root, 'widget/Extension/Widget.entitlements'), appex);
+run(
+  '/usr/bin/codesign',
+  '--force',
+  '--sign',
+  '-',
+  '--entitlements',
+  join(root, 'widget/Extension/Widget.entitlements'),
+  appex,
+);
 run('/usr/bin/codesign', '--force', '--sign', '-', '--preserve-metadata=entitlements', app);
 for (const product of [library, appex, app]) {
   run('/usr/bin/codesign', '--verify', '--deep', '--strict', '--verbose=2', product);

@@ -2,11 +2,17 @@ import { dirname, join } from 'node:path';
 import { OfficeError, now, openOfficeDb } from '../db.ts';
 import { startLogRetention } from '../db/log-retention.ts';
 import { createProcessObserver, type ObserverOptions } from '../observer.ts';
-import { createIntegrationChecker, type IntegrationChecker } from '../integrations/create-integration-checker.ts';
+import {
+  createIntegrationChecker,
+  type IntegrationChecker,
+} from '../integrations/create-integration-checker.ts';
 import { createProfileStore } from '../profiles/profile-store.ts';
 import { createRunner } from '../runner.ts';
 import { createScheduler } from '../scheduler/create-scheduler.ts';
-import { createWidgetFeedWriter, type WidgetFeedWriterOptions } from '../widget/create-widget-feed-writer.ts';
+import {
+  createWidgetFeedWriter,
+  type WidgetFeedWriterOptions,
+} from '../widget/create-widget-feed-writer.ts';
 import { applyCorsHeaders } from './cors.ts';
 import { handleRequest } from './handle-request.ts';
 import { createSseHub } from './sse-hub.ts';
@@ -36,8 +42,11 @@ export const createOfficeServer = (options: OfficeServerOptions) => {
   const { publish } = sse;
   let closing: Promise<void> | undefined;
 
-  const profileRoot = options.profileRoot ??
-    (options.dbPath && options.dbPath !== ':memory:' ? join(dirname(options.dbPath), 'agents') : undefined);
+  const profileRoot =
+    options.profileRoot ??
+    (options.dbPath && options.dbPath !== ':memory:'
+      ? join(dirname(options.dbPath), 'agents')
+      : undefined);
   const profiles = profileRoot ? createProfileStore(profileRoot) : undefined;
   for (const agent of db.snapshot().agents) profiles?.ensure(agent);
   const integrations = options.integrations ?? createIntegrationChecker();
@@ -74,7 +83,17 @@ export const createOfficeServer = (options: OfficeServerOptions) => {
     now: options.schedules?.now,
     intervalMs: options.schedules?.intervalMs ?? 20_000,
   });
-  const services = { db, runner, snapshot, sse, changed, requireOpen, profiles, integrations, scheduler };
+  const services = {
+    db,
+    runner,
+    snapshot,
+    sse,
+    changed,
+    requireOpen,
+    profiles,
+    integrations,
+    scheduler,
+  };
 
   let server;
   try {
@@ -85,9 +104,16 @@ export const createOfficeServer = (options: OfficeServerOptions) => {
       async fetch(request, instance) {
         const headers = applyCorsHeaders(request);
         try {
-          return await handleRequest(request, headers, () => instance.timeout(request, 0), options.token, services);
+          return await handleRequest(
+            request,
+            headers,
+            () => instance.timeout(request, 0),
+            options.token,
+            services,
+          );
         } catch (error) {
-          if (error instanceof OfficeError) return Response.json({ error: error.message }, { status: error.status, headers });
+          if (error instanceof OfficeError)
+            return Response.json({ error: error.message }, { status: error.status, headers });
           logServerError('HTTP request handling failed', error);
           return Response.json({ error: 'Internal server error' }, { status: 500, headers });
         }
@@ -111,9 +137,12 @@ export const createOfficeServer = (options: OfficeServerOptions) => {
   }, options.heartbeatMs ?? 20_000);
   const port = server.port!;
   return {
-    server, port, baseUrl: 'http://127.0.0.1:' + port, integrations,
+    server,
+    port,
+    baseUrl: 'http://127.0.0.1:' + port,
+    integrations,
     close() {
-      return closing ??= Promise.resolve().then(async () => {
+      return (closing ??= Promise.resolve().then(async () => {
         clearInterval(heartbeat);
         stopLogRetention();
         scheduler.close();
@@ -125,7 +154,7 @@ export const createOfficeServer = (options: OfficeServerOptions) => {
           widgets?.close();
           db.close();
         }
-      });
+      }));
     },
   };
 };

@@ -12,7 +12,9 @@ export const pickIdentity = (listing: string, name: string): string | null => {
     if (label === name && !/EXPIRED|NOT_VALID_YET|REVOKED/.test(status)) hashes.add(hash!);
   }
   if (hashes.size > 1) {
-    throw new Error(`「${name}」という証明書が複数あります。AGENTS_OFFICE_SIGN_IDENTITY で指定してください。`);
+    throw new Error(
+      `「${name}」という証明書が複数あります。AGENTS_OFFICE_SIGN_IDENTITY で指定してください。`,
+    );
   }
   return [...hashes][0] ?? null;
 };

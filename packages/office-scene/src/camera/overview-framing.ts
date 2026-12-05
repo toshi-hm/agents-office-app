@@ -26,7 +26,11 @@ export const getFramingPoints = (layout: OfficeLayout): readonly ScenePosition[]
   return corners;
 };
 
-export const getOverviewView = (layout: OfficeLayout, aspect: number, compact = false): CameraView => {
+export const getOverviewView = (
+  layout: OfficeLayout,
+  aspect: number,
+  compact = false,
+): CameraView => {
   return fitView(getFramingPoints(layout), aspect, compact ? COMPACT_PADDING : FULL_PADDING);
 };
 

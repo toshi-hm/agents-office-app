@@ -1,7 +1,11 @@
 import { OfficeError } from '../../db/error.ts';
 import type { JsonResponse, RouteServices } from './types.ts';
 
-export const retryTask = (id: string, json: JsonResponse, { db, runner }: Pick<RouteServices, 'db' | 'runner'>) => {
+export const retryTask = (
+  id: string,
+  json: JsonResponse,
+  { db, runner }: Pick<RouteServices, 'db' | 'runner'>,
+) => {
   const { title, prompt, kind, agentId, workspacePath, status, parentTaskId } = db.requireTask(id);
   if (parentTaskId) throw new OfficeError(409, '社員どうしの依頼はもう一度依頼できません');
   if (status !== 'failed' && status !== 'cancelled') {

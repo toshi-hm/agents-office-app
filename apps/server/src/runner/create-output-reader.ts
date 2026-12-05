@@ -9,7 +9,15 @@ export type CliReport = Readonly<{ text: string; failed: boolean }>;
 const DETAIL_LIMIT = 160;
 const DELTA_FLUSH_MS = 1000;
 const DETAIL_KEYS = [
-  'command', 'CommandLine', 'file_path', 'Path', 'path', 'pattern', 'query', 'url', 'description',
+  'command',
+  'CommandLine',
+  'file_path',
+  'Path',
+  'path',
+  'pattern',
+  'query',
+  'url',
+  'description',
 ];
 
 const isObject = (value: unknown): value is Json =>
@@ -107,7 +115,8 @@ export const createOutputReader = (
       }
     } else if (event.type === 'user') {
       for (const block of content.filter((item) => item.is_error === true)) {
-        const reason = typeof block.content === 'string' ? block.content : JSON.stringify(block.content);
+        const reason =
+          typeof block.content === 'string' ? block.content : JSON.stringify(block.content);
         line('system', `${indent}✗ ツールが失敗しました: ${oneLine(reason ?? '')}`);
       }
     } else if (event.type === 'result') {
@@ -115,10 +124,14 @@ export const createOutputReader = (
       if (denied.length) line('system', `権限がなく実行できなかったツール: ${denied.join(', ')}`);
       const failed = event.is_error === true;
       // Some failures carry their reason only in `errors`; it decides whether to switch models.
-      const reasons = failed && Array.isArray(event.errors)
-        ? event.errors.map((e) => (typeof e === 'string' ? e : JSON.stringify(e))).join('; ')
-        : '';
-      finish([asText(event.result), reasons].filter(Boolean).join('; ') || asText(event.subtype), failed);
+      const reasons =
+        failed && Array.isArray(event.errors)
+          ? event.errors.map((e) => (typeof e === 'string' ? e : JSON.stringify(e))).join('; ')
+          : '';
+      finish(
+        [asText(event.result), reasons].filter(Boolean).join('; ') || asText(event.subtype),
+        failed,
+      );
     }
     return true;
   };

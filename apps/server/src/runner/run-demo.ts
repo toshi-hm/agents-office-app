@@ -2,13 +2,20 @@ import type { ApprovalDecision, Task } from '@agents-office-app/domain';
 import type { ExecutionResult, Run, RunContext } from './types.ts';
 
 export const runDemoExecution = async (
-  run: Run, task: Task, { db, changed, log, publish }: RunContext, demoStepMs: number,
+  run: Run,
+  task: Task,
+  { db, changed, log, publish }: RunContext,
+  demoStepMs: number,
 ): Promise<ExecutionResult> => {
   const { execution, abort } = run;
   const { signal } = abort;
   db.setExecutionStatus(execution.id, 'active');
   changed();
-  const steps = ['依頼内容を確認しています。', '作業方針を整理しています。', '成果物を確認しています。'];
+  const steps = [
+    '依頼内容を確認しています。',
+    '作業方針を整理しています。',
+    '成果物を確認しています。',
+  ];
   for (const message of steps) {
     signal.throwIfAborted();
     log(execution, 'stdout', message + '\n');
@@ -32,7 +39,11 @@ export const runDemoExecution = async (
       changed();
     });
     if (decision !== 'allow') {
-      log(execution, 'system', decision === 'deny' ? '承認が拒否されました。\n' : '承認待ちを停止しました。\n');
+      log(
+        execution,
+        'system',
+        decision === 'deny' ? '承認が拒否されました。\n' : '承認待ちを停止しました。\n',
+      );
       return { status: 'cancelled', summary: null, exitCode: null };
     }
     signal.throwIfAborted();

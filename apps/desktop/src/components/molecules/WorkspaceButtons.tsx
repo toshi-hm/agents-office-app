@@ -11,12 +11,7 @@ export const WorkspaceButtons = ({
   onOpenInTerminal: (path: string) => void;
 }) => (
   <div className="button-row">
-    <button
-      type="button"
-      className="button"
-      disabled={!path}
-      onClick={() => onOpenInFinder(path)}
-    >
+    <button type="button" className="button" disabled={!path} onClick={() => onOpenInFinder(path)}>
       <FolderOpen size={13} aria-hidden="true" />
       Finder
     </button>

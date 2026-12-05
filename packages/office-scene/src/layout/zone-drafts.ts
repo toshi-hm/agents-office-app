@@ -34,7 +34,8 @@ export const gridColumnCount = (count: number): number => {
 };
 
 /** The president, and anyone else outside every department, sits at the head of the room. */
-const isUnaffiliated = (member: SceneMember) => member.role === 'president' || member.teamId === null;
+const isUnaffiliated = (member: SceneMember) =>
+  member.role === 'president' || member.teamId === null;
 
 /** Department members per team; teams that only members mention are synthesised. */
 const groupByTeam = (members: readonly SceneMember[], teams: readonly SceneTeam[]) => {
@@ -100,7 +101,13 @@ export const draftZones = (
 ): { head: ZoneDraft | null; departments: ZoneDraft[] } => {
   const unaffiliated = members.filter(isUnaffiliated).sort(byRoleThenId);
   const head = unaffiliated.length
-    ? sizeZone(PRESIDENT_ZONE.id, PRESIDENT_ZONE.team, centerFirst(unaffiliated), unaffiliated.length, 'front')
+    ? sizeZone(
+        PRESIDENT_ZONE.id,
+        PRESIDENT_ZONE.team,
+        centerFirst(unaffiliated),
+        unaffiliated.length,
+        'front',
+      )
     : null;
   const { known, grouped } = groupByTeam(members, teams);
   const departments = [...known.values()].sort(compareTeams).map((team) => {

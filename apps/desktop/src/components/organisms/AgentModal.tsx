@@ -48,9 +48,7 @@ export const AgentModal = ({
         canBrowse={canBrowse}
         onResizeAvatar={onResizeAvatar}
         onPatch={patch}
-        onBrowse={() =>
-          browse(form.workspacePath, (workspacePath) => patch({ workspacePath }))
-        }
+        onBrowse={() => browse(form.workspacePath, (workspacePath) => patch({ workspacePath }))}
       />
     </ModalDialog>
   );

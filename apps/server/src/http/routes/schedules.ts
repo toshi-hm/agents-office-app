@@ -7,7 +7,10 @@ import type { JsonResponse, RouteServices } from './types.ts';
 type Services = Pick<RouteServices, 'db' | 'changed' | 'requireOpen' | 'scheduler'>;
 
 const filled = (limit: number) => (value: unknown) =>
-  typeof value === 'string' && value.trim().length > 0 && value.length <= limit && !value.includes('\0');
+  typeof value === 'string' &&
+  value.trim().length > 0 &&
+  value.length <= limit &&
+  !value.includes('\0');
 
 const scheduleFields = {
   title: filled(200),
@@ -18,10 +21,18 @@ const scheduleFields = {
   enabled: (value: unknown) => typeof value === 'boolean',
 };
 
-export const createSchedule = async (request: Request, json: JsonResponse, { db, changed, requireOpen }: Services) => {
-  const input = await readJsonBody<CreateScheduleInput>(
-    request, scheduleFields, ['title', 'prompt', 'agentId', 'time', 'weekdays'],
-  );
+export const createSchedule = async (
+  request: Request,
+  json: JsonResponse,
+  { db, changed, requireOpen }: Services,
+) => {
+  const input = await readJsonBody<CreateScheduleInput>(request, scheduleFields, [
+    'title',
+    'prompt',
+    'agentId',
+    'time',
+    'weekdays',
+  ]);
   requireOpen();
   const schedule = db.createSchedule(input);
   changed();
@@ -29,7 +40,10 @@ export const createSchedule = async (request: Request, json: JsonResponse, { db,
 };
 
 export const updateSchedule = async (
-  id: string, request: Request, json: JsonResponse, { db, changed, requireOpen }: Services,
+  id: string,
+  request: Request,
+  json: JsonResponse,
+  { db, changed, requireOpen }: Services,
 ) => {
   const input = await readJsonBody<UpdateScheduleInput>(request, scheduleFields);
   if (!Object.keys(input).length) throw new OfficeError(400, 'Nothing to change');
@@ -45,7 +59,11 @@ export const deleteSchedule = (id: string, json: JsonResponse, { db, changed }: 
   return json({ ok: true });
 };
 
-export const runSchedule = (id: string, json: JsonResponse, { scheduler, requireOpen }: Services) => {
+export const runSchedule = (
+  id: string,
+  json: JsonResponse,
+  { scheduler, requireOpen }: Services,
+) => {
   requireOpen();
   return json({ task: scheduler.runNow(id) }, 201);
 };

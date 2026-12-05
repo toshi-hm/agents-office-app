@@ -23,5 +23,5 @@ export const useTraySync = (
       }
       console.error('[tray]', error);
     });
-  }, [bridge, key]);
+  }, [bridge, key, trayState]);
 };

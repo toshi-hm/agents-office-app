@@ -4,5 +4,8 @@ export const byteLength = (text: string): number => Buffer.byteLength(text, 'utf
 export const tailBytes = (text: string, limit: number): string => {
   if (byteLength(text) <= limit) return text;
   if (limit <= 0) return '';
-  return Buffer.from(text, 'utf8').subarray(-limit).toString('utf8').replace(/^\uFFFD+/, '');
+  return Buffer.from(text, 'utf8')
+    .subarray(-limit)
+    .toString('utf8')
+    .replace(/^\uFFFD+/, '');
 };

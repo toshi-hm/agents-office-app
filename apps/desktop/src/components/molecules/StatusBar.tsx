@@ -29,9 +29,7 @@ export const StatusBar = ({
           <span data-tone="warning">承認待ち {summary.pendingApprovals}</span>
         )}
         {summary.errorCount > 0 && <span data-tone="error">エラー {summary.errorCount}</span>}
-        {summary.externalSessionsCount > 0 && (
-          <span>外部CLI {summary.externalSessionsCount}</span>
-        )}
+        {summary.externalSessionsCount > 0 && <span>外部CLI {summary.externalSessionsCount}</span>}
       </>
     )}
     {connection !== 'live' && summary && (

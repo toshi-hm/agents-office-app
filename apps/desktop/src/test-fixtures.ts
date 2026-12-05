@@ -50,10 +50,7 @@ export const task = (id: string, patch: Partial<Task> = {}): Task => ({
   ...patch,
 });
 
-export const approval = (
-  id: string,
-  patch: Partial<ApprovalRequest> = {},
-): ApprovalRequest => ({
+export const approval = (id: string, patch: Partial<ApprovalRequest> = {}): ApprovalRequest => ({
   id,
   executionId: 'e1',
   taskId: 't1',

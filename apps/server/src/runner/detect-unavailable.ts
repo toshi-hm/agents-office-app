@@ -25,8 +25,12 @@ const UNAVAILABLE: readonly RegExp[] = [
  */
 export const isModelUnavailable = (provider: ProviderKind, error: string): boolean => {
   if (provider === 'demo') return false;
-  const relevant = provider === 'codex'
-    ? error.split('\n').filter((line) => /^\s*(error|stream error|executable|could not start)\b/i.test(line)).join('\n')
-    : error;
+  const relevant =
+    provider === 'codex'
+      ? error
+          .split('\n')
+          .filter((line) => /^\s*(error|stream error|executable|could not start)\b/i.test(line))
+          .join('\n')
+      : error;
   return UNAVAILABLE.some((pattern) => pattern.test(relevant));
 };

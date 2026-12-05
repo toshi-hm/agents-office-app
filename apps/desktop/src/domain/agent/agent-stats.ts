@@ -29,7 +29,11 @@ const localDateKey = (time: Date): string => {
 const recentDays = (now: number, days: number): DailyCount[] => {
   const today = new Date(now);
   return Array.from({ length: days }, (_, index) => {
-    const day = new Date(today.getFullYear(), today.getMonth(), today.getDate() - (days - 1 - index));
+    const day = new Date(
+      today.getFullYear(),
+      today.getMonth(),
+      today.getDate() - (days - 1 - index),
+    );
     return {
       date: localDateKey(day),
       label: index === days - 1 ? '今日' : WEEKDAY_LABELS[day.getDay()]!,

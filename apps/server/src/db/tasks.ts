@@ -3,7 +3,8 @@ import type { Agent, CreateTaskInput, Task } from '@agents-office-app/domain';
 import { OfficeError, now } from './error.ts';
 
 export const createTaskQueries = (sql: Database, requireAgent: (id: string) => Agent) => {
-  const getTask = (id: string) => sql.query<Task, [string]>('SELECT * FROM tasks WHERE id = ?').get(id);
+  const getTask = (id: string) =>
+    sql.query<Task, [string]>('SELECT * FROM tasks WHERE id = ?').get(id);
   const requireTask = (id: string) => {
     const row = getTask(id);
     if (!row) throw new OfficeError(404, 'Task not found');
@@ -15,63 +16,108 @@ export const createTaskQueries = (sql: Database, requireAgent: (id: string) => A
     const id = crypto.randomUUID();
     const timestamp = now();
     const provider = input.provider ?? assigned.provider;
-    sql.run(`INSERT INTO tasks (id, title, prompt, kind, status, agentId, provider, model, effort, workspacePath,
+    sql.run(
+      `INSERT INTO tasks (id, title, prompt, kind, status, agentId, provider, model, effort, workspacePath,
       createdAt, updatedAt, parentTaskId) VALUES (?, ?, ?, ?, 'queued', ?, ?, ?, ?, ?, ?, ?, ?)`,
-    [id, input.title, input.prompt, input.kind ?? 'task', assigned.id, provider,
-      input.model ?? (provider === assigned.provider ? assigned.model : ''), input.effort ?? assigned.effort,
-      input.workspacePath ?? assigned.workspacePath, timestamp, timestamp, parentTaskId]);
+      [
+        id,
+        input.title,
+        input.prompt,
+        input.kind ?? 'task',
+        assigned.id,
+        provider,
+        input.model ?? (provider === assigned.provider ? assigned.model : ''),
+        input.effort ?? assigned.effort,
+        input.workspacePath ?? assigned.workspacePath,
+        timestamp,
+        timestamp,
+        parentTaskId,
+      ],
+    );
     return requireTask(id);
   };
 
-  const listQueued = () => sql.query<Task, []>(
-    "SELECT * FROM tasks WHERE status = 'queued' ORDER BY createdAt, rowid",
-  ).all();
+  const listQueued = () =>
+    sql
+      .query<Task, []>("SELECT * FROM tasks WHERE status = 'queued' ORDER BY createdAt, rowid")
+      .all();
 
   const setTaskStatus = (id: string, status: Task['status']) => {
     sql.run('UPDATE tasks SET status = ?, updatedAt = ? WHERE id = ?', [status, now(), id]);
   };
 
-  const finishTask = (id: string, status: 'succeeded' | 'failed' | 'cancelled', summary: string | null) => {
+  const finishTask = (
+    id: string,
+    status: 'succeeded' | 'failed' | 'cancelled',
+    summary: string | null,
+  ) => {
     const timestamp = now();
-    sql.run(`UPDATE tasks SET status = ?, updatedAt = ?, completedAt = ?, resultSummary = ?, errorMessage = ?
-      WHERE id = ?`, [status, timestamp, timestamp, status === 'succeeded' ? summary : null,
-      status === 'failed' ? summary : null, id]);
+    sql.run(
+      `UPDATE tasks SET status = ?, updatedAt = ?, completedAt = ?, resultSummary = ?, errorMessage = ?
+      WHERE id = ?`,
+      [
+        status,
+        timestamp,
+        timestamp,
+        status === 'succeeded' ? summary : null,
+        status === 'failed' ? summary : null,
+        id,
+      ],
+    );
     const task = requireTask(id);
-    sql.run('INSERT INTO task_completions (taskId, agentId, status, completedAt) VALUES (?, ?, ?, ?)',
-      [id, task.agentId, status, timestamp]);
+    sql.run(
+      'INSERT INTO task_completions (taskId, agentId, status, completedAt) VALUES (?, ?, ?, ?)',
+      [id, task.agentId, status, timestamp],
+    );
     return task;
   };
 
   const setTaskArchived = sql.transaction((id: string, archived: boolean) => {
     const task = requireTask(id);
-    if (archived && !task.completedAt) throw new OfficeError(409, '進行中の仕事はアーカイブできません');
-    sql.run('UPDATE tasks SET archivedAt = ? WHERE id = ?', [archived ? task.archivedAt ?? now() : null, id]);
+    if (archived && !task.completedAt)
+      throw new OfficeError(409, '進行中の仕事はアーカイブできません');
+    sql.run('UPDATE tasks SET archivedAt = ? WHERE id = ?', [
+      archived ? (task.archivedAt ?? now()) : null,
+      id,
+    ]);
     return requireTask(id);
   });
 
   const addTaskReply = (task: Task) => {
     if (task.status === 'cancelled') return;
-    const previous = sql.query<{ text: string }, [string]>('SELECT text FROM task_results WHERE taskId = ?').get(task.id);
+    const previous = sql
+      .query<{ text: string }, [string]>('SELECT text FROM task_results WHERE taskId = ?')
+      .get(task.id);
     const reply = previous?.text || task.resultSummary || task.errorMessage;
     if (reply) {
-      sql.run("INSERT INTO task_context (taskId, text, kind) VALUES (?, ?, 'reply')", [task.id, reply.slice(-6000)]);
+      sql.run("INSERT INTO task_context (taskId, text, kind) VALUES (?, ?, 'reply')", [
+        task.id,
+        reply.slice(-6000),
+      ]);
     }
   };
 
-  const getInstructionRevision = (id: string) => sql.query<{ instructionRevision: number }, [string]>(
-    'SELECT instructionRevision FROM tasks WHERE id = ?',
-  ).get(id)?.instructionRevision ?? 0;
+  const getInstructionRevision = (id: string) =>
+    sql
+      .query<{ instructionRevision: number }, [string]>(
+        'SELECT instructionRevision FROM tasks WHERE id = ?',
+      )
+      .get(id)?.instructionRevision ?? 0;
 
   const addTaskInstruction = sql.transaction((id: string, text: string) => {
     const task = requireTask(id);
-    if (task.parentTaskId || task.archivedAt) throw new OfficeError(409, 'この仕事には追加指示を送れません');
+    if (task.parentTaskId || task.archivedAt)
+      throw new OfficeError(409, 'この仕事には追加指示を送れません');
     requireAgent(task.agentId);
     if (task.completedAt) {
       addTaskReply(task);
       reopenTask(id);
     }
     sql.run('UPDATE tasks SET instructionRevision = instructionRevision + 1 WHERE id = ?', [id]);
-    sql.run("INSERT INTO task_context (taskId, text, kind) VALUES (?, ?, 'instruction')", [id, text]);
+    sql.run("INSERT INTO task_context (taskId, text, kind) VALUES (?, ?, 'instruction')", [
+      id,
+      text,
+    ]);
     return requireTask(id);
   });
 
@@ -80,17 +126,33 @@ export const createTaskQueries = (sql: Database, requireAgent: (id: string) => A
    * while it ran. An ending the user already saw stays recorded.
    */
   const retractCompletion = (id: string) => {
-    sql.run(`DELETE FROM task_completions WHERE id = (
-      SELECT id FROM task_completions WHERE taskId = ? ORDER BY id DESC LIMIT 1)`, [id]);
+    sql.run(
+      `DELETE FROM task_completions WHERE id = (
+      SELECT id FROM task_completions WHERE taskId = ? ORDER BY id DESC LIMIT 1)`,
+      [id],
+    );
   };
 
   const reopenTask = (id: string) => {
-    sql.run(`UPDATE tasks SET status = 'queued', rounds = 0, updatedAt = ?, completedAt = NULL,
-      resultSummary = NULL, errorMessage = NULL WHERE id = ?`, [now(), id]);
+    sql.run(
+      `UPDATE tasks SET status = 'queued', rounds = 0, updatedAt = ?, completedAt = NULL,
+      resultSummary = NULL, errorMessage = NULL WHERE id = ?`,
+      [now(), id],
+    );
     sql.run('DELETE FROM task_results WHERE taskId = ?', [id]);
   };
 
-  return { createTask, requireTask, listQueued, setTaskStatus, finishTask,
-    setTaskArchived, addTaskInstruction, addTaskReply, getInstructionRevision, reopenTask, retractCompletion };
-
+  return {
+    createTask,
+    requireTask,
+    listQueued,
+    setTaskStatus,
+    finishTask,
+    setTaskArchived,
+    addTaskInstruction,
+    addTaskReply,
+    getInstructionRevision,
+    reopenTask,
+    retractCompletion,
+  };
 };

@@ -24,7 +24,11 @@
 .log__line {
   margin: 4px 0;
   color: var(--muted);
-  font: 10.5px/1.6 ui-monospace, 'SF Mono', Menlo, monospace;
+  font:
+    10.5px/1.6 ui-monospace,
+    'SF Mono',
+    Menlo,
+    monospace;
   overflow-wrap: anywhere;
   white-space: pre-wrap;
 }

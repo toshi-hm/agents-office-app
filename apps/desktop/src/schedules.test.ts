@@ -46,8 +46,17 @@ describe('schedule helpers', () => {
   });
 
   test('a new form starts on weekdays at nine for the given agent', () => {
-    expect(createScheduleForm('p1')).toEqual({ title: '', prompt: '', agentId: 'p1', time: '09:00', weekdays: [1, 2, 3, 4, 5] });
-    expect(createScheduleForm('p1', schedule('s1', { weekdays: [0] }))).toMatchObject({ title: '定期s1', weekdays: [0] });
+    expect(createScheduleForm('p1')).toEqual({
+      title: '',
+      prompt: '',
+      agentId: 'p1',
+      time: '09:00',
+      weekdays: [1, 2, 3, 4, 5],
+    });
+    expect(createScheduleForm('p1', schedule('s1', { weekdays: [0] }))).toMatchObject({
+      title: '定期s1',
+      weekdays: [0],
+    });
   });
 
   test('an assignee who has left must be chosen again', () => {
@@ -55,7 +64,9 @@ describe('schedule helpers', () => {
     const form = createScheduleForm('a1', schedule('s1', { agentId: 'gone' }), known);
     expect(form.agentId).toBe('');
     expect(validateScheduleForm(form, known)).toBe('担当する社員を選んでください');
-    expect(validateScheduleForm({ ...form, agentId: 'gone' }, known)).toBe('担当する社員を選んでください');
+    expect(validateScheduleForm({ ...form, agentId: 'gone' }, known)).toBe(
+      '担当する社員を選んでください',
+    );
     expect(validateScheduleForm({ ...form, agentId: 'a1' }, known)).toBeNull();
   });
 
@@ -67,11 +78,19 @@ describe('schedule helpers', () => {
   test('explains what is missing and builds the request', () => {
     const form = createScheduleForm('a1');
     expect(validateScheduleForm(form)).toBe('依頼内容を入力してください');
-    expect(validateScheduleForm({ ...form, prompt: 'x', weekdays: [] })).toBe('曜日を1つ以上選んでください');
+    expect(validateScheduleForm({ ...form, prompt: 'x', weekdays: [] })).toBe(
+      '曜日を1つ以上選んでください',
+    );
     expect(validateScheduleForm({ ...form, prompt: 'x', time: '' })).toBe('時刻を選んでください');
     expect(validateScheduleForm({ ...form, prompt: 'x' })).toBeNull();
-    expect(buildScheduleInput({ ...form, prompt: '  朝のメール確認\n詳しく  ', weekdays: [5, 1] })).toEqual({
-      title: '朝のメール確認', prompt: '朝のメール確認\n詳しく', agentId: 'a1', time: '09:00', weekdays: [1, 5],
+    expect(
+      buildScheduleInput({ ...form, prompt: '  朝のメール確認\n詳しく  ', weekdays: [5, 1] }),
+    ).toEqual({
+      title: '朝のメール確認',
+      prompt: '朝のメール確認\n詳しく',
+      agentId: 'a1',
+      time: '09:00',
+      weekdays: [1, 5],
     });
   });
 });
@@ -86,19 +105,27 @@ describe('schedule dialog', () => {
   };
 
   test('lists each schedule with its days, agent and next run', () => {
-    const html = renderToStaticMarkup(createElement(ScheduleModal, {
-      ...handlers,
-      schedules: [
-        schedule('s1', { lastRunAt: new Date(2026, 11, 1, 9, 0).toISOString(), lastTaskId: 't1' }),
-        schedule('s2', { enabled: false, weekdays: [6, 0] }),
-        schedule('s3', { agentId: 'gone' }),
-        schedule('s4', { lastRunAt: new Date(2026, 11, 1, 9, 0).toISOString(), lastTaskId: null }),
-      ],
-      agents: [agent('a1', { displayName: '山田' })],
-      teams: TEAMS,
-      defaultAgentId: 'a1',
-      now: NOW,
-    }));
+    const html = renderToStaticMarkup(
+      createElement(ScheduleModal, {
+        ...handlers,
+        schedules: [
+          schedule('s1', {
+            lastRunAt: new Date(2026, 11, 1, 9, 0).toISOString(),
+            lastTaskId: 't1',
+          }),
+          schedule('s2', { enabled: false, weekdays: [6, 0] }),
+          schedule('s3', { agentId: 'gone' }),
+          schedule('s4', {
+            lastRunAt: new Date(2026, 11, 1, 9, 0).toISOString(),
+            lastTaskId: null,
+          }),
+        ],
+        agents: [agent('a1', { displayName: '山田' })],
+        teams: TEAMS,
+        defaultAgentId: 'a1',
+        now: NOW,
+      }),
+    );
     expect(html).toContain('平日 09:00・山田');
     expect(html).toContain('次回 明日 9:00');
     expect(html).toContain('前回 1時間前');
@@ -110,9 +137,16 @@ describe('schedule dialog', () => {
   });
 
   test('with none yet, offers only the form', () => {
-    const html = renderToStaticMarkup(createElement(ScheduleModal, {
-      ...handlers, schedules: [], agents: [agent('a1')], teams: TEAMS, defaultAgentId: 'a1', now: NOW,
-    }));
+    const html = renderToStaticMarkup(
+      createElement(ScheduleModal, {
+        ...handlers,
+        schedules: [],
+        agents: [agent('a1')],
+        teams: TEAMS,
+        defaultAgentId: 'a1',
+        now: NOW,
+      }),
+    );
     expect(html).toContain('まだ定期依頼はありません');
     expect(html).toContain('追加する');
   });

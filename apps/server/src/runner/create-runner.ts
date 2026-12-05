@@ -1,5 +1,11 @@
 import { acquireSlot, createSlotLedger, releaseSlot } from '@agents-office-app/domain';
-import type { ApprovalDecision, CreateTaskInput, Execution, OfficeSseEvent, Task } from '@agents-office-app/domain';
+import type {
+  ApprovalDecision,
+  CreateTaskInput,
+  Execution,
+  OfficeSseEvent,
+  Task,
+} from '@agents-office-app/domain';
 import { OfficeError, type OfficeDb } from '../db.ts';
 import type { IntegrationChecker } from '../integrations/create-integration-checker.ts';
 import { refreshCodexServers } from '../integrations/refresh-codex-servers.ts';
@@ -44,22 +50,39 @@ export const createRunner = (
     });
   };
 
-  const apply = (execution: Execution, task: Task, result: ExecutionResult, decision?: ApprovalDecision) => {
+  const apply = (
+    execution: Execution,
+    task: Task,
+    result: ExecutionResult,
+    decision?: ApprovalDecision,
+  ) => {
     const settled = settleRun(context, profiles, execution, task, result, decision);
     if (settled.done) {
-      const finished = db.finishExecution(execution, settled.status, settled.summary, result.exitCode);
+      const finished = db.finishExecution(
+        execution,
+        settled.status,
+        settled.summary,
+        result.exitCode,
+      );
       for (const approval of finished.approvals) publish({ type: 'approval_decided', approval });
       return finished.task;
     }
     const { approvals } = db.continueTask(
-      execution, settled.status, settled.taskStatus, settled.summary, result.exitCode,
+      execution,
+      settled.status,
+      settled.taskStatus,
+      settled.summary,
+      result.exitCode,
     );
     for (const approval of approvals) publish({ type: 'approval_decided', approval });
   };
 
   const finish = (
-    execution: Execution, task: Task, result: ExecutionResult,
-    decision: ApprovalDecision | undefined, revision: number,
+    execution: Execution,
+    task: Task,
+    result: ExecutionResult,
+    decision: ApprovalDecision | undefined,
+    revision: number,
   ) => {
     db.sql.transaction(() => {
       const current = apply(execution, task, result, decision);
@@ -80,27 +103,36 @@ export const createRunner = (
     let result: ExecutionResult;
     try {
       abort.signal.throwIfAborted();
-      result = execution.provider === 'demo'
-        ? await runDemoExecution(run, task, context, demoStepMs)
-        : await (async () => {
-          // A check started at launch is waited for, so a service the user switched off stays off.
-          const checked = (await integrations?.ready()) ?? null;
-          abort.signal.throwIfAborted();
-          // codex will not start when a server it no longer has is switched off by name, and a
-          // server added since the check must be both offered and switched off correctly.
-          const report = execution.provider === 'codex'
-            ? await refreshCodexServers(execution.workspacePath, checked, abort.signal)
-            : checked;
-          abort.signal.throwIfAborted();
-          return runCliExecution(run, buildTaskPrompt(db, profiles, task, report), context, report);
-        })();
+      result =
+        execution.provider === 'demo'
+          ? await runDemoExecution(run, task, context, demoStepMs)
+          : await (async () => {
+              // A check started at launch is waited for, so a service the user switched off stays off.
+              const checked = (await integrations?.ready()) ?? null;
+              abort.signal.throwIfAborted();
+              // codex will not start when a server it no longer has is switched off by name, and a
+              // server added since the check must be both offered and switched off correctly.
+              const report =
+                execution.provider === 'codex'
+                  ? await refreshCodexServers(execution.workspacePath, checked, abort.signal)
+                  : checked;
+              abort.signal.throwIfAborted();
+              return runCliExecution(
+                run,
+                buildTaskPrompt(db, profiles, task, report),
+                context,
+                report,
+              );
+            })();
     } catch (error) {
       const summary = error instanceof Error ? error.message : String(error);
       if (!abort.signal.aborted) context.log(execution, 'system', summary + '\n');
       result = { status: 'failed', summary, exitCode: null };
     }
     try {
-      const request = abort.signal.aborted ? null : getOfficeApproval(context, execution, task, result);
+      const request = abort.signal.aborted
+        ? null
+        : getOfficeApproval(context, execution, task, result);
       const decision = request ? await askUser(run, request) : undefined;
       if (abort.signal.aborted) result = { ...result, status: 'cancelled', summary: null };
       finish(execution, task, result, decision, revision);
@@ -108,7 +140,10 @@ export const createRunner = (
       // A failure while applying the result must not leave the task and its slot occupied.
       const summary = error instanceof Error ? error.message : String(error);
       context.log(execution, 'system', summary + '\n');
-      publish({ type: 'task_finished', task: db.finishExecution(execution, 'failed', summary, null).task });
+      publish({
+        type: 'task_finished',
+        task: db.finishExecution(execution, 'failed', summary, null).task,
+      });
     }
     running.delete(task.id);
     ledger = releaseSlot(ledger, execution.id);
@@ -140,7 +175,10 @@ export const createRunner = (
   };
 
   /** `record` runs in the same transaction, so a crash never keeps the tasks without it. */
-  const enqueue = (inputs: readonly CreateTaskInput[], record?: (tasks: readonly Task[]) => void) => {
+  const enqueue = (
+    inputs: readonly CreateTaskInput[],
+    record?: (tasks: readonly Task[]) => void,
+  ) => {
     if (closing) throw new OfficeError(409, 'Server is shutting down');
     const tasks = db.sql.transaction(() => {
       const created = inputs.map((input) => db.createTask(input));
@@ -184,8 +222,14 @@ export const createRunner = (
 
   db.recover();
   return {
-    dispatch, enqueue, instruct, stop, stopAll, decide,
-    managedPids: () => new Set(Array.from(running.values()).flatMap(({ child }) => child ? [child.pid] : [])),
+    dispatch,
+    enqueue,
+    instruct,
+    stop,
+    stopAll,
+    decide,
+    managedPids: () =>
+      new Set(Array.from(running.values()).flatMap(({ child }) => (child ? [child.pid] : []))),
     async close() {
       closing = true;
       await Promise.all([...running.keys()].map(stop));

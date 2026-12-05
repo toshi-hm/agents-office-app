@@ -137,7 +137,11 @@ describe('buildTrayState', () => {
   test('leaves archived tasks out of counts and the active list', () => {
     const tasks = [
       task('r1', { status: 'running', title: '実行1' }),
-      task('r2', { status: 'running', title: '片付け済み', archivedAt: '2026-11-26T11:00:00.000Z' }),
+      task('r2', {
+        status: 'running',
+        title: '片付け済み',
+        archivedAt: '2026-11-26T11:00:00.000Z',
+      }),
       task('q1', { status: 'queued', archivedAt: '2026-11-26T11:00:00.000Z' }),
     ];
 

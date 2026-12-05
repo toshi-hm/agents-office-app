@@ -28,7 +28,12 @@ export const createTaskUseCases = ({
     void run(`retry:${taskId}`, async () => {
       const mark = navigationMark();
       const task = await api.retryTask(taskId);
-      push({ tone: 'success', title: '仕事をもう一度依頼しました', body: task.title, agentId: task.agentId });
+      push({
+        tone: 'success',
+        title: '仕事をもう一度依頼しました',
+        body: task.title,
+        agentId: task.agentId,
+      });
       if (navigationMark() === mark) showTask(task.agentId, task.id);
       await store.refresh();
     }),

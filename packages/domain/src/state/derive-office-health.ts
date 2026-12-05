@@ -1,5 +1,11 @@
 import { SLOT_COUNT } from '../slots/index.ts';
-import type { ApprovalRequest, Execution, ExternalSession, OfficeHealth, Task } from '../types/index.ts';
+import type {
+  ApprovalRequest,
+  Execution,
+  ExternalSession,
+  OfficeHealth,
+  Task,
+} from '../types/index.ts';
 import { ACTIVE_EXECUTION_STATUSES } from './active-statuses.ts';
 
 export const deriveOfficeHealth = (

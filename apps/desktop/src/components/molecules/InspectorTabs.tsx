@@ -53,7 +53,9 @@ export const InspectorTabs = ({
         >
           <Icon size={12} aria-hidden="true" />
           {label}
-          {id === 'conversation' && live && <span className="segmented__live" aria-label="進行中" />}
+          {id === 'conversation' && live && (
+            <span className="segmented__live" aria-label="進行中" />
+          )}
         </button>
       ))}
     </div>

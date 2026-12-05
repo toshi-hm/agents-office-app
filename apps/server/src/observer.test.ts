@@ -15,8 +15,15 @@ const processes = [
 test('parses actual executables, including truncated macOS comm and JS entrypoints', () => {
   const observedAt = '2026-11-26T00:00:00.000Z';
   const sessions = parseProcessList(processes, new Set([101]), observedAt);
-  expect(sessions.map(({ pid, provider }) => [pid, provider])).toEqual([[100, 'claude'], [104, 'claude'], [105, 'claude'], [113, 'agy']]);
-  expect(sessions.every((session) => session.observedAt === observedAt && session.cwd === null)).toBe(true);
+  expect(sessions.map(({ pid, provider }) => [pid, provider])).toEqual([
+    [100, 'claude'],
+    [104, 'claude'],
+    [105, 'claude'],
+    [113, 'agy'],
+  ]);
+  expect(
+    sessions.every((session) => session.observedAt === observedAt && session.cwd === null),
+  ).toBe(true);
 });
 
 test('observer refreshes with injectable process listings and managed PIDs', async () => {
@@ -24,7 +31,11 @@ test('observer refreshes with injectable process listings and managed PIDs', asy
   const managed = new Set([100]);
   let changes = 0;
   const observer = createProcessObserver({
-    readProcesses: async () => output, managedPids: () => managed, onChange: () => { changes++; },
+    readProcesses: async () => output,
+    managedPids: () => managed,
+    onChange: () => {
+      changes++;
+    },
   });
   try {
     await observer.refresh();

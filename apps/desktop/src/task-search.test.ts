@@ -65,25 +65,43 @@ describe('task search', () => {
   });
 
   test('the field offers a clear button only while something is typed', () => {
-    const empty = renderToStaticMarkup(createElement(TaskSearchField, { query: '', onChange: () => {} }));
+    const empty = renderToStaticMarkup(
+      createElement(TaskSearchField, { query: '', onChange: () => {} }),
+    );
     expect(empty).toContain('aria-label="仕事を検索"');
     expect(empty).not.toContain('検索をクリア');
-    const typed = renderToStaticMarkup(createElement(TaskSearchField, { query: 'abc', onChange: () => {} }));
+    const typed = renderToStaticMarkup(
+      createElement(TaskSearchField, { query: 'abc', onChange: () => {} }),
+    );
     expect(typed).toContain('検索をクリア');
   });
 
   test('the task list shows the search field above the filters', () => {
     const noop = () => {};
     const actions: OfficeActions = {
-      select: noop, openTask: noop, decide: noop, stopTask: noop, archiveTask: noop, retryTask: noop,
-      instructTask: async () => true, assign: async () => true, openTaskModal: noop,
-      openAgentModal: noop, openSettingsModal: noop, deleteAgent: noop, openInFinder: noop,
-      openInTerminal: noop, runDemo: noop, isBusy: () => false,
+      select: noop,
+      openTask: noop,
+      decide: noop,
+      stopTask: noop,
+      archiveTask: noop,
+      retryTask: noop,
+      instructTask: async () => true,
+      assign: async () => true,
+      openTaskModal: noop,
+      openAgentModal: noop,
+      openSettingsModal: noop,
+      deleteAgent: noop,
+      openInFinder: noop,
+      openInTerminal: noop,
+      runDemo: noop,
+      isBusy: () => false,
     };
-    const html = renderToStaticMarkup(createElement(TaskListPanel, {
-      snapshot: snapshot({ agents: [agent('a1'), agent('a2')], tasks }),
-      actions,
-    }));
+    const html = renderToStaticMarkup(
+      createElement(TaskListPanel, {
+        snapshot: snapshot({ agents: [agent('a1'), agent('a2')], tasks }),
+        actions,
+      }),
+    );
     expect(html.indexOf('仕事を検索')).toBeLessThan(html.indexOf('仕事の絞り込み'));
     expect(html).toContain('ログイン画面の修正');
     // The status region is there before the first search, so its first message is announced.

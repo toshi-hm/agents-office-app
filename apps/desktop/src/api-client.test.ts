@@ -61,22 +61,24 @@ describe('createApiClient', () => {
     await api.runDemo('approval');
     await api.getSnapshot();
 
-    expect(calls.map((c) => `${c.init?.method} ${c.url.replace('http://127.0.0.1:4318', '')}`)).toEqual(
-      [
-        'POST /api/agents',
-        'PATCH /api/agents/a%2F1',
-        'DELETE /api/agents/a1',
-        'POST /api/tasks',
-        'POST /api/tasks/t1/stop',
-        'GET /api/tasks/t1/logs?limit=200',
-        'GET /api/agents/a1/logs?limit=50',
-        'POST /api/approvals/ap1/decide',
-        'POST /api/demo/scenario',
-        'GET /api/snapshot',
-      ],
-    );
+    expect(
+      calls.map((c) => `${c.init?.method} ${c.url.replace('http://127.0.0.1:4318', '')}`),
+    ).toEqual([
+      'POST /api/agents',
+      'PATCH /api/agents/a%2F1',
+      'DELETE /api/agents/a1',
+      'POST /api/tasks',
+      'POST /api/tasks/t1/stop',
+      'GET /api/tasks/t1/logs?limit=200',
+      'GET /api/agents/a1/logs?limit=50',
+      'POST /api/approvals/ap1/decide',
+      'POST /api/demo/scenario',
+      'GET /api/snapshot',
+    ]);
     for (const call of calls) {
-      expect((call.init?.headers as Record<string, string>)['Authorization']).toBe('Bearer se cret');
+      expect((call.init?.headers as Record<string, string> | undefined)?.['Authorization']).toBe(
+        'Bearer se cret',
+      );
     }
     expect(calls[7]!.init?.body).toBe('{"decision":"deny"}');
     expect(calls[8]!.init?.body).toBe('{"kind":"approval"}');
@@ -297,7 +299,10 @@ describe('createOfficeStore', () => {
 
   test('uses the replacement backend address and token after the stream fails', async () => {
     let config = { baseUrl: 'http://127.0.0.1:4318', token: 'first' };
-    const api = createApiClient(async () => config, async () => Response.json(snapshot()));
+    const api = createApiClient(
+      async () => config,
+      async () => Response.json(snapshot()),
+    );
     const clock = fakeTimers();
     const sources: FakeSource[] = [];
     const store = createOfficeStore({
@@ -381,8 +386,6 @@ describe('createOfficeStore', () => {
   });
 
   test('caps the reconnect delay', () => {
-    expect([1, 2, 3, 4, 5, 20].map(reconnectDelay)).toEqual([
-      1000, 2000, 4000, 8000, 15000, 15000,
-    ]);
+    expect([1, 2, 3, 4, 5, 20].map(reconnectDelay)).toEqual([1000, 2000, 4000, 8000, 15000, 15000]);
   });
 });

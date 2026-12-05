@@ -101,7 +101,10 @@ export const buildTrayState = (
   const activeTasks: readonly TrayTaskItem[] = active
     .slice(0, TRAY_MAX_ACTIVE_TASKS)
     .map((task) => ({
-      agentName: normalizeLabel(agentNames.get(task.agentId) ?? UNKNOWN_AGENT_NAME, UNKNOWN_AGENT_NAME),
+      agentName: normalizeLabel(
+        agentNames.get(task.agentId) ?? UNKNOWN_AGENT_NAME,
+        UNKNOWN_AGENT_NAME,
+      ),
       title: normalizeLabel(task.title, UNTITLED_TASK),
       statusLabel: TASK_STATUS_LABELS[task.status],
     }));

@@ -32,7 +32,8 @@ export type IntegrationDefinition = Readonly<{
 }>;
 
 const CONNECTORS = 'https://claude.ai/settings/connectors';
-const GOOGLE_NOTE = 'Codex と Antigravity から Google の公式サーバーへ接続する方法は、まだ用意していません。';
+const GOOGLE_NOTE =
+  'Codex と Antigravity から Google の公式サーバーへ接続する方法は、まだ用意していません。';
 
 /**
  * note has no public API, so the agents drive a browser through Playwright MCP. Its profile keeps
@@ -56,54 +57,101 @@ const remote = (name: string, url: string): readonly string[] => [
 /** The services the office knows how to find and hand to its agents. */
 export const INTEGRATIONS: readonly IntegrationDefinition[] = [
   {
-    id: 'gmail', claudeConnectorName: 'claude.ai Gmail', label: 'Gmail', purpose: 'メールの検索・閲覧・下書き・送信',
-    hosts: ['gmailmcp.googleapis.com'], namePattern: /gmail/i,
+    id: 'gmail',
+    claudeConnectorName: 'claude.ai Gmail',
+    label: 'Gmail',
+    purpose: 'メールの検索・閲覧・下書き・送信',
+    hosts: ['gmailmcp.googleapis.com'],
+    namePattern: /gmail/i,
     setup: { claudeConnector: CONNECTORS, commands: [], note: GOOGLE_NOTE },
   },
   {
-    id: 'googleCalendar', claudeConnectorName: 'claude.ai Google Calendar', label: 'Google カレンダー', purpose: '予定の確認・作成・変更、空き時間の検索',
-    hosts: ['calendarmcp.googleapis.com'], namePattern: /calendar/i,
+    id: 'googleCalendar',
+    claudeConnectorName: 'claude.ai Google Calendar',
+    label: 'Google カレンダー',
+    purpose: '予定の確認・作成・変更、空き時間の検索',
+    hosts: ['calendarmcp.googleapis.com'],
+    namePattern: /calendar/i,
     setup: { claudeConnector: CONNECTORS, commands: [], note: GOOGLE_NOTE },
   },
   {
-    id: 'googleDrive', claudeConnectorName: 'claude.ai Google Drive', label: 'Google ドライブ', purpose: 'ファイルの検索・閲覧・作成',
-    hosts: ['drivemcp.googleapis.com'], namePattern: /google.?drive/i,
+    id: 'googleDrive',
+    claudeConnectorName: 'claude.ai Google Drive',
+    label: 'Google ドライブ',
+    purpose: 'ファイルの検索・閲覧・作成',
+    hosts: ['drivemcp.googleapis.com'],
+    namePattern: /google.?drive/i,
     setup: { claudeConnector: CONNECTORS, commands: [], note: GOOGLE_NOTE },
   },
   {
-    id: 'supabase', claudeConnectorName: 'claude.ai Supabase', label: 'Supabase', purpose: 'プロジェクト・テーブル・SQL・ログ・Edge Functions',
-    hosts: ['mcp.supabase.com'], namePattern: /supabase/i,
-    setup: { claudeConnector: CONNECTORS, commands: remote('supabase', 'https://mcp.supabase.com/mcp') },
+    id: 'supabase',
+    claudeConnectorName: 'claude.ai Supabase',
+    label: 'Supabase',
+    purpose: 'プロジェクト・テーブル・SQL・ログ・Edge Functions',
+    hosts: ['mcp.supabase.com'],
+    namePattern: /supabase/i,
+    setup: {
+      claudeConnector: CONNECTORS,
+      commands: remote('supabase', 'https://mcp.supabase.com/mcp'),
+    },
   },
   {
-    id: 'notion', claudeConnectorName: 'claude.ai Notion', label: 'Notion', purpose: 'ページとデータベースの検索・閲覧・編集',
-    hosts: ['mcp.notion.com'], namePattern: /notion/i,
-    setup: { claudeConnector: CONNECTORS, commands: remote('notion', 'https://mcp.notion.com/mcp') },
+    id: 'notion',
+    claudeConnectorName: 'claude.ai Notion',
+    label: 'Notion',
+    purpose: 'ページとデータベースの検索・閲覧・編集',
+    hosts: ['mcp.notion.com'],
+    namePattern: /notion/i,
+    setup: {
+      claudeConnector: CONNECTORS,
+      commands: remote('notion', 'https://mcp.notion.com/mcp'),
+    },
   },
   {
-    id: 'github', claudeConnectorName: 'claude.ai GitHub', label: 'GitHub', purpose: 'リポジトリ・Issue・Pull Request・Actions',
-    hosts: ['api.githubcopilot.com'], namePattern: /github/i, shellTool: 'gh',
+    id: 'github',
+    claudeConnectorName: 'claude.ai GitHub',
+    label: 'GitHub',
+    purpose: 'リポジトリ・Issue・Pull Request・Actions',
+    hosts: ['api.githubcopilot.com'],
+    namePattern: /github/i,
+    shellTool: 'gh',
     setup: {
       commands: ['gh auth login'],
       note: 'gh コマンドでサインインすると、3つの CLI すべてがシェルから使えます。',
     },
   },
   {
-    id: 'slack', claudeConnectorName: 'claude.ai Slack', label: 'Slack', purpose: 'メッセージとチャンネルの検索・閲覧・投稿',
-    hosts: ['mcp.slack.com'], namePattern: /slack/i,
+    id: 'slack',
+    claudeConnectorName: 'claude.ai Slack',
+    label: 'Slack',
+    purpose: 'メッセージとチャンネルの検索・閲覧・投稿',
+    hosts: ['mcp.slack.com'],
+    namePattern: /slack/i,
     setup: {
-      claudeConnector: CONNECTORS, commands: [],
+      claudeConnector: CONNECTORS,
+      commands: [],
       note: 'Slack の公式サーバーは事前に登録したアプリからだけ接続できるため、claude.ai のコネクタを使います。',
     },
   },
   {
-    id: 'linear', claudeConnectorName: 'claude.ai Linear', label: 'Linear', purpose: 'Issue・プロジェクト・サイクルの確認と更新',
-    hosts: ['mcp.linear.app'], namePattern: /linear/i,
-    setup: { claudeConnector: CONNECTORS, commands: remote('linear', 'https://mcp.linear.app/mcp') },
+    id: 'linear',
+    claudeConnectorName: 'claude.ai Linear',
+    label: 'Linear',
+    purpose: 'Issue・プロジェクト・サイクルの確認と更新',
+    hosts: ['mcp.linear.app'],
+    namePattern: /linear/i,
+    setup: {
+      claudeConnector: CONNECTORS,
+      commands: remote('linear', 'https://mcp.linear.app/mcp'),
+    },
   },
   {
-    id: 'note', label: 'note', purpose: 'ログイン済みの専用ブラウザで、note.com の記事を下書き・編集・公開する',
-    hosts: [], namePattern: /^note$/i, serverName: 'note',
+    id: 'note',
+    label: 'note',
+    purpose: 'ログイン済みの専用ブラウザで、note.com の記事を下書き・編集・公開する',
+    hosts: [],
+    namePattern: /^note$/i,
+    serverName: 'note',
     rules: [
       'note.com はブラウザ操作のツール（サーバー名 note）で扱う。記事は editor.note.com で書き、既定は「下書き保存」にする',
       'ログイン画面が出たら、ID やパスワードを入力せずに、ログインが必要だと報告する',
@@ -120,13 +168,14 @@ export const INTEGRATIONS: readonly IntegrationDefinition[] = [
         `claude mcp add --scope user note -e PLAYWRIGHT_MCP_USER_DATA_DIR=${NOTE_BROWSER_PROFILE} ${NOTE_SERVER}`,
         `codex mcp add note --env PLAYWRIGHT_MCP_USER_DATA_DIR=${NOTE_BROWSER_PROFILE} ${NOTE_SERVER}`,
       ],
-      note: 'note には公開の API がないため、社員は専用ブラウザを操作します。このブラウザは note.com 以外のサイトも開けるので、オンにすると一般的なブラウザ操作も許可することになります。'
-        + '先に Google Chrome を入れ、nixpkgs の playwright-mcp を PATH に置きます（例: home-manager の home.packages に追加）。'
-        + '1行目で開く専用の Chrome で、note のメールアドレスとパスワードを使ってログインします。Chrome を終了（⌘Q）してから使います。ログインが切れたら1行目をやり直します。'
-        + 'ログインのとき、Chrome のパスワード保存は「使用しない」を選びます。'
-        + 'このプロファイルで他のサービスにログインすると、社員もそのログイン状態を使えます。Google などの外部アカウントでのログインは避けてください。すでに使った場合は、専用 Chrome の設定で該当サービスのサイトデータと保存済みのパスワード（設定 › パスワードマネージャー）を削除してから連携を有効にします。'
-        + '以前の手順で登録した note サーバーは、claude mcp remove --scope user note と codex mcp remove note で消してから登録し直します。'
-        + '社員が note を操作すると Chrome のウィンドウが開きます。操作の途中で閉じないでください。ログイン用の Chrome を開いている間は、社員は同じプロファイルを使えません。',
+      note:
+        'note には公開の API がないため、社員は専用ブラウザを操作します。このブラウザは note.com 以外のサイトも開けるので、オンにすると一般的なブラウザ操作も許可することになります。' +
+        '先に Google Chrome を入れ、nixpkgs の playwright-mcp を PATH に置きます（例: home-manager の home.packages に追加）。' +
+        '1行目で開く専用の Chrome で、note のメールアドレスとパスワードを使ってログインします。Chrome を終了（⌘Q）してから使います。ログインが切れたら1行目をやり直します。' +
+        'ログインのとき、Chrome のパスワード保存は「使用しない」を選びます。' +
+        'このプロファイルで他のサービスにログインすると、社員もそのログイン状態を使えます。Google などの外部アカウントでのログインは避けてください。すでに使った場合は、専用 Chrome の設定で該当サービスのサイトデータと保存済みのパスワード（設定 › パスワードマネージャー）を削除してから連携を有効にします。' +
+        '以前の手順で登録した note サーバーは、claude mcp remove --scope user note と codex mcp remove note で消してから登録し直します。' +
+        '社員が note を操作すると Chrome のウィンドウが開きます。操作の途中で閉じないでください。ログイン用の Chrome を開いている間は、社員は同じプロファイルを使えません。',
     },
   },
 ];

@@ -87,13 +87,16 @@ export const initializeSchema = (sql: Database) => {
  * rebuilding the table, move the president out, and drop executive teams nobody refers to.
  */
 const detachPresident = (sql: Database) => {
-  const columns = sql.query<{ name: string; notnull: number }, []>('PRAGMA table_info(agents)').all();
+  const columns = sql
+    .query<{ name: string; notnull: number }, []>('PRAGMA table_info(agents)')
+    .all();
   if (!columns.find(({ name }) => name === 'teamId')?.notnull) return;
   // Other tables reference agents(id); foreign keys must be off while the table is swapped.
   sql.exec('PRAGMA foreign_keys = OFF');
   try {
-    sql.transaction(() => {
-      sql.exec(`
+    sql
+      .transaction(() => {
+        sql.exec(`
         CREATE TABLE agents_next (
           id TEXT PRIMARY KEY, displayName TEXT NOT NULL, role TEXT NOT NULL,
           teamId TEXT REFERENCES teams(id), provider TEXT NOT NULL, model TEXT NOT NULL,
@@ -110,7 +113,8 @@ const detachPresident = (sql: Database) => {
         DELETE FROM teams WHERE kind = 'executive'
           AND NOT EXISTS (SELECT 1 FROM agents WHERE agents.teamId = teams.id);
       `);
-    }).immediate();
+      })
+      .immediate();
   } finally {
     sql.exec('PRAGMA foreign_keys = ON');
   }
@@ -128,12 +132,15 @@ const addColumn = (sql: Database, table: string, column: string, type: string) =
  * stand now; creating and filling it is one step, so an interrupted upgrade leaves neither.
  */
 const createTaskCompletions = (sql: Database) => {
-  sql.transaction(() => {
-    const exists = sql.query<{ name: string }, []>(
-      "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'task_completions'",
-    ).get();
-    if (exists) return;
-    sql.exec(`
+  sql
+    .transaction(() => {
+      const exists = sql
+        .query<{ name: string }, []>(
+          "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'task_completions'",
+        )
+        .get();
+      if (exists) return;
+      sql.exec(`
       CREATE TABLE task_completions (
         id INTEGER PRIMARY KEY, taskId TEXT NOT NULL REFERENCES tasks(id), agentId TEXT NOT NULL,
         status TEXT NOT NULL, completedAt TEXT NOT NULL
@@ -143,5 +150,6 @@ const createTaskCompletions = (sql: Database) => {
         SELECT id, agentId, status, completedAt FROM tasks
         WHERE completedAt IS NOT NULL AND status IN ('succeeded', 'failed', 'cancelled');
     `);
-  }).immediate();
+    })
+    .immediate();
 };

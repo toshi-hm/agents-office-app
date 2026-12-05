@@ -1,7 +1,13 @@
 import { FittedAsset } from '../FittedAsset.tsx';
 import { SCENE_ASSET_URLS } from '../asset-manifest.ts';
 import type { ScenePlacement } from '../types.ts';
-import { CHAIR_SETBACK, CHAIR_WIDTH, DESK_HEIGHT_RATIO, DESK_WIDTH, PRESIDENT_DESK_WIDTH } from './constants.ts';
+import {
+  CHAIR_SETBACK,
+  CHAIR_WIDTH,
+  DESK_HEIGHT_RATIO,
+  DESK_WIDTH,
+  PRESIDENT_DESK_WIDTH,
+} from './constants.ts';
 import { DesktopComputer } from './DesktopComputer.tsx';
 import { PresidentLaptop } from './PresidentLaptop.tsx';
 

@@ -42,8 +42,15 @@ describe('task timing', () => {
 
 describe('agent output', () => {
   test('renders headings, emphasis, lists and tables', () => {
-    const html = render('## 見出し\n\n**重要**\n\n- 項目\n\n| 期間 | 本数 |\n|---|---|\n| 7月 | 6 |');
-    for (const part of ['<h2>見出し</h2>', '<strong>重要</strong>', '<li>項目</li>', '<th>期間</th>']) {
+    const html = render(
+      '## 見出し\n\n**重要**\n\n- 項目\n\n| 期間 | 本数 |\n|---|---|\n| 7月 | 6 |',
+    );
+    for (const part of [
+      '<h2>見出し</h2>',
+      '<strong>重要</strong>',
+      '<li>項目</li>',
+      '<th>期間</th>',
+    ]) {
       expect(html).toContain(part);
     }
   });

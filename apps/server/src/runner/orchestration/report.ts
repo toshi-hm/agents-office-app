@@ -36,7 +36,8 @@ const splitBlocks = (answer: string) => {
       continue;
     }
     open.lines.push(line);
-    const closes = marker.startsWith(open.marker[0]!) && marker.length >= open.marker.length && !info.trim();
+    const closes =
+      marker.startsWith(open.marker[0]!) && marker.length >= open.marker.length && !info.trim();
     if (!closes) continue;
     if (open.isReport) blocks.push(open.lines.slice(1, -1).join('\n'));
     else prose.push(...open.lines);
@@ -49,7 +50,10 @@ const splitBlocks = (answer: string) => {
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
-const listOf = <T>(value: unknown, accepts: (item: Record<string, unknown>) => boolean): readonly T[] =>
+const listOf = <T>(
+  value: unknown,
+  accepts: (item: Record<string, unknown>) => boolean,
+): readonly T[] =>
   Array.isArray(value) ? (value.filter((item) => isObject(item) && accepts(item)) as T[]) : [];
 
 const filled = (value: unknown): boolean => typeof value === 'string' && value.trim().length > 0;
@@ -66,9 +70,13 @@ export const parseReport = (answer: string): Report => {
   try {
     parsed = JSON.parse(source);
   } catch (error) {
-    return { ...empty, error: `agents-office ブロックの JSON を読めません: ${error instanceof Error ? error.message : error}` };
+    return {
+      ...empty,
+      error: `agents-office ブロックの JSON を読めません: ${error instanceof Error ? error.message : error}`,
+    };
   }
-  if (!isObject(parsed)) return { ...empty, error: 'agents-office ブロックは JSON のオブジェクトにしてください' };
+  if (!isObject(parsed))
+    return { ...empty, error: 'agents-office ブロックは JSON のオブジェクトにしてください' };
   const delegate = listOf<Delegation>(
     parsed.delegate,
     (item) => filled(item.to) && filled(item.title) && filled(item.instructions),
@@ -78,7 +86,9 @@ export const parseReport = (answer: string): Report => {
   const lost = (value: unknown, kept: readonly unknown[]): boolean =>
     value !== undefined && (!Array.isArray(value) || value.length !== kept.length);
   const errors = [
-    lost(parsed.delegate, delegate) ? 'delegate は配列で、各項目に to、title、instructions が必要です' : '',
+    lost(parsed.delegate, delegate)
+      ? 'delegate は配列で、各項目に to、title、instructions が必要です'
+      : '',
     lost(parsed.office, office) ? 'office は配列で、各項目に type が必要です' : '',
   ].filter(Boolean);
   return {

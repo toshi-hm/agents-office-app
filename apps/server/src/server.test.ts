@@ -2,19 +2,32 @@ import { expect, test } from 'bun:test';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { Agent, ApprovalRequest, ExecutionLog, OfficeSnapshot, OfficeSseEvent, Task } from '@agents-office-app/domain';
+import type {
+  Agent,
+  ApprovalRequest,
+  ExecutionLog,
+  OfficeSnapshot,
+  OfficeSseEvent,
+  Task,
+} from '@agents-office-app/domain';
 import { openOfficeDb } from './db/open-db.ts';
 import { createOfficeServer, type OfficeServerOptions } from './server.ts';
 
 const setup = (options: Partial<OfficeServerOptions> = {}) => {
   const token = 'test-secret';
   const office = createOfficeServer({
-    port: 0, token, demoStepMs: 5, observer: { readProcesses: async () => '' }, ...options,
+    port: 0,
+    token,
+    demoStepMs: 5,
+    observer: { readProcesses: async () => '' },
+    ...options,
   });
-  const api = (path: string, method = 'GET', data?: unknown) => fetch(office.baseUrl + '/api' + path, {
-    method, headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
-    body: data === undefined ? undefined : JSON.stringify(data),
-  });
+  const api = (path: string, method = 'GET', data?: unknown) =>
+    fetch(office.baseUrl + '/api' + path, {
+      method,
+      headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+      body: data === undefined ? undefined : JSON.stringify(data),
+    });
   const snapshot = async (): Promise<OfficeSnapshot> => (await api('/snapshot')).json();
 
   const waitFor = async <T>(predicate: (state: OfficeSnapshot) => T | undefined | false) => {
@@ -27,9 +40,14 @@ const setup = (options: Partial<OfficeServerOptions> = {}) => {
   };
 
   const task = async (agentId = 'agent-demo', prompt = 'Start work'): Promise<Task> => {
-    const response = await api('/tasks', 'POST', { title: 'Task', prompt, agentId, provider: 'demo' });
+    const response = await api('/tasks', 'POST', {
+      title: 'Task',
+      prompt,
+      agentId,
+      provider: 'demo',
+    });
     expect(response.status).toBe(201);
-    return (await response.json() as { task: Task }).task;
+    return ((await response.json()) as { task: Task }).task;
   };
 
   return { ...office, token, api, snapshot, waitFor, task };
@@ -44,30 +62,53 @@ test('health, authentication, CORS, agent CRUD, and request validation', async (
       const unauthenticated = await fetch(office.baseUrl + '/api' + path);
       expect(unauthenticated.status).toBe(401);
     }
-    for (const origin of ['http://localhost:5173', 'http://127.0.0.1:5173', 'tauri://localhost', 'http://tauri.localhost']) {
-      const cors = await fetch(office.baseUrl + '/api/agents', { method: 'OPTIONS', headers: { Origin: origin } });
+    for (const origin of [
+      'http://localhost:5173',
+      'http://127.0.0.1:5173',
+      'tauri://localhost',
+      'http://tauri.localhost',
+    ]) {
+      const cors = await fetch(office.baseUrl + '/api/agents', {
+        method: 'OPTIONS',
+        headers: { Origin: origin },
+      });
       expect(cors.status).toBe(204);
       expect(cors.headers.get('Access-Control-Allow-Origin')).toBe(origin);
     }
-    const rejected = await fetch(office.baseUrl + '/api/health', { headers: { Origin: 'http://localhost.evil.test' } });
+    const rejected = await fetch(office.baseUrl + '/api/health', {
+      headers: { Origin: 'http://localhost.evil.test' },
+    });
     expect(rejected.headers.has('Access-Control-Allow-Origin')).toBe(false);
 
-    const input = { displayName: 'New agent', role: 'employee', provider: 'demo', teamId: 'team-dev' };
+    const input = {
+      displayName: 'New agent',
+      role: 'employee',
+      provider: 'demo',
+      teamId: 'team-dev',
+    };
     expect((await office.api('/agents', 'POST', { ...input, role: 'bad' })).status).toBe(400);
     expect((await office.api('/agents', 'POST', { ...input, teamId: 'missing' })).status).toBe(404);
-    expect((await office.api('/tasks', 'POST', { title: 'Invalid', prompt: 'Work', agentId: 'missing' })).status).toBe(404);
+    expect(
+      (await office.api('/tasks', 'POST', { title: 'Invalid', prompt: 'Work', agentId: 'missing' }))
+        .status,
+    ).toBe(404);
     const invalidJson = await fetch(office.baseUrl + '/api/agents', {
-      method: 'POST', headers: { Authorization: 'Bearer ' + office.token }, body: '{',
+      method: 'POST',
+      headers: { Authorization: 'Bearer ' + office.token },
+      body: '{',
     });
     expect(invalidJson.status).toBe(400);
 
     const created = await office.api('/agents', 'POST', input);
     expect(created.status).toBe(201);
-    const { agent } = await created.json() as { agent: Agent };
+    const { agent } = (await created.json()) as { agent: Agent };
     const url = '/agents/' + agent.id;
     const update = await office.api(url, 'PATCH', { teamId: 'team-note', statusNote: 'Available' });
     expect(update.status).toBe(200);
-    expect((await update.json() as { agent: Agent }).agent).toMatchObject({ teamName: 'note部', statusNote: 'Available' });
+    expect(((await update.json()) as { agent: Agent }).agent).toMatchObject({
+      teamName: 'note部',
+      statusNote: 'Available',
+    });
     expect((await office.api(url, 'PATCH', { statusNote: null })).status).toBe(200);
     const removed = await office.api(url, 'DELETE');
     expect(await removed.json()).toEqual({ ok: true });
@@ -75,7 +116,9 @@ test('health, authentication, CORS, agent CRUD, and request validation', async (
     expect((await office.api(url + '/logs')).status).toBe(404);
     expect((await office.api('/tasks/missing/stop', 'POST')).status).toBe(404);
     expect((await office.api('/tasks/missing/logs')).status).toBe(404);
-    expect((await office.api('/approvals/missing/decide', 'POST', { decision: 'deny' })).status).toBe(404);
+    expect(
+      (await office.api('/approvals/missing/decide', 'POST', { decision: 'deny' })).status,
+    ).toBe(404);
     expect((await office.api('/demo/scenario', 'POST', { kind: 'missing' })).status).toBe(400);
     expect((await office.api('/missing')).status).toBe(404);
     expect((await office.snapshot()).agents.some(({ id }) => id === agent.id)).toBe(false);
@@ -90,16 +133,28 @@ test('retry creates a fresh request only for a failed or cancelled root task wit
   try {
     const db = openOfficeDb(dbPath);
     const input = {
-      title: 'Original title', prompt: 'Original prompt', agentId: 'agent-demo',
-      kind: 'consultation', workspacePath: directory,
+      title: 'Original title',
+      prompt: 'Original prompt',
+      agentId: 'agent-demo',
+      kind: 'consultation',
+      workspacePath: directory,
     } as const;
     const failed = db.finishTask(db.createTask(input).id, 'failed', 'Original error');
     const cancelled = db.finishTask(db.createTask(input).id, 'cancelled', null);
     db.setTaskArchived(cancelled.id, true);
     const succeeded = db.finishTask(db.createTask(input).id, 'succeeded', 'Original result');
     const child = db.finishTask(db.createTask(input, failed.id).id, 'failed', 'Child error');
-    const agent = db.createAgent({ displayName: 'Former agent', role: 'employee', provider: 'demo', teamId: 'team-dev' });
-    const orphan = db.finishTask(db.createTask({ ...input, agentId: agent.id }).id, 'cancelled', null);
+    const agent = db.createAgent({
+      displayName: 'Former agent',
+      role: 'employee',
+      provider: 'demo',
+      teamId: 'team-dev',
+    });
+    const orphan = db.finishTask(
+      db.createTask({ ...input, agentId: agent.id }).id,
+      'cancelled',
+      null,
+    );
     db.deleteAgent(agent.id);
     db.close();
 
@@ -116,20 +171,30 @@ test('retry creates a fresh request only for a failed or cancelled root task wit
       for (const original of [failed, cancelled]) {
         const response = await retry(original.id);
         expect(response.status).toBe(201);
-        const { task } = await response.json() as { task: Task };
+        const { task } = (await response.json()) as { task: Task };
         expect(task.id).not.toBe(original.id);
         expect(task).toMatchObject({
-          ...input, status: 'queued', parentTaskId: null, archivedAt: null,
-          errorMessage: null, completedAt: null, resultSummary: null,
+          ...input,
+          status: 'queued',
+          parentTaskId: null,
+          archivedAt: null,
+          errorMessage: null,
+          completedAt: null,
+          resultSummary: null,
         });
-        await office.waitFor((state) => state.tasks.find(({ id, status }) => id === task.id && status === 'succeeded'));
+        await office.waitFor((state) =>
+          state.tasks.find(({ id, status }) => id === task.id && status === 'succeeded'),
+        );
       }
       const after = (await office.snapshot()).tasks;
       expect(after).toHaveLength(before.length + 2);
-      for (const original of before) expect(after.find(({ id }) => id === original.id)).toEqual(original);
+      for (const original of before)
+        expect(after.find(({ id }) => id === original.id)).toEqual(original);
 
       const active = await office.task(input.agentId, 'Approve');
-      await office.waitFor((state) => state.tasks.find(({ id, status }) => id === active.id && status === 'waiting_approval'));
+      await office.waitFor((state) =>
+        state.tasks.find(({ id, status }) => id === active.id && status === 'waiting_approval'),
+      );
       expect((await retry(active.id)).status).toBe(409);
     } finally {
       await office.close();
@@ -144,7 +209,9 @@ test('streams SSE snapshots, heartbeat, execution logs, and task completion', as
   const abort = new AbortController();
   const deadline = setTimeout(() => abort.abort(), 3000);
   try {
-    const response = await fetch(office.baseUrl + '/api/events?token=' + office.token, { signal: abort.signal });
+    const response = await fetch(office.baseUrl + '/api/events?token=' + office.token, {
+      signal: abort.signal,
+    });
     expect(response.status).toBe(200);
     expect(response.headers.get('Content-Type')).toContain('text/event-stream');
     const reader = response.body!.pipeThrough(new TextDecoderStream()).getReader();
@@ -159,12 +226,13 @@ test('streams SSE snapshots, heartbeat, execution logs, and task completion', as
         const event: OfficeSseEvent = JSON.parse(pending.slice(6, end));
         pending = pending.slice(end + 2);
         seen.add(event.type);
-        if (event.type === 'task_finished') expect(event.task).toMatchObject({ id: task.id, status: 'succeeded' });
+        if (event.type === 'task_finished')
+          expect(event.task).toMatchObject({ id: task.id, status: 'succeeded' });
       }
     }
     await reader.cancel();
     const logResponse = await office.api('/tasks/' + task.id + '/logs?limit=2');
-    const { logs } = await logResponse.json() as { logs: ExecutionLog[] };
+    const { logs } = (await logResponse.json()) as { logs: ExecutionLog[] };
     expect(logs).toHaveLength(2);
     expect(logs[0]!.id).toBeLessThan(logs[1]!.id);
     expect(logs[1]!.text).toContain('完了');
@@ -184,8 +252,10 @@ test('approval scenario supports allow, deny and stopping a pending approval', a
     const startApproval = async () => {
       const response = await office.api('/demo/scenario', 'POST', { kind: 'approval' });
       expect(response.status).toBe(200);
-      const { startedTaskIds } = await response.json() as { startedTaskIds: string[] };
-      return office.waitFor((state) => state.approvals.find(({ taskId }) => taskId === startedTaskIds[0]));
+      const { startedTaskIds } = (await response.json()) as { startedTaskIds: string[] };
+      return office.waitFor((state) =>
+        state.approvals.find(({ taskId }) => taskId === startedTaskIds[0]),
+      );
     };
 
     for (const decision of ['allow', 'deny'] as const) {
@@ -196,11 +266,16 @@ test('approval scenario supports allow, deny and stopping a pending approval', a
       expect((await office.api('/agents/' + request.agentId, 'DELETE')).status).toBe(409);
       const response = await office.api(path, 'POST', { decision });
       expect(response.status).toBe(200);
-      const { approval } = await response.json() as { approval: ApprovalRequest };
-      expect(approval).toMatchObject({ decision, status: decision === 'allow' ? 'approved' : 'rejected' });
+      const { approval } = (await response.json()) as { approval: ApprovalRequest };
+      expect(approval).toMatchObject({
+        decision,
+        status: decision === 'allow' ? 'approved' : 'rejected',
+      });
       expect((await office.api(path, 'POST', { decision })).status).toBe(409);
       const status = decision === 'allow' ? 'succeeded' : 'cancelled';
-      await office.waitFor((state) => state.tasks.some((task) => task.id === request.taskId && task.status === status));
+      await office.waitFor((state) =>
+        state.tasks.some((task) => task.id === request.taskId && task.status === status),
+      );
     }
 
     const pending = await startApproval();
@@ -226,12 +301,15 @@ test('four slots dispatch the oldest eligible tasks and stop_all cancels the que
     const state = await office.snapshot();
     expect(state.health).toMatchObject({ slotsUsed: 4, queuedTasks: 3 });
     await office.api('/tasks/' + running[1]!.id + '/stop', 'POST');
-    const progressed = await office.waitFor((current) =>
-      current.executions.some(({ taskId }) => taskId === eligible.id) && current);
+    const progressed = await office.waitFor(
+      (current) => current.executions.some(({ taskId }) => taskId === eligible.id) && current,
+    );
     expect(progressed.tasks.find(({ id }) => id === blocked.id)?.status).toBe('queued');
     expect(progressed.tasks.find(({ id }) => id === later.id)?.status).toBe('queued');
     await office.api('/tasks/' + running[0]!.id + '/stop', 'POST');
-    await office.waitFor((current) => current.executions.some(({ taskId }) => taskId === blocked.id));
+    await office.waitFor((current) =>
+      current.executions.some(({ taskId }) => taskId === blocked.id),
+    );
     const stopped = await office.api('/demo/scenario', 'POST', { kind: 'stop_all' });
     expect(await stopped.json()).toEqual({ ok: true, startedTaskIds: [] });
     const settled = await office.snapshot();
@@ -240,8 +318,10 @@ test('four slots dispatch the oldest eligible tasks and stop_all cancels the que
     expect(settled.executions.some(({ taskId }) => taskId === later.id)).toBe(false);
 
     const kickoff = await office.api('/demo/scenario', 'POST');
-    expect((await kickoff.json() as { startedTaskIds: string[] }).startedTaskIds).toHaveLength(4);
-    await office.waitFor((current) => current.tasks.filter(({ status }) => status === 'succeeded').length === 4);
+    expect(((await kickoff.json()) as { startedTaskIds: string[] }).startedTaskIds).toHaveLength(4);
+    await office.waitFor(
+      (current) => current.tasks.filter(({ status }) => status === 'succeeded').length === 4,
+    );
   } finally {
     await office.close();
   }
@@ -252,12 +332,17 @@ test('archives and restores a task and keeps additional instructions in the same
   try {
     const task = await office.task();
     const path = '/tasks/' + task.id;
-    const readTask = (snapshot: OfficeSnapshot) => snapshot.tasks.find((candidate) => candidate.id === task.id);
+    const readTask = (snapshot: OfficeSnapshot) =>
+      snapshot.tasks.find((candidate) => candidate.id === task.id);
     expect((await office.api(path + '/archive', 'POST')).status).toBe(409);
     expect((await office.api(path + '/instruct', 'POST', { prompt: '  ' })).status).toBe(400);
 
-    await office.waitFor((snapshot) => snapshot.executions.find((run) => run.taskId === task.id && run.status === 'active'));
-    expect((await office.api(path + '/instruct', 'POST', { prompt: '  進行中の追加指示  ' })).status).toBe(200);
+    await office.waitFor((snapshot) =>
+      snapshot.executions.find((run) => run.taskId === task.id && run.status === 'active'),
+    );
+    expect(
+      (await office.api(path + '/instruct', 'POST', { prompt: '  進行中の追加指示  ' })).status,
+    ).toBe(200);
     await office.waitFor((snapshot) => readTask(snapshot)?.status === 'succeeded');
     const done = await office.snapshot();
     expect(done.executions.filter((run) => run.taskId === task.id)).toHaveLength(2);
@@ -270,11 +355,15 @@ test('archives and restores a task and keeps additional instructions in the same
 
     expect((await office.api(path + '/archive', 'POST')).status).toBe(200);
     expect(readTask(await office.snapshot())?.archivedAt).toBeTruthy();
-    expect((await office.api(path + '/instruct', 'POST', { prompt: '復元が必要' })).status).toBe(409);
+    expect((await office.api(path + '/instruct', 'POST', { prompt: '復元が必要' })).status).toBe(
+      409,
+    );
     expect((await office.api(path + '/restore', 'POST')).status).toBe(200);
     expect(readTask(await office.snapshot())?.archivedAt).toBeNull();
 
-    expect((await office.api(path + '/instruct', 'POST', { prompt: '完了後の追加指示' })).status).toBe(200);
+    expect(
+      (await office.api(path + '/instruct', 'POST', { prompt: '完了後の追加指示' })).status,
+    ).toBe(200);
     await office.waitFor((snapshot) => readTask(snapshot)?.status === 'succeeded');
     const continued = await office.snapshot();
     expect(continued.tasks.filter(({ id }) => id === task.id)).toHaveLength(1);
@@ -282,7 +371,8 @@ test('archives and restores a task and keeps additional instructions in the same
     // The follow-up is new work; the earlier success stays on the record.
     expect(continued.agentWork?.[task.agentId]?.succeeded).toBe(2);
     expect(readTask(continued)?.messages?.at(-1)).toMatchObject({
-      kind: 'instruction', text: '完了後の追加指示',
+      kind: 'instruction',
+      text: '完了後の追加指示',
     });
   } finally {
     await office.close();
@@ -297,17 +387,21 @@ test('stores, serves and clears an agent face picture', async () => {
     const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3]);
 
     expect((await fetch(path, { headers: auth })).status).toBe(404);
-    expect((await fetch(path, { method: 'POST', headers: auth, body: 'not an image' })).status).toBe(415);
+    expect(
+      (await fetch(path, { method: 'POST', headers: auth, body: 'not an image' })).status,
+    ).toBe(415);
     const tooLarge = new Uint8Array(512 * 1024 + 1);
     tooLarge.set(png);
     expect((await fetch(path, { method: 'POST', headers: auth, body: tooLarge })).status).toBe(413);
 
     const saved = await fetch(path, { method: 'POST', headers: auth, body: png });
     expect(saved.status).toBe(200);
-    const { agent } = await saved.json() as { agent: Agent };
+    const { agent } = (await saved.json()) as { agent: Agent };
     expect(typeof agent.avatarUpdatedAt).toBe('string');
     const state = await office.snapshot();
-    expect(state.agents.find(({ id }) => id === 'agent-demo')?.avatarUpdatedAt).toBe(agent.avatarUpdatedAt);
+    expect(state.agents.find(({ id }) => id === 'agent-demo')?.avatarUpdatedAt).toBe(
+      agent.avatarUpdatedAt,
+    );
 
     const served = await fetch(path, { headers: auth });
     expect(served.headers.get('Content-Type')).toBe('image/png');
@@ -315,7 +409,7 @@ test('stores, serves and clears an agent face picture', async () => {
     expect((await fetch(path)).status).toBe(401);
 
     const cleared = await fetch(path, { method: 'DELETE', headers: auth });
-    expect((await cleared.json() as { agent: Agent }).agent.avatarUpdatedAt).toBeNull();
+    expect(((await cleared.json()) as { agent: Agent }).agent.avatarUpdatedAt).toBeNull();
     expect((await fetch(path, { headers: auth })).status).toBe(404);
   } finally {
     await office.close();

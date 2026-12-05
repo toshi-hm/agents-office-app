@@ -14,9 +14,9 @@ export const usableIntegrations = (
   if (provider === 'demo') return [];
   if (!report) return enabled;
   return enabled.filter((id) =>
-    report.services.find((service) => service.id === id)?.links.some(
-      (link) => link.provider === provider && link.state === 'connected',
-    ),
+    report.services
+      .find((service) => service.id === id)
+      ?.links.some((link) => link.provider === provider && link.state === 'connected'),
   );
 };
 
@@ -33,13 +33,17 @@ export const blockedServers = (
   report: IntegrationReport | null,
 ): readonly string[] => {
   const disabled = INTEGRATIONS.filter((service) => !enabled.includes(service.id));
-  const named = provider === 'claude'
-    ? disabled.flatMap((service) => [service.claudeConnectorName ?? [], service.serverName ?? []].flat())
-    : [];
-  const found = report?.services
-    .filter((service) => !enabled.includes(service.id))
-    .flatMap((service) => service.links)
-    .filter((link) => link.provider === provider && link.kind === 'mcp')
-    .map((link) => link.server) ?? [];
+  const named =
+    provider === 'claude'
+      ? disabled.flatMap((service) =>
+          [service.claudeConnectorName ?? [], service.serverName ?? []].flat(),
+        )
+      : [];
+  const found =
+    report?.services
+      .filter((service) => !enabled.includes(service.id))
+      .flatMap((service) => service.links)
+      .filter((link) => link.provider === provider && link.kind === 'mcp')
+      .map((link) => link.server) ?? [];
   return [...new Set([...named, ...found])];
 };

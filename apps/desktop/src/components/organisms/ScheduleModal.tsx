@@ -62,8 +62,7 @@ export const ScheduleModal = ({
   const names = new Map(agents.map((agent) => [agent.id, agent.displayName]));
   const agentIds = new Set(names.keys());
   const problem = validateScheduleForm(form, agentIds);
-  const update = (patch: Partial<ScheduleForm>) =>
-    setForm((current) => ({ ...current, ...patch }));
+  const update = (patch: Partial<ScheduleForm>) => setForm((current) => ({ ...current, ...patch }));
 
   const startEditing = (schedule: TaskSchedule) => {
     if (editingId === schedule.id) return stopEditing();

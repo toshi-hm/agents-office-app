@@ -31,7 +31,8 @@ export const openOfficeDb = (path = ':memory:') => {
     throw error;
   }
 
-  const { createAgent, updateAgent, deleteAgent, requireAgent, ...avatars } = createAgentQueries(sql);
+  const { createAgent, updateAgent, deleteAgent, requireAgent, ...avatars } =
+    createAgentQueries(sql);
   seedDefaultOffice(sql, createAgent);
   const tasks = createTaskQueries(sql, requireAgent);
   const { requireTask, setTaskStatus } = tasks;
@@ -42,11 +43,28 @@ export const openOfficeDb = (path = ':memory:') => {
   const { getSettings, updateSettings } = createSettingsQueries(sql);
 
   return {
-    sql, close: () => sql.close(), createAgent, updateAgent, deleteAgent, requireAgent, ...avatars,
-    beginExecution, setExecutionStatus, finishExecution, recover,
-    requestApproval, decideApproval, ...logs, getSettings, updateSettings,
-    ...tasks, continueTask, ...createTaskFlowQueries(sql), ...createScheduleQueries(sql, requireAgent),
-    snapshot: (externalSessions: readonly ExternalSession[] = []) => buildOfficeSnapshot(sql, externalSessions),
+    sql,
+    close: () => sql.close(),
+    createAgent,
+    updateAgent,
+    deleteAgent,
+    requireAgent,
+    ...avatars,
+    beginExecution,
+    setExecutionStatus,
+    finishExecution,
+    recover,
+    requestApproval,
+    decideApproval,
+    ...logs,
+    getSettings,
+    updateSettings,
+    ...tasks,
+    continueTask,
+    ...createTaskFlowQueries(sql),
+    ...createScheduleQueries(sql, requireAgent),
+    snapshot: (externalSessions: readonly ExternalSession[] = []) =>
+      buildOfficeSnapshot(sql, externalSessions),
   };
 };
 

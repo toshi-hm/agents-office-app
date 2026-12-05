@@ -9,11 +9,7 @@ export { INITIAL_OFFICE_STATE, appendLogs, upsert } from './office-state.ts';
 export type { OfficeState } from './office-state.ts';
 export { countByActivity, formatSlotMeter, getTraySummary } from './office-summary.ts';
 export type { ActivityCounts } from './office-summary.ts';
-export {
-  SILENCE_TIMEOUT_MS,
-  connectionAfterFailure,
-  reconnectDelay,
-} from './reconnect-policy.ts';
+export { SILENCE_TIMEOUT_MS, connectionAfterFailure, reconnectDelay } from './reconnect-policy.ts';
 export {
   TRAY_MAX_ACTIVE_TASKS,
   areTrayStatesEqual,

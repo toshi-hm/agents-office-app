@@ -26,5 +26,9 @@ const probe = async (path: string): Promise<boolean | null> => {
  */
 export const checkFileAccess = (home: string = homedir()): Promise<readonly FileAccessArea[]> =>
   Promise.all(
-    AREAS.map(async ({ id, label, path }) => ({ id, label, readable: await probe(join(home, path)) })),
+    AREAS.map(async ({ id, label, path }) => ({
+      id,
+      label,
+      readable: await probe(join(home, path)),
+    })),
   );

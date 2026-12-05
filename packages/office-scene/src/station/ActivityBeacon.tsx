@@ -18,12 +18,7 @@ export const ActivityBeacon = ({
     <group ref={ref} position={[destination[0], 1.56, destination[2]]} name="alert-beacon">
       <mesh>
         <octahedronGeometry args={[kind === 'approval' ? 0.18 : 0.12, 0]} />
-        <meshStandardMaterial
-          color={color}
-          emissive={color}
-          emissiveIntensity={0.55}
-          flatShading
-        />
+        <meshStandardMaterial color={color} emissive={color} emissiveIntensity={0.55} flatShading />
       </mesh>
       <mesh>
         <sphereGeometry args={[kind === 'approval' ? 0.24 : 0.17, 16, 12]} />

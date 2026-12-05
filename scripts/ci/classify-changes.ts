@@ -1,5 +1,7 @@
 export type CiMatrix = Readonly<{
   docs: boolean;
+  lint: boolean;
+  fmt: boolean;
   typecheck: boolean;
   testDomain: boolean;
   testServer: boolean;
@@ -10,6 +12,8 @@ export type CiMatrix = Readonly<{
 
 const ALL_TRUE: CiMatrix = Object.freeze({
   docs: true,
+  lint: true,
+  fmt: true,
   typecheck: true,
   testDomain: true,
   testServer: true,
@@ -20,6 +24,8 @@ const ALL_TRUE: CiMatrix = Object.freeze({
 
 const EMPTY_MATRIX: CiMatrix = Object.freeze({
   docs: false,
+  lint: false,
+  fmt: false,
   typecheck: false,
   testDomain: false,
   testServer: false,
@@ -34,6 +40,7 @@ const JS_ROOT_FILES = new Set([
   'tsconfig.json',
   'tsconfig.base.json',
   'tsconfig.typecheck.json',
+  'vite.config.ts',
 ]);
 
 const FUNCTION_CHECKED_SOURCE =
@@ -52,6 +59,8 @@ export const classifyChanges = (rawFiles: readonly string[], runAll = false): Ci
 
   const state = { ...EMPTY_MATRIX };
   const markAllJs = () => {
+    state.lint = true;
+    state.fmt = true;
     state.typecheck = true;
     state.testDomain = true;
     state.testServer = true;
@@ -65,20 +74,28 @@ export const classifyChanges = (rawFiles: readonly string[], runAll = false): Ci
       state.docs = true;
     } else if (file.startsWith('scripts/ci/')) {
       state.docs = true;
+      state.lint = true;
+      state.fmt = true;
       state.typecheck = true;
     } else if (file.startsWith('src-tauri/')) {
       state.tauriCheck = true;
     } else if (JS_ROOT_FILES.has(file) || file.startsWith('packages/domain/')) {
       markAllJs();
     } else if (file.startsWith('apps/server/')) {
+      state.lint = true;
+      state.fmt = true;
       state.typecheck = true;
       state.testServer = true;
       state.buildJs = true;
     } else if (file.startsWith('apps/desktop/') || file.startsWith('packages/office-scene/')) {
+      state.lint = true;
+      state.fmt = true;
       state.typecheck = true;
       state.testUi = true;
       state.buildJs = true;
     } else if (file.startsWith('scripts/')) {
+      state.lint = true;
+      state.fmt = true;
       state.typecheck = true;
     } else {
       // Fail-safe for newly added packages/apps or unrecognized root config files.

@@ -83,7 +83,13 @@ beforeEach(async () => {
   db = openOfficeDb();
   profiles = createProfileStore(join(directory, 'agents'));
   events = [];
-  runner = createRunner(db, (event) => events.push(event), () => {}, 1, profiles);
+  runner = createRunner(
+    db,
+    (event) => events.push(event),
+    () => {},
+    1,
+    profiles,
+  );
 });
 
 afterEach(async () => {
@@ -106,7 +112,11 @@ const ask = (prompt: string, agentId = 'agent-president'): Task =>
   runner.enqueue([{ agentId, title: prompt, prompt, workspacePath: directory }])[0]!;
 
 const ended = (id: string) => ENDED.includes(db.requireTask(id).status);
-const logText = (id: string) => db.listLogs('task', id, 1000).map((l) => l.text).join('');
+const logText = (id: string) =>
+  db
+    .listLogs('task', id, 1000)
+    .map((l) => l.text)
+    .join('');
 
 describe('orchestration', () => {
   test('hands work to departments and lets the president report on their results', async () => {
@@ -121,7 +131,9 @@ describe('orchestration', () => {
     expect(db.requireTask(root.id).resultSummary).toBe('FINAL done by claude / done by codex');
     expect(db.snapshot().executions.filter((e) => e.taskId === root.id)).toHaveLength(2);
     // The user hears about the whole request once it is over, not when it is handed on.
-    expect(events.filter((e) => e.type === 'task_finished' && e.task.id === root.id)).toHaveLength(1);
+    expect(events.filter((e) => e.type === 'task_finished' && e.task.id === root.id)).toHaveLength(
+      1,
+    );
     const president = join(directory, 'agents', 'agent-president', 'memory');
     expect(readFileSync(join(president, 'knowledge.md'), 'utf8')).toContain('統合の学び');
     expect(readFileSync(join(president, 'journal.md'), 'utf8')).toContain('[成功]');
@@ -154,7 +166,10 @@ describe('orchestration', () => {
     const task = ask('LIMIT の確認', 'agent-yt-analyst');
     await waitUntil(() => ended(task.id));
     expect(db.requireTask(task.id)).toMatchObject({
-      status: 'succeeded', provider: 'claude', model: 'claude-opus-5-5', resultSummary: 'done by claude',
+      status: 'succeeded',
+      provider: 'claude',
+      model: 'claude-opus-5-5',
+      resultSummary: 'done by claude',
     });
     expect(logText(task.id)).toContain('切り替えて続けます');
   });
@@ -174,7 +189,9 @@ describe('orchestration', () => {
     const hired = db.snapshot().agents.find((a) => a.displayName === '新人')!;
     expect(hired).toMatchObject({ teamId: 'team-note', provider: 'agy', model: 'gemini-4-carbon' });
     expect(db.getSettings().commonPrompt).toBe('丁寧に');
-    expect(readFileSync(join(directory, 'agents', hired.id, 'AGENTS.md'), 'utf8')).toContain('新人');
+    expect(readFileSync(join(directory, 'agents', hired.id, 'AGENTS.md'), 'utf8')).toContain(
+      '新人',
+    );
     expect(db.requireTask(task.id).resultSummary).toContain('社員を追加: 新人');
   });
 
@@ -248,13 +265,33 @@ describe('orchestration', () => {
       checkedAt: '2026-11-30T00:00:00.000Z',
       errors: [],
       services: [
-        { id: 'gmail', links: [{ provider: 'claude', kind: 'mcp', server: 'claude.ai Gmail', state: 'connected' }] },
-        { id: 'notion', links: [{ provider: 'codex', kind: 'mcp', server: 'notion', state: 'connected' }] },
-        { id: 'slack', links: [{ provider: 'claude', kind: 'mcp', server: 'claude.ai Slack', state: 'connected' }] },
-        { id: 'note', links: [{ provider: 'claude', kind: 'mcp', server: 'note', state: 'connected' }] },
+        {
+          id: 'gmail',
+          links: [
+            { provider: 'claude', kind: 'mcp', server: 'claude.ai Gmail', state: 'connected' },
+          ],
+        },
+        {
+          id: 'notion',
+          links: [{ provider: 'codex', kind: 'mcp', server: 'notion', state: 'connected' }],
+        },
+        {
+          id: 'slack',
+          links: [
+            { provider: 'claude', kind: 'mcp', server: 'claude.ai Slack', state: 'connected' },
+          ],
+        },
+        {
+          id: 'note',
+          links: [{ provider: 'claude', kind: 'mcp', server: 'note', state: 'connected' }],
+        },
       ],
     } as const;
-    const task = db.createTask({ agentId: 'agent-president', title: '確認', prompt: '予定を確認して' });
+    const task = db.createTask({
+      agentId: 'agent-president',
+      title: '確認',
+      prompt: '予定を確認して',
+    });
     expect(buildTaskPrompt(db, profiles, task, report)).not.toContain('## 外部サービス連携');
     db.updateSettings({ integrations: ['gmail', 'notion'] });
     const prompt = buildTaskPrompt(db, profiles, task, report);
@@ -266,7 +303,9 @@ describe('orchestration', () => {
     expect(guide).toContain('依頼で明示されたときだけ');
     expect(guide).not.toContain('- note:');
     db.updateSettings({ integrations: ['gmail', 'notion', 'note'] });
-    const withNote = buildTaskPrompt(db, profiles, task, report).split('## 外部サービス連携')[1]!.split('\n## ')[0]!;
+    const withNote = buildTaskPrompt(db, profiles, task, report)
+      .split('## 外部サービス連携')[1]!
+      .split('\n## ')[0]!;
     // The service's own rules follow its line.
     expect(withNote).toMatch(/- note: .*\n  - note\.com はブラウザ操作のツール/);
     expect(withNote).toContain('パスワードを入力せずに');
@@ -289,24 +328,38 @@ describe('orchestration', () => {
   });
 
   test('creates no agent when its profile cannot be written', () => {
-    const broken = { ...profiles, ensure: () => { throw new Error('disk full'); } };
-    expect(() => createAgentWithProfile(db, broken, {
-      displayName: '幻', role: 'employee', teamId: 'team-note', provider: 'claude',
-    })).toThrow('disk full');
+    const broken = {
+      ...profiles,
+      ensure: () => {
+        throw new Error('disk full');
+      },
+    };
+    expect(() =>
+      createAgentWithProfile(db, broken, {
+        displayName: '幻',
+        role: 'employee',
+        teamId: 'team-note',
+        provider: 'claude',
+      }),
+    ).toThrow('disk full');
     expect(db.snapshot().agents.some((a) => a.displayName === '幻')).toBe(false);
   });
 
   test('fits large reports into one argument', async () => {
     const root = db.createTask({ agentId: 'agent-president', title: 'まとめ', prompt: 'まとめる' });
     for (let index = 0; index < 8; index++) {
-      const child = db.createTask({ agentId: 'agent-note-lead', title: `調査${index}`, prompt: 'x' }, root.id);
+      const child = db.createTask(
+        { agentId: 'agent-note-lead', title: `調査${index}`, prompt: 'x' },
+        root.id,
+      );
       db.saveResult(child.id, `${'長い報告'.repeat(25_000)}末尾${index}`);
     }
     const prompt = buildTaskPrompt(db, profiles, root);
     expect(Buffer.byteLength(prompt)).toBeLessThanOrEqual(PROMPT_BYTE_LIMIT);
     for (let index = 0; index < 8; index++) expect(prompt).toContain(`末尾${index}`);
     expect(prompt).not.toContain('\uFFFD');
-    for (const task of [...db.listChildren(root.id), root]) db.finishTask(task.id, 'cancelled', null);
+    for (const task of [...db.listChildren(root.id), root])
+      db.finishTask(task.id, 'cancelled', null);
   });
 
   test('refuses office changes from anyone but a direct request to the president', async () => {
@@ -318,7 +371,9 @@ describe('orchestration', () => {
 
   test('stops the subtasks with their parent and does not wake it again', async () => {
     const root = ask('DELEGATE して BLOCK');
-    await waitUntil(() => db.listChildren(root.id).filter((c) => c.status === 'running').length === 2);
+    await waitUntil(
+      () => db.listChildren(root.id).filter((c) => c.status === 'running').length === 2,
+    );
     expect(db.requireTask(root.id).status).toBe('delegated');
     expect(db.snapshot().health.slotsUsed).toBe(2);
     expect(() => db.deleteAgent('agent-president')).toThrow('unfinished tasks');

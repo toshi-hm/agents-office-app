@@ -13,14 +13,23 @@ const MAX_FALLBACKS = 4;
 /** Whether the task ended with this run, or goes on in a later one. */
 export type Settlement =
   | Readonly<{ done: true; status: ExecutionResult['status']; summary: string | null }>
-  | Readonly<{ done: false; status: 'succeeded' | 'failed'; taskStatus: 'queued' | 'delegated'; summary: string | null }>;
+  | Readonly<{
+      done: false;
+      status: 'succeeded' | 'failed';
+      taskStatus: 'queued' | 'delegated';
+      summary: string | null;
+    }>;
 
 /** Writing to a profile is best effort: a full disk must not change what happens to the task. */
 const record = (context: RunContext, execution: Execution, write: () => void) => {
   try {
     write();
   } catch (error) {
-    context.log(execution, 'system', `記録を保存できませんでした: ${error instanceof Error ? error.message : error}\n`);
+    context.log(
+      execution,
+      'system',
+      `記録を保存できませんでした: ${error instanceof Error ? error.message : error}\n`,
+    );
   }
 };
 
@@ -39,25 +48,39 @@ const journal = (
   record(context, execution, () => {
     const agent = context.db.requireAgent(execution.agentId);
     const date = new Date().toISOString().slice(0, 10);
-    profiles.append(agent, 'memory/journal.md',
-      `- ${date} [${outcome}] ${task.title}（${execution.provider} ${execution.model || '既定'}、${duration(execution)}）`);
+    profiles.append(
+      agent,
+      'memory/journal.md',
+      `- ${date} [${outcome}] ${task.title}（${execution.provider} ${execution.model || '既定'}、${duration(execution)}）`,
+    );
   });
 };
 
-const switchModel = (context: RunContext, execution: Execution, task: Task, error: string): Settlement | null => {
+const switchModel = (
+  context: RunContext,
+  execution: Execution,
+  task: Task,
+  error: string,
+): Settlement | null => {
   const { db, log } = context;
   if (!isModelUnavailable(execution.provider, error)) return null;
   db.markUnavailable(execution.id);
   const tried = db.listUnavailable(task.id);
-  const next = tried.length <= MAX_FALLBACKS
-    ? getNextFallback(db.requireAgent(task.agentId).role, tried)
-    : null;
+  const next =
+    tried.length <= MAX_FALLBACKS
+      ? getNextFallback(db.requireAgent(task.agentId).role, tried)
+      : null;
   if (!next) return null;
   db.switchModel(task.id, next.provider, next.model);
-  db.addContext(task.id,
-    `前の実行（${execution.provider} ${execution.model || '既定'}）は利用制限などで途中停止しました。作業フォルダの状態を確認してから続けてください。\n途中の出力:\n${db.getResult(task.id).slice(-4_000) || '（なし）'}`);
-  log(execution, 'system',
-    `${execution.provider} ${execution.model || '既定'} を利用できないため、${next.provider} ${next.model} に切り替えて続けます。\n`);
+  db.addContext(
+    task.id,
+    `前の実行（${execution.provider} ${execution.model || '既定'}）は利用制限などで途中停止しました。作業フォルダの状態を確認してから続けてください。\n途中の出力:\n${db.getResult(task.id).slice(-4_000) || '（なし）'}`,
+  );
+  log(
+    execution,
+    'system',
+    `${execution.provider} ${execution.model || '既定'} を利用できないため、${next.provider} ${next.model} に切り替えて続けます。\n`,
+  );
   return { done: false, status: 'failed', taskStatus: 'queued', summary: 'model_unavailable' };
 };
 
@@ -65,9 +88,12 @@ const delegate = (context: RunContext, execution: Execution, task: Task, report:
   const { db, log } = context;
   const errors: string[] = [];
   if (!report.delegate.length) return { created: 0, errors };
-  if (!canDelegate(db, task)) return { created: 0, errors: ['これ以上は部下に依頼できません。自分でまとめてください'] };
+  if (!canDelegate(db, task))
+    return { created: 0, errors: ['これ以上は部下に依頼できません。自分でまとめてください'] };
   const agents = db.snapshot().agents;
-  const allowed = new Map(getDelegates(db.requireAgent(task.agentId), agents).map((a) => [a.id, a]));
+  const allowed = new Map(
+    getDelegates(db.requireAgent(task.agentId), agents).map((a) => [a.id, a]),
+  );
   let created = 0;
   for (const item of report.delegate.slice(0, MAX_DELEGATIONS)) {
     const assignee = allowed.get(item.to);
@@ -75,14 +101,20 @@ const delegate = (context: RunContext, execution: Execution, task: Task, report:
       errors.push(`${item.to} には依頼できません`);
       continue;
     }
-    db.createTask({
-      agentId: assignee.id, title: item.title.slice(0, 80), prompt: item.instructions,
-      workspacePath: task.workspacePath,
-    }, task.id);
+    db.createTask(
+      {
+        agentId: assignee.id,
+        title: item.title.slice(0, 80),
+        prompt: item.instructions,
+        workspacePath: task.workspacePath,
+      },
+      task.id,
+    );
     log(execution, 'system', `◆ ${assignee.displayName} に依頼しました: ${item.title}\n`);
     created += 1;
   }
-  if (report.delegate.length > MAX_DELEGATIONS) errors.push(`一度に依頼できるのは${MAX_DELEGATIONS}件までです`);
+  if (report.delegate.length > MAX_DELEGATIONS)
+    errors.push(`一度に依頼できるのは${MAX_DELEGATIONS}件までです`);
   return { created, errors };
 };
 
@@ -122,14 +154,20 @@ export const settleRun = (
     journal(profiles, context, execution, task, switched ? 'モデル切り替え' : '失敗');
     if (switched) return switched;
     if (profiles) {
-      record(context, execution, () => profiles.append(db.requireAgent(execution.agentId), 'memory/lessons.md',
-        `- 失敗した仕事「${task.title}」: ${(result.summary ?? '原因不明').slice(0, 500)}`));
+      record(context, execution, () =>
+        profiles.append(
+          db.requireAgent(execution.agentId),
+          'memory/lessons.md',
+          `- 失敗した仕事「${task.title}」: ${(result.summary ?? '原因不明').slice(0, 500)}`,
+        ),
+      );
     }
     db.saveResult(task.id, `${result.summary ?? ''}\n${result.answer ?? ''}`.trim());
     return { done: true, status: 'failed', summary: result.summary };
   }
 
-  if (execution.provider === 'demo') return { done: true, status: 'succeeded', summary: result.summary };
+  if (execution.provider === 'demo')
+    return { done: true, status: 'succeeded', summary: result.summary };
 
   const report = parseReport(result.answer || result.summary || '');
   const errors = report.error ? [report.error] : [];
@@ -161,18 +199,27 @@ export const settleRun = (
   errors.push(...handed.errors);
   for (const line of errors) log(execution, 'system', `◆ 反映できませんでした: ${line}\n`);
 
-  const answer = [report.text, applied.length ? `反映した変更:\n${applied.map((l) => `- ${l}`).join('\n')}` : '']
-    .filter(Boolean).join('\n\n');
+  const answer = [
+    report.text,
+    applied.length ? `反映した変更:\n${applied.map((l) => `- ${l}`).join('\n')}` : '',
+  ]
+    .filter(Boolean)
+    .join('\n\n');
   db.saveResult(task.id, answer);
   const summary = answer.slice(-SUMMARY_LIMIT) || 'Completed successfully.';
   const round = db.getRounds(task.id) + 1;
   const remember = () => {
     db.addRound(task.id);
-    db.addContext(task.id, [
-      `第${round}回のあなたの返答:\n${report.text.slice(-6_000) || '（本文なし）'}`,
-      applied.length ? `反映した変更（再実行しないこと）:\n${applied.join('\n')}` : '',
-      errors.length ? `反映できなかったこと:\n${errors.join('\n')}` : '',
-    ].filter(Boolean).join('\n'));
+    db.addContext(
+      task.id,
+      [
+        `第${round}回のあなたの返答:\n${report.text.slice(-6_000) || '（本文なし）'}`,
+        applied.length ? `反映した変更（再実行しないこと）:\n${applied.join('\n')}` : '',
+        errors.length ? `反映できなかったこと:\n${errors.join('\n')}` : '',
+      ]
+        .filter(Boolean)
+        .join('\n'),
+    );
   };
 
   if (handed.created) {
@@ -189,5 +236,9 @@ export const settleRun = (
   const unresolved = errors.length ? `\n\n反映できなかったこと:\n${errors.join('\n')}` : '';
   // A parent reads the saved result, so it has to learn what did not happen from there.
   if (unresolved) db.saveResult(task.id, `${answer}${unresolved}`);
-  return { done: true, status: 'succeeded', summary: `${summary}${unresolved}`.slice(-SUMMARY_LIMIT) };
+  return {
+    done: true,
+    status: 'succeeded',
+    summary: `${summary}${unresolved}`.slice(-SUMMARY_LIMIT),
+  };
 };

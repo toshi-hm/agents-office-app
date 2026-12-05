@@ -6,8 +6,7 @@ export type CameraView = Readonly<{
   distance: number;
 }>;
 
-export const dot = (a: ScenePosition, b: ScenePosition) =>
-  a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+export const dot = (a: ScenePosition, b: ScenePosition) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 
 export const positionAtSpherical = (
   target: ScenePosition,
@@ -58,7 +57,11 @@ export const dampingAlpha = (delta: number, rate = 6): number => {
   return 1 - Math.exp(-rate * delta);
 };
 
-export const lerpPosition = (from: ScenePosition, to: ScenePosition, alpha: number): ScenePosition => {
+export const lerpPosition = (
+  from: ScenePosition,
+  to: ScenePosition,
+  alpha: number,
+): ScenePosition => {
   return [
     from[0] + (to[0] - from[0]) * alpha,
     from[1] + (to[1] - from[1]) * alpha,

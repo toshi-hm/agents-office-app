@@ -19,9 +19,14 @@ export const createProcessObserver = (options: ObserverOptions = {}) => {
       const output = await (options.readProcesses ?? readMacProcesses)();
       if (closed) return;
       const next = parseProcessList(output, options.managedPids?.());
-      const changed = next.length !== sessions.length || next.some((session, index) =>
-        session.pid !== sessions[index]?.pid || session.provider !== sessions[index]?.provider ||
-        session.command !== sessions[index]?.command);
+      const changed =
+        next.length !== sessions.length ||
+        next.some(
+          (session, index) =>
+            session.pid !== sessions[index]?.pid ||
+            session.provider !== sessions[index]?.provider ||
+            session.command !== sessions[index]?.command,
+        );
       sessions = next;
       if (changed) options.onChange?.();
     } catch {
@@ -31,10 +36,14 @@ export const createProcessObserver = (options: ObserverOptions = {}) => {
 
   const refresh = () => {
     if (closed) return Promise.resolve();
-    return inFlight ??= scan().finally(() => { inFlight = undefined; });
+    return (inFlight ??= scan().finally(() => {
+      inFlight = undefined;
+    }));
   };
 
-  const timer = setInterval(() => { void refresh(); }, options.intervalMs ?? 5000);
+  const timer = setInterval(() => {
+    void refresh();
+  }, options.intervalMs ?? 5000);
   void refresh();
 
   return {

@@ -46,7 +46,8 @@ export const getZoneBounds = (head: ZoneDraft | null, departments: readonly Zone
   const contentDepth = headDepth + headGap + departmentsDepth;
   const width = Math.max(MIN_FLOOR_WIDTH, contentWidth + SIDE_MARGIN * 2);
   const depth = Math.max(MIN_FLOOR_DEPTH, contentDepth + BACK_MARGIN + FRONT_MARGIN);
-  const originZ = -depth / 2 + BACK_MARGIN + (depth - BACK_MARGIN - FRONT_MARGIN - contentDepth) / 2;
+  const originZ =
+    -depth / 2 + BACK_MARGIN + (depth - BACK_MARGIN - FRONT_MARGIN - contentDepth) / 2;
   const departmentsZ = originZ + headDepth + headGap;
 
   const headBounds: ZoneBounds | null = head && {

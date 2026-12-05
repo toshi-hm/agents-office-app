@@ -9,11 +9,14 @@ export const isScheduleTime = (value: unknown): value is string =>
   typeof value === 'string' && TIME.test(value);
 
 export const isWeekdayList = (value: unknown): value is readonly Weekday[] =>
-  Array.isArray(value) && value.length > 0 && value.length <= 7 &&
+  Array.isArray(value) &&
+  value.length > 0 &&
+  value.length <= 7 &&
   value.every((day) => Number.isInteger(day) && day >= 0 && day <= 6) &&
   new Set(value).size === value.length;
 
-export const sortWeekdays = (days: readonly Weekday[]): readonly Weekday[] => [...new Set(days)].sort();
+export const sortWeekdays = (days: readonly Weekday[]): readonly Weekday[] =>
+  [...new Set(days)].sort();
 
 type Timing = Pick<TaskSchedule, 'time' | 'weekdays'>;
 
@@ -46,7 +49,11 @@ export const nextScheduledRun = (schedule: Timing, now: Date): Date | null => {
  * last saved or ran on time never counts, and one missed by more than the grace period is skipped.
  * Sending by hand does not use up a time.
  */
-export const isScheduleDue = (schedule: TaskSchedule, now: Date, graceMs = SCHEDULE_GRACE_MS): boolean => {
+export const isScheduleDue = (
+  schedule: TaskSchedule,
+  now: Date,
+  graceMs = SCHEDULE_GRACE_MS,
+): boolean => {
   if (!schedule.enabled) return false;
   const slot = latestScheduledRun(schedule, now);
   if (!slot) return false;

@@ -49,7 +49,9 @@ describe('buildConversation', () => {
     const [request, answer, instruction] = entries;
     expect(request).toMatchObject({ speaker: { kind: 'user' }, text: '調べて' });
     expect(answer).toMatchObject({ speaker: { kind: 'agent', agentId: 'a1' }, text: '結果です' });
-    expect(answer?.kind === 'message' && answer.workLogs.map((line) => line.text)).toEqual(['npm test']);
+    expect(answer?.kind === 'message' && answer.workLogs.map((line) => line.text)).toEqual([
+      'npm test',
+    ]);
     expect(instruction).toMatchObject({ speaker: { kind: 'user' }, text: 'もっと詳しく' });
     expect(entries[3]).toMatchObject({ kind: 'typing', agentId: 'a1' });
   });
@@ -77,7 +79,11 @@ describe('buildConversation', () => {
   });
 
   test('shows a handed-over request from the agent who asked, and requests it handed out', () => {
-    const child = task('t2', { agentId: 'a2', parentTaskId: 't1', createdAt: '2026-11-30T00:00:30.000Z' });
+    const child = task('t2', {
+      agentId: 'a2',
+      parentTaskId: 't1',
+      createdAt: '2026-11-30T00:00:30.000Z',
+    });
     const entries = buildConversation({
       task: task('t1', { status: 'succeeded', resultSummary: '完了', parentTaskId: 't0' }),
       requesterId: 'boss',

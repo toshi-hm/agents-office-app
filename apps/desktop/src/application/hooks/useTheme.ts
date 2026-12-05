@@ -1,7 +1,10 @@
 import { useEffect, useState } from 'react';
 import { resolveTheme } from '../../domain/shell/theme.ts';
 import type { ThemePreference } from '../../domain/shell/theme.ts';
-import { loadThemePreference, saveThemePreference } from '../../infrastructure/storage/theme-storage.ts';
+import {
+  loadThemePreference,
+  saveThemePreference,
+} from '../../infrastructure/storage/theme-storage.ts';
 
 const DARK_QUERY = '(prefers-color-scheme: dark)';
 

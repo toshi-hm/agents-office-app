@@ -3,7 +3,10 @@ import { terminateChildProcess } from './terminate-child.ts';
 import type { Run, RunContext } from './types.ts';
 
 export const stopTask = async (
-  id: string, running: ReadonlyMap<string, Run>, context: RunContext, dispatch: () => void,
+  id: string,
+  running: ReadonlyMap<string, Run>,
+  context: RunContext,
+  dispatch: () => void,
 ): Promise<Task> => {
   const { db, publish, changed } = context;
   const task = db.requireTask(id);

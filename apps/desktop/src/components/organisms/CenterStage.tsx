@@ -11,56 +11,58 @@ import { StatusBar } from '../molecules/StatusBar.tsx';
 /**
  * The 3D office. Memoized: it takes no avatar pictures, so their arrival does not redraw it.
  */
-export const CenterStage = memo(({
-  snapshot,
-  speeches,
-  connection,
-  error,
-  selectedId,
-  theme,
-  deskVisit,
-  onSelect,
-  onRetry,
-}: {
-  snapshot: OfficeSnapshot | null;
-  speeches: SceneSpeeches;
-  connection: ConnectionState;
-  error: string | null;
-  selectedId: string | null;
-  theme: ResolvedTheme;
-  deskVisit?: { agentId: string } | null;
-  onSelect: (id: string | null) => void;
-  onRetry: () => void;
-}) => {
-  const counts = snapshot ? countByActivity(snapshot) : null;
-  const statusSummary =
-    snapshot && counts
-      ? {
-          workingCount: counts.working,
-          queuedTasks: snapshot.health.queuedTasks,
-          pendingApprovals: getPendingApprovals(snapshot.approvals).length,
-          errorCount: counts.error,
-          externalSessionsCount: snapshot.health.externalSessionsCount,
-        }
-      : null;
+export const CenterStage = memo(
+  ({
+    snapshot,
+    speeches,
+    connection,
+    error,
+    selectedId,
+    theme,
+    deskVisit,
+    onSelect,
+    onRetry,
+  }: {
+    snapshot: OfficeSnapshot | null;
+    speeches: SceneSpeeches;
+    connection: ConnectionState;
+    error: string | null;
+    selectedId: string | null;
+    theme: ResolvedTheme;
+    deskVisit?: { agentId: string } | null;
+    onSelect: (id: string | null) => void;
+    onRetry: () => void;
+  }) => {
+    const counts = snapshot ? countByActivity(snapshot) : null;
+    const statusSummary =
+      snapshot && counts
+        ? {
+            workingCount: counts.working,
+            queuedTasks: snapshot.health.queuedTasks,
+            pendingApprovals: getPendingApprovals(snapshot.approvals).length,
+            errorCount: counts.error,
+            externalSessionsCount: snapshot.health.externalSessionsCount,
+          }
+        : null;
 
-  return (
-    <main className="stage">
-      {snapshot ? (
-        <OfficeViewport
-          members={snapshot.agents}
-          teams={snapshot.teams}
-          activities={snapshot.agentActivities}
-          speeches={speeches}
-          selectedId={selectedId}
-          deskVisit={deskVisit ?? null}
-          onSelect={onSelect}
-          theme={theme}
-        />
-      ) : (
-        <ConnectionCard connection={connection} error={error} onRetry={onRetry} />
-      )}
-      <StatusBar connection={connection} summary={statusSummary} onRetry={onRetry} />
-    </main>
-  );
-});
+    return (
+      <main className="stage">
+        {snapshot ? (
+          <OfficeViewport
+            members={snapshot.agents}
+            teams={snapshot.teams}
+            activities={snapshot.agentActivities}
+            speeches={speeches}
+            selectedId={selectedId}
+            deskVisit={deskVisit ?? null}
+            onSelect={onSelect}
+            theme={theme}
+          />
+        ) : (
+          <ConnectionCard connection={connection} error={error} onRetry={onRetry} />
+        )}
+        <StatusBar connection={connection} summary={statusSummary} onRetry={onRetry} />
+      </main>
+    );
+  },
+);
