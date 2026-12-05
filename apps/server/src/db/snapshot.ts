@@ -1,4 +1,5 @@
 import type { Database } from 'bun:sqlite';
+import { realpathSync } from 'node:fs';
 import type {
   AgentWorkRecord,
   ApprovalRequest,
@@ -16,6 +17,28 @@ import { now } from './error.ts';
 import { publicAgent, type AgentRow } from './mappers.ts';
 import { readSchedules } from './schedules.ts';
 import { readSettings } from './settings.ts';
+
+const RESOLVED_TTL_MS = 60_000;
+const resolved = new Map<string, { path: string; at: number }>();
+
+/**
+ * The physical path of a directory, or the path as given when it cannot be resolved.
+ * Results are kept for a minute so snapshots do not touch the disk for every agent each time.
+ */
+const resolveDirectory = (path: string): string => {
+  if (!path) return path;
+  const cached = resolved.get(path);
+  const at = Date.now();
+  if (cached && at - cached.at < RESOLVED_TTL_MS) return cached.path;
+  let physical = path;
+  try {
+    physical = realpathSync(path);
+  } catch {
+    // Missing or unreadable: compare the path as configured.
+  }
+  resolved.set(path, { path: physical, at });
+  return physical;
+};
 
 export const buildOfficeSnapshot = (
   sql: Database,
@@ -56,7 +79,19 @@ export const buildOfficeSnapshot = (
   const approvals = sql
     .query<ApprovalRequest, []>('SELECT * FROM approvals ORDER BY createdAt DESC, rowid DESC')
     .all();
-  const agentStates = deriveAgentStates(agents, executions, approvals, tasks, externalSessions);
+  // lsof reports physical directories, so a workspace set through a symlink is resolved first.
+  // Only needed to match external sessions, so the disk is left alone when there are none.
+  const resolvedAgents =
+    externalSessions.length === 0
+      ? agents
+      : agents.map((agent) => ({ ...agent, workspacePath: resolveDirectory(agent.workspacePath) }));
+  const agentStates = deriveAgentStates(
+    resolvedAgents,
+    executions,
+    approvals,
+    tasks,
+    externalSessions,
+  );
   return {
     observedAt: now(),
     settings: readSettings(sql),
