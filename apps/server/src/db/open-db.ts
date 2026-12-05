@@ -17,7 +17,13 @@ export function openOfficeDb(path = ':memory:') {
   const sql = new Database(path, { strict: true });
   try {
     sql.exec('PRAGMA busy_timeout = 5000');
-    if (path !== ':memory:') backupOfficeDb(sql, path);
+    if (path !== ':memory:') {
+      try {
+        backupOfficeDb(sql, path);
+      } catch (error) {
+        console.error('Database backup failed', error);
+      }
+    }
     initializeSchema(sql);
   } catch (error) {
     sql.close();
