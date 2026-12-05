@@ -8,7 +8,7 @@ import { TeamRugs } from './TeamRugs.tsx';
 import { WallDetails } from './WallDetails.tsx';
 
 /** The miniature box: plank floor on a thick base, two low walls, rugs and accents. */
-export function RoomDecor({ layout, theme }: { layout: OfficeLayout; theme: SceneTheme }) {
+export const RoomDecor = ({ layout, theme }: { layout: OfficeLayout; theme: SceneTheme }) => {
   const palette = ROOM_PALETTES[theme];
   return (
     <group name="office-room">
@@ -21,4 +21,4 @@ export function RoomDecor({ layout, theme }: { layout: OfficeLayout; theme: Scen
       ))}
     </group>
   );
-}
+};

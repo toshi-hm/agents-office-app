@@ -3,7 +3,7 @@ import type { JointPose } from './joint-pose.ts';
 import type { Rig } from './rig.ts';
 
 /** Shoulder and elbow targets for one side; empty when the rig lacks a bone. */
-export function buildArmJoints(rig: Rig, side: string, sign: number): JointPose[] {
+export const buildArmJoints = (rig: Rig, side: string, sign: number): JointPose[] => {
   const { model, forward } = rig;
   const shoulder = model.getObjectByName(`${side}Arm`);
   const elbow = model.getObjectByName(`${side}ForeArm`);
@@ -41,4 +41,4 @@ export function buildArmJoints(rig: Rig, side: string, sign: number): JointPose[
       typingAxis,
     },
   ];
-}
+};

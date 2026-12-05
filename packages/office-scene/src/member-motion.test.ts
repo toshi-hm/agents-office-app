@@ -134,7 +134,7 @@ describe('sampleActivityEffect', () => {
 });
 
 /** Loads a shipped model without its texture, which needs a browser image decoder. */
-async function loadAsset(name: string) {
+const loadAsset = async (name: string) => {
   const file = readFileSync(new URL(`../assets/${name}`, import.meta.url));
   const jsonLength = file.readUInt32LE(12);
   const json = JSON.parse(file.subarray(20, 20 + jsonLength).toString('utf8'));
@@ -153,7 +153,7 @@ async function loadAsset(name: string) {
   const merged = Buffer.concat([header, chunk, rest]);
   const buffer = merged.buffer.slice(merged.byteOffset, merged.byteOffset + merged.byteLength);
   return new GLTFLoader().parseAsync(buffer as ArrayBuffer, '');
-}
+};
 
 const loadCharacter = () => loadAsset('character.glb');
 

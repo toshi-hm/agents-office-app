@@ -5,28 +5,28 @@ export type MotionPreference = 'system' | 'reduce' | 'normal';
 const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)';
 const STORAGE_KEY = 'agents-office:motion';
 
-export function resolveReducedMotion(
+export const resolveReducedMotion = (
   preference: MotionPreference,
   systemReducedMotion: boolean,
-): boolean {
+): boolean => {
   return preference === 'system' ? systemReducedMotion : preference === 'reduce';
-}
+};
 
-function readStoredPreference(): MotionPreference {
+const readStoredPreference = (): MotionPreference => {
   try {
     const value = globalThis.localStorage?.getItem(STORAGE_KEY);
     return value === 'reduce' || value === 'normal' ? value : 'system';
   } catch {
     return 'system';
   }
-}
+};
 
-function readSystemPreference(): boolean {
+const readSystemPreference = (): boolean => {
   if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return true;
   return window.matchMedia(REDUCED_MOTION_QUERY).matches;
-}
+};
 
-export function useMotionPreference() {
+export const useMotionPreference = () => {
   const [preference, setPreferenceState] = useState<MotionPreference>(readStoredPreference);
   const [systemReducedMotion, setSystemReducedMotion] = useState(readSystemPreference);
 
@@ -53,4 +53,4 @@ export function useMotionPreference() {
     setPreference,
     reducedMotion: resolveReducedMotion(preference, systemReducedMotion),
   };
-}
+};

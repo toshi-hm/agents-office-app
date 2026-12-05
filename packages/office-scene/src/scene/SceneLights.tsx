@@ -2,7 +2,7 @@ import type { OfficeLayout } from '../types.ts';
 import { SunLight } from './SunLight.tsx';
 
 /** Warm daylight, or a bluish night with one lamp glow. */
-export function SceneLights({ floor, dark }: { floor: OfficeLayout['floor']; dark: boolean }) {
+export const SceneLights = ({ floor, dark }: { floor: OfficeLayout['floor']; dark: boolean }) => {
   const halfWidth = floor.width / 2;
   const halfDepth = floor.depth / 2;
   return (
@@ -21,4 +21,4 @@ export function SceneLights({ floor, dark }: { floor: OfficeLayout['floor']; dar
       )}
     </>
   );
-}
+};

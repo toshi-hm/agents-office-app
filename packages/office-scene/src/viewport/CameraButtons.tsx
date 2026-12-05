@@ -1,7 +1,7 @@
 import type { CameraMode } from '../camera/plan-goal.ts';
 import type { SceneMember } from '../types.ts';
 
-export function CameraButtons({
+export const CameraButtons = ({
   mode,
   followed,
   onCamera,
@@ -9,7 +9,7 @@ export function CameraButtons({
   mode: CameraMode;
   followed: SceneMember | null;
   onCamera: (mode: CameraMode) => void;
-}) {
+}) => {
   return (
     <>
       <button type="button" aria-pressed={mode === 'overview'} onClick={() => onCamera('overview')}>
@@ -26,4 +26,4 @@ export function CameraButtons({
       </button>
     </>
   );
-}
+};

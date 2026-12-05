@@ -7,11 +7,11 @@ export const TEAMS: readonly SceneTeam[] = [
   { id: 'youtube', name: 'YouTube部', kind: 'department', color: '#c9605a', sortOrder: 3 },
 ];
 
-export function member(
+export const member = (
   id: string,
   teamId: string | null,
   role: SceneMember['role'] = 'employee',
-): SceneMember {
+): SceneMember => {
   return {
     id,
     displayName: `社員${id}`,
@@ -21,7 +21,7 @@ export function member(
     provider: 'demo',
     avatarColor: '#88aa77',
   };
-}
+};
 
 export const ROSTER: readonly SceneMember[] = [
   member('yt1', 'youtube'),

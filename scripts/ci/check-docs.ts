@@ -4,7 +4,7 @@ import { dirname, join, resolve } from 'node:path';
 const ROOT = resolve(import.meta.dir, '../..');
 const LINK_RE = /\[[^\]]+\]\(([^)]+)\)/g;
 
-function collectMarkdown(dir: string): string[] {
+const collectMarkdown = (dir: string): string[] => {
   if (!existsSync(dir)) return [];
   const results: string[] = [];
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
@@ -16,7 +16,7 @@ function collectMarkdown(dir: string): string[] {
     }
   }
   return results;
-}
+};
 
 const files = [join(ROOT, 'README.md'), ...collectMarkdown(join(ROOT, 'docs'))].filter((file) =>
   existsSync(file),

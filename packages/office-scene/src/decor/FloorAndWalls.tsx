@@ -4,7 +4,7 @@ import type { Palette } from './palettes.ts';
 import { Walls } from './Walls.tsx';
 
 /** Plank floor on a thick base with two low walls. */
-export function FloorAndWalls({ layout, palette }: { layout: OfficeLayout; palette: Palette }) {
+export const FloorAndWalls = ({ layout, palette }: { layout: OfficeLayout; palette: Palette }) => {
   const { width, depth } = layout.floor;
   return (
     <>
@@ -16,4 +16,4 @@ export function FloorAndWalls({ layout, palette }: { layout: OfficeLayout; palet
       <Walls width={width} depth={depth} height={layout.wallHeight} palette={palette} />
     </>
   );
-}
+};

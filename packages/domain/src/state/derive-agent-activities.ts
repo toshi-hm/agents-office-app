@@ -11,13 +11,13 @@ import { matchExternalSessions } from './match-external-sessions.ts';
 
 const RECENT_ERROR_WINDOW_MS = 5 * 60_000;
 
-export function deriveAgentActivities(
+export const deriveAgentActivities = (
   agents: readonly Agent[],
   executions: readonly Execution[],
   approvals: readonly ApprovalRequest[],
   tasks: readonly Task[],
   externalSessions: readonly ExternalSession[],
-): Readonly<Record<string, AgentActivity>> {
+): Readonly<Record<string, AgentActivity>> => {
   const result: Record<string, AgentActivity> = {};
   const idleCandidates: Agent[] = [];
 
@@ -58,4 +58,4 @@ export function deriveAgentActivities(
   }
 
   return Object.freeze(result);
-}
+};

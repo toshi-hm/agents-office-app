@@ -2,7 +2,7 @@ import { Quaternion } from 'three';
 import type { JointPose } from './joint-pose.ts';
 
 /** Blends every joint for the current frame without allocating. */
-export function createPoseApplier(joints: readonly JointPose[]) {
+export const createPoseApplier = (joints: readonly JointPose[]) => {
   const typingRotation = new Quaternion();
   return (seat: number, stride: number, typing = 0) => {
     for (const pose of joints) {
@@ -20,4 +20,4 @@ export function createPoseApplier(joints: readonly JointPose[]) {
       }
     }
   };
-}
+};

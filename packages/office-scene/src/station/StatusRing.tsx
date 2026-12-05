@@ -8,7 +8,7 @@ import { ExternalGlow } from './ExternalGlow.tsx';
 import { FloorRing } from './FloorRing.tsx';
 
 /** Floor markers under the character: identity rings, selection and status effects. */
-export function StatusRing({
+export const StatusRing = ({
   ref,
   pulseRef,
   position,
@@ -22,7 +22,7 @@ export function StatusRing({
   member: SceneMember;
   selected: boolean;
   beacon: ActivityEffect['beacon'];
-}) {
+}) => {
   return (
     <group ref={ref} position={[...position]}>
       <FloorRing height={0.022} radii={[0.33, 0.43]} name={`accent-${member.id}`}>
@@ -50,4 +50,4 @@ export function StatusRing({
       {beacon === 'external' && <ExternalGlow />}
     </group>
   );
-}
+};

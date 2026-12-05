@@ -8,7 +8,7 @@ import type { Goal } from './plan-goal.ts';
 export type ControlsRef = ComponentRef<typeof OrbitControls>;
 
 /** The camera, its pending glide target and an immediate jump to a goal. */
-export function useCameraMotion(controls: RefObject<ControlsRef | null>) {
+export const useCameraMotion = (controls: RefObject<ControlsRef | null>) => {
   const camera = useThree((state) => state.camera);
   const invalidate = useThree((state) => state.invalidate);
   const goal = useRef<Goal | null>(null);
@@ -34,6 +34,6 @@ export function useCameraMotion(controls: RefObject<ControlsRef | null>) {
   });
 
   return { camera, invalidate, goal, snap, current };
-}
+};
 
 export type CameraMotion = ReturnType<typeof useCameraMotion>;

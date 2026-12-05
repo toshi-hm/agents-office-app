@@ -1,7 +1,7 @@
 import { appendFileSync } from 'node:fs';
 import { classifyChanges } from './classify-changes.ts';
 
-function readChangedFiles(baseRef: string, headRef: string): string[] | null {
+const readChangedFiles = (baseRef: string, headRef: string): string[] | null => {
   const proc = Bun.spawnSync(['git', 'diff', '--name-only', `${baseRef}...${headRef}`], {
     stdout: 'pipe',
     stderr: 'pipe',
@@ -17,7 +17,7 @@ function readChangedFiles(baseRef: string, headRef: string): string[] | null {
     return null;
   }
   return fallback.stdout.toString().split('\n').filter(Boolean);
-}
+};
 
 const runAll = process.env.CI_RUN_ALL === 'true';
 const base = process.env.CI_BASE_SHA ?? '';

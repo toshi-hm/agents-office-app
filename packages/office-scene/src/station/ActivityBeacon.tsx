@@ -4,7 +4,7 @@ import type { ScenePosition } from '../types.ts';
 import { EFFECT_COLORS } from './constants.ts';
 
 /** The floating gem that flags a pending approval (larger) or an error. */
-export function ActivityBeacon({
+export const ActivityBeacon = ({
   ref,
   kind,
   destination,
@@ -12,7 +12,7 @@ export function ActivityBeacon({
   ref: Ref<Group>;
   kind: 'approval' | 'error';
   destination: ScenePosition;
-}) {
+}) => {
   const color = EFFECT_COLORS[kind];
   return (
     <group ref={ref} position={[destination[0], 1.56, destination[2]]} name="alert-beacon">
@@ -31,4 +31,4 @@ export function ActivityBeacon({
       </mesh>
     </group>
   );
-}
+};

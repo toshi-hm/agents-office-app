@@ -2,7 +2,7 @@ import type { SceneDecor } from '../types.ts';
 import { point } from './geometry.ts';
 
 /** Bookcases, plants and lamps, positioned relative to the floor edges. */
-export function buildDecor(width: number, depth: number): readonly SceneDecor[] {
+export const buildDecor = (width: number, depth: number): readonly SceneDecor[] => {
   const left = -width / 2;
   const right = width / 2;
   const back = -depth / 2;
@@ -20,4 +20,4 @@ export function buildDecor(width: number, depth: number): readonly SceneDecor[] 
     item('lamp', right - 0.32, back + 0.34),
     item('lamp', left + 0.32, back + depth * 0.72),
   ]);
-}
+};

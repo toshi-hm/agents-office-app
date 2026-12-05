@@ -1,6 +1,6 @@
 const allowedOrigin = /^(?:http:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?|tauri:\/\/localhost|http:\/\/tauri\.localhost)$/;
 
-export function applyCorsHeaders(request: Request) {
+export const applyCorsHeaders = (request: Request) => {
   const headers = new Headers({ Vary: 'Origin' });
   const origin = request.headers.get('Origin');
   if (origin && allowedOrigin.test(origin)) {
@@ -9,4 +9,4 @@ export function applyCorsHeaders(request: Request) {
     headers.set('Access-Control-Allow-Methods', 'GET, POST, PATCH, DELETE, OPTIONS');
   }
   return headers;
-}
+};

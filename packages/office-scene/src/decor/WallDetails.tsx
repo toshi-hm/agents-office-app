@@ -10,7 +10,7 @@ const PICTURES = [
 ] as const;
 
 /** Windows on the back wall and framed pictures on the left wall. */
-export function WallDetails({ layout, palette }: { layout: OfficeLayout; palette: Palette }) {
+export const WallDetails = ({ layout, palette }: { layout: OfficeLayout; palette: Palette }) => {
   const { width, depth } = layout.floor;
   const back = -depth / 2;
   const left = -width / 2;
@@ -30,4 +30,4 @@ export function WallDetails({ layout, palette }: { layout: OfficeLayout; palette
       ))}
     </group>
   );
-}
+};

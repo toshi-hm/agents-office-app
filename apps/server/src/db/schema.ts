@@ -2,7 +2,7 @@ import type { Database } from 'bun:sqlite';
 
 export const activeStatuses = "'reserved', 'starting', 'active', 'waiting_approval', 'stopping'";
 
-export function initializeSchema(sql: Database) {
+export const initializeSchema = (sql: Database) => {
   sql.exec(`
     PRAGMA journal_mode = WAL;
     PRAGMA foreign_keys = ON;
@@ -77,7 +77,7 @@ export function initializeSchema(sql: Database) {
     CREATE INDEX IF NOT EXISTS tasks_parent ON tasks(parentTaskId);
     CREATE INDEX IF NOT EXISTS task_context_task ON task_context(taskId, id);
   `);
-}
+};
 
 /**
  * The president belongs to no department. Databases from before that rule have a NOT NULL

@@ -21,7 +21,7 @@ export type OfficeCanvasProps = Omit<OfficeSceneProps, 'onReady'> &
 preloadSceneAssets();
 
 /** Loaded lazily so that three.js is only parsed when the office is really drawn. */
-export default function OfficeCanvas({
+const OfficeCanvas = ({
   mode,
   focusPoint,
   sequence,
@@ -29,7 +29,7 @@ export default function OfficeCanvas({
   onBackgroundClick,
   onContextLost,
   ...scene
-}: OfficeCanvasProps) {
+}: OfficeCanvasProps) => {
   const [ready, setReady] = useState(false);
   const element = useRef<HTMLCanvasElement | null>(null);
   const [canvas, setCanvas] = useState<HTMLCanvasElement | null>(null);
@@ -68,4 +68,6 @@ export default function OfficeCanvas({
       </Canvas>
     </div>
   );
-}
+};
+
+export default OfficeCanvas;

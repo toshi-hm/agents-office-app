@@ -15,7 +15,7 @@ export type CameraRequest = {
 };
 
 /** Where the camera should go for a new `overview` or `follow` request. */
-export function planCameraGoal(input: {
+export const planCameraGoal = (input: {
   previous: CameraRequest | null;
   request: CameraRequest;
   layout: OfficeLayout;
@@ -23,7 +23,7 @@ export function planCameraGoal(input: {
   compact: boolean;
   /** Reads the live camera; only needed while following a moving agent. */
   current: () => Goal;
-}): Goal {
+}): Goal => {
   const { previous, request, layout, aspect, compact } = input;
   if (request.mode !== 'follow' || !request.focus) {
     return getOverviewView(layout, aspect, compact);
@@ -34,4 +34,4 @@ export function planCameraGoal(input: {
   const { position, target } = input.current();
   const nextTarget = getFocusTarget(request.focus);
   return { target: nextTarget, position: translateCameraTarget(position, target, nextTarget) };
-}
+};

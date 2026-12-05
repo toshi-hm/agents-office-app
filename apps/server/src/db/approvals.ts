@@ -9,11 +9,11 @@ const DEMO_REQUEST: Pick<ApprovalRequest, 'toolName' | 'summary' | 'detail'> = {
   detail: 'シミュレーション内で成果物の公開を承認してください。',
 };
 
-export function createApprovalQueries(
+export const createApprovalQueries = (
   sql: Database,
   { getExecution, setExecutionStatus }: Pick<ReturnType<typeof createExecutionQueries>, 'getExecution' | 'setExecutionStatus'>,
   setTaskStatus: (id: string, status: Task['status']) => void,
-) {
+) => {
   const getApproval = (id: string) => sql.query<ApprovalRequest, [string]>('SELECT * FROM approvals WHERE id = ?').get(id);
 
   const requestApproval = sql.transaction((execution: Execution, request = DEMO_REQUEST) => {
@@ -41,4 +41,4 @@ export function createApprovalQueries(
   });
 
   return { requestApproval, decideApproval };
-}
+};
