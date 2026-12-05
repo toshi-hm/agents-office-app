@@ -41,6 +41,12 @@ enum TaskFilter: String, CaseIterable, Sendable {
         }
     }
 
+    /// The filters switched on in the widget settings, in a fixed order.
+    static func selected(completed: Bool, inProgress: Bool, incomplete: Bool, failedOrCancelled: Bool) -> [Self] {
+        [(Self.completed, completed), (.inProgress, inProgress), (.incomplete, incomplete),
+         (.failedOrCancelled, failedOrCancelled)].compactMap { $0.1 ? $0.0 : nil }
+    }
+
     static func statuses(for filters: [Self]) -> Set<TaskStatus> {
         (filters.isEmpty ? [.incomplete] : filters).reduce(into: []) {
             $0.formUnion($1.statuses)

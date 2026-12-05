@@ -16,6 +16,10 @@ struct FeedTests {
         precondition(overlap == TaskFilter.incomplete.statuses)
         precondition(feed.total(for: overlap) == 4)
         precondition(TaskFilter.statuses(for: TaskFilter.allCases) == Set(TaskStatus.allCases))
+        precondition(TaskFilter.selected(completed: true, inProgress: true, incomplete: false, failedOrCancelled: false)
+            == [.completed, .inProgress])
+        precondition(TaskFilter.selected(completed: false, inProgress: false, incomplete: false, failedOrCancelled: false)
+            .isEmpty)
 
         precondition(feed.schemaVersion == 1 && feed.serverRunning)
         precondition(feed.slots.used == 2 && feed.slots.total == 4)
