@@ -139,9 +139,13 @@ bun run tauri:build:widgets
 bun run dev
 ```
 
-### 5. テスト・型チェック
+### 5. テスト・型チェック・Lint / 整形
 
 ```sh
 bun test
 bun run typecheck
+bun run lint
+bun run fmt:check
 ```
+
+コードを整形するときは `bun run fmt` を実行します。lint と整形の設定はリポジトリ直下の `vite.config.ts`（Vite+）で管理しています。

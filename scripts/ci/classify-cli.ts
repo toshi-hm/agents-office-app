@@ -29,6 +29,8 @@ const matrix = classifyChanges(changed ?? [], forceAll);
 
 const lines = [
   `docs=${matrix.docs}`,
+  `lint=${matrix.lint}`,
+  `fmt=${matrix.fmt}`,
   `typecheck=${matrix.typecheck}`,
   `test_domain=${matrix.testDomain}`,
   `test_server=${matrix.testServer}`,

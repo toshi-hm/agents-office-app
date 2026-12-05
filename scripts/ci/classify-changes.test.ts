@@ -2,9 +2,11 @@ import { describe, expect, test } from 'bun:test';
 import { classifyChanges } from './classify-changes.ts';
 
 describe('classifyChanges', () => {
-  test('docs-only changes only trigger docs check and skip build/tests/tauri', () => {
+  test('docs-only changes only trigger docs check and skip lint/fmt/build/tests/tauri', () => {
     expect(classifyChanges(['README.md', 'docs/architecture/api-contract.md'])).toEqual({
       docs: true,
+      lint: false,
+      fmt: false,
       typecheck: false,
       testDomain: false,
       testServer: false,
@@ -17,6 +19,8 @@ describe('classifyChanges', () => {
   test('server TS source changes run ui tests for repo-wide architecture checks and skip domain, docs, and tauri', () => {
     expect(classifyChanges(['apps/server/src/http/cors.ts'])).toEqual({
       docs: false,
+      lint: true,
+      fmt: true,
       typecheck: true,
       testDomain: false,
       testServer: true,
@@ -29,6 +33,8 @@ describe('classifyChanges', () => {
   test('non-source server changes skip ui tests, domain tests, docs, and macOS tauri check', () => {
     expect(classifyChanges(['apps/server/package.json'])).toEqual({
       docs: false,
+      lint: true,
+      fmt: true,
       typecheck: true,
       testDomain: false,
       testServer: true,
@@ -38,9 +44,11 @@ describe('classifyChanges', () => {
     });
   });
 
-  test('scripts TS changes run ui tests for repo-wide architecture checks', () => {
+  test('scripts TS changes run lint, fmt, and ui tests for repo-wide architecture checks', () => {
     expect(classifyChanges(['scripts/dev-web.ts'])).toEqual({
       docs: false,
+      lint: true,
+      fmt: true,
       typecheck: true,
       testDomain: false,
       testServer: false,
@@ -50,6 +58,8 @@ describe('classifyChanges', () => {
     });
     expect(classifyChanges(['scripts/ci/classify-changes.ts'])).toEqual({
       docs: true,
+      lint: true,
+      fmt: true,
       typecheck: true,
       testDomain: false,
       testServer: false,
@@ -64,6 +74,8 @@ describe('classifyChanges', () => {
       classifyChanges(['apps/desktop/src/App.tsx', 'packages/office-scene/src/index.ts']),
     ).toEqual({
       docs: false,
+      lint: true,
+      fmt: true,
       typecheck: true,
       testDomain: false,
       testServer: false,
@@ -73,21 +85,27 @@ describe('classifyChanges', () => {
     });
   });
 
-  test('domain or root dependency changes fan out across all JS/TS checks without macOS tauri', () => {
-    expect(classifyChanges(['packages/domain/src/types/agent.ts'])).toEqual({
+  test('domain or root config changes fan out across all JS/TS checks without macOS tauri', () => {
+    const expectedJsAll = {
       docs: false,
+      lint: true,
+      fmt: true,
       typecheck: true,
       testDomain: true,
       testServer: true,
       testUi: true,
       buildJs: true,
       tauriCheck: false,
-    });
+    };
+    expect(classifyChanges(['packages/domain/src/types/agent.ts'])).toEqual(expectedJsAll);
+    expect(classifyChanges(['vite.config.ts'])).toEqual(expectedJsAll);
   });
 
   test('src-tauri-only changes only run macOS tauri check', () => {
     expect(classifyChanges(['src-tauri/src/tray.rs', 'src-tauri/Cargo.toml'])).toEqual({
       docs: false,
+      lint: false,
+      fmt: false,
       typecheck: false,
       testDomain: false,
       testServer: false,
@@ -100,6 +118,8 @@ describe('classifyChanges', () => {
   test('unknown non-doc files fail-safe to JS checks without macOS tauri', () => {
     expect(classifyChanges(['packages/new-lib/src/index.ts'])).toEqual({
       docs: false,
+      lint: true,
+      fmt: true,
       typecheck: true,
       testDomain: true,
       testServer: true,
@@ -112,6 +132,8 @@ describe('classifyChanges', () => {
   test('workflow changes or runAll trigger every CI job', () => {
     const expectedAll = {
       docs: true,
+      lint: true,
+      fmt: true,
       typecheck: true,
       testDomain: true,
       testServer: true,
