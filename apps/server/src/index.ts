@@ -3,6 +3,7 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { createOfficeServer } from './server.ts';
 import { logServerError } from './log-server-error.ts';
+import { watchParent } from './parent-watch.ts';
 
 const rawPort = Bun.env.AGENTS_OFFICE_PORT ?? '4318';
 const port = Number(rawPort);
@@ -26,7 +27,11 @@ const office = createOfficeServer({
   },
 });
 
+let shuttingDown = false;
 const shutdown = () => {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  stopWatchingParent?.();
   void office
     .close()
     .catch((error: unknown) => {
@@ -34,8 +39,7 @@ const shutdown = () => {
       process.exitCode = 1;
     })
     .finally(() => {
-      process.off('SIGINT', shutdown);
-      process.off('SIGTERM', shutdown);
+      process.exit();
     });
 };
 
@@ -46,6 +50,7 @@ void office.integrations
 
 process.on('SIGINT', shutdown);
 process.on('SIGTERM', shutdown);
+const stopWatchingParent = watchParent(Bun.env.AGENTS_OFFICE_PARENT_PID, shutdown);
 console.log(
   JSON.stringify({ type: 'ready', port: office.port, baseUrl: office.baseUrl, pid: process.pid }),
 );
