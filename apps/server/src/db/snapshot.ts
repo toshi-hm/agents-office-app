@@ -27,7 +27,9 @@ export const buildOfficeSnapshot = (sql: Database, externalSessions: readonly Ex
     const thread = messages.get(task.id);
     return thread ? { ...task, messages: thread } : task;
   });
-  const executions = sql.query<Execution, []>('SELECT * FROM executions ORDER BY startedAt DESC, rowid DESC').all();
+  const executions = sql.query<Execution, []>(`SELECT id, taskId, agentId, slotNo, provider, model, effort, pid,
+    status, workspacePath, startedAt, finishedAt, exitCode, summary, instructionRevision, failureReason
+    FROM executions ORDER BY startedAt DESC, rowid DESC`).all();
   const schedules = readSchedules(sql);
   const approvals = sql.query<ApprovalRequest, []>('SELECT * FROM approvals ORDER BY createdAt DESC, rowid DESC').all();
   return {

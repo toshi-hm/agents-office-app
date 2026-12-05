@@ -71,6 +71,8 @@ export const initializeSchema = (sql: Database) => {
   addColumn(sql, 'tasks', 'instructionRevision', 'INTEGER NOT NULL DEFAULT 0');
   addColumn(sql, 'tasks', 'rounds', 'INTEGER NOT NULL DEFAULT 0');
   addColumn(sql, 'executions', 'failureReason', 'TEXT');
+  addColumn(sql, 'executions', 'pidCommand', 'TEXT');
+  addColumn(sql, 'executions', 'pidStartedAt', 'TEXT');
   detachPresident(sql);
   createTaskCompletions(sql);
   sql.exec(`

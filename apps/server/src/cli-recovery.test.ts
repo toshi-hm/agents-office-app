@@ -1,0 +1,135 @@
+import { Database } from 'bun:sqlite';
+import { expect, test } from 'bun:test';
+import { chmodSync, closeSync, existsSync, mkdtempSync, openSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import type { OfficeSnapshot, Task } from '@agents-office-app/domain';
+
+const waitFor = async <T>(read: () => T | undefined | Promise<T | undefined>): Promise<T> => {
+  const deadline = performance.now() + 5_000;
+  do {
+    const value = await read();
+    if (value !== undefined) return value;
+    await Bun.sleep(20);
+  } while (performance.now() < deadline);
+  throw new Error('Timed out waiting for the server or CLI');
+};
+
+const isRunning = (pid: number) => {
+  const { stdout, exitCode } = Bun.spawnSync(['/bin/ps', '-p', String(pid), '-o', 'stat=']);
+  // An orphan may briefly be a zombie before its new parent reaps it.
+  return exitCode === 0 && !stdout.toString().trim().startsWith('Z');
+};
+
+test.each(['restart', 'identity mismatch', 'stop'] as const)('handles CLI descendants on %s', async (scenario) => {
+  const root = mkdtempSync(join(tmpdir(), 'agents-office-orphan-'));
+  const pidFile = join(root, 'pids');
+  const dataDir = join(root, 'data');
+  const token = 'orphan-test';
+  const env = {
+    ...process.env,
+    PATH: root + ':/usr/bin:/bin',
+    AGENTS_OFFICE_DATA_DIR: dataDir,
+    AGENTS_OFFICE_PORT: '0',
+    AGENTS_OFFICE_TOKEN: token,
+    TEST_CLI_PIDS: pidFile,
+  };
+  const readPids = () => {
+    if (!existsSync(pidFile)) return;
+    const value = readFileSync(pidFile, 'utf8').trim();
+    if (/^[1-9]\d* [1-9]\d*$/.test(value)) return value.split(' ').map(Number);
+  };
+  const servers: Bun.Subprocess[] = [];
+  const start = async () => {
+    const output = join(root, 'server-' + servers.length + '.log');
+    const fd = openSync(output, 'w');
+    let server: Bun.Subprocess;
+    try {
+      server = Bun.spawn([process.execPath, join(import.meta.dir, 'index.ts')], { env, stdout: fd });
+      servers.push(server);
+    } finally {
+      closeSync(fd);
+    }
+    const baseUrl = await waitFor(() => {
+      const lines = readFileSync(output, 'utf8').split('\n').slice(0, -1);
+      for (const line of lines) {
+        const message = JSON.parse(line) as { type: string; baseUrl?: string };
+        if (message.type === 'ready') return message.baseUrl;
+      }
+      if (server.exitCode !== null) throw new Error('Server exited before it was ready');
+    });
+    const api = async <T>(path: string, method = 'GET', data?: object): Promise<T> => {
+      const response = await fetch(baseUrl + '/api/' + path, {
+        method,
+        headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+        body: data && JSON.stringify(data),
+        signal: AbortSignal.timeout(5_000),
+      });
+      expect(response.ok).toBe(true);
+      return await response.json() as T;
+    };
+    return { server, api };
+  };
+
+  try {
+    const cli = join(root, 'claude');
+    await Bun.write(cli, [
+      '#!/bin/sh',
+      '[ "$1" = mcp ] && exit 0',
+      "trap '' TERM",
+      '/bin/sleep 60 &',
+      'trap - TERM',
+      'printf "%s %s\\n" "$$" "$!" > "$TEST_CLI_PIDS"',
+      'wait',
+    ].join('\n'));
+    chmodSync(cli, 0o755);
+
+    const { server, api } = await start();
+    await api('agents/agent-demo', 'PATCH', { provider: 'claude', workspacePath: root });
+    const { task } = await api<{ task: Task }>('tasks', 'POST', {
+      title: 'CLI process group', prompt: 'Wait', agentId: 'agent-demo',
+    });
+    const pids = await waitFor(readPids);
+    await waitFor(async () => {
+      const { executions } = await api<OfficeSnapshot>('snapshot');
+      return executions.find(({ taskId, status, pid }) => taskId === task.id && status === 'active' && pid === pids[0]);
+    });
+    expect(pids.map(isRunning)).toEqual([true, true]);
+    if (scenario === 'stop') {
+      const { task: stopped } = await api<{ task: Task }>('tasks/' + task.id + '/stop', 'POST');
+      expect(stopped.status).toBe('cancelled');
+    } else {
+      server.kill('SIGKILL');
+      await server.exited;
+      expect(pids.map(isRunning)).toEqual([true, true]);
+      if (scenario === 'identity mismatch') {
+        const db = new Database(join(dataDir, 'office.sqlite'));
+        try {
+          db.run("UPDATE executions SET pidStartedAt = 'different start time' WHERE taskId = ?", [task.id]);
+        } finally {
+          db.close();
+        }
+      }
+      const restarted = await start();
+      const snapshot = await restarted.api<OfficeSnapshot>('snapshot');
+      expect(snapshot.tasks.find(({ id }) => id === task.id)?.status).toBe('failed');
+      expect(snapshot.executions.find(({ taskId }) => taskId === task.id)?.summary).toBe('server_restarted');
+    }
+    if (scenario === 'identity mismatch') {
+      expect(pids.map(isRunning)).toEqual([true, true]);
+    } else {
+      await waitFor(() => pids.every((pid) => !isRunning(pid)) ? true : undefined);
+    }
+  } finally {
+    for (const server of servers) server.kill('SIGKILL');
+    await Promise.all(servers.map((server) => server.exited));
+    for (const pid of readPids() ?? []) {
+      try {
+        process.kill(pid, 'SIGKILL');
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== 'ESRCH') throw error;
+      }
+    }
+    rmSync(root, { recursive: true, force: true });
+  }
+}, 15_000);
