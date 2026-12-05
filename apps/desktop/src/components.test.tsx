@@ -190,6 +190,80 @@ describe('desktop screens', () => {
     expect(html).toContain('デモで試す');
   });
 
+  test('shows where an agent works outside the office', () => {
+    const session = {
+      pid: 7,
+      provider: 'claude' as const,
+      command: 'claude',
+      cwd: '/Users/someone/work/site',
+      observedAt: '2026-11-26T10:00:00.000Z',
+    };
+    const outside = snapshot({
+      externalSessions: [session],
+      agentActivities: { a1: 'external', p1: 'idle' },
+      agentExternalSessions: { a1: session },
+    });
+    const inspector = renderToStaticMarkup(
+      createElement(AgentInspector, {
+        snapshot: outside,
+        agent: outside.agents[0]!,
+        taskId: null,
+        logs: [],
+        actions,
+      }),
+    );
+    expect(inspector).toContain('Claude Code・~/work/site');
+
+    const sidebar = renderToStaticMarkup(
+      createElement(Sidebar, {
+        snapshot: outside,
+        selectedId: null,
+        tab: 'agents',
+        onTabChange: noop,
+        actions,
+      }),
+    );
+    expect(sidebar).toContain(`Claude Code・${outside.agents[0]!.displayName}`);
+
+    const mini = renderToStaticMarkup(
+      createElement(MiniOfficePage, {
+        speeches: {},
+        snapshot: outside,
+        connection: 'live',
+        error: null,
+        selectedId: 'a1',
+        theme: 'light',
+        native: false,
+        pinned: false,
+        actions,
+        onTogglePin: noop,
+        onExpand: noop,
+        onRetry: noop,
+      }),
+    );
+    expect(mini).toContain('Claude Code・~/work/site');
+
+    // A queued office request must not hide where the agent works right now.
+    const queued = renderToStaticMarkup(
+      createElement(MiniOfficePage, {
+        speeches: {},
+        snapshot: { ...outside, tasks: [task('t9', { status: 'queued', title: '待機中の依頼' })] },
+        connection: 'live',
+        error: null,
+        selectedId: 'a1',
+        theme: 'light',
+        native: false,
+        pinned: false,
+        actions,
+        onTogglePin: noop,
+        onExpand: noop,
+        onRetry: noop,
+      }),
+    );
+    expect(queued).toContain('待機中の依頼');
+    expect(queued).toContain('Claude Code・~/work/site');
+  });
+
   test('mini office never allows a settings change without showing it', () => {
     const html = renderToStaticMarkup(
       createElement(MiniOfficePage, {

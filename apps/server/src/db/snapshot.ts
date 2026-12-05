@@ -10,7 +10,7 @@ import type {
   Team,
 } from '@agents-office-app/domain';
 import { RECENT_COMPLETION_DAYS } from '@agents-office-app/domain';
-import { deriveAgentActivities, deriveOfficeHealth } from '@agents-office-app/domain';
+import { deriveAgentStates, deriveOfficeHealth } from '@agents-office-app/domain';
 import { agentQuery } from './agents.ts';
 import { now } from './error.ts';
 import { publicAgent, type AgentRow } from './mappers.ts';
@@ -56,6 +56,7 @@ export const buildOfficeSnapshot = (
   const approvals = sql
     .query<ApprovalRequest, []>('SELECT * FROM approvals ORDER BY createdAt DESC, rowid DESC')
     .all();
+  const agentStates = deriveAgentStates(agents, executions, approvals, tasks, externalSessions);
   return {
     observedAt: now(),
     settings: readSettings(sql),
@@ -67,7 +68,8 @@ export const buildOfficeSnapshot = (
     approvals,
     externalSessions,
     health: deriveOfficeHealth(tasks, executions, approvals, externalSessions),
-    agentActivities: deriveAgentActivities(agents, executions, approvals, tasks, externalSessions),
+    agentActivities: agentStates.activities,
+    agentExternalSessions: agentStates.externalSessions,
     agentWork: readAgentWork(sql),
   };
 };

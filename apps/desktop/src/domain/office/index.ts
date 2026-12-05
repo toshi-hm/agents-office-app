@@ -17,3 +17,4 @@ export {
   serializeTrayState,
 } from './tray-state.ts';
 export type { TrayAgentItem, TrayState, TraySummary, TrayTaskItem } from './tray-state.ts';
+export { describeExternalLocation } from './external-location.ts';

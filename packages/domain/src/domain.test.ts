@@ -5,6 +5,7 @@ import {
   countOccupiedSlots,
   createSlotLedger,
   deriveAgentActivities,
+  deriveAgentStates,
   deriveOfficeHealth,
   releaseSlot,
   type Agent,
@@ -150,12 +151,32 @@ describe('deriveAgentActivities & deriveOfficeHealth', () => {
     expect(deriveAgentActivities([agent], [exec], [], [task], [])['agent-1']).toBe('working');
     expect(deriveAgentActivities([agent], [], [], [], [external])['agent-1']).toBe('external');
     expect(deriveAgentActivities([agent], [], [], [], [])['agent-1']).toBe('idle');
+    expect(deriveAgentStates([agent], [], [], [], [external]).externalSessions).toEqual({
+      'agent-1': external,
+    });
+    expect(deriveAgentStates([agent], [exec], [], [task], [external]).externalSessions).toEqual({});
 
     const health = deriveOfficeHealth([task], [exec], [approval], [external]);
     expect(health.slotsUsed).toBe(1);
     expect(health.slotsTotal).toBe(4);
     expect(health.pendingApprovals).toBe(1);
     expect(health.externalSessionsCount).toBe(1);
+  });
+
+  test('does not match a sibling directory that only shares a prefix', () => {
+    const app: Agent = { ...agent, workspacePath: '/Users/user/work/app' };
+    const session = (cwd: string): ExternalSession => ({
+      pid: 1,
+      provider: 'claude',
+      command: 'claude',
+      cwd,
+      observedAt: '2026-11-26T00:00:05.000Z',
+    });
+    const match = (cwd: string) =>
+      deriveAgentActivities([app], [], [], [], [session(cwd)])['agent-1'];
+    expect(match('/Users/user/work/app-tools')).toBe('idle');
+    expect(match('/Users/user/work/app')).toBe('external');
+    expect(match('/Users/user/work/app/src')).toBe('external');
   });
 
   test('matches external sessions 1-to-1 when cwd is unknown', () => {

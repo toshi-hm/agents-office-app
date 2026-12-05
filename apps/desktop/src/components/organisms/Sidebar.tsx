@@ -7,6 +7,17 @@ import { SidebarTabs } from '../molecules/SidebarTabs.tsx';
 import { AgentRosterPanel } from './AgentRosterPanel.tsx';
 import { TaskListPanel } from './TaskListPanel.tsx';
 
+/** Names the agent each external session is counted as, keyed by PID. */
+const externalAgentNames = (snapshot: OfficeSnapshot): Record<number, string> => {
+  const names = new Map(snapshot.agents.map((agent) => [agent.id, agent.displayName]));
+  return Object.fromEntries(
+    Object.entries(snapshot.agentExternalSessions ?? {}).flatMap(([agentId, session]) => {
+      const name = names.get(agentId);
+      return name ? [[session.pid, name]] : [];
+    }),
+  );
+};
+
 export const Sidebar = ({
   snapshot,
   avatarUrls,
@@ -45,7 +56,10 @@ export const Sidebar = ({
           <TaskListPanel snapshot={snapshot} actions={actions} />
         )}
         {snapshot && snapshot.externalSessions.length > 0 && (
-          <ExternalSessionList sessions={snapshot.externalSessions} />
+          <ExternalSessionList
+            sessions={snapshot.externalSessions}
+            agentNames={externalAgentNames(snapshot)}
+          />
         )}
       </div>
     </nav>

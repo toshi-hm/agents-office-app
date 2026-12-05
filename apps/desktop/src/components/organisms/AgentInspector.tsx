@@ -35,6 +35,7 @@ export const AgentInspector = ({
           agent={agent}
           avatarUrl={avatarUrls?.[agent.id]}
           activity={snapshot.agentActivities[agent.id] ?? 'idle'}
+          externalSession={snapshot.agentExternalSessions?.[agent.id]}
           onClose={() => actions.select(null)}
         />
         <AgentInspectorBody
