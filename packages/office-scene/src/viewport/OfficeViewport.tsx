@@ -17,7 +17,7 @@ import '../styles/index.css';
 export type { OfficeViewportProps } from './viewport-props.ts';
 
 /** The interactive 3D office. It falls back to a selectable list whenever WebGL is unavailable. */
-export function OfficeViewport(props: OfficeViewportProps) {
+export const OfficeViewport = (props: OfficeViewportProps) => {
   const { members, teams = NO_TEAMS, activities = NO_ACTIVITIES, selectedId } = props;
   const { onSelect, compact = false, theme = 'light', graphicsEnabled = true } = props;
   const layout = useOfficeLayout(members, teams);
@@ -95,4 +95,4 @@ export function OfficeViewport(props: OfficeViewportProps) {
       )}
     </div>
   );
-}
+};

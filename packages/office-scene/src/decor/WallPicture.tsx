@@ -1,7 +1,7 @@
 import type { ScenePosition } from '../types.ts';
 
 /** A framed picture hanging on the left wall. */
-export function WallPicture({
+export const WallPicture = ({
   position,
   frameColor,
   color,
@@ -9,7 +9,7 @@ export function WallPicture({
   position: ScenePosition;
   frameColor: string;
   color: string;
-}) {
+}) => {
   return (
     <group position={[...position]} rotation={[0, Math.PI / 2, 0]}>
       <mesh>
@@ -22,4 +22,4 @@ export function WallPicture({
       </mesh>
     </group>
   );
-}
+};

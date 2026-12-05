@@ -10,7 +10,7 @@ import {
 import { ROSTER, TEAMS, member } from './test-fixtures.ts';
 import type { OfficeLayout } from './types.ts';
 
-function expectInsideFloor(layout: OfficeLayout) {
+const expectInsideFloor = (layout: OfficeLayout) => {
   const halfWidth = layout.floor.width / 2;
   const halfDepth = layout.floor.depth / 2;
   for (const placement of layout.members) {
@@ -23,7 +23,7 @@ function expectInsideFloor(layout: OfficeLayout) {
       expect(Math.abs(z)).toBeLessThan(halfDepth - 0.2);
     }
   }
-}
+};
 
 describe('buildOfficeLayout', () => {
   test('orders zones with the president first, then the executive team and departments', () => {

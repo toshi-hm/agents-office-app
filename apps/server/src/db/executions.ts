@@ -7,10 +7,10 @@ import { expireApprovals } from './expire-approvals.ts';
 import { activeStatuses } from './schema.ts';
 import type { createTaskQueries } from './tasks.ts';
 
-export function createExecutionQueries(
+export const createExecutionQueries = (
   sql: Database,
   { setTaskStatus, finishTask, reopenTask, retractCompletion, getInstructionRevision }: ReturnType<typeof createTaskQueries>,
-) {
+) => {
   const getExecution = (id: string) => sql.query<Execution, [string]>('SELECT * FROM executions WHERE id = ?').get(id)!;
 
   const beginExecution = sql.transaction((id: string, task: Task, slot: number) => {
@@ -74,4 +74,4 @@ export function createExecutionQueries(
   });
 
   return { getExecution, beginExecution, setExecutionStatus, finishExecution, continueTask, recover };
-}
+};

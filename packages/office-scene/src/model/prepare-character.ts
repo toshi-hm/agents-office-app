@@ -17,12 +17,12 @@ export type PreparedCharacter = Readonly<{
  * height and washes it lightly with the agent colour. Geometry and textures stay shared with the
  * cached GLTF; only the cloned skeletons and tinted materials are released by dispose().
  */
-export function prepareCharacter(
+export const prepareCharacter = (
   source: Object3D,
   idleClip: AnimationClip | undefined,
   tint?: string,
   targetHeight = CHARACTER_HEIGHT,
-): PreparedCharacter {
+): PreparedCharacter => {
   if (!Number.isFinite(targetHeight) || targetHeight <= 0) {
     throw new RangeError('targetHeight must be a positive finite number');
   }
@@ -55,4 +55,4 @@ export function prepareCharacter(
       for (const material of ownedMaterials) material.dispose();
     },
   };
-}
+};

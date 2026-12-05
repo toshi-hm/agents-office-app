@@ -2,7 +2,7 @@ import type { Database } from 'bun:sqlite';
 import type { Agent } from '@agents-office-app/domain';
 import type { createAgentQueries } from './agents.ts';
 
-export function seedDefaultOffice(sql: Database, createAgent: ReturnType<typeof createAgentQueries>['createAgent']) {
+export const seedDefaultOffice = (sql: Database, createAgent: ReturnType<typeof createAgentQueries>['createAgent']) => {
   sql.transaction(() => {
     if (sql.query('SELECT 1 FROM teams LIMIT 1').get()) return;
     const teams = [
@@ -24,4 +24,4 @@ export function seedDefaultOffice(sql: Database, createAgent: ReturnType<typeof 
       createAgent({ displayName, teamId, role, provider, model, effort }, id);
     }
   }).immediate();
-}
+};

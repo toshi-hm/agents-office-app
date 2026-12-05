@@ -19,9 +19,9 @@ import type { RouteServices } from './routes/types.ts';
 import { updateAgent } from './routes/update-agent.ts';
 import { updateSettings } from './routes/update-settings.ts';
 
-export async function handleRequest(
+export const handleRequest = async (
   request: Request, headers: Headers, disableIdleTimeout: () => void, token: string, services: RouteServices,
-) {
+) => {
   const url = new URL(request.url);
   const path = url.pathname;
   const method = request.method;
@@ -101,4 +101,4 @@ export async function handleRequest(
     return decideApproval(id, request, json, services);
   }
   throw new OfficeError(404, 'Endpoint not found');
-}
+};

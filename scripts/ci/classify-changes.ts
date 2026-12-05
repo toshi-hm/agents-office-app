@@ -38,7 +38,7 @@ const JS_ROOT_FILES = new Set([
 
 const normalize = (file: string): string => file.replace(/\\/g, '/').replace(/^\.\//, '').trim();
 
-export function classifyChanges(rawFiles: readonly string[], runAll = false): CiMatrix {
+export const classifyChanges = (rawFiles: readonly string[], runAll = false): CiMatrix => {
   if (runAll) return ALL_TRUE;
 
   const files = rawFiles.map(normalize).filter(Boolean);
@@ -81,4 +81,4 @@ export function classifyChanges(rawFiles: readonly string[], runAll = false): Ci
   }
 
   return Object.freeze(state);
-}
+};

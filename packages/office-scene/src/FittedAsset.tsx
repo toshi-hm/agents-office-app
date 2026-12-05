@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { fitClone } from './model/fit-clone.ts';
 import { useSceneGLTF } from './scene-gltf.ts';
 
-export function FittedAsset({
+export const FittedAsset = ({
   url,
   width,
   position = [0, 0, 0],
@@ -14,7 +14,7 @@ export function FittedAsset({
   position?: readonly [number, number, number];
   rotationY?: number;
   name?: string;
-}) {
+}) => {
   const { scene } = useSceneGLTF(url);
   const model = useMemo(() => fitClone(scene, width), [scene, width]);
   return (
@@ -22,4 +22,4 @@ export function FittedAsset({
       <primitive object={model} dispose={null} />
     </group>
   );
-}
+};

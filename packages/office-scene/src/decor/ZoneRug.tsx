@@ -5,7 +5,7 @@ import type { Palette } from './palettes.ts';
 import { roundedRect } from './rounded-rect.ts';
 
 /** A two-tone rug in the team colour. */
-export function ZoneRug({ zone, palette }: { zone: SceneZone; palette: Palette }) {
+export const ZoneRug = ({ zone, palette }: { zone: SceneZone; palette: Palette }) => {
   const outer = useMemo(() => roundedRect(zone.width - 0.04, zone.depth - 0.04, 0.34), [zone]);
   const inner = useMemo(() => roundedRect(zone.width - 0.24, zone.depth - 0.24, 0.26), [zone]);
   const colors = useMemo(() => {
@@ -28,4 +28,4 @@ export function ZoneRug({ zone, palette }: { zone: SceneZone; palette: Palette }
       </mesh>
     </group>
   );
-}
+};

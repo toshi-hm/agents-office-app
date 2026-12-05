@@ -1,7 +1,7 @@
 import { SkinnedMesh } from 'three';
 import type { Object3D } from 'three';
 
-export function disposeSkeletons(root: Object3D): void {
+export const disposeSkeletons = (root: Object3D): void => {
   const disposed = new Set<unknown>();
   root.traverse((object) => {
     if (object instanceof SkinnedMesh && !disposed.has(object.skeleton)) {
@@ -9,4 +9,4 @@ export function disposeSkeletons(root: Object3D): void {
       object.skeleton.dispose();
     }
   });
-}
+};

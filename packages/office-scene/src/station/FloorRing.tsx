@@ -2,7 +2,7 @@ import type { ReactNode, Ref } from 'react';
 import type { Mesh } from 'three';
 
 /** A flat ring lying on the floor. The child is its material. */
-export function FloorRing({
+export const FloorRing = ({
   ref,
   height,
   radii: [inner, outer],
@@ -16,7 +16,7 @@ export function FloorRing({
   segments?: number;
   name?: string;
   children: ReactNode;
-}) {
+}) => {
   return (
     <mesh
       ref={ref ?? null}
@@ -28,4 +28,4 @@ export function FloorRing({
       {children}
     </mesh>
   );
-}
+};

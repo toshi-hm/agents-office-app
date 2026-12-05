@@ -9,12 +9,12 @@ export type ObserverOptions = {
   intervalMs?: number;
 };
 
-export function createProcessObserver(options: ObserverOptions = {}) {
+export const createProcessObserver = (options: ObserverOptions = {}) => {
   let sessions: ExternalSession[] = [];
   let inFlight: Promise<void> | undefined;
   let closed = false;
 
-  async function scan() {
+  const scan = async () => {
     try {
       const output = await (options.readProcesses ?? readMacProcesses)();
       if (closed) return;
@@ -27,12 +27,12 @@ export function createProcessObserver(options: ObserverOptions = {}) {
     } catch {
       // Keep the previous observation if a process listing fails.
     }
-  }
+  };
 
-  function refresh() {
+  const refresh = () => {
     if (closed) return Promise.resolve();
     return inFlight ??= scan().finally(() => { inFlight = undefined; });
-  }
+  };
 
   const timer = setInterval(() => { void refresh(); }, options.intervalMs ?? 5000);
   void refresh();
@@ -49,4 +49,4 @@ export function createProcessObserver(options: ObserverOptions = {}) {
       await inFlight;
     },
   };
-}
+};

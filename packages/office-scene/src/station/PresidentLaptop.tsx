@@ -3,7 +3,7 @@ import { SCENE_ASSET_URLS } from '../asset-manifest.ts';
 import { LAPTOP_WIDTH } from './constants.ts';
 import { ScreenGlow } from './ScreenGlow.tsx';
 
-export function PresidentLaptop({
+export const PresidentLaptop = ({
   deskX,
   deskTop,
   deskZ,
@@ -13,7 +13,7 @@ export function PresidentLaptop({
   deskTop: number;
   deskZ: number;
   screenGlow: number;
-}) {
+}) => {
   return (
     <>
       <FittedAsset
@@ -30,4 +30,4 @@ export function PresidentLaptop({
       )}
     </>
   );
-}
+};

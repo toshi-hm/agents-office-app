@@ -1,6 +1,6 @@
 import { Shape } from 'three';
 
-export function roundedRect(width: number, depth: number, radius: number): Shape {
+export const roundedRect = (width: number, depth: number, radius: number): Shape => {
   const x = -width / 2;
   const y = -depth / 2;
   const r = Math.min(radius, width / 2, depth / 2);
@@ -15,4 +15,4 @@ export function roundedRect(width: number, depth: number, radius: number): Shape
   shape.lineTo(x, y + r);
   shape.quadraticCurveTo(x, y, x + r, y);
   return shape;
-}
+};

@@ -2,7 +2,7 @@ import { useEffect, useMemo } from 'react';
 import type { Palette } from './palettes.ts';
 import { createPlankTexture } from './plank-texture.ts';
 
-export function Floor({
+export const Floor = ({
   width,
   depth,
   palette,
@@ -10,7 +10,7 @@ export function Floor({
   width: number;
   depth: number;
   palette: Palette;
-}) {
+}) => {
   const texture = useMemo(() => {
     const created = createPlankTexture();
     created?.repeat.set(width / 3.2, depth / 3.2);
@@ -34,4 +34,4 @@ export function Floor({
       />
     </mesh>
   );
-}
+};

@@ -2,14 +2,14 @@ import type { ExternalSession } from '@agents-office-app/domain';
 
 const providerPattern = /(?:^|[/\\])(claude|codex|agy)(?:\.exe)?$/;
 
-function detectProvider(command: string) {
+const detectProvider = (command: string) => {
   if (/(?:^|\/)claude\/versions\/\d+\.\d+\.\d+$/.test(command)) return 'claude';
   const match = providerPattern.exec(command);
   if (!match) return undefined;
   return match[1] as ExternalSession['provider'];
-}
+};
 
-export function parseProcessLine(line: string, managedPids: ReadonlySet<number>, observedAt: string): ExternalSession | undefined {
+export const parseProcessLine = (line: string, managedPids: ReadonlySet<number>, observedAt: string): ExternalSession | undefined => {
   const match = /^\s*(\d+)\s+(\S+)(?:\s+(.+))?$/.exec(line);
   if (!match) return undefined;
   const pid = Number(match[1]);
@@ -25,4 +25,4 @@ export function parseProcessLine(line: string, managedPids: ReadonlySet<number>,
       ? detectProvider(script.replace(/\.(?:js|mjs|cjs)$/, ''))
       : undefined);
   if (provider) return { pid, provider, command, cwd: null, observedAt };
-}
+};

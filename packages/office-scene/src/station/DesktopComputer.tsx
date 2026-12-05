@@ -3,7 +3,7 @@ import { SCENE_ASSET_URLS } from '../asset-manifest.ts';
 import { KEYBOARD_WIDTH, SCREEN_WIDTH } from './constants.ts';
 import { ScreenGlow } from './ScreenGlow.tsx';
 
-export function DesktopComputer({
+export const DesktopComputer = ({
   deskX,
   deskTop,
   deskZ,
@@ -13,7 +13,7 @@ export function DesktopComputer({
   deskTop: number;
   deskZ: number;
   screenGlow: number;
-}) {
+}) => {
   return (
     <>
       <FittedAsset
@@ -35,4 +35,4 @@ export function DesktopComputer({
       )}
     </>
   );
-}
+};

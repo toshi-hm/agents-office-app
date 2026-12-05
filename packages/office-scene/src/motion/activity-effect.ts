@@ -18,12 +18,12 @@ const PULSE_SPEED: Readonly<Record<'approval' | 'error' | 'external', number>> =
 };
 
 /** Pure description of the status effect at `time` seconds. Reduced motion yields a still frame. */
-export function sampleActivityEffect(
+export const sampleActivityEffect = (
   activity: AgentActivity,
   time: number,
   reducedMotion: boolean,
   phase = 0,
-): ActivityEffect {
+): ActivityEffect => {
   const working = activity === 'working';
   const beacon =
     activity === 'waiting_approval'
@@ -47,4 +47,4 @@ export function sampleActivityEffect(
     pulse,
     screenGlow: working ? 1 : activity === 'external' ? 0.7 : activity === 'starting' ? 0.4 : 0,
   };
-}
+};

@@ -1,7 +1,7 @@
 import type { Palette } from './palettes.ts';
 
 /** The back and left walls, each capped with a trim. */
-export function Walls({
+export const Walls = ({
   width,
   depth,
   height,
@@ -11,7 +11,7 @@ export function Walls({
   depth: number;
   height: number;
   palette: Palette;
-}) {
+}) => {
   return (
     <>
       <mesh position={[-0.08, height / 2 - 0.01, -depth / 2 - 0.08]} receiveShadow>
@@ -32,4 +32,4 @@ export function Walls({
       </mesh>
     </>
   );
-}
+};

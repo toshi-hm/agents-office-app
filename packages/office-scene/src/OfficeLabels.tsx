@@ -5,7 +5,7 @@ import { SpeechBubble } from './SpeechBubble.tsx';
 import type { ScenePosition, SceneSpeech, SceneZone } from './types.ts';
 
 /** Floating team signs, anchored to a front corner of each rug. */
-export function TeamLabels({
+export const TeamLabels = ({
   zones,
   compact,
   visible,
@@ -13,7 +13,7 @@ export function TeamLabels({
   zones: readonly SceneZone[];
   compact: boolean;
   visible: boolean;
-}) {
+}) => {
   return (
     <group name="team-labels">
       {zones.map((zone) => (
@@ -39,18 +39,18 @@ export function TeamLabels({
       ))}
     </group>
   );
-}
+};
 
 /**
  * Hidden rather than unmounted: drei tears its DOM root down synchronously, which React reports as
  * an error when it happens during a render.
  */
-export function MemberLabel({
+export const MemberLabel = ({
   position,
   visible,
   interactive = true,
   ...props
-}: NameplateProps & { position: ScenePosition; visible: boolean; interactive?: boolean }) {
+}: NameplateProps & { position: ScenePosition; visible: boolean; interactive?: boolean }) => {
   return (
     <Html
       position={[...position]}
@@ -64,10 +64,10 @@ export function MemberLabel({
       </div>
     </Html>
   );
-}
+};
 
 /** A speech bubble anchored above a member, its tail pointing at the nameplate. */
-export function MemberSpeech({
+export const MemberSpeech = ({
   position,
   speech,
   name,
@@ -83,7 +83,7 @@ export function MemberSpeech({
   expanded: boolean;
   reducedMotion: boolean;
   onSelect: () => void;
-}) {
+}) => {
   return (
     <Html
       position={[...position]}
@@ -103,4 +103,4 @@ export function MemberSpeech({
       </div>
     </Html>
   );
-}
+};

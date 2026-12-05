@@ -12,7 +12,7 @@ import { approval, log, snapshot, task } from './test-fixtures.ts';
 
 type Call = { url: string; init: RequestInit | undefined };
 
-function fakeBackend(respond: (path: string, call: Call) => Response | Promise<Response>) {
+const fakeBackend = (respond: (path: string, call: Call) => Response | Promise<Response>) => {
   const calls: Call[] = [];
   let resolved = 0;
   const api = createApiClient(
@@ -27,7 +27,7 @@ function fakeBackend(respond: (path: string, call: Call) => Response | Promise<R
     },
   );
   return { api, calls, resolvedCount: () => resolved };
-}
+};
 
 describe('createApiClient', () => {
   test('retries a task with a bodyless POST and returns the new task', async () => {
@@ -167,7 +167,7 @@ class FakeSource implements EventSourceLike {
   }
 }
 
-function fakeTimers() {
+const fakeTimers = () => {
   let nextId = 1;
   const pending = new Map<number, { callback: () => void; ms: number }>();
   const timers: Timers = {
@@ -192,11 +192,11 @@ function fakeTimers() {
       return due.length;
     },
   };
-}
+};
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 5));
 
-async function startStore(respond?: (path: string) => Response) {
+const startStore = async (respond?: (path: string) => Response) => {
   const backend = fakeBackend((path) => {
     if (respond) return respond(path);
     if (path === '/api/snapshot') return Response.json(snapshot());
@@ -218,7 +218,7 @@ async function startStore(respond?: (path: string) => Response) {
   store.start();
   await settle();
   return { store, sources, notifications, clock, backend };
-}
+};
 
 describe('createOfficeStore', () => {
   test('loads the snapshot and goes live when the stream opens', async () => {

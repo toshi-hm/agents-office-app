@@ -29,7 +29,7 @@ export type OfficeServerOptions = {
   schedules?: Readonly<{ intervalMs?: number; now?: () => Date }>;
 };
 
-export function createOfficeServer(options: OfficeServerOptions) {
+export const createOfficeServer = (options: OfficeServerOptions) => {
   if (!options.token) throw new Error('A non-empty bearer token is required');
   const db = openOfficeDb(options.dbPath);
   const sse = createSseHub();
@@ -41,6 +41,13 @@ export function createOfficeServer(options: OfficeServerOptions) {
   const profiles = profileRoot ? createProfileStore(profileRoot) : undefined;
   for (const agent of db.snapshot().agents) profiles?.ensure(agent);
   const integrations = options.integrations ?? createIntegrationChecker();
+  let widgets: ReturnType<typeof createWidgetFeedWriter> | undefined;
+
+  const changed = () => {
+    widgets?.schedule();
+    if (sse.hasSubscribers()) publish({ type: 'snapshot', snapshot: snapshot() });
+  };
+
   const runner = createRunner(db, publish, changed, options.demoStepMs, profiles, integrations);
   const observer = createProcessObserver({
     ...options.observer,
@@ -55,16 +62,10 @@ export function createOfficeServer(options: OfficeServerOptions) {
       agents: current.agents.map((agent) => ({ ...agent, profilePath: profiles.pathOf(agent.id) })),
     };
   };
-  let widgets: ReturnType<typeof createWidgetFeedWriter> | undefined;
 
-  function changed() {
-    widgets?.schedule();
-    if (sse.hasSubscribers()) publish({ type: 'snapshot', snapshot: snapshot() });
-  }
-
-  function requireOpen() {
+  const requireOpen = () => {
     if (closing) throw new OfficeError(503, 'Server is shutting down');
-  }
+  };
 
   const scheduler = createScheduler({
     db,
@@ -127,4 +128,4 @@ export function createOfficeServer(options: OfficeServerOptions) {
       });
     },
   };
-}
+};

@@ -22,7 +22,7 @@ export type OfficeSceneProps = Readonly<{
   theme: SceneTheme;
 }>;
 
-export function OfficeScene(props: OfficeSceneProps) {
+export const OfficeScene = (props: OfficeSceneProps) => {
   const { layout, activities, selectedId, labelMode, compact, reducedMotion, theme } = props;
   const animated =
     !reducedMotion &&
@@ -66,4 +66,4 @@ export function OfficeScene(props: OfficeSceneProps) {
       })}
     </group>
   );
-}
+};

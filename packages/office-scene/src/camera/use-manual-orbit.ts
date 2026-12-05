@@ -4,10 +4,10 @@ import type { CameraMotion } from './use-camera-motion.ts';
 import { isSettled } from './vector-math.ts';
 
 /** Orbit control handlers that detect when the user takes over the camera. */
-export function useManualOrbit(
+export const useManualOrbit = (
   { camera, goal, invalidate }: CameraMotion,
   onManual: () => void,
-) {
+) => {
   const dragStart = useRef<ScenePosition | null>(null);
   const position = () => camera.position.toArray() as ScenePosition;
   return {
@@ -30,4 +30,4 @@ export function useManualOrbit(
       dragStart.current = null;
     },
   };
-}
+};

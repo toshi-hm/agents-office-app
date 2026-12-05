@@ -14,7 +14,7 @@ import { createTaskFlowQueries } from './task-flow.ts';
 import { buildOfficeSnapshot } from './snapshot.ts';
 import { createTaskQueries } from './tasks.ts';
 
-export function openOfficeDb(path = ':memory:') {
+export const openOfficeDb = (path = ':memory:') => {
   const sql = new Database(path, { strict: true });
   try {
     sql.exec('PRAGMA busy_timeout = 5000');
@@ -48,6 +48,6 @@ export function openOfficeDb(path = ':memory:') {
     ...tasks, continueTask, ...createTaskFlowQueries(sql), ...createScheduleQueries(sql, requireAgent),
     snapshot: (externalSessions: readonly ExternalSession[] = []) => buildOfficeSnapshot(sql, externalSessions),
   };
-}
+};
 
 export type OfficeDb = ReturnType<typeof openOfficeDb>;

@@ -8,7 +8,7 @@ import { publicAgent, type AgentRow } from './mappers.ts';
 import { readSchedules } from './schedules.ts';
 import { readSettings } from './settings.ts';
 
-export function buildOfficeSnapshot(sql: Database, externalSessions: readonly ExternalSession[]): OfficeSnapshot {
+export const buildOfficeSnapshot = (sql: Database, externalSessions: readonly ExternalSession[]): OfficeSnapshot => {
   const teams = sql.query<Team, []>('SELECT * FROM teams ORDER BY sortOrder').all();
   const agents = sql.query<AgentRow, []>(
     agentQuery + ' WHERE deletedAt IS NULL ORDER BY teams.sortOrder, agents.rowid',
@@ -38,7 +38,7 @@ export function buildOfficeSnapshot(sql: Database, externalSessions: readonly Ex
     agentActivities: deriveAgentActivities(agents, executions, approvals, tasks, externalSessions),
     agentWork: readAgentWork(sql),
   };
-}
+};
 
 type WorkDraft = { -readonly [K in keyof AgentWorkRecord]: AgentWorkRecord[K] } & { recentCompletions: string[] };
 

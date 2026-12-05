@@ -5,7 +5,7 @@ import { DeskLamp } from './DeskLamp.tsx';
 import type { Palette } from './palettes.ts';
 import { PottedPlant } from './PottedPlant.tsx';
 
-export function DecorItem({
+export const DecorItem = ({
   item,
   index,
   palette,
@@ -13,7 +13,7 @@ export function DecorItem({
   item: SceneDecor;
   index: number;
   palette: Palette;
-}) {
+}) => {
   if (item.kind === 'plant') return <PottedPlant position={item.position} seed={index + 1} />;
   if (item.kind === 'lamp') return <DeskLamp position={item.position} glow={palette.lampGlow} />;
   return (
@@ -25,4 +25,4 @@ export function DecorItem({
       name="office-bookcase"
     />
   );
-}
+};

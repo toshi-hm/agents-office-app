@@ -1,6 +1,6 @@
 import { SLOT_COUNT, type SlotEntry, type SlotLedger } from './types.ts';
 
-export function createSlotLedger(): SlotLedger {
+export const createSlotLedger = (): SlotLedger => {
   const slots: SlotEntry[] = Array.from({ length: SLOT_COUNT }, (_, i) =>
     Object.freeze({
       slotNo: i + 1,
@@ -11,4 +11,4 @@ export function createSlotLedger(): SlotLedger {
     }),
   );
   return Object.freeze({ slots: Object.freeze(slots) });
-}
+};

@@ -10,7 +10,7 @@ import { add, point } from './geometry.ts';
 import type { ZoneBounds } from './zone-bounds.ts';
 import type { ZoneDraft } from './zone-drafts.ts';
 
-export function placeZone(draft: ZoneDraft, bounds: ZoneBounds): SceneZone {
+export const placeZone = (draft: ZoneDraft, bounds: ZoneBounds): SceneZone => {
   const { x0, z0, width, depth } = bounds;
   return Object.freeze({
     id: draft.id,
@@ -24,7 +24,7 @@ export function placeZone(draft: ZoneDraft, bounds: ZoneBounds): SceneZone {
     // Front-right corner of the rug: clear of the nameplates floating above the desks.
     labelPosition: point(x0 + width - 0.62, 0.05, z0 + depth - 0.16),
   });
-}
+};
 
 /** Turns a point half a circle around the zone centre, for zones that face the room. */
 const turnAround = (position: ScenePosition, bounds: ZoneBounds): ScenePosition =>

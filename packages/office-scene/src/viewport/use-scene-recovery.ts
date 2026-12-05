@@ -4,7 +4,7 @@ import { lazy, useMemo, useState } from 'react';
 const loadCanvas = () => import('./OfficeCanvas.tsx');
 
 /** The lazily loaded canvas, whether it failed, and how to try again. */
-export function useSceneRecovery() {
+export const useSceneRecovery = () => {
   const [attempt, setAttempt] = useState(0);
   const [failed, setFailed] = useState(false);
   // A fresh lazy component per attempt, so a failed chunk or model load can be retried.
@@ -23,6 +23,6 @@ export function useSceneRecovery() {
   };
 
   return { attempt, failed, markFailed: () => setFailed(true), retry, LazyCanvas };
-}
+};
 
 export type SceneRecovery = ReturnType<typeof useSceneRecovery>;
