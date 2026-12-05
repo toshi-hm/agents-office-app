@@ -28,6 +28,8 @@ export type OfficeSnapshot = Readonly<{
   approvals: readonly ApprovalRequest[];
   externalSessions: readonly ExternalSession[];
   agentActivities: Readonly<Record<string, AgentActivity>>;
+  /** The external CLI session behind each agent working outside the office. Older servers omit it. */
+  agentExternalSessions?: Readonly<Record<string, ExternalSession>>;
   /** Keyed by agent; agents who have finished nothing are absent. Older servers omit it. */
   agentWork?: Readonly<Record<string, AgentWorkRecord>>;
 }>;

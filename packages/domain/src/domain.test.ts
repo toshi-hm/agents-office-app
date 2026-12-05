@@ -5,6 +5,7 @@ import {
   countOccupiedSlots,
   createSlotLedger,
   deriveAgentActivities,
+  deriveAgentStates,
   deriveOfficeHealth,
   releaseSlot,
   type Agent,
@@ -150,6 +151,10 @@ describe('deriveAgentActivities & deriveOfficeHealth', () => {
     expect(deriveAgentActivities([agent], [exec], [], [task], [])['agent-1']).toBe('working');
     expect(deriveAgentActivities([agent], [], [], [], [external])['agent-1']).toBe('external');
     expect(deriveAgentActivities([agent], [], [], [], [])['agent-1']).toBe('idle');
+    expect(deriveAgentStates([agent], [], [], [], [external]).externalSessions).toEqual({
+      'agent-1': external,
+    });
+    expect(deriveAgentStates([agent], [exec], [], [task], [external]).externalSessions).toEqual({});
 
     const health = deriveOfficeHealth([task], [exec], [approval], [external]);
     expect(health.slotsUsed).toBe(1);

@@ -11,13 +11,19 @@ import { matchExternalSessions } from './match-external-sessions.ts';
 
 const RECENT_ERROR_WINDOW_MS = 5 * 60_000;
 
-export const deriveAgentActivities = (
+export type AgentStates = Readonly<{
+  activities: Readonly<Record<string, AgentActivity>>;
+  /** The external CLI session behind each agent marked `external`. */
+  externalSessions: Readonly<Record<string, ExternalSession>>;
+}>;
+
+export const deriveAgentStates = (
   agents: readonly Agent[],
   executions: readonly Execution[],
   approvals: readonly ApprovalRequest[],
   tasks: readonly Task[],
   externalSessions: readonly ExternalSession[],
-): Readonly<Record<string, AgentActivity>> => {
+): AgentStates => {
   const result: Record<string, AgentActivity> = {};
   const idleCandidates: Agent[] = [];
 
@@ -53,9 +59,17 @@ export const deriveAgentActivities = (
     if (agent.provider !== 'demo') idleCandidates.push(agent);
   }
 
-  for (const agentId of matchExternalSessions(idleCandidates, externalSessions)) {
+  const matched = matchExternalSessions(idleCandidates, externalSessions);
+  for (const agentId of matched.keys()) {
     result[agentId] = 'external';
   }
 
-  return Object.freeze(result);
+  return Object.freeze({
+    activities: Object.freeze(result),
+    externalSessions: Object.freeze(Object.fromEntries(matched)),
+  });
 };
+
+export const deriveAgentActivities = (
+  ...args: Parameters<typeof deriveAgentStates>
+): Readonly<Record<string, AgentActivity>> => deriveAgentStates(...args).activities;

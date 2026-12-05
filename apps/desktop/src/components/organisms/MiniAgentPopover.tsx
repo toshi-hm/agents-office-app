@@ -3,6 +3,7 @@ import { ROLE_LABELS } from '@agents-office-app/domain';
 import type { Agent, OfficeSnapshot } from '@agents-office-app/domain';
 import type { OfficeActions } from '../../application/actions/office-actions.ts';
 import { getPendingApprovals } from '../../domain/approval/pending-approvals.ts';
+import { describeExternalLocation } from '../../domain/office/external-location.ts';
 import { getCurrentTask, isTaskActive } from '../../domain/task/task-filter.ts';
 import { ActivityBadge } from '../atoms/ActivityBadge.tsx';
 import { Avatar } from '../atoms/Avatar.tsx';
@@ -27,6 +28,8 @@ export const MiniAgentPopover = ({
   const approval = pending[0];
   const task = getCurrentTask(snapshot.tasks, agent.id);
   const activeTask = task && isTaskActive(task.status) ? task : null;
+  const externalSession =
+    activity === 'external' ? snapshot.agentExternalSessions?.[agent.id] : undefined;
   return (
     <div className="mini-popover" role="dialog" aria-label={`${agent.displayName}の状況`}>
       <header>
@@ -42,6 +45,10 @@ export const MiniAgentPopover = ({
         <p className="mini-popover__text" title={approval.detail}>
           <b>{approval.toolName}</b> {approval.summary}
           {pending.length > 1 && `（ほか${pending.length - 1}件）`}
+        </p>
+      ) : externalSession && !activeTask ? (
+        <p className="mini-popover__text" title={externalSession.command}>
+          {describeExternalLocation(externalSession)}
         </p>
       ) : (
         <p className="mini-popover__text">
