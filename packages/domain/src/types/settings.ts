@@ -1,6 +1,10 @@
 import type { IntegrationId } from './integrations.ts';
 
 export const COMMON_PROMPT_LIMIT = 20_000;
+export const DEFAULT_LOG_RETENTION_DAYS = 30;
+
+export const isLogRetentionDays = (value: unknown): value is number =>
+  typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
 
 export type OfficeSettings = Readonly<{
   /** Instructions put in front of every task given to a CLI. Empty means none. */
@@ -15,6 +19,8 @@ export type OfficeSettings = Readonly<{
    * each run. Only the user changes it; no agent action can.
    */
   integrations: readonly IntegrationId[];
+  /** Max age in days since an execution finished. Zero disables deletion. */
+  logRetentionDays: number;
 }>;
 
 /** Only the given settings change. */

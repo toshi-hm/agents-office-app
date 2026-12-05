@@ -1,6 +1,6 @@
-import { expect, test } from 'bun:test';
+import { expect, setSystemTime, spyOn, test } from 'bun:test';
 import { Database } from 'bun:sqlite';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { defaultWorkspace, openOfficeDb } from './db.ts';
@@ -45,10 +45,15 @@ test('seeds the office once and enables SQLite pragmas', () => {
   }
 });
 
-test('moves the president of an older database out of the executive team', () => {
+test('moves the president out of the executive team and preserves the first backup of the day', () => {
   const directory = mkdtempSync(join(tmpdir(), 'agents-office-db-'));
   const path = join(directory, 'office.sqlite');
+  setSystemTime(new Date('2026-12-06T12:00:00.000Z'));
   try {
+    const backupDir = join(directory, 'backups');
+    mkdirSync(backupDir);
+    const oldBackups = Array.from({ length: 7 }, (_, i) => `office-2000010${i + 1}.sqlite`);
+    for (const name of [...oldBackups, 'manual.sqlite']) writeFileSync(join(backupDir, name), '');
     const legacy = new Database(path);
     legacy.exec(`
       CREATE TABLE teams (id TEXT PRIMARY KEY, name TEXT NOT NULL, kind TEXT NOT NULL, color TEXT NOT NULL,
@@ -67,6 +72,7 @@ test('moves the president of an older database out of the executive team', () =>
     `);
     legacy.close();
 
+    const latest = 'office-20261206.sqlite';
     const db = openOfficeDb(path);
     try {
       const snapshot = db.snapshot();
@@ -84,10 +90,42 @@ test('moves the president of an older database out of the executive team', () =>
     const reopened = openOfficeDb(path);
     try {
       expect(reopened.requireAgent('p').teamId).toBeNull();
+      expect(readdirSync(backupDir).sort()).toEqual(['manual.sqlite', ...oldBackups.slice(1), latest].sort());
+      const backup = new Database(join(backupDir, latest), { readonly: true });
+      try {
+        expect(backup.query("SELECT teamId FROM agents WHERE id = 'p'").get()).toEqual({ teamId: 'team-exec' });
+        expect(backup.query("SELECT name FROM sqlite_master WHERE name = 'task_completions'").get()).toBeNull();
+      } finally {
+        backup.close();
+      }
     } finally {
       reopened.close();
     }
   } finally {
+    setSystemTime();
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test('logs a backup error and initializes the database anyway', () => {
+  const directory = mkdtempSync(join(tmpdir(), 'agents-office-db-'));
+  const reportError = spyOn(console, 'error').mockImplementation(() => {});
+  try {
+    writeFileSync(join(directory, 'backups'), '');
+    const db = openOfficeDb(join(directory, 'office.sqlite'));
+    try {
+      expect(reportError).toHaveBeenNthCalledWith(
+        1,
+        expect.stringMatching(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z Database backup failed \(Error\)$/),
+      );
+      expect(db.requireAgent('agent-president').role).toBe('president');
+      expect(db.sql.query("SELECT name FROM sqlite_master WHERE name = 'task_completions'").get())
+        .toEqual({ name: 'task_completions' });
+    } finally {
+      db.close();
+    }
+  } finally {
+    reportError.mockRestore();
     rmSync(directory, { recursive: true, force: true });
   }
 });

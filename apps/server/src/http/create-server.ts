@@ -1,5 +1,6 @@
 import { dirname, join } from 'node:path';
 import { OfficeError, now, openOfficeDb } from '../db.ts';
+import { startLogRetention } from '../db/log-retention.ts';
 import { createProcessObserver, type ObserverOptions } from '../observer.ts';
 import { createIntegrationChecker, type IntegrationChecker } from '../integrations/create-integration-checker.ts';
 import { createProfileStore } from '../profiles/profile-store.ts';
@@ -98,6 +99,7 @@ export function createOfficeServer(options: OfficeServerOptions) {
     throw error;
   }
   if (options.widgetFeed) widgets = createWidgetFeedWriter({ ...options.widgetFeed, snapshot });
+  const stopLogRetention = startLogRetention(db);
   runner.dispatch();
   widgets?.schedule();
 
@@ -112,6 +114,7 @@ export function createOfficeServer(options: OfficeServerOptions) {
     close() {
       return closing ??= Promise.resolve().then(async () => {
         clearInterval(heartbeat);
+        stopLogRetention();
         scheduler.close();
         sse.close();
         const stopped = server.stop(true);

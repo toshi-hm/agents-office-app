@@ -1,6 +1,6 @@
 import { Square } from 'lucide-react';
 import type { Task } from '@agents-office-app/domain';
-import { isTaskActive } from '../../domain/task/task-filter.ts';
+import { canRetryTask, isTaskActive } from '../../domain/task/task-filter.ts';
 import { ProviderBadge } from '../atoms/ProviderBadge.tsx';
 import { TaskStatusBadge } from '../atoms/TaskStatusBadge.tsx';
 
@@ -9,11 +9,15 @@ export const TaskSummary = ({
   queuedCount,
   stopBusy,
   onStop,
+  retryBusy,
+  onRetry,
 }: {
   task: Task;
   queuedCount: number;
   stopBusy: boolean;
   onStop: (taskId: string) => void;
+  retryBusy: boolean;
+  onRetry: (taskId: string) => void;
 }) => (
   <div className="current-task">
     <div>
@@ -33,6 +37,16 @@ export const TaskSummary = ({
       >
         <Square size={12} aria-hidden="true" />
         停止
+      </button>
+    )}
+    {canRetryTask(task) && (
+      <button
+        type="button"
+        className="button"
+        disabled={retryBusy}
+        onClick={() => onRetry(task.id)}
+      >
+        もう一度依頼
       </button>
     )}
   </div>

@@ -79,6 +79,8 @@ export const CurrentTaskCard = ({
               queuedCount={queuedCount}
               stopBusy={actions.isBusy(`stop:${task.id}`)}
               onStop={actions.stopTask}
+              retryBusy={actions.isBusy(`retry:${task.id}`)}
+              onRetry={actions.retryTask}
             />
             <LiveTaskTiming task={task} execution={runs[0]} logs={taskLogs} now={fixedNow} />
             <SubtaskList subtasks={subtasks} agents={agents} onSelectAgent={actions.select} />

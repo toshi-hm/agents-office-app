@@ -91,7 +91,7 @@ describe('agent work stats', () => {
   test('the inspector still opens when an older server sends no record', () => {
     const noop = () => {};
     const actions: OfficeActions = {
-      select: noop, openTask: noop, decide: noop, stopTask: noop, archiveTask: noop,
+      select: noop, openTask: noop, decide: noop, stopTask: noop, archiveTask: noop, retryTask: noop,
       instructTask: async () => true, assign: async () => true, openTaskModal: noop,
       openAgentModal: noop, openSettingsModal: noop, deleteAgent: noop, openInFinder: noop,
       openInTerminal: noop, runDemo: noop, isBusy: () => false,

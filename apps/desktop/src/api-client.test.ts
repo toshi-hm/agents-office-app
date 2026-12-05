@@ -30,6 +30,15 @@ function fakeBackend(respond: (path: string, call: Call) => Response | Promise<R
 }
 
 describe('createApiClient', () => {
+  test('retries a task with a bodyless POST and returns the new task', async () => {
+    const created = task('new');
+    const { api, calls } = fakeBackend(() => Response.json({ task: created }, { status: 201 }));
+    expect(await api.retryTask('old/id')).toEqual(created);
+    expect(calls[0]?.url).toEndWith('/api/tasks/old%2Fid/retry');
+    expect(calls[0]?.init?.method).toBe('POST');
+    expect(calls[0]?.init?.body).toBeUndefined();
+  });
+
   test('sends the bearer token and JSON bodies to the contract endpoints', async () => {
     const { api, calls } = fakeBackend(() =>
       Response.json({

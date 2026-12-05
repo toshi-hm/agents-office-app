@@ -19,5 +19,17 @@ export function createLogQueries(sql: Database, requireTask: (id: string) => Tas
     ).all(id, limit).reverse();
   }
 
-  return { appendLog, listLogs };
+  // A single statement is a transaction. Limit the number of rows even for one large run.
+  const pruneLogBatch = (before: string) =>
+    sql.query<never, [string]>(`
+      DELETE FROM execution_logs WHERE id IN (
+        SELECT logs.id FROM executions AS run
+        JOIN tasks AS task ON task.id = run.taskId
+        JOIN execution_logs AS logs ON logs.executionId = run.id
+        WHERE run.finishedAt < ? AND task.status IN ('succeeded', 'failed', 'cancelled')
+        LIMIT 1000
+      )
+    `).run(before).changes === 1000;
+
+  return { appendLog, listLogs, pruneLogBatch };
 }

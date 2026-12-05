@@ -75,7 +75,7 @@ describe('task search', () => {
   test('the task list shows the search field above the filters', () => {
     const noop = () => {};
     const actions: OfficeActions = {
-      select: noop, openTask: noop, decide: noop, stopTask: noop, archiveTask: noop,
+      select: noop, openTask: noop, decide: noop, stopTask: noop, archiveTask: noop, retryTask: noop,
       instructTask: async () => true, assign: async () => true, openTaskModal: noop,
       openAgentModal: noop, openSettingsModal: noop, deleteAgent: noop, openInFinder: noop,
       openInTerminal: noop, runDemo: noop, isBusy: () => false,
