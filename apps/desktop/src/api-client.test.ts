@@ -76,7 +76,7 @@ describe('createApiClient', () => {
       'GET /api/snapshot',
     ]);
     for (const call of calls) {
-      expect((call.init?.headers as Record<string, string>)['Authorization']).toBe(
+      expect((call.init?.headers as Record<string, string> | undefined)?.['Authorization']).toBe(
         'Bearer se cret',
       );
     }

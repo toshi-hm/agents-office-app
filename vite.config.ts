@@ -19,6 +19,12 @@ export default defineConfig({
     rules: {
       'typescript/no-explicit-any': 'error',
       'react/rules-of-hooks': 'error',
+      // React Compiler is not used in this repo; these rules conflict with intentional
+      // ref/effect/Date.now patterns and RefObject fields not named `*Ref`.
+      'react/refs': 'off',
+      'react/set-state-in-effect': 'off',
+      'react/immutability': 'off',
+      'react/purity': 'off',
     },
     ignorePatterns: ['dist/**', 'src-tauri/**', 'widget/**'],
   },

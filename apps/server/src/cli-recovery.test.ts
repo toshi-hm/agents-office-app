@@ -29,6 +29,14 @@ const isRunning = (pid: number) => {
   return exitCode === 0 && !stdout.toString().trim().startsWith('Z');
 };
 
+const killRemainingPid = (pid: number) => {
+  try {
+    process.kill(pid, 'SIGKILL');
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'ESRCH') throw error;
+  }
+};
+
 test.each(['restart', 'identity mismatch', 'stop'] as const)(
   'handles CLI descendants on %s',
   async (scenario) => {
@@ -148,11 +156,7 @@ test.each(['restart', 'identity mismatch', 'stop'] as const)(
       for (const server of servers) server.kill('SIGKILL');
       await Promise.all(servers.map((server) => server.exited));
       for (const pid of readPids() ?? []) {
-        try {
-          process.kill(pid, 'SIGKILL');
-        } catch (error) {
-          if ((error as NodeJS.ErrnoException).code !== 'ESRCH') throw error;
-        }
+        killRemainingPid(pid);
       }
       rmSync(root, { recursive: true, force: true });
     }
