@@ -28,15 +28,12 @@
 | `GET` | `/api/integrations` | Yes | - | `200 { report: IntegrationReport \| null }` (the last check; `null` before the first) |
 | `POST` | `/api/integrations/check` | Yes | - | `200 { report: IntegrationReport }` (asks each CLI for its MCP servers; up to a minute) |
 | `GET` | `/api/system/file-access` | Yes | - | `200 { areas: FileAccessArea[] }` (macOS may ask the user first) |
-
-Tasks handed over by another task carry `parentTaskId` (clients cannot set it). A task in status
-`delegated` waits for those subtasks and holds no slot; stopping it stops them. Agents carry
-`profilePath`. See [orchestration.md](orchestration.md).
 | `POST` | `/api/tasks` | Yes | `CreateTaskInput` | `201 { task: Task }` |
 | `POST` | `/api/tasks/:id/archive` | Yes | - | `200 { task: Task }` (finished tasks) |
 | `POST` | `/api/tasks/:id/restore` | Yes | - | `200 { task: Task }` |
 | `POST` | `/api/tasks/:id/instruct` | Yes | `{ prompt: string }` | `200 { task: Task }` (same task ID) |
 | `POST` | `/api/tasks/:id/stop` | Yes | - | `200 { task: Task }` |
+| `POST` | `/api/tasks/:id/retry` | Yes | - | `201 { task: Task }` / `404` if the original is missing / `409` if ineligible |
 | `GET` | `/api/tasks/:id/logs` | Yes | `?limit=200` | `200 { logs: ExecutionLog[] }` |
 | `GET` | `/api/agents/:id/logs` | Yes | `?limit=200` | `200 { logs: ExecutionLog[] }` |
 | `POST` | `/api/approvals/:id/decide` | Yes | `DecideApprovalInput` | `200 { approval: ApprovalRequest }` |
@@ -45,6 +42,14 @@ Tasks handed over by another task carry `parentTaskId` (clients cannot set it). 
 | `DELETE` | `/api/schedules/:id` | Yes | - | `200 { ok: true }` |
 | `POST` | `/api/schedules/:id/run` | Yes | - | `201 { task: Task }` (sends the request now) |
 | `POST` | `/api/demo/scenario` | Yes | `{ kind?: "kickoff" \| "approval" \| "stop_all" }` | `200 { ok: true, startedTaskIds: string[] }` |
+
+Tasks handed over by another task carry `parentTaskId` (clients cannot set it). A task in status
+`delegated` waits for those subtasks and holds no slot; stopping it stops them. Agents carry
+`profilePath`. See [orchestration.md](orchestration.md).
+
+Retry creates a task with a new ID and copies the original title, prompt, kind, assignee and
+workspace path. The original task stays unchanged. Only root tasks in `failed` or `cancelled`
+status can be retried. The endpoint returns `409` for a subtask, any other status or a deleted assignee.
 
 Schedules (`OfficeSnapshot.schedules`) send their request to the agent at the given local time on the
 chosen days, checked every 20 seconds while the backend runs. A time missed by more than 15 minutes

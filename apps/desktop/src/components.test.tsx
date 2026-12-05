@@ -17,6 +17,7 @@ const actions: OfficeActions = {
   decide: noop,
   stopTask: noop,
   archiveTask: noop,
+  retryTask: noop,
   instructTask: async () => true,
   assign: async () => true,
   openTaskModal: noop,
