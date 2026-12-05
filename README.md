@@ -80,6 +80,8 @@
 bun install
 ```
 
+Bun のバージョンは `package.json` の `packageManager` で固定しており、CI も同じ版を使います。Nix で Bun を更新したら、ここも合わせて更新します。
+
 ### 2. Mac ネイティブアプリとして起動（Tauri v2 + Bun）
 
 ```sh
