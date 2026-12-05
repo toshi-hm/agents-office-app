@@ -5,7 +5,8 @@
     "packages/*/src/**/*.tsx",
     "apps/*/src/**/*.ts",
     "apps/*/src/**/*.tsx",
-    "scripts/**/*.ts"
+    "scripts/**/*.ts",
+    "vite.config.ts"
   ],
   "exclude": ["node_modules", "dist", "src-tauri"]
 }
