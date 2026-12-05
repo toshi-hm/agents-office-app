@@ -1,6 +1,14 @@
 import { expect, setSystemTime, spyOn, test } from 'bun:test';
 import { Database } from 'bun:sqlite';
-import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { defaultWorkspace, openOfficeDb } from './db.ts';
@@ -222,5 +230,38 @@ test('preserves task configuration and history and recovers interrupted executio
     expect(db.snapshot().agents.some(({ id }) => id === agent.id)).toBe(false);
   } finally {
     db.close();
+  }
+});
+
+test('ties an external CLI to an agent whose workspace is set through a symlink', () => {
+  const directory = mkdtempSync(join(tmpdir(), 'agents-office-cwd-'));
+  const physical = join(directory, 'real');
+  const linked = join(directory, 'link');
+  mkdirSync(physical);
+  symlinkSync(physical, linked);
+  const db = openOfficeDb();
+  try {
+    const agent = db.createAgent({
+      displayName: '外の人',
+      role: 'employee',
+      teamId: 'team-dev',
+      provider: 'claude',
+      workspacePath: linked,
+    });
+    const state = db.snapshot([
+      {
+        pid: 1,
+        provider: 'claude',
+        command: 'claude',
+        cwd: join(realpathSync(physical), 'src'),
+        observedAt: '2026-11-26T00:00:00.000Z',
+      },
+    ]);
+    expect(state.agentActivities[agent.id]).toBe('external');
+    // The agent keeps the workspace as configured.
+    expect(state.agents.find(({ id }) => id === agent.id)?.workspacePath).toBe(linked);
+  } finally {
+    db.close();
+    rmSync(directory, { recursive: true, force: true });
   }
 });

@@ -1,4 +1,5 @@
 import type { Database } from 'bun:sqlite';
+import { realpathSync } from 'node:fs';
 import type {
   AgentWorkRecord,
   ApprovalRequest,
@@ -16,6 +17,16 @@ import { now } from './error.ts';
 import { publicAgent, type AgentRow } from './mappers.ts';
 import { readSchedules } from './schedules.ts';
 import { readSettings } from './settings.ts';
+
+/** The physical path of a directory, or the path as given when it cannot be resolved. */
+const resolveDirectory = (path: string): string => {
+  if (!path) return path;
+  try {
+    return realpathSync(path);
+  } catch {
+    return path;
+  }
+};
 
 export const buildOfficeSnapshot = (
   sql: Database,
@@ -56,7 +67,18 @@ export const buildOfficeSnapshot = (
   const approvals = sql
     .query<ApprovalRequest, []>('SELECT * FROM approvals ORDER BY createdAt DESC, rowid DESC')
     .all();
-  const agentStates = deriveAgentStates(agents, executions, approvals, tasks, externalSessions);
+  // lsof reports physical directories, so a workspace set through a symlink is resolved first.
+  const resolvedAgents = agents.map((agent) => ({
+    ...agent,
+    workspacePath: resolveDirectory(agent.workspacePath),
+  }));
+  const agentStates = deriveAgentStates(
+    resolvedAgents,
+    executions,
+    approvals,
+    tasks,
+    externalSessions,
+  );
   return {
     observedAt: now(),
     settings: readSettings(sql),

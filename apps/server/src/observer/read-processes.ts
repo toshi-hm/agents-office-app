@@ -25,9 +25,12 @@ export const readMacCwds = async (
   pids: readonly number[],
 ): Promise<ReadonlyMap<number, string>> => {
   if (pids.length === 0) return new Map();
-  const child = Bun.spawn(['lsof', '-a', '-d', 'cwd', '-p', pids.join(','), '-Fpn'], {
+  // By full path: the app may start the backend with a PATH that leaves out /usr/sbin.
+  const child = Bun.spawn(['/usr/sbin/lsof', '-a', '-d', 'cwd', '-p', pids.join(','), '-Fpn'], {
     stdout: 'pipe',
     stderr: 'ignore',
+    // Under the C locale lsof prints non-ASCII names as escaped bytes.
+    env: { ...process.env, LC_ALL: 'en_US.UTF-8' },
   });
   // lsof exits with 1 when any listed process is gone, and still prints the others.
   const [output] = await Promise.all([new Response(child.stdout).text(), child.exited]);
