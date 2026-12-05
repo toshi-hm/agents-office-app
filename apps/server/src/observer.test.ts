@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { createProcessObserver, parseProcessList } from './observer.ts';
+import { parseCwdList } from './observer/read-processes.ts';
 
 const processes = [
   ' 113 /Users/user/.loc /Users/user/.local/bin/agy --print hello',
@@ -45,6 +46,38 @@ test('observer refreshes with injectable process listings and managed PIDs', asy
     output = '';
     await observer.refresh();
     expect(observer.sessions()).toEqual([]);
+    expect(changes).toBe(2);
+  } finally {
+    await observer.close();
+  }
+});
+
+test('reads lsof output into each process directory', () => {
+  const output = ['p100', 'fcwd', 'n/Users/user/work/app', 'p101', 'fcwd', 'n/tmp/a b', ''].join(
+    '\n',
+  );
+  expect([...parseCwdList(output)]).toEqual([
+    [100, '/Users/user/work/app'],
+    [101, '/tmp/a b'],
+  ]);
+});
+
+test('observer fills in each session directory and reports a directory change', async () => {
+  let cwd = '/Users/user/work/app';
+  let changes = 0;
+  const observer = createProcessObserver({
+    readProcesses: async () => ' 100 /usr/local/bin/claude claude',
+    readCwds: async (pids) => new Map(pids.map((pid) => [pid, cwd])),
+    onChange: () => {
+      changes++;
+    },
+  });
+  try {
+    await observer.refresh();
+    expect(observer.sessions()[0]?.cwd).toBe('/Users/user/work/app');
+    cwd = '/Users/user/work/site';
+    await observer.refresh();
+    expect(observer.sessions()[0]?.cwd).toBe('/Users/user/work/site');
     expect(changes).toBe(2);
   } finally {
     await observer.close();

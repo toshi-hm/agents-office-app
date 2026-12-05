@@ -179,8 +179,7 @@ describe('deriveAgentActivities & deriveOfficeHealth', () => {
     expect(match('/Users/user/work/app/src')).toBe('external');
   });
 
-  test('matches external sessions 1-to-1 when cwd is unknown', () => {
-    const secondAgent: Agent = { ...agent, id: 'agent-2', displayName: 'Claude 2号' };
+  test('marks nobody for a session whose directory is unknown', () => {
     const unknownCwdSession: ExternalSession = {
       pid: 77777,
       provider: 'claude',
@@ -189,8 +188,28 @@ describe('deriveAgentActivities & deriveOfficeHealth', () => {
       observedAt: '2026-11-26T00:00:05.000Z',
     };
 
-    const activities = deriveAgentActivities([agent, secondAgent], [], [], [], [unknownCwdSession]);
-    expect(activities['agent-1']).toBe('external');
-    expect(activities['agent-2']).toBe('idle');
+    const activities = deriveAgentActivities([agent], [], [], [], [unknownCwdSession]);
+    expect(activities['agent-1']).toBe('idle');
+  });
+
+  test('gives a session to the agent with the deepest matching workspace, one each', () => {
+    const outer: Agent = { ...agent, id: 'outer', workspacePath: '/Users/user/work' };
+    const inner: Agent = { ...agent, id: 'inner', workspacePath: '/Users/user/work/app' };
+    const session: ExternalSession = {
+      pid: 1,
+      provider: 'claude',
+      command: 'claude',
+      cwd: '/Users/user/work/app/src',
+      observedAt: '2026-11-26T00:00:05.000Z',
+    };
+    const { activities, externalSessions } = deriveAgentStates(
+      [outer, inner],
+      [],
+      [],
+      [],
+      [session],
+    );
+    expect(activities).toEqual({ outer: 'idle', inner: 'external' });
+    expect(externalSessions).toEqual({ inner: session });
   });
 });
