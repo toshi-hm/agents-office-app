@@ -5,6 +5,7 @@ import {
   type TaskStatus,
   type WidgetFeed,
 } from '../types/index.ts';
+import { createArchivedCheck } from './archived-tasks.ts';
 
 export const WIDGET_TASKS_PER_STATUS = 20;
 export const WIDGET_APPROVAL_LIMIT = 20;
@@ -41,8 +42,10 @@ export const buildWidgetFeed = (snapshot: OfficeSnapshot, serverRunning = true):
     cancelled: 0,
   };
   // Archived tasks are hidden in the app, so the widgets leave them out too.
+  // Subtasks of an archived request count as archived, as they do in the app.
+  const isArchived = createArchivedCheck(snapshot.tasks);
   const newestFirst = snapshot.tasks
-    .filter((task) => !task.archivedAt)
+    .filter((task) => !isArchived(task))
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
   const listed = newestFirst.filter((task) => {
     taskTotals[task.status] += 1;

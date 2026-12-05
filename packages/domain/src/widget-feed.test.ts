@@ -92,6 +92,17 @@ describe('buildWidgetFeed', () => {
     expect(feed.agents[0]?.currentTaskTitle).toBe('仕事 2');
   });
 
+  test('leaves out subtasks of an archived request', () => {
+    const parent = { ...task(1, 'succeeded'), archivedAt: '2026-01-02T00:00:00.000Z' };
+    const child = { ...task(2, 'succeeded'), parentTaskId: parent.id };
+    const grandchild = { ...task(3, 'failed'), parentTaskId: child.id };
+    const feed = buildWidgetFeed(snapshot([parent, child, grandchild, task(4, 'succeeded')]));
+
+    expect(feed.tasks.map((item) => item.id)).toEqual(['succeeded-4']);
+    expect(feed.taskTotals.succeeded).toBe(1);
+    expect(feed.taskTotals.failed).toBe(0);
+  });
+
   test('marks a stopped backend', () => {
     expect(buildWidgetFeed(snapshot([]), false).serverRunning).toBe(false);
   });
