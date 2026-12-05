@@ -1,9 +1,9 @@
 import type { ApprovalDecision, Task } from '@agents-office-app/domain';
 import type { ExecutionResult, Run, RunContext } from './types.ts';
 
-export async function runDemoExecution(
+export const runDemoExecution = async (
   run: Run, task: Task, { db, changed, log, publish }: RunContext, demoStepMs: number,
-): Promise<ExecutionResult> {
+): Promise<ExecutionResult> => {
   const { execution, abort } = run;
   const { signal } = abort;
   db.setExecutionStatus(execution.id, 'active');
@@ -13,11 +13,11 @@ export async function runDemoExecution(
     signal.throwIfAborted();
     log(execution, 'stdout', message + '\n');
     await new Promise<void>((resolve) => {
-      function finish() {
+      const finish = () => {
         clearTimeout(timer);
         signal.removeEventListener('abort', finish);
         resolve();
-      }
+      };
       const timer = setTimeout(finish, demoStepMs);
       signal.addEventListener('abort', finish, { once: true });
     });
@@ -40,4 +40,4 @@ export async function runDemoExecution(
   const summary = task.title + 'のデモ作業が完了しました。';
   log(execution, 'stdout', summary + '\n');
   return { status: 'succeeded', summary, exitCode: 0 };
-}
+};

@@ -1,6 +1,6 @@
-export async function consumeProcessStream(
+export const consumeProcessStream = async (
   stream: ReadableStream<Uint8Array>, signal: AbortSignal, onText: (value: string) => void,
-) {
+) => {
   const reader = stream.getReader();
   const decoder = new TextDecoder();
   const cancel = () => { void reader.cancel().catch(() => {}); };
@@ -16,4 +16,4 @@ export async function consumeProcessStream(
     signal.removeEventListener('abort', cancel);
     reader.releaseLock();
   }
-}
+};

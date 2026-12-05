@@ -1,13 +1,22 @@
 import { describe, expect, test } from 'bun:test';
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { parseAst } from 'rolldown/parseAst';
 
 const SRC_ROOT = resolve(import.meta.dir);
+const REPO_ROOT = resolve(SRC_ROOT, '../../..');
+const IGNORED_DIRS = new Set(['node_modules', 'dist']);
+
+/**
+ * Repo-relative paths allowed to keep the `function` keyword (add a reason comment per entry).
+ * Only for cases where an arrow function cannot be used (`this`, `arguments`, `new`, `function*`).
+ */
+const FUNCTION_KEYWORD_ALLOWLIST = new Set<string>([]);
 
 const listTsFiles = (dir: string): string[] => {
   const results: string[] = [];
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    if (entry.isDirectory() && IGNORED_DIRS.has(entry.name)) continue;
     const full = join(dir, entry.name);
     if (entry.isDirectory()) results.push(...listTsFiles(full));
     else if (entry.isFile() && /\.(?:ts|tsx)$/.test(entry.name) && !entry.name.endsWith('.d.ts')) {
@@ -15,6 +24,23 @@ const listTsFiles = (dir: string): string[] => {
     }
   }
   return results.sort();
+};
+
+/** Every TS/TSX source root covered by the repository-wide `function` keyword rule. */
+const listRepoSourceRoots = (): string[] => {
+  const roots: string[] = [];
+  for (const group of ['apps', 'packages']) {
+    const groupDir = join(REPO_ROOT, group);
+    if (!existsSync(groupDir)) continue;
+    for (const entry of readdirSync(groupDir, { withFileTypes: true })) {
+      if (!entry.isDirectory()) continue;
+      const srcDir = join(groupDir, entry.name, 'src');
+      if (existsSync(srcDir)) roots.push(srcDir);
+    }
+  }
+  const scriptsDir = join(REPO_ROOT, 'scripts');
+  if (existsSync(scriptsDir)) roots.push(scriptsDir);
+  return roots.sort();
 };
 
 type Node = { type?: unknown; [key: string]: unknown };
@@ -151,12 +177,28 @@ describe('function keyword', () => {
   test('finds declarations and expressions, not the word in comments or text', () => {
     expect(usesFunctionKeyword('export default function Page() { return null; }')).toBe(true);
     expect(usesFunctionKeyword('const handler = function () {};')).toBe(true);
+    expect(usesFunctionKeyword('function* gen() { yield 1; }')).toBe(true);
     expect(usesFunctionKeyword('/*\nfunction old() {}\n*/\nconst a = () => 1;')).toBe(false);
     expect(usesFunctionKeyword('const text = `\nfunction is a word`;')).toBe(false);
     expect(usesFunctionKeyword('const ok = () => 1;')).toBe(false);
     expect(usesFunctionKeyword('class A { constructor() {} get x() { return 1; } run() {} }')).toBe(false);
     expect(usesFunctionKeyword('const o = { run() {}, get x() { return 1; } };')).toBe(false);
     expect(usesFunctionKeyword('const o = { run: function () {} };')).toBe(true);
+  });
+
+  test('repository files (apps/*/src, packages/*/src, scripts) use arrow functions', () => {
+    const roots = listRepoSourceRoots();
+    const files = roots.flatMap((root) => listTsFiles(root));
+    expect(files.length).toBeGreaterThan(0);
+    const violations: string[] = [];
+    for (const file of files) {
+      const rel = relative(REPO_ROOT, file).replace(/\\/g, '/');
+      if (FUNCTION_KEYWORD_ALLOWLIST.has(rel)) continue;
+      if (usesFunctionKeyword(readFileSync(file, 'utf8'), file)) {
+        violations.push(rel);
+      }
+    }
+    expect(violations).toEqual([]);
   });
 });
 
@@ -322,26 +364,21 @@ describe('Atomic Design & DDD architecture boundaries', () => {
     expect(violations).toEqual([]);
   });
 
-  test('Production frontend files use arrow functions and avoid explicit any', () => {
+  test('Production frontend files avoid explicit any', () => {
     const dirs = ['domain', 'application', 'infrastructure', 'components'];
     const files = [
       ...dirs.flatMap((dir) => listTsFiles(join(SRC_ROOT, dir))),
       join(SRC_ROOT, 'App.tsx'),
       join(SRC_ROOT, 'main.tsx'),
     ];
-    const functionDecls: string[] = [];
     const anyUsages: string[] = [];
     for (const file of files) {
       const content = readFileSync(file, 'utf8');
       const rel = relative(SRC_ROOT, file);
-      if (usesFunctionKeyword(content, file)) {
-        functionDecls.push(rel);
-      }
       if (hasExplicitAny(content, file)) {
         anyUsages.push(rel);
       }
     }
-    expect(functionDecls).toEqual([]);
     expect(anyUsages).toEqual([]);
   });
 });
