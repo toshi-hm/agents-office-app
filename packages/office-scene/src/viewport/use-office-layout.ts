@@ -4,10 +4,10 @@ import { getLayoutSignature } from '../layout/layout-signature.ts';
 import type { OfficeLayout, SceneMember, SceneTeam } from '../types.ts';
 
 /** The room for this roster, or null when it cannot be laid out. */
-export function useOfficeLayout(
+export const useOfficeLayout = (
   members: readonly SceneMember[],
   teams: readonly SceneTeam[],
-): OfficeLayout | null {
+): OfficeLayout | null => {
   // Snapshots arrive constantly; only identity changes may rebuild the room.
   const signature = getLayoutSignature(members, teams);
   return useMemo<OfficeLayout | null>(() => {
@@ -19,4 +19,4 @@ export function useOfficeLayout(
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [signature]);
-}
+};

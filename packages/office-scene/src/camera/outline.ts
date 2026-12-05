@@ -10,22 +10,22 @@ export type Projection = Readonly<{
 }>;
 
 /** Middle of the axis-aligned bounding box; the origin when there are no points. */
-export function getBoundsCentre(points: readonly ScenePosition[]): ScenePosition {
+export const getBoundsCentre = (points: readonly ScenePosition[]): ScenePosition => {
   if (points.length === 0) return [0, 0, 0];
   const mean = (axis: 0 | 1 | 2) => {
     const values = points.map((p) => p[axis]);
     return (Math.min(...values) + Math.max(...values)) / 2;
   };
   return [mean(0), mean(1), mean(2)];
-}
+};
 
 /** Shifts `target` so the outline seen from `distance` sits in the middle of the screen. */
-export function centreOutline(
+export const centreOutline = (
   points: readonly ScenePosition[],
   target: ScenePosition,
   distance: number,
   { basis: { back, right, up }, tanHorizontal, tanVertical }: Projection,
-): ScenePosition {
+): ScenePosition => {
   let minX = Infinity;
   let maxX = -Infinity;
   let minY = Infinity;
@@ -47,4 +47,4 @@ export function centreOutline(
     target[1] + right[1] * shiftX + up[1] * shiftY,
     target[2] + right[2] * shiftX + up[2] * shiftY,
   ];
-}
+};

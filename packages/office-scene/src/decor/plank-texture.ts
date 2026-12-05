@@ -4,12 +4,12 @@ import { noise } from './noise.ts';
 const PLANK_COLORS = ['#d9b486', '#d2aa7a', '#dfbd92', '#cda374', '#d6b083'];
 
 /** Paints one staggered row of planks with their seams and grain. */
-function paintRow(
+const paintRow = (
   context: CanvasRenderingContext2D,
   row: number,
   rowWidth: number,
   rowHeight: number,
-): void {
+): void => {
   let x = -noise(row) * 200;
   let plank = 0;
   while (x < rowWidth) {
@@ -29,10 +29,10 @@ function paintRow(
   }
   context.fillStyle = 'rgba(110, 72, 40, 0.3)';
   context.fillRect(0, row * rowHeight, rowWidth, 2);
-}
+};
 
 /** A repeating wooden floor drawn on a canvas; null without a DOM. */
-export function createPlankTexture(): CanvasTexture | null {
+export const createPlankTexture = (): CanvasTexture | null => {
   if (typeof document === 'undefined') return null;
   const canvas = document.createElement('canvas');
   canvas.width = 512;
@@ -48,4 +48,4 @@ export function createPlankTexture(): CanvasTexture | null {
   texture.colorSpace = SRGBColorSpace;
   texture.anisotropy = 8;
   return texture;
-}
+};

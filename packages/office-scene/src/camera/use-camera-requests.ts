@@ -7,7 +7,7 @@ import type { CameraMode, CameraRequest } from './plan-goal.ts';
 import type { CameraMotion } from './use-camera-motion.ts';
 
 /** Turns mode, focus and size changes into camera jumps or glides. */
-export function useCameraRequests(
+export const useCameraRequests = (
   motion: CameraMotion,
   options: Readonly<{
     layout: OfficeLayout;
@@ -18,7 +18,7 @@ export function useCameraRequests(
     reducedMotion: boolean;
     aspect: number;
   }>,
-): void {
+): void => {
   const { layout, mode, focusPoint, sequence, compact, reducedMotion, aspect } = options;
   const { goal, snap, invalidate, current } = motion;
   const size = useThree((state) => state.size);
@@ -53,4 +53,4 @@ export function useCameraRequests(
     snap(getOverviewView(layout, aspect, compact));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [size.width, size.height]);
-}
+};

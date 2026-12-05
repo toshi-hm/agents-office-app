@@ -10,7 +10,7 @@ const MESSAGES: Readonly<Record<FallbackReason, string>> = {
 };
 
 /** The same roster stays visible and selectable when 3D cannot be drawn. */
-export function OfficeFallback({
+export const OfficeFallback = ({
   layout,
   activities,
   selectedId,
@@ -26,7 +26,7 @@ export function OfficeFallback({
   compact: boolean;
   reason: FallbackReason;
   onRetry?: (() => void) | undefined;
-}) {
+}) => {
   return (
     <div className="ao-fallback" data-office-fallback={reason}>
       <p className="ao-fallback__message" role={reason === 'unsupported' ? 'status' : 'alert'}>
@@ -50,4 +50,4 @@ export function OfficeFallback({
       ))}
     </div>
   );
-}
+};

@@ -17,14 +17,14 @@ const useImageElementTextures: ExtendLoader = (loader) => {
 };
 
 // Draco and meshopt decoders are disabled: the bundled files need neither (and no CDN).
-export function useSceneGLTF(url: string) {
+export const useSceneGLTF = (url: string) => {
   return useGLTF(url, false, false, useImageElementTextures);
-}
+};
 
-export function preloadSceneGLTF(url: string): void {
+export const preloadSceneGLTF = (url: string): void => {
   useGLTF.preload(url, false, false, useImageElementTextures);
-}
+};
 
-export function clearSceneGLTF(url: string): void {
+export const clearSceneGLTF = (url: string): void => {
   useGLTF.clear(url);
-}
+};

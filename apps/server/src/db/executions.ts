@@ -5,10 +5,10 @@ import { expireApprovals } from './expire-approvals.ts';
 import { activeStatuses } from './schema.ts';
 import type { createTaskQueries } from './tasks.ts';
 
-export function createExecutionQueries(
+export const createExecutionQueries = (
   sql: Database,
   { setTaskStatus, finishTask, reopenTask, retractCompletion, getInstructionRevision }: ReturnType<typeof createTaskQueries>,
-) {
+) => {
   const getExecution = (id: string) => sql.query<Execution, [string]>('SELECT * FROM executions WHERE id = ?').get(id)!;
 
   const beginExecution = sql.transaction((id: string, task: Task, slot: number) => {
@@ -19,10 +19,10 @@ export function createExecutionQueries(
     return getExecution(id);
   });
 
-  function setExecutionStatus(id: string, status: Execution['status'], pid?: number) {
+  const setExecutionStatus = (id: string, status: Execution['status'], pid?: number) => {
     if (pid !== undefined) sql.run('UPDATE executions SET status = ?, pid = ? WHERE id = ?', [status, pid, id]);
     else sql.run('UPDATE executions SET status = ? WHERE id = ?', [status, id]);
-  }
+  };
 
   const finishExecution = sql.transaction((execution: Execution, status: 'succeeded' | 'failed' | 'cancelled',
     summary: string | null, exitCode: number | null) => {
@@ -56,4 +56,4 @@ export function createExecutionQueries(
   });
 
   return { getExecution, beginExecution, setExecutionStatus, finishExecution, continueTask, recover };
-}
+};

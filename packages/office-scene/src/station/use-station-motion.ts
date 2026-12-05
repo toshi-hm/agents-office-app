@@ -11,13 +11,13 @@ import type { ScenePlacement } from '../types.ts';
 import { animateBeacon, animatePulseRing } from './animate-effects.ts';
 
 /** Walks, seats and animates one member; returns the refs of the objects it drives. */
-export function useStationMotion(options: {
+export const useStationMotion = (options: {
   placement: ScenePlacement;
   activity: AgentActivity;
   selected: boolean;
   reducedMotion: boolean;
   pose: MemberPose;
-}) {
+}) => {
   const { placement, activity, selected, reducedMotion, pose } = options;
   const { id } = placement.member;
   const seated = isSeatedActivity(activity);
@@ -61,4 +61,4 @@ export function useStationMotion(options: {
   });
 
   return { figure, labelAnchor, footing, beacon, pulseRing };
-}
+};

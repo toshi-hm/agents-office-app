@@ -3,7 +3,7 @@ import { OfficeError } from '../db/error.ts';
 
 export type DemoScenario = 'kickoff' | 'approval' | 'stop_all';
 
-export function buildDemoScenarioTasks(kind: Exclude<DemoScenario, 'stop_all'>, agents: readonly Agent[]) {
+export const buildDemoScenarioTasks = (kind: Exclude<DemoScenario, 'stop_all'>, agents: readonly Agent[]) => {
   const demo = agents.find((agent) => agent.provider === 'demo') ?? agents[0];
   if (!demo) throw new OfficeError(409, 'Create an agent before launching a demo');
   return kind === 'approval'
@@ -14,4 +14,4 @@ export function buildDemoScenarioTasks(kind: Exclude<DemoScenario, 'stop_all'>, 
         agentId: agent.id,
         provider: 'demo' as const,
       }));
-}
+};

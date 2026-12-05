@@ -5,10 +5,10 @@ import type { CameraMotion, ControlsRef } from './use-camera-motion.ts';
 import { dampingAlpha, isSettled, lerpPosition } from './vector-math.ts';
 
 /** Eases the camera towards the pending goal, one frame at a time. */
-export function useCameraGlide(
+export const useCameraGlide = (
   { camera, goal, snap, invalidate }: CameraMotion,
   controls: RefObject<ControlsRef | null>,
-): void {
+): void => {
   useFrame((_, delta) => {
     const next = goal.current;
     const control = controls.current;
@@ -26,4 +26,4 @@ export function useCameraGlide(
     control.update();
     invalidate();
   });
-}
+};

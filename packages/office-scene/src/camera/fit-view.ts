@@ -14,14 +14,14 @@ import type { CameraView } from './vector-math.ts';
  * Closest camera distance (and re-centred target) at which every point is inside the frustum.
  * `padding` > 1 leaves a margin around the diorama.
  */
-export function fitView(
+export const fitView = (
   points: readonly ScenePosition[],
   aspect: number,
   padding = FULL_PADDING,
   polar = CAMERA_POLAR,
   azimuth = CAMERA_AZIMUTH,
   fovDegrees = CAMERA_FOV,
-): CameraView {
+): CameraView => {
   const safeAspect = Number.isFinite(aspect) && aspect > 0 ? aspect : 1;
   const tanVertical = Math.tan((fovDegrees * Math.PI) / 360);
   const tanHorizontal = tanVertical * safeAspect;
@@ -48,4 +48,4 @@ export function fitView(
 
   const distance = required(target);
   return { target, distance, position: positionAtSpherical(target, distance, polar, azimuth) };
-}
+};

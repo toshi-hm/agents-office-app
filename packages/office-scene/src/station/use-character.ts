@@ -5,7 +5,7 @@ import { prepareCharacter } from '../model/prepare-character.ts';
 import { useSceneGLTF } from '../scene-gltf.ts';
 
 /** An owned, tinted character model and its pose controller. Suspends while loading. */
-export function useCharacter(avatarColor: string) {
+export const useCharacter = (avatarColor: string) => {
   const { scene, animations } = useSceneGLTF(SCENE_ASSET_URLS.character);
   const prepared = useMemo(
     () =>
@@ -19,4 +19,4 @@ export function useCharacter(avatarColor: string) {
   const pose = useMemo(() => prepareMemberPose(prepared.model), [prepared]);
   useEffect(() => () => prepared.dispose(), [prepared]);
   return { model: prepared.model, pose };
-}
+};

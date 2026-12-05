@@ -1,6 +1,6 @@
 import type { ScenePosition } from '../types.ts';
 
-export function DeskLamp({ position, glow }: { position: ScenePosition; glow: number }) {
+export const DeskLamp = ({ position, glow }: { position: ScenePosition; glow: number }) => {
   return (
     <group position={[...position]} name="office-lamp">
       <mesh position={[0, 0.025, 0]}>
@@ -23,4 +23,4 @@ export function DeskLamp({ position, glow }: { position: ScenePosition; glow: nu
       </mesh>
     </group>
   );
-}
+};

@@ -1,5 +1,5 @@
 /** The only shadow-casting light; its shadow camera covers the whole floor. */
-export function SunLight({ shadowExtent, dark }: { shadowExtent: number; dark: boolean }) {
+export const SunLight = ({ shadowExtent, dark }: { shadowExtent: number; dark: boolean }) => {
   return (
     <directionalLight
       position={[5.5, 10, 6.5]}
@@ -17,4 +17,4 @@ export function SunLight({ shadowExtent, dark }: { shadowExtent: number; dark: b
       shadow-camera-far={30 + shadowExtent}
     />
   );
-}
+};

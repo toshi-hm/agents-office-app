@@ -1,10 +1,10 @@
 import type { SceneMember, SceneTeam } from '../types.ts';
 
 /** Stable key of everything that affects geometry, for memoising across snapshot refreshes. */
-export function getLayoutSignature(
+export const getLayoutSignature = (
   members: readonly SceneMember[],
   teams: readonly SceneTeam[] = [],
-): string {
+): string => {
   return JSON.stringify([
     members.map((m) => [
       m.id,
@@ -17,4 +17,4 @@ export function getLayoutSignature(
     ]),
     teams.map((t) => [t.id, t.name, t.kind, t.color, t.sortOrder]),
   ]);
-}
+};

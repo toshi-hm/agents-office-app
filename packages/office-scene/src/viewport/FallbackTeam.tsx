@@ -2,7 +2,7 @@ import { ACTIVITY_LABELS } from '@agents-office-app/domain';
 import { Nameplate } from '../Nameplate.tsx';
 import type { SceneActivities, ScenePlacement, SceneZone } from '../types.ts';
 
-export function FallbackTeam({
+export const FallbackTeam = ({
   zone,
   members,
   activities,
@@ -16,7 +16,7 @@ export function FallbackTeam({
   selectedId: string | null;
   onSelect: (id: string) => void;
   compact: boolean;
-}) {
+}) => {
   return (
     <section className="ao-fallback__team">
       <h3>
@@ -45,4 +45,4 @@ export function FallbackTeam({
       )}
     </section>
   );
-}
+};

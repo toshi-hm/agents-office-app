@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import type { ScenePosition } from '../types.ts';
 import { noise } from './noise.ts';
 
-export function PottedPlant({ position, seed }: { position: ScenePosition; seed: number }) {
+export const PottedPlant = ({ position, seed }: { position: ScenePosition; seed: number }) => {
   const leaves = useMemo(
     () =>
       Array.from({ length: 5 }, (_, index) => ({
@@ -32,4 +32,4 @@ export function PottedPlant({ position, seed }: { position: ScenePosition; seed:
       ))}
     </group>
   );
-}
+};

@@ -30,7 +30,7 @@ export type OfficeCameraProps = Readonly<{
 }>;
 
 /** Owns camera movement separately from the scene so snapshot updates never reset a manual view. */
-export function OfficeCamera({ onManual, ...view }: OfficeCameraProps) {
+export const OfficeCamera = ({ onManual, ...view }: OfficeCameraProps) => {
   const controls = useRef<ControlsRef>(null);
   const size = useThree((state) => state.size);
   const aspect = size.width / Math.max(1, size.height);
@@ -54,4 +54,4 @@ export function OfficeCamera({ onManual, ...view }: OfficeCameraProps) {
       {...orbit}
     />
   );
-}
+};

@@ -5,7 +5,7 @@ import {
   isTauriRuntime,
 } from './infrastructure/tauri/index.ts';
 
-function nativeBridge() {
+const nativeBridge = () => {
   const calls: [string, unknown][] = [];
   const handlers = new Map<string, (event: { payload: unknown }) => void>();
   const stopped: string[] = [];
@@ -27,7 +27,7 @@ function nativeBridge() {
     },
   });
   return { bridge, calls, handlers, stopped };
-}
+};
 
 describe('runtime detection', () => {
   test('looks for the Tauri v2 marker', () => {

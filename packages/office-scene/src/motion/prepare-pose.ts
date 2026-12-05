@@ -13,7 +13,7 @@ const SIDES = [
  * Precomputes bone targets for the bundled Kenney rig (the shipped walk clip is unusable), so the
  * frame loop only blends quaternions. Missing bones are skipped.
  */
-export function prepareMemberPose(model: Object3D) {
+export const prepareMemberPose = (model: Object3D) => {
   const rig = createRig(model);
   const joints = SIDES.flatMap(([side, sign]) => [
     ...buildLegJoints(rig, side, sign),
@@ -26,6 +26,6 @@ export function prepareMemberPose(model: Object3D) {
     jointCount: joints.length,
     apply: createPoseApplier(joints),
   };
-}
+};
 
 export type MemberPose = ReturnType<typeof prepareMemberPose>;

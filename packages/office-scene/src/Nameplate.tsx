@@ -12,7 +12,7 @@ export type NameplateProps = Readonly<{
 }>;
 
 /** Compact pill: provider dot, role, name and live status. Also usable outside the 3D canvas. */
-export function Nameplate({ member, activity, selected, compact, onSelect }: NameplateProps) {
+export const Nameplate = ({ member, activity, selected, compact, onSelect }: NameplateProps) => {
   const provider = PROVIDER_LABELS[member.provider];
   return (
     <button
@@ -46,4 +46,4 @@ export function Nameplate({ member, activity, selected, compact, onSelect }: Nam
       </span>
     </button>
   );
-}
+};

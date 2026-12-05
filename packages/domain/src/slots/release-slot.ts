@@ -1,6 +1,6 @@
 import type { SlotLedger } from './types.ts';
 
-export function releaseSlot(ledger: SlotLedger, executionId: string): SlotLedger {
+export const releaseSlot = (ledger: SlotLedger, executionId: string): SlotLedger => {
   if (!ledger.slots.some((slot) => slot.executionId === executionId)) {
     return ledger;
   }
@@ -16,4 +16,4 @@ export function releaseSlot(ledger: SlotLedger, executionId: string): SlotLedger
       : slot,
   );
   return Object.freeze({ slots: Object.freeze(nextSlots) });
-}
+};

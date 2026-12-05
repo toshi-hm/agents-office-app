@@ -5,7 +5,7 @@ import type { Material, Object3D } from 'three';
  * Enables shadows on every mesh and, with a tint, swaps in lightly washed material clones.
  * Returns the clones, which the caller now owns and must dispose.
  */
-export function tintMeshes(model: Object3D, tint: string | undefined): Material[] {
+export const tintMeshes = (model: Object3D, tint: string | undefined): Material[] => {
   const ownedMaterials: Material[] = [];
   model.traverse((object) => {
     if (!(object instanceof Mesh)) return;
@@ -25,4 +25,4 @@ export function tintMeshes(model: Object3D, tint: string | undefined): Material[
       : wash(object.material);
   });
   return ownedMaterials;
-}
+};

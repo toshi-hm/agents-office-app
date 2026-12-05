@@ -1,7 +1,7 @@
 import type { ScenePosition } from '../types.ts';
 import type { Palette } from './palettes.ts';
 
-export function WallWindow({ position, palette }: { position: ScenePosition; palette: Palette }) {
+export const WallWindow = ({ position, palette }: { position: ScenePosition; palette: Palette }) => {
   return (
     <group position={[...position]}>
       <mesh>
@@ -18,4 +18,4 @@ export function WallWindow({ position, palette }: { position: ScenePosition; pal
       </mesh>
     </group>
   );
-}
+};

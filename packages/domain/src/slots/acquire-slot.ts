@@ -1,9 +1,9 @@
 import type { SlotAcquireResult, SlotLedger } from './types.ts';
 
-export function acquireSlot(
+export const acquireSlot = (
   ledger: SlotLedger,
   input: Readonly<{ executionId: string; agentId: string; taskId: string }>,
-): SlotAcquireResult {
+): SlotAcquireResult => {
   if (ledger.slots.some((slot) => slot.executionId === input.executionId)) {
     return Object.freeze({ ok: false, code: 'duplicate_execution', ledger });
   }
@@ -30,4 +30,4 @@ export function acquireSlot(
     slotNo: freeSlot.slotNo,
     ledger: Object.freeze({ slots: Object.freeze(nextSlots) }),
   });
-}
+};

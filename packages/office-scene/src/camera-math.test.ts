@@ -27,11 +27,11 @@ import type { ScenePosition } from './types.ts';
 const layout = buildOfficeLayout(ROSTER, TEAMS);
 
 /** Projects with the real three.js camera so the hand-written fit is checked independently. */
-function projectedExtent(
+const projectedExtent = (
   view: { position: ScenePosition; target: ScenePosition },
   aspect: number,
   points: readonly ScenePosition[],
-) {
+) => {
   const camera = new PerspectiveCamera(CAMERA_FOV, aspect, 0.1, 1000);
   camera.position.set(...view.position);
   camera.lookAt(...view.target);
@@ -41,7 +41,7 @@ function projectedExtent(
     x: Math.max(...projected.map((p) => Math.abs(p.x))),
     y: Math.max(...projected.map((p) => Math.abs(p.y))),
   };
-}
+};
 
 describe('overview framing', () => {
   for (const aspect of [0.6, 1, 420 / 320, 16 / 9, 2.8]) {

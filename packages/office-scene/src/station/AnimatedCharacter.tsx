@@ -4,7 +4,7 @@ import type { Group, Object3D } from 'three';
 import type { ScenePosition } from '../types.ts';
 
 /** The member's figure; the station's frame loop moves and poses it through `ref`. */
-export function AnimatedCharacter({
+export const AnimatedCharacter = ({
   ref,
   memberId,
   position,
@@ -15,10 +15,10 @@ export function AnimatedCharacter({
   memberId: string;
   position: ScenePosition;
   model: Object3D;
-} & Pick<ThreeElements['group'], 'onPointerOver' | 'onPointerOut'>) {
+} & Pick<ThreeElements['group'], 'onPointerOver' | 'onPointerOut'>) => {
   return (
     <group {...pointer} ref={ref} position={[...position]} name={`figure-${memberId}`}>
       <primitive object={model} dispose={null} />
     </group>
   );
-}
+};

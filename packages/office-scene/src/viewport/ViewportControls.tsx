@@ -4,7 +4,7 @@ import type { SceneMember } from '../types.ts';
 import { CameraButtons } from './CameraButtons.tsx';
 
 /** Floating toolbar of the full office: camera, nameplates and motion. */
-export function ViewportControls({
+export const ViewportControls = ({
   mode,
   followed,
   labelMode,
@@ -21,7 +21,7 @@ export function ViewportControls({
   onCamera: (mode: CameraMode) => void;
   onLabelMode: (mode: LabelMode) => void;
   onReducedMotion: (reduce: boolean) => void;
-}) {
+}) => {
   return (
     <div className="ao-viewport__controls" role="toolbar" aria-label="オフィスの表示操作">
       <CameraButtons mode={mode} followed={followed} onCamera={onCamera} />
@@ -43,4 +43,4 @@ export function ViewportControls({
       </button>
     </div>
   );
-}
+};

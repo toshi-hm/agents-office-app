@@ -19,7 +19,7 @@ export type SceneFramesInput = Readonly<{
 }>;
 
 /** Decides when the demand-driven canvas renders and reports the first frame. */
-export function useSceneFrames(input: SceneFramesInput): void {
+export const useSceneFrames = (input: SceneFramesInput): void => {
   const { animated, onReady, labelMode, selectedId, activities, theme, layout } = input;
   const ready = useRef(false);
   const invalidate = useThree((state) => state.invalidate);
@@ -43,4 +43,4 @@ export function useSceneFrames(input: SceneFramesInput): void {
     onReady?.();
     invalidate();
   });
-}
+};

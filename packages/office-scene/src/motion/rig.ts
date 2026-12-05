@@ -2,7 +2,7 @@ import { Quaternion, Vector3 } from 'three';
 import type { Object3D } from 'three';
 
 /** Average heel-to-toe direction on the floor; +Z when the foot bones are missing. */
-function findForward(model: Object3D): Vector3 {
+const findForward = (model: Object3D): Vector3 => {
   const heel = new Vector3();
   const tip = new Vector3();
   // The feet splay outwards, so average both.
@@ -16,10 +16,10 @@ function findForward(model: Object3D): Vector3 {
   forward.setY(0).normalize();
   if (forward.lengthSq() < 0.5) forward.set(0, 0, 1);
   return forward;
-}
+};
 
 /** Measures the model and converts world directions into bone-local rotations. */
-export function createRig(model: Object3D) {
+export const createRig = (model: Object3D) => {
   model.updateMatrixWorld(true);
   const forward = findForward(model);
   const lateral = new Vector3().crossVectors(new Vector3(0, 1, 0), forward);
@@ -56,6 +56,6 @@ export function createRig(model: Object3D) {
       return lateral.clone().applyQuaternion(parentRotation).normalize();
     },
   };
-}
+};
 
 export type Rig = ReturnType<typeof createRig>;

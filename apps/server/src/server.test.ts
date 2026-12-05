@@ -6,7 +6,7 @@ import type { Agent, ApprovalRequest, ExecutionLog, OfficeSnapshot, OfficeSseEve
 import { openOfficeDb } from './db/open-db.ts';
 import { createOfficeServer, type OfficeServerOptions } from './server.ts';
 
-function setup(options: Partial<OfficeServerOptions> = {}) {
+const setup = (options: Partial<OfficeServerOptions> = {}) => {
   const token = 'test-secret';
   const office = createOfficeServer({
     port: 0, token, demoStepMs: 5, observer: { readProcesses: async () => '' }, ...options,
@@ -17,23 +17,23 @@ function setup(options: Partial<OfficeServerOptions> = {}) {
   });
   const snapshot = async (): Promise<OfficeSnapshot> => (await api('/snapshot')).json();
 
-  async function waitFor<T>(predicate: (state: OfficeSnapshot) => T | undefined | false) {
+  const waitFor = async <T>(predicate: (state: OfficeSnapshot) => T | undefined | false) => {
     for (let attempt = 0; attempt < 400; attempt++) {
       const match = predicate(await snapshot());
       if (match) return match;
       await Bun.sleep(5);
     }
     throw new Error('Timed out waiting for office state');
-  }
+  };
 
-  async function task(agentId = 'agent-demo', prompt = 'Start work'): Promise<Task> {
+  const task = async (agentId = 'agent-demo', prompt = 'Start work'): Promise<Task> => {
     const response = await api('/tasks', 'POST', { title: 'Task', prompt, agentId, provider: 'demo' });
     expect(response.status).toBe(201);
     return (await response.json() as { task: Task }).task;
-  }
+  };
 
   return { ...office, token, api, snapshot, waitFor, task };
-}
+};
 
 test('health, authentication, CORS, agent CRUD, and request validation', async () => {
   const office = setup();
@@ -181,12 +181,12 @@ test('streams SSE snapshots, heartbeat, execution logs, and task completion', as
 test('approval scenario supports allow, deny and stopping a pending approval', async () => {
   const office = setup();
   try {
-    async function startApproval() {
+    const startApproval = async () => {
       const response = await office.api('/demo/scenario', 'POST', { kind: 'approval' });
       expect(response.status).toBe(200);
       const { startedTaskIds } = await response.json() as { startedTaskIds: string[] };
       return office.waitFor((state) => state.approvals.find(({ taskId }) => taskId === startedTaskIds[0]));
-    }
+    };
 
     for (const decision of ['allow', 'deny'] as const) {
       const request = await startApproval();

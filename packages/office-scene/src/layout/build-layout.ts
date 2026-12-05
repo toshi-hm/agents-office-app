@@ -6,7 +6,7 @@ import { placeStations, placeZone } from './place-zone.ts';
 import { getZoneBounds } from './zone-bounds.ts';
 import { draftZones } from './zone-drafts.ts';
 
-function assertValidRoster(members: readonly SceneMember[]): void {
+const assertValidRoster = (members: readonly SceneMember[]): void => {
   if (members.length > MAX_MEMBERS) {
     throw new RangeError(`Office layout supports at most ${MAX_MEMBERS} members.`);
   }
@@ -15,7 +15,7 @@ function assertValidRoster(members: readonly SceneMember[]): void {
     if (ids.has(member.id)) throw new TypeError(`Duplicate scene member id: ${member.id}`);
     ids.add(member.id);
   }
-}
+};
 
 /**
  * Deterministic, immutable arrangement of the roster: the president's own seat at the back,

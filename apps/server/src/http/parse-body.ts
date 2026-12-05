@@ -22,7 +22,7 @@ export const taskFields = {
   title: nonEmpty, prompt: nonEmpty, agentId: nonEmpty, kind: oneOf('task', 'consultation', 'proposal'), ...settings,
 };
 
-export async function readJsonBody<T>(request: Request, fields: Record<string, Rule>, required: string[] = [], optional = false) {
+export const readJsonBody = async <T>(request: Request, fields: Record<string, Rule>, required: string[] = [], optional = false) => {
   const raw = await request.text();
   let parsed: unknown;
   try {
@@ -43,4 +43,4 @@ export async function readJsonBody<T>(request: Request, fields: Record<string, R
     }
   }
   return input as T;
-}
+};
