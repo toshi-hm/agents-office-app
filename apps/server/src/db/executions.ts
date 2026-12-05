@@ -1,5 +1,7 @@
 import type { Database } from 'bun:sqlite';
 import type { Execution, Task } from '@agents-office-app/domain';
+import { readCliProcessIdentity, signalCliGroup, type CliProcessIdentity } from '../cli-process-group.ts';
+import { logServerError } from '../log-server-error.ts';
 import { now } from './error.ts';
 import { expireApprovals } from './expire-approvals.ts';
 import { activeStatuses } from './schema.ts';
@@ -19,10 +21,13 @@ export function createExecutionQueries(
     return getExecution(id);
   });
 
-  function setExecutionStatus(id: string, status: Execution['status'], pid?: number) {
-    if (pid !== undefined) sql.run('UPDATE executions SET status = ?, pid = ? WHERE id = ?', [status, pid, id]);
+  const setExecutionStatus = (
+    id: string, status: Execution['status'], child?: { pid: number; identity: CliProcessIdentity | null },
+  ) => {
+    if (child) sql.run('UPDATE executions SET status = ?, pid = ?, pidCommand = ?, pidStartedAt = ? WHERE id = ?',
+      [status, child.pid, child.identity?.command ?? null, child.identity?.startedAt ?? null, id]);
     else sql.run('UPDATE executions SET status = ? WHERE id = ?', [status, id]);
-  }
+  };
 
   const finishExecution = sql.transaction((execution: Execution, status: 'succeeded' | 'failed' | 'cancelled',
     summary: string | null, exitCode: number | null) => {
@@ -45,8 +50,21 @@ export function createExecutionQueries(
   });
 
   const recover = sql.transaction(() => {
-    const stale = sql.query<Execution & { instructionRevision: number }, []>(`SELECT * FROM executions WHERE status IN (${activeStatuses})`).all();
+    const stale = sql.query<Execution & {
+      instructionRevision: number; pidCommand: string | null; pidStartedAt: string | null;
+    }, []>(`SELECT * FROM executions WHERE status IN (${activeStatuses})`).all();
     for (const execution of stale) {
+      const { pid, pidCommand, pidStartedAt } = execution;
+      if (pid && pidCommand && pidStartedAt && execution.provider !== 'demo') {
+        try {
+          const identity = readCliProcessIdentity(pid);
+          if (identity?.command === pidCommand && identity.startedAt === pidStartedAt) {
+            signalCliGroup(pid, 'SIGKILL');
+          }
+        } catch (error) {
+          logServerError('Could not stop interrupted CLI process group', error);
+        }
+      }
       finishExecution(execution, 'failed', 'server_restarted', null);
       if (execution.instructionRevision !== getInstructionRevision(execution.taskId)) {
         retractCompletion(execution.taskId);

@@ -24,9 +24,7 @@ export async function stopTask(
     db.setExecutionStatus(run.execution.id, 'stopping');
     run.abort.abort();
     changed();
-    if (run.child && run.child.exitCode === null && run.child.signalCode === null) {
-      await terminateChildProcess(run.child);
-    }
+    if (run.child) run.stopChild = terminateChildProcess(run.child);
   }
   await run.done;
   // A parent running again may still have subtasks from an earlier round.

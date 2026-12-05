@@ -6,6 +6,7 @@ export type Run = {
   execution: Execution;
   abort: AbortController;
   child?: Child;
+  stopChild?: Promise<void>;
   done: Promise<void>;
   resolveApproval?: (decision: ApprovalDecision) => void;
 };

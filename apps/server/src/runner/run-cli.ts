@@ -1,8 +1,10 @@
 import { blockedServers } from '@agents-office-app/domain';
 import type { IntegrationReport } from '@agents-office-app/domain';
+import { readCliProcessIdentity } from '../cli-process-group.ts';
 import { buildCliCommand } from './build-cli-command.ts';
 import { createOutputReader } from './create-output-reader.ts';
 import { consumeProcessStream } from './stream-output.ts';
+import { terminateChildProcess } from './terminate-child.ts';
 import type { Child, ExecutionResult, Run, RunContext } from './types.ts';
 
 /** Large enough for the biggest valid agents-office block (40 actions of 20,000 characters). */
@@ -27,6 +29,7 @@ export async function runCliExecution(
     args[0] = executable;
     child = Bun.spawn(args, {
       cwd: execution.workspacePath,
+      detached: true,
       stdin: 'ignore',
       stdout: 'pipe',
       stderr: 'pipe',
@@ -36,7 +39,13 @@ export async function runCliExecution(
       (error instanceof Error ? error.message : String(error)) + (isAgy ? agyHint : ' Check the CLI installation and workspace path.'));
   }
   run.child = child;
-  db.setExecutionStatus(execution.id, 'active', child.pid);
+  try {
+    db.setExecutionStatus(execution.id, 'active', { pid: child.pid, identity: readCliProcessIdentity(child.pid) });
+  } catch (error) {
+    await terminateChildProcess(child);
+    delete run.child;
+    throw error;
+  }
   changed();
   log(execution, 'system', execution.provider + ' を起動しました（PID ' + child.pid + '）。\n');
   if (db.getSettings().commonPrompt) log(execution, 'system', '共通の事前プロンプトを適用しました。\n');
@@ -55,6 +64,8 @@ export async function runCliExecution(
       diagnostics = (diagnostics + value).slice(-ERROR_LIMIT);
     }),
   ]);
+  if (run.stopChild) await run.stopChild;
+  delete run.child;
   if (exit.status === 'rejected') throw exit.reason;
   if (abort.signal.aborted) return { status: 'cancelled', summary: null, exitCode: exit.value };
   if (stdout.status === 'rejected') throw stdout.reason;

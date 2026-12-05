@@ -1,13 +1,17 @@
+import { signalCliGroup } from '../cli-process-group.ts';
 import type { Child } from './types.ts';
 
-export async function terminateChildProcess(child: Child) {
-  child.kill('SIGTERM');
-  const timer = setTimeout(() => {
-    if (child.exitCode === null && child.signalCode === null) child.kill('SIGKILL');
-  }, 750);
-  try {
-    await child.exited;
-  } finally {
-    clearTimeout(timer);
+export const terminateChildProcess = async (child: Child) => {
+  if (signalCliGroup(child.pid, 'SIGTERM')) {
+    const deadline = performance.now() + 750;
+    // The group can still contain children after its leader exits.
+    while (signalCliGroup(child.pid, 0)) {
+      if (performance.now() >= deadline) {
+        signalCliGroup(child.pid, 'SIGKILL');
+        break;
+      }
+      await Bun.sleep(25);
+    }
   }
-}
+  await child.exited;
+};
