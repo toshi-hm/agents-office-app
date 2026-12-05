@@ -60,6 +60,13 @@ test('reads lsof output into each process directory', () => {
     [100, '/Users/user/work/app'],
     [101, '/tmp/a b'],
   ]);
+  const escaped = ['p102', 'n/at/a\\\\b\\tc', 'p103', 'n/tmp/\\xe6\\x97\\xa5/😀\\\\x41'].join('\n');
+  expect([...parseCwdList(escaped)]).toEqual([
+    [102, '/at/a\\b\tc'],
+    [103, '/tmp/日/😀\\x41'],
+  ]);
+  // A plain two-letter piece between escapes is not an escape itself.
+  expect(parseCwdList('p104\nn/x\\\\nt').get(104)).toBe('/x\\nt');
 });
 
 test('observer fills in each session directory and reports a directory change', async () => {

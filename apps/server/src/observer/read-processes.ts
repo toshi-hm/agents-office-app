@@ -5,6 +5,23 @@ export const readMacProcesses = async () => {
   return output;
 };
 
+const ESCAPES: Readonly<Record<string, string>> = { '\\': '\\', t: '\t', n: '\n', r: '\r' };
+const encoder = new TextEncoder();
+const decoder = new TextDecoder();
+
+/** Undoes lsof's escapes (`\\`, `\t`, `\n`, `\xHH`) so the name matches the real path. */
+const decodeLsofName = (name: string): string => {
+  if (!name.includes('\\')) return name;
+  const bytes: number[] = [];
+  for (const [token] of name.matchAll(/\\x[0-9a-fA-F]{2}|\\[\\tnr]|[^\\]+|\\/gu)) {
+    if (token.startsWith('\\x')) bytes.push(Number.parseInt(token.slice(2), 16));
+    else if (token.startsWith('\\'))
+      bytes.push(...encoder.encode(ESCAPES[token[1] ?? ''] ?? token));
+    else bytes.push(...encoder.encode(token));
+  }
+  return decoder.decode(new Uint8Array(bytes));
+};
+
 /**
  * Parses `lsof -Fpn` output for current directories: a `p<pid>` line, then `n<path>` for it.
  */
@@ -14,7 +31,7 @@ export const parseCwdList = (output: string): ReadonlyMap<number, string> => {
   for (const line of output.split('\n')) {
     if (line.startsWith('p')) pid = Number(line.slice(1));
     else if (line.startsWith('n') && pid !== undefined && Number.isInteger(pid)) {
-      cwds.set(pid, line.slice(1));
+      cwds.set(pid, decodeLsofName(line.slice(1)));
     }
   }
   return cwds;
