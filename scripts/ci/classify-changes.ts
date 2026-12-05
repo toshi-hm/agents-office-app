@@ -36,6 +36,12 @@ const JS_ROOT_FILES = new Set([
   'tsconfig.typecheck.json',
 ]);
 
+const FUNCTION_CHECKED_SOURCE =
+  /^(?:apps\/[^/]+\/src|packages\/[^/]+\/src|scripts)\/.+\.(?:ts|tsx)$/;
+
+const isFunctionCheckedSource = (file: string): boolean =>
+  FUNCTION_CHECKED_SOURCE.test(file) && !file.endsWith('.d.ts');
+
 const normalize = (file: string): string => file.replace(/\\/g, '/').replace(/^\.\//, '').trim();
 
 export const classifyChanges = (rawFiles: readonly string[], runAll = false): CiMatrix => {
@@ -77,6 +83,10 @@ export const classifyChanges = (rawFiles: readonly string[], runAll = false): Ci
     } else {
       // Fail-safe for newly added packages/apps or unrecognized root config files.
       markAllJs();
+    }
+    // Repository-wide `function` keyword check runs in `apps/desktop/src/architecture.test.ts` (test-ui).
+    if (isFunctionCheckedSource(file)) {
+      state.testUi = true;
     }
   }
 
