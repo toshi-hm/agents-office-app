@@ -2,6 +2,7 @@ import { Database } from 'bun:sqlite';
 import type { ExternalSession } from '@agents-office-app/domain';
 import { createAgentQueries } from './agents.ts';
 import { createApprovalQueries } from './approvals.ts';
+import { backupOfficeDb } from './backup.ts';
 import { createExecutionQueries } from './executions.ts';
 import { createLogQueries } from './logs.ts';
 import { initializeSchema } from './schema.ts';
@@ -14,7 +15,20 @@ import { createTaskQueries } from './tasks.ts';
 
 export function openOfficeDb(path = ':memory:') {
   const sql = new Database(path, { strict: true });
-  initializeSchema(sql);
+  try {
+    sql.exec('PRAGMA busy_timeout = 5000');
+    if (path !== ':memory:') {
+      try {
+        backupOfficeDb(sql, path);
+      } catch (error) {
+        console.error('Database backup failed', error);
+      }
+    }
+    initializeSchema(sql);
+  } catch (error) {
+    sql.close();
+    throw error;
+  }
 
   const { createAgent, updateAgent, deleteAgent, requireAgent, ...avatars } = createAgentQueries(sql);
   seedDefaultOffice(sql, createAgent);
@@ -23,13 +37,13 @@ export function openOfficeDb(path = ':memory:') {
   const executions = createExecutionQueries(sql, tasks);
   const { beginExecution, setExecutionStatus, finishExecution, continueTask, recover } = executions;
   const { requestApproval, decideApproval } = createApprovalQueries(sql, executions, setTaskStatus);
-  const { appendLog, listLogs } = createLogQueries(sql, requireTask, requireAgent);
+  const logs = createLogQueries(sql, requireTask, requireAgent);
   const { getSettings, updateSettings } = createSettingsQueries(sql);
 
   return {
     sql, close: () => sql.close(), createAgent, updateAgent, deleteAgent, requireAgent, ...avatars,
     beginExecution, setExecutionStatus, finishExecution, recover,
-    requestApproval, decideApproval, appendLog, listLogs, getSettings, updateSettings,
+    requestApproval, decideApproval, ...logs, getSettings, updateSettings,
     ...tasks, continueTask, ...createTaskFlowQueries(sql), ...createScheduleQueries(sql, requireAgent),
     snapshot: (externalSessions: readonly ExternalSession[] = []) => buildOfficeSnapshot(sql, externalSessions),
   };
