@@ -9,6 +9,7 @@ import { createWidgetFeedWriter, type WidgetFeedWriterOptions } from '../widget/
 import { applyCorsHeaders } from './cors.ts';
 import { handleRequest } from './handle-request.ts';
 import { createSseHub } from './sse-hub.ts';
+import { logServerError } from '../log-server-error.ts';
 
 export type OfficeServerOptions = {
   token: string;
@@ -85,8 +86,7 @@ export function createOfficeServer(options: OfficeServerOptions) {
           return await handleRequest(request, headers, () => instance.timeout(request, 0), options.token, services);
         } catch (error) {
           if (error instanceof OfficeError) return Response.json({ error: error.message }, { status: error.status, headers });
-          // Exceptions in request handling may include user input or credentials.
-          console.error('HTTP request handling failed');
+          logServerError('HTTP request handling failed', error);
           return Response.json({ error: 'Internal server error' }, { status: 500, headers });
         }
       },

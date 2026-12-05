@@ -1,5 +1,6 @@
 import { renameSync, writeFileSync } from 'node:fs';
 import { buildWidgetFeed, type OfficeSnapshot } from '@agents-office-app/domain';
+import { logServerError } from '../log-server-error.ts';
 
 export type WidgetFeedWriterOptions = {
   path: string;
@@ -37,8 +38,8 @@ export const createWidgetFeedWriter = ({
     lastReloadAt = performance.now();
     try {
       reload?.();
-    } catch {
-      console.error('[widget-feed] reload failed');
+    } catch (error) {
+      logServerError('[widget-feed] reload failed', error);
     }
   };
 
@@ -60,9 +61,9 @@ export const createWidgetFeedWriter = ({
       const changed = content !== lastContent;
       lastContent = content;
       return changed;
-    } catch {
+    } catch (error) {
       // Widgets are optional: a failed write must not take the backend down.
-      console.error('[widget-feed] write failed');
+      logServerError('[widget-feed] write failed', error);
       return false;
     }
   };
