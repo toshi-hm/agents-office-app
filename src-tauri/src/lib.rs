@@ -18,6 +18,13 @@ use window::{set_always_on_top, set_window_mode, WindowLayoutState};
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    #[cfg(unix)]
+    let mut exit_signals = signal_hook::iterator::Signals::new([
+        signal_hook::consts::SIGTERM,
+        signal_hook::consts::SIGINT,
+    ])
+    .expect("failed to register application exit signals");
+
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_notification::init())
@@ -61,6 +68,16 @@ pub fn run() {
         ])
         .build(tauri::generate_context!())
         .expect("failed to build Agents Office Tauri application");
+
+    #[cfg(unix)]
+    {
+        let handle = app.handle().clone();
+        std::thread::spawn(move || {
+            if let Some(signal) = exit_signals.forever().next() {
+                handle.exit(128 + signal);
+            }
+        });
+    }
 
     app.run(|app_handle, event| match event {
         // Clicking the Dock icon brings back a closed window.

@@ -80,6 +80,7 @@ impl BackendLauncher {
             .env("AGENTS_OFFICE_PORT", "0")
             .env("AGENTS_OFFICE_TOKEN", &token)
             .env("AGENTS_OFFICE_DATA_DIR", &self.data_dir)
+            .env("AGENTS_OFFICE_PARENT_PID", std::process::id().to_string())
             .stdout(Stdio::piped())
             .stderr(log)
             .spawn()
