@@ -1,4 +1,4 @@
-import type { Task, TaskStatus } from '@agents-office-app/domain';
+import { createArchivedCheck, type Task, type TaskStatus } from '@agents-office-app/domain';
 
 const ACTIVE_TASK_ORDER: Partial<Record<TaskStatus, number>> = {
   running: 0,
@@ -30,12 +30,7 @@ export const getCurrentTask = (tasks: readonly Task[], agentId: string): Task | 
 export type TaskFilter = 'all' | 'active' | 'finished' | 'archived';
 
 export const filterTasks = (tasks: readonly Task[], filter: TaskFilter): readonly Task[] => {
-  const byId = new Map(tasks.map((task) => [task.id, task]));
-  const isArchived = (task: Task): boolean => {
-    if (task.archivedAt) return true;
-    const parent = task.parentTaskId ? byId.get(task.parentTaskId) : undefined;
-    return parent ? isArchived(parent) : false;
-  };
+  const isArchived = createArchivedCheck(tasks);
   return tasks
     .filter((task) =>
       filter === 'archived'

@@ -6,3 +6,4 @@ export {
   WIDGET_APPROVAL_LIMIT,
   WIDGET_TASKS_PER_STATUS,
 } from './build-widget-feed.ts';
+export { createArchivedCheck } from './archived-tasks.ts';
