@@ -37,8 +37,8 @@ export const createWidgetFeedWriter = ({
     lastReloadAt = performance.now();
     try {
       reload?.();
-    } catch (error) {
-      console.error('[widget-feed] reload failed', error);
+    } catch {
+      console.error('[widget-feed] reload failed');
     }
   };
 
@@ -60,9 +60,9 @@ export const createWidgetFeedWriter = ({
       const changed = content !== lastContent;
       lastContent = content;
       return changed;
-    } catch (error) {
+    } catch {
       // Widgets are optional: a failed write must not take the backend down.
-      console.error('[widget-feed] write failed', error);
+      console.error('[widget-feed] write failed');
       return false;
     }
   };

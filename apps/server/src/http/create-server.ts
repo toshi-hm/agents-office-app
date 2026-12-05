@@ -85,7 +85,8 @@ export function createOfficeServer(options: OfficeServerOptions) {
           return await handleRequest(request, headers, () => instance.timeout(request, 0), options.token, services);
         } catch (error) {
           if (error instanceof OfficeError) return Response.json({ error: error.message }, { status: error.status, headers });
-          console.error(error);
+          // Exceptions in request handling may include user input or credentials.
+          console.error('HTTP request handling failed');
           return Response.json({ error: 'Internal server error' }, { status: 500, headers });
         }
       },

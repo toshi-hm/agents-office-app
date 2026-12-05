@@ -22,18 +22,18 @@ const office = createOfficeServer({
   },
 });
 
-function shutdown() {
-  void office.close().catch((error) => {
-    console.error(error);
+const shutdown = () => {
+  void office.close().catch(() => {
+    console.error('Backend shutdown failed');
     process.exitCode = 1;
   }).finally(() => {
     process.off('SIGINT', shutdown);
     process.off('SIGTERM', shutdown);
   });
-}
+};
 
 // Runs wait for this first check, so services the user switched off are off from the start.
-void office.integrations.check().catch((error: unknown) => console.error(error));
+void office.integrations.check().catch(() => console.error('Initial integration check failed'));
 
 process.on('SIGINT', shutdown);
 process.on('SIGTERM', shutdown);

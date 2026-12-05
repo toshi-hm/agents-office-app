@@ -36,8 +36,8 @@ export const createScheduler = ({ db, enqueue, changed, now = () => new Date(), 
       if (!isScheduleDue(schedule, at)) continue;
       try {
         send(schedule, at, true);
-      } catch (error) {
-        console.error(`Schedule ${schedule.id} could not send its request`, error);
+      } catch {
+        console.error('Could not send a scheduled request');
       }
       sent++;
     }
@@ -56,8 +56,8 @@ export const createScheduler = ({ db, enqueue, changed, now = () => new Date(), 
   const check = () => {
     try {
       tick();
-    } catch (error) {
-      console.error('Schedules could not be checked', error);
+    } catch {
+      console.error('Schedules could not be checked');
     }
   };
   const timer = intervalMs > 0 ? setInterval(check, intervalMs) : undefined;

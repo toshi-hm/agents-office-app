@@ -64,6 +64,8 @@ last saved never counts.
 | `pick_workspace_directory` | `{ defaultPath?: string }` | `string \| null` |
 | `update_tray_state` | `{ state: TrayState }` | `void` |
 
+`get_backend_config` は、起動完了を通知した最新のバックエンドの接続情報を返します。再起動待ちなどで接続先がない間は、コマンドがエラーを返します。
+
 #### `TrayState` Payload
 
 - `{ status: "loading" }`（起動直後・初回スナップショット未取得時）
