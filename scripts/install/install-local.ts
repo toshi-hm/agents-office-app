@@ -41,6 +41,10 @@ const requireStopped = () => {
  * Signs nested code first and the app last, keeping each part's entitlements.
  * `codesign --deep` would re-sign the widget extension without its sandbox entitlements,
  * and macOS does not load an extension that is not sandboxed.
+ *
+ * Only the app is signed with the certificate. The keychain asks once per signature made with the
+ * key, and macOS ties the app's permissions to the app's own signature, not to its nested code.
+ * The app's signature still seals the nested code, so changing it breaks the app's signature.
  */
 const signApp = (identity: string) => {
   const contents = join(built, 'Contents');
@@ -52,17 +56,11 @@ const signApp = (identity: string) => {
           .map((name) => join(path, name))
       : [];
   };
-  // One codesign run signs the paths in order and asks for keychain access only once.
-  run([
-    'codesign',
-    '--force',
-    '--sign',
-    identity,
-    '--preserve-metadata=entitlements',
-    ...nested('Frameworks', '.dylib'),
-    ...nested('PlugIns', '.appex'),
-    built,
-  ]);
+  const parts = [...nested('Frameworks', '.dylib'), ...nested('PlugIns', '.appex')];
+  if (parts.length > 0) {
+    run(['codesign', '--force', '--sign', '-', '--preserve-metadata=entitlements', ...parts]);
+  }
+  run(['codesign', '--force', '--sign', identity, '--preserve-metadata=entitlements', built]);
   run(['codesign', '--verify', '--deep', '--strict', built]);
 };
 
