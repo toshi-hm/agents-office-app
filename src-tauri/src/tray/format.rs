@@ -1,4 +1,4 @@
-use super::model::{RenderedTray, TrayMenuEntry, TrayState};
+use super::model::{RenderedTray, TrayIconStatus, TrayMenuEntry, TrayState};
 
 pub const MAX_ACTIVE_TASKS: usize = 5;
 pub const MAX_AGENT_NAME_CHARS: usize = 14;
@@ -39,22 +39,24 @@ pub fn format_title(state: &TrayState) -> String {
         return String::new();
     };
 
-    let mut parts = Vec::with_capacity(3);
-    if summary.running_count > 0 {
-        parts.push(format!("{}稼働", summary.running_count));
+    let mut title = String::new();
+    for (symbol, count) in [
+        ('!', summary.error_count),
+        ('?', summary.pending_approvals),
+        ('▶', summary.running_count),
+    ] {
+        if count == 0 {
+            continue;
+        }
+        title.push(' ');
+        title.push(symbol);
+        if count > 99 {
+            title.push_str("99+");
+        } else {
+            title.push_str(&count.to_string());
+        }
     }
-    if summary.pending_approvals > 0 {
-        parts.push(format!("{}承認待", summary.pending_approvals));
-    }
-    if summary.error_count > 0 {
-        parts.push(format!("{}エラー", summary.error_count));
-    }
-
-    if parts.is_empty() {
-        String::new()
-    } else {
-        format!(" {}", parts.join(" · "))
-    }
+    title
 }
 
 pub fn format_tooltip(state: &TrayState) -> String {
@@ -186,6 +188,13 @@ pub fn render_tray(state: &TrayState) -> RenderedTray {
     RenderedTray {
         title: format_title(state),
         tooltip: format_tooltip(state),
+        icon: match state {
+            TrayState::Ready { summary, .. } if summary.error_count > 0 => TrayIconStatus::Error,
+            TrayState::Ready { summary, .. } if summary.pending_approvals > 0 => {
+                TrayIconStatus::Approval
+            }
+            _ => TrayIconStatus::Normal,
+        },
         entries,
     }
 }
@@ -238,7 +247,7 @@ mod tests {
             hidden_active_task_count: 0,
             agents: vec![],
         };
-        assert_eq!(format_title(&running_only), " 2稼働");
+        assert_eq!(format_title(&running_only), " ▶2");
 
         let with_pending = TrayState::Ready {
             summary: sample_summary(),
@@ -246,7 +255,7 @@ mod tests {
             hidden_active_task_count: 0,
             agents: vec![],
         };
-        assert_eq!(format_title(&with_pending), " 2稼働 · 1承認待");
+        assert_eq!(format_title(&with_pending), " ?1 ▶2");
 
         let with_error = TrayState::Ready {
             summary: TraySummary {
@@ -257,7 +266,7 @@ mod tests {
             hidden_active_task_count: 0,
             agents: vec![],
         };
-        assert_eq!(format_title(&with_error), " 2稼働 · 1承認待 · 2エラー");
+        assert_eq!(format_title(&with_error), " !2 ?1 ▶2");
 
         let error_only = TrayState::Ready {
             summary: TraySummary {
@@ -270,7 +279,55 @@ mod tests {
             hidden_active_task_count: 0,
             agents: vec![],
         };
-        assert_eq!(format_title(&error_only), " 1エラー");
+        assert_eq!(format_title(&error_only), " !1");
+    }
+
+    #[test]
+    fn limits_title_to_15_characters_even_with_large_counts() {
+        let ready = |pending_approvals| TrayState::Ready {
+            summary: TraySummary {
+                running_count: u32::MAX,
+                pending_approvals,
+                error_count: 100,
+                ..sample_summary()
+            },
+            active_tasks: vec![],
+            hidden_active_task_count: 0,
+            agents: vec![],
+        };
+        assert_eq!(format_title(&ready(99)), " !99+ ?99 ▶99+");
+        let rendered = render_tray(&ready(u32::MAX));
+        assert_eq!(rendered.title, " !99+ ?99+ ▶99+");
+        assert_eq!(rendered.title.chars().count(), 15);
+        assert_eq!(
+            rendered.tooltip,
+            "Agents Office — 稼働中: 4294967295 / 承認待ち: 4294967295 / エラー: 100"
+        );
+    }
+
+    #[test]
+    fn prioritizes_error_icon_and_resets_when_attention_is_no_longer_needed() {
+        let cache = TrayRenderCache::default();
+        for (error_count, pending_approvals, expected) in [
+            (1, 1, TrayIconStatus::Error),
+            (0, 1, TrayIconStatus::Approval),
+            (0, 0, TrayIconStatus::Normal),
+        ] {
+            let rendered = render_tray(&TrayState::Ready {
+                summary: TraySummary {
+                    error_count,
+                    pending_approvals,
+                    ..sample_summary()
+                },
+                active_tasks: vec![],
+                hidden_active_task_count: 0,
+                agents: vec![],
+            });
+            assert_eq!(rendered.icon, expected);
+            assert!(cache.diff(&rendered).icon_changed);
+            cache.store(rendered.clone());
+            assert!(!cache.diff(&rendered).icon_changed);
+        }
     }
 
     #[test]
@@ -395,7 +452,7 @@ mod tests {
         };
 
         let rendered = render_tray(&state);
-        assert_eq!(rendered.title, " 2稼働 · 1承認待 · 1エラー");
+        assert_eq!(rendered.title, " !1 ?1 ▶2");
         assert_eq!(
             rendered.tooltip,
             "Agents Office — 稼働中: 2 / 承認待ち: 1 / エラー: 1"
@@ -454,7 +511,7 @@ mod tests {
         assert!(!second_diff.any_changed());
 
         let changed_title_only = RenderedTray {
-            title: " 1稼働".to_string(),
+            title: " ▶1".to_string(),
             ..initial.clone()
         };
         let title_diff = cache.diff(&changed_title_only);
@@ -495,6 +552,6 @@ mod tests {
             ]
         }"#;
         let ready: TrayState = serde_json::from_str(ready_json).unwrap();
-        assert_eq!(format_title(&ready), " 2稼働 · 1承認待 · 1エラー");
+        assert_eq!(format_title(&ready), " !1 ?1 ▶2");
     }
 }

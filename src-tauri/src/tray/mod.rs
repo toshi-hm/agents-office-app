@@ -7,6 +7,8 @@ use tauri::{AppHandle, Emitter, Manager, State, Wry};
 use tauri_plugin_autostart::ManagerExt;
 
 use format::{is_info_menu_id, render_tray};
+#[cfg(target_os = "macos")]
+use model::TrayIconStatus;
 use model::TrayMenuEntry;
 pub use model::{TrayRenderCache, TrayState};
 
@@ -65,6 +67,24 @@ pub fn update_tray_state(
     }
 
     if let Some(tray) = app.tray_by_id("main-tray") {
+        #[cfg(target_os = "macos")]
+        if diff.icon_changed {
+            let mask = match rendered.icon {
+                TrayIconStatus::Normal => None,
+                TrayIconStatus::Approval => {
+                    Some(include_bytes!("approval-template.png").as_slice())
+                }
+                TrayIconStatus::Error => Some(include_bytes!("error-template.png").as_slice()),
+            };
+            let icon = match mask {
+                Some(bytes) => {
+                    Some(tauri::image::Image::from_bytes(bytes).map_err(|err| err.to_string())?)
+                }
+                None => app.default_window_icon().cloned(),
+            };
+            tray.set_icon_with_as_template(icon, mask.is_some())
+                .map_err(|err| err.to_string())?;
+        }
         if diff.title_changed {
             tray.set_title(Some(&rendered.title))
                 .map_err(|err| err.to_string())?;
@@ -134,7 +154,7 @@ pub fn setup_tray(app: &AppHandle) -> Result<(), tauri::Error> {
         });
 
     if let Some(icon) = app.default_window_icon().cloned() {
-        builder = builder.icon(icon);
+        builder = builder.icon(icon).icon_as_template(false);
     }
 
     builder.build(app)?;
