@@ -5,15 +5,22 @@ export const readMacProcesses = async () => {
   return output;
 };
 
-const ESCAPES: Readonly<Record<string, string>> = { '\\': '\\', t: '\t', n: '\n', r: '\r' };
+const ESCAPES: Readonly<Record<string, string>> = {
+  '\\': '\\',
+  b: '\b',
+  f: '\f',
+  t: '\t',
+  n: '\n',
+  r: '\r',
+};
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
 
-/** Undoes lsof's escapes (`\\`, `\t`, `\n`, `\xHH`) so the name matches the real path. */
+/** Undoes lsof's escapes (`\\`, `\b`, `\f`, `\t`, `\n`, `\r`, `\xHH`) so the name matches the real path. */
 const decodeLsofName = (name: string): string => {
   if (!name.includes('\\')) return name;
   const bytes: number[] = [];
-  for (const [token] of name.matchAll(/\\x[0-9a-fA-F]{2}|\\[\\tnr]|[^\\]+|\\/gu)) {
+  for (const [token] of name.matchAll(/\\x[0-9a-fA-F]{2}|\\[\\bftnr]|[^\\]+|\\/gu)) {
     if (token.startsWith('\\x')) bytes.push(Number.parseInt(token.slice(2), 16));
     else if (token.startsWith('\\'))
       bytes.push(...encoder.encode(ESCAPES[token[1] ?? ''] ?? token));
@@ -37,6 +44,8 @@ export const parseCwdList = (output: string): ReadonlyMap<number, string> => {
   return cwds;
 };
 
+const LSOF_TIMEOUT_MS = 3000;
+
 /** Each process's current directory. Processes that ended or cannot be read are left out. */
 export const readMacCwds = async (
   pids: readonly number[],
@@ -49,7 +58,13 @@ export const readMacCwds = async (
     // Under the C locale lsof prints non-ASCII names as escaped bytes.
     env: { ...process.env, LC_ALL: 'en_US.UTF-8' },
   });
-  // lsof exits with 1 when any listed process is gone, and still prints the others.
-  const [output] = await Promise.all([new Response(child.stdout).text(), child.exited]);
-  return parseCwdList(output);
+  // An unavailable mount can stall lsof; the scan then goes on without directories.
+  const deadline = setTimeout(() => child.kill(), LSOF_TIMEOUT_MS);
+  try {
+    // lsof exits with 1 when any listed process is gone, and still prints the others.
+    const [output] = await Promise.all([new Response(child.stdout).text(), child.exited]);
+    return child.signalCode ? new Map() : parseCwdList(output);
+  } finally {
+    clearTimeout(deadline);
+  }
 };

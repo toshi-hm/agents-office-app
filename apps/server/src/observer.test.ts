@@ -65,6 +65,7 @@ test('reads lsof output into each process directory', () => {
     [102, '/at/a\\b\tc'],
     [103, '/tmp/日/😀\\x41'],
   ]);
+  expect(parseCwdList('p105\nn/a\\bb\\fc').get(105)).toBe('/a\bb\fc');
   // A plain two-letter piece between escapes is not an escape itself.
   expect(parseCwdList('p104\nn/x\\\\nt').get(104)).toBe('/x\\nt');
 });
