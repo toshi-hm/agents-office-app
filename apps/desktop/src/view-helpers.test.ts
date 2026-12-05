@@ -292,7 +292,7 @@ describe('theme', () => {
 });
 
 describe('settings input', () => {
-  const opened = { commonPrompt: 'a', macFileAccess: true, integrations: ['gmail'] as const };
+  const opened = { commonPrompt: 'a', macFileAccess: true, integrations: ['gmail'] as const, logRetentionDays: 30 };
 
   test('sends only what changed, so a revoked access is not restored', () => {
     expect(buildSettingsInput(opened, { ...opened, commonPrompt: 'b' })).toEqual({ commonPrompt: 'b' });
@@ -300,6 +300,10 @@ describe('settings input', () => {
       macFileAccess: false,
     });
     expect(buildSettingsInput(opened, opened)).toEqual({});
+  });
+
+  test('sends the retention change, including zero, on its own', () => {
+    expect(buildSettingsInput(opened, { ...opened, logRetentionDays: 0 })).toEqual({ logRetentionDays: 0 });
   });
 
   test('sends the services only when the set changed', () => {

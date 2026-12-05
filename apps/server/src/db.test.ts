@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { Database } from 'bun:sqlite';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { defaultWorkspace, openOfficeDb } from './db.ts';
@@ -49,6 +49,10 @@ test('moves the president of an older database out of the executive team', () =>
   const directory = mkdtempSync(join(tmpdir(), 'agents-office-db-'));
   const path = join(directory, 'office.sqlite');
   try {
+    const backupDir = join(directory, 'backups');
+    mkdirSync(backupDir);
+    const oldBackups = Array.from({ length: 7 }, (_, i) => `office-2000010${i + 1}.sqlite`);
+    for (const name of [...oldBackups, 'manual.sqlite']) writeFileSync(join(backupDir, name), '');
     const legacy = new Database(path);
     legacy.exec(`
       CREATE TABLE teams (id TEXT PRIMARY KEY, name TEXT NOT NULL, kind TEXT NOT NULL, color TEXT NOT NULL,
@@ -69,6 +73,17 @@ test('moves the president of an older database out of the executive team', () =>
 
     const db = openOfficeDb(path);
     try {
+      const names = readdirSync(backupDir).sort();
+      const latest = names.find((name) => name.startsWith('office-') && !oldBackups.includes(name))!;
+      expect(latest).toMatch(/^office-[0-9]{8}\.sqlite$/);
+      expect(names).toEqual(['manual.sqlite', ...oldBackups.slice(1), latest].sort());
+      const backup = new Database(join(backupDir, latest), { readonly: true });
+      try {
+        expect(backup.query("SELECT teamId FROM agents WHERE id = 'p'").get()).toEqual({ teamId: 'team-exec' });
+        expect(backup.query("SELECT name FROM sqlite_master WHERE name = 'task_completions'").get()).toBeNull();
+      } finally {
+        backup.close();
+      }
       const snapshot = db.snapshot();
       expect(snapshot.teams.map(({ id }) => id)).toEqual(['team-dev']);
       expect(db.requireAgent('p').teamId).toBeNull();

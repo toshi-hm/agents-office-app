@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { COMMON_PROMPT_LIMIT } from '@agents-office-app/domain';
+import { COMMON_PROMPT_LIMIT, isLogRetentionDays } from '@agents-office-app/domain';
 import type {
   FileAccessArea,
   IntegrationId,
@@ -12,6 +12,7 @@ import { useFileAccessCheck } from '../../application/hooks/useFileAccessCheck.t
 import { useIntegrationCheck } from '../../application/hooks/useIntegrationCheck.ts';
 import { buildSettingsInput } from '../../domain/settings/settings-input.ts';
 import { TextAreaField } from '../atoms/TextAreaField.tsx';
+import { TextField } from '../atoms/TextField.tsx';
 import { FileAccessFields } from '../molecules/FileAccessFields.tsx';
 import { IntegrationFields } from '../molecules/IntegrationFields.tsx';
 import { ModalDialog } from './ModalDialog.tsx';
@@ -38,6 +39,9 @@ export const SettingsModal = ({
   // Captured once: snapshot refreshes must never overwrite what is being typed.
   const [opened] = useState(settings);
   const [commonPrompt, setCommonPrompt] = useState(opened.commonPrompt);
+  const [retentionInput, setRetentionInput] = useState(String(opened.logRetentionDays));
+  const logRetentionDays = /^[0-9]+$/.test(retentionInput) ? Number(retentionInput) : NaN;
+  const validRetention = isLogRetentionDays(logRetentionDays);
   const [macFileAccess, setMacFileAccess] = useState(opened.macFileAccess);
   const [integrations, setIntegrations] = useState<readonly IntegrationId[]>(opened.integrations);
   const { busy, error, submit } = useDialogForm(async () => null);
@@ -48,11 +52,11 @@ export const SettingsModal = ({
     <ModalDialog
       title="設定"
       submitLabel={busy ? '保存中…' : '保存する'}
-      canSubmit={!busy}
+      canSubmit={!busy && validRetention}
       error={error}
       onSubmit={() =>
         void submit(() =>
-          onSubmit(buildSettingsInput(opened, { commonPrompt, macFileAccess, integrations })),
+          onSubmit(buildSettingsInput(opened, { commonPrompt, macFileAccess, integrations, logRetentionDays })),
         )
       }
       onClose={onClose}
@@ -68,6 +72,16 @@ export const SettingsModal = ({
       />
       <p className="field-hint">
         すべての社員への依頼で、依頼内容の前に付けて渡します。保存後に開始する仕事から反映します。
+      </p>
+      <TextField
+        label="実行ログの保持日数"
+        inputMode="numeric"
+        value={retentionInput}
+        aria-invalid={!validRetention}
+        onChange={setRetentionInput}
+      />
+      <p className="field-hint">
+        終了した実行のログを何日残すかを整数で指定します。0 日にすると自動削除を停止します。
       </p>
       <FileAccessFields
         enabled={macFileAccess}

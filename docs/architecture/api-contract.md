@@ -24,7 +24,7 @@
 | `GET` | `/api/agents/:id/avatar` | Yes | - | `200` image bytes / `404` if none |
 | `POST` | `/api/agents/:id/avatar` | Yes | PNG, JPEG or WebP bytes (≤ 512 KiB) | `200 { agent: Agent }` / `413` / `415` |
 | `DELETE` | `/api/agents/:id/avatar` | Yes | - | `200 { agent: Agent }` |
-| `PATCH` | `/api/settings` | Yes | `UpdateSettingsInput` (`commonPrompt` up to 20,000 characters, `macFileAccess`, `integrations`) | `200 { settings: OfficeSettings }` |
+| `PATCH` | `/api/settings` | Yes | `UpdateSettingsInput` (`commonPrompt` up to 20,000 characters, `macFileAccess`, `integrations`, `logRetentionDays`) | `200 { settings: OfficeSettings }` |
 | `GET` | `/api/integrations` | Yes | - | `200 { report: IntegrationReport \| null }` (the last check; `null` before the first) |
 | `POST` | `/api/integrations/check` | Yes | - | `200 { report: IntegrationReport }` (asks each CLI for its MCP servers; up to a minute) |
 | `GET` | `/api/system/file-access` | Yes | - | `200 { areas: FileAccessArea[] }` (macOS may ask the user first) |

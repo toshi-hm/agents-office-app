@@ -4,7 +4,6 @@ export const activeStatuses = "'reserved', 'starting', 'active', 'waiting_approv
 
 export function initializeSchema(sql: Database) {
   sql.exec(`
-    PRAGMA busy_timeout = 5000;
     PRAGMA journal_mode = WAL;
     PRAGMA foreign_keys = ON;
     CREATE TABLE IF NOT EXISTS teams (
@@ -58,6 +57,8 @@ export function initializeSchema(sql: Database) {
       createdAt TEXT NOT NULL, updatedAt TEXT NOT NULL
     );
     CREATE INDEX IF NOT EXISTS tasks_queue ON tasks(status, createdAt);
+    CREATE INDEX IF NOT EXISTS executions_finished ON executions(finishedAt) WHERE finishedAt IS NOT NULL;
+    CREATE INDEX IF NOT EXISTS logs_execution ON execution_logs(executionId);
     CREATE INDEX IF NOT EXISTS logs_task ON execution_logs(taskId, id);
     CREATE INDEX IF NOT EXISTS logs_agent ON execution_logs(agentId, id);
     CREATE INDEX IF NOT EXISTS approvals_execution ON approvals(executionId, status);

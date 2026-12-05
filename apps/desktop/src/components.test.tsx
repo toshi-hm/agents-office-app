@@ -216,9 +216,9 @@ describe('desktop screens', () => {
 });
 
 describe('settings dialog', () => {
-  test('lists every external service with its switch and setup help', () => {
+  test('shows log retention and lists every external service with setup help', () => {
     const html = renderToStaticMarkup(createElement(SettingsModal, {
-      settings: { commonPrompt: '', macFileAccess: false, integrations: ['gmail'] },
+      settings: { commonPrompt: '', macFileAccess: false, integrations: ['gmail'], logRetentionDays: 30 },
       canOpenSystemSettings: false,
       onCheckFileAccess: async () => [],
       onOpenSystemSettings: async () => undefined,
@@ -230,6 +230,9 @@ describe('settings dialog', () => {
     for (const label of ['外部サービス連携', 'Gmail', 'Google カレンダー', 'Supabase', 'Notion', 'GitHub', 'Slack']) {
       expect(html).toContain(label);
     }
+    expect(html).toContain('実行ログの保持日数');
+    expect(html).toMatch(/<input[^>]+inputMode="numeric"[^>]+value="30"/i);
+    expect(html).toContain('0 日にすると自動削除を停止します');
     expect(html).toContain('codex mcp add notion --url https://mcp.notion.com/mcp');
     expect(html.match(/type="checkbox" checked=""/g)?.length).toBe(1);
   });
