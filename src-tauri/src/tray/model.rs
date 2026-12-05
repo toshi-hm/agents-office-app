@@ -58,19 +58,28 @@ pub enum TrayMenuEntry {
 pub struct RenderedTray {
     pub title: String,
     pub tooltip: String,
+    pub icon: TrayIconStatus,
     pub entries: Vec<TrayMenuEntry>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TrayIconStatus {
+    Normal,
+    Approval,
+    Error,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct TrayRenderDiff {
     pub title_changed: bool,
     pub tooltip_changed: bool,
+    pub icon_changed: bool,
     pub menu_changed: bool,
 }
 
 impl TrayRenderDiff {
     pub fn any_changed(self) -> bool {
-        self.title_changed || self.tooltip_changed || self.menu_changed
+        self.title_changed || self.tooltip_changed || self.icon_changed || self.menu_changed
     }
 }
 
@@ -86,11 +95,13 @@ impl TrayRenderCache {
             None => TrayRenderDiff {
                 title_changed: true,
                 tooltip_changed: true,
+                icon_changed: true,
                 menu_changed: true,
             },
             Some(prev) => TrayRenderDiff {
                 title_changed: prev.title != next.title,
                 tooltip_changed: prev.tooltip != next.tooltip,
+                icon_changed: prev.icon != next.icon,
                 menu_changed: prev.entries != next.entries,
             },
         }
