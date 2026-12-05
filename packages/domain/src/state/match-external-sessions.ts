@@ -1,8 +1,10 @@
 import type { Agent, ExternalSession } from '../types/index.ts';
 
 /** True when `path` is `directory` itself or inside it, so `/work/app-tools` is not in `/work/app`. */
+const trimSlashes = (directory: string): string => directory.replace(/\/+$/, '');
+
 const isWithin = (path: string, directory: string): boolean => {
-  const base = directory.replace(/\/+$/, '');
+  const base = trimSlashes(directory);
   return path === base || path.startsWith(`${base}/`) || base === '';
 };
 
@@ -21,7 +23,7 @@ export const matchExternalSessions = (
   const matched = new Map<string, ExternalSession>();
   const deepestFirst = idleCandidates
     .filter((agent) => agent.workspacePath)
-    .sort((a, b) => b.workspacePath.length - a.workspacePath.length);
+    .sort((a, b) => trimSlashes(b.workspacePath).length - trimSlashes(a.workspacePath).length);
 
   for (const agent of deepestFirst) {
     const idx = remaining.findIndex(
