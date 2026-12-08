@@ -32,6 +32,13 @@ export const ShortcutsModal = ({
     setMessage(null);
   };
 
+  const reset = (command: ShortcutCommand) => {
+    const fallback = DEFAULT_SHORTCUTS[command];
+    const problem = fallback && describeBindingCheck(checkBinding(draft, command, fallback));
+    if (problem) setMessage(problem);
+    else assign(command, fallback);
+  };
+
   // WebKit does not focus a clicked button, so the keys are read from the whole window. The
   // capture phase runs first, so a recorded key never also runs a shortcut or closes the dialog.
   useEffect(() => {
@@ -81,8 +88,8 @@ export const ShortcutsModal = ({
       onClose={onClose}
     >
       <p className="field-hint">
-        キーの欄を押してから、新しいキーを押します。Esc で取り消し、⌫ でキーを外します。 ⌘ や ⌃
-        を付けないキーは、文字を入力している間は働きません。Esc は「閉じる」に固定です。
+        キーの欄を押してから、新しいキーを押します。Esc で取り消し、⌫ でキーを外します。
+        {'⌘ を付けないキーは、文字を入力している間は働きません。Esc は「閉じる」に固定です。'}
       </p>
       <div className="button-row">
         <button
@@ -115,7 +122,7 @@ export const ShortcutsModal = ({
                   }}
                   onStop={() => setRecording(null)}
                   onClear={() => assign(command, null)}
-                  onReset={() => assign(command, DEFAULT_SHORTCUTS[command])}
+                  onReset={() => reset(command)}
                 />
               ),
             )}

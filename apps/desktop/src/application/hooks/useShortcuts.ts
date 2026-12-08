@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import type { TauriBridge } from '../../domain/ports/desktop-bridge.ts';
 import type { TrayAction } from '../../domain/shell/commands.ts';
-import { comboFromEvent, isPlainCombo, matchShortcut } from '../../domain/shell/shortcuts.ts';
+import { comboFromEvent, matchShortcut, worksInTextFields } from '../../domain/shell/shortcuts.ts';
 import type { ShortcutAction, ShortcutBindings } from '../../domain/shell/shortcuts.ts';
 import { isEditable, isTextField } from '../../infrastructure/dom/focus-trap.ts';
 
@@ -23,9 +23,10 @@ export const useShortcuts = (
       const action = matchShortcut(event, keys.current);
       if (!action) return;
       const field = event.target;
-      // A key without Cmd or Ctrl types text while a field has the focus.
+      // Without Cmd a key types or edits text while a field has the focus.
       const pressed = comboFromEvent(event);
-      if (action !== 'escape' && pressed && isPlainCombo(pressed) && isEditable(field)) return;
+      if (action !== 'escape' && pressed && !worksInTextFields(pressed) && isEditable(field))
+        return;
       // A native dialog such as the wide log view sits above the office and owns the keys.
       if (action !== 'escape' && document.querySelector('dialog[open]')) return;
       event.preventDefault();

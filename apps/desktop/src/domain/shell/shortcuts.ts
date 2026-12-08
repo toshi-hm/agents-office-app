@@ -129,8 +129,15 @@ const keyFromCode = (code: string | undefined): string | null => {
   return match ? (match[1] ?? match[2] ?? '').toLowerCase() : null;
 };
 
+/** A single character outside ASCII that no alias covers, such as a Cyrillic letter. */
+const isForeignChar = (key: string): boolean =>
+  key.length === 1 && key.charCodeAt(0) > 0x7f && !(key in KEY_ALIASES);
+
 const normalizeKey = (event: KeyLike): string => {
-  const fromCode = event.altKey || event.metaKey ? keyFromCode(event.code) : null;
+  // The typed character follows the user's layout (Colemak, Dvorak…), so it wins. The physical
+  // key is only a fallback when Option changed the character or the layout has no Latin letters.
+  const needsCode = event.altKey || ((event.metaKey || event.ctrlKey) && isForeignChar(event.key));
+  const fromCode = needsCode ? keyFromCode(event.code) : null;
   if (fromCode) return fromCode;
   const key = KEY_ALIASES[event.key] ?? event.key;
   return key.length === 1 ? key.toLowerCase() : key;
@@ -167,6 +174,9 @@ export const sameCombo = (a: KeyCombo | null, b: KeyCombo | null): boolean =>
 
 /** Without Cmd or Ctrl a key would type text, so it only counts outside text fields. */
 export const isPlainCombo = (value: KeyCombo): boolean => !value.meta && !value.ctrl;
+
+/** Text fields use Control (⌃A, ⌃K…) and Option for editing, so only Cmd combinations act there. */
+export const worksInTextFields = (value: KeyCombo): boolean => value.meta;
 
 export const matchShortcut = (
   event: KeyLike,

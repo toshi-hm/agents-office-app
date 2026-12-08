@@ -18,6 +18,7 @@ export {
   parseShortcutBindings,
   sameCombo,
   withShortcut,
+  worksInTextFields,
 } from './shortcuts.ts';
 export type {
   BindingCheck,

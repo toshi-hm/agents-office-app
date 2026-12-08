@@ -24,6 +24,7 @@ import {
   isSubmitKey,
   matchShortcut,
   parseShortcutBindings,
+  worksInTextFields,
 } from './domain/shell/shortcuts.ts';
 import type { KeyCombo } from './domain/shell/shortcuts.ts';
 import { nextTheme, parseThemePreference, resolveTheme } from './domain/shell/theme.ts';
@@ -314,6 +315,19 @@ describe('keyboard shortcuts', () => {
   test('reads Option combinations from the physical key', () => {
     const bindings = { ...DEFAULT_SHORTCUTS, refresh: combo('r', { alt: true }) };
     expect(matchShortcut(key('®', { altKey: true, code: 'KeyR' }), bindings)).toBe('refresh');
+  });
+
+  test('follows the typed letter on other layouts', () => {
+    // Colemak types n with the key that QWERTY calls J.
+    expect(matchShortcut(key('n', { metaKey: true, code: 'KeyJ' }))).toBe('new-task');
+    // A layout without Latin letters falls back to the physical key.
+    expect(matchShortcut(key('т', { metaKey: true, code: 'KeyN' }))).toBe('new-task');
+  });
+
+  test('leaves text editing keys to text fields', () => {
+    expect(worksInTextFields(combo('n', { meta: true }))).toBe(true);
+    expect(worksInTextFields(combo('k', { ctrl: true }))).toBe(false);
+    expect(worksInTextFields(combo('/'))).toBe(false);
   });
 
   test('never interrupts Japanese input', () => {
