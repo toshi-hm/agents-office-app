@@ -217,7 +217,8 @@ export const checkBinding = (
   command: ShortcutCommand,
   value: KeyCombo,
 ): BindingCheck => {
-  if (RESERVED.some((reserved) => sameCombo(reserved, value))) {
+  // Forms and the chat composer send with Enter in several combinations, before any shortcut.
+  if (value.key === 'Enter' || RESERVED.some((reserved) => sameCombo(reserved, value))) {
     return { ok: false, reason: 'reserved' };
   }
   // A plain Shift+key would only type a capital letter; it needs a real key behind it.

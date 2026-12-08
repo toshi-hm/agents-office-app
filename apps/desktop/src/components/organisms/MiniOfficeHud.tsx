@@ -6,6 +6,8 @@ import { getPendingApprovals } from '../../domain/approval/pending-approvals.ts'
 import { CONNECTION_LABELS } from '../../domain/office/connection.ts';
 import type { ConnectionState } from '../../domain/office/connection.ts';
 import { countByActivity } from '../../domain/office/office-summary.ts';
+import { withShortcut } from '../../domain/shell/shortcuts.ts';
+import type { KeyCombo } from '../../domain/shell/shortcuts.ts';
 import { IconButton } from '../atoms/IconButton.tsx';
 import { PinButton } from '../atoms/PinButton.tsx';
 import { MiniApprovalButton } from '../molecules/MiniApprovalButton.tsx';
@@ -20,6 +22,8 @@ export const MiniOfficeHud = (props: {
   onLabelModeChange: (mode: LabelMode) => void;
   onTogglePin: () => void;
   onExpand: () => void;
+  /** The key that brings the full office back, shown in the expand button's tooltip. */
+  expandShortcut?: KeyCombo | null | undefined;
 }) => {
   const { snapshot, connection, labelMode, pinned, actions, onExpand } = props;
   const counts = snapshot ? countByActivity(snapshot) : null;
@@ -51,7 +55,12 @@ export const MiniOfficeHud = (props: {
           <Tags size={13} aria-hidden="true" />
         </IconButton>
         <PinButton pinned={pinned} iconSize={13} onToggle={props.onTogglePin} />
-        <button type="button" className="mini__expand" title="拡大 (⌘⇧M)" onClick={onExpand}>
+        <button
+          type="button"
+          className="mini__expand"
+          title={withShortcut('拡大', props.expandShortcut ?? null)}
+          onClick={onExpand}
+        >
           <Maximize2 size={12} aria-hidden="true" />
           拡大
         </button>

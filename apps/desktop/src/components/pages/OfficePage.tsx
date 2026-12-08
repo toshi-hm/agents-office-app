@@ -14,6 +14,7 @@ import { useToasts } from '../../application/hooks/useToasts.ts';
 import { useTraySync } from '../../application/hooks/useTraySync.ts';
 import { useWindowMode } from '../../application/hooks/useWindowMode.ts';
 import { stepAgentId } from '../../domain/agent/group-agents.ts';
+import { getPendingApprovals } from '../../domain/approval/pending-approvals.ts';
 import type { TauriBridge } from '../../domain/ports/desktop-bridge.ts';
 import { runCommand } from '../../domain/shell/commands.ts';
 import { nextTheme } from '../../domain/shell/theme.ts';
@@ -86,7 +87,12 @@ export const OfficePage = ({ bridge }: { bridge: TauriBridge }) => {
         selection.setTab('tasks');
         focusTaskSearch();
       },
-      showApproval: selection.showNextApproval,
+      // Without a pending approval there is nothing to show; keep the current selection.
+      showApproval: () => {
+        if (snapshot && getPendingApprovals(snapshot.approvals).length > 0) {
+          selection.showNextApproval();
+        }
+      },
       selectAgent: (step) => {
         if (!snapshot) return;
         const next = stepAgentId(snapshot.teams, snapshot.agents, selectedId, step);
@@ -119,6 +125,7 @@ export const OfficePage = ({ bridge }: { bridge: TauriBridge }) => {
           native={bridge.isNative}
           onTogglePin={togglePin}
           onExpand={() => changeMode('full', closeModal)}
+          expandShortcut={shortcuts.bindings['toggle-mini']}
           onRetry={refresh}
         />
       ) : (

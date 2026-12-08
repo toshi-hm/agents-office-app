@@ -352,6 +352,9 @@ describe('keyboard shortcuts', () => {
       ok: false,
       reason: 'reserved',
     });
+    expect(
+      checkBinding(DEFAULT_SHORTCUTS, 'refresh', combo('Enter', { meta: true, shift: true })),
+    ).toEqual({ ok: false, reason: 'reserved' });
     expect(checkBinding(DEFAULT_SHORTCUTS, 'refresh', combo('n', { meta: true }))).toEqual({
       ok: false,
       reason: 'taken',
