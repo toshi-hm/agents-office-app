@@ -3,12 +3,10 @@ import { useDialogSubmit } from '../../application/hooks/useDialogSubmit.ts';
 import type { DialogSubmitContext } from '../../application/hooks/useDialogSubmit.ts';
 import { getDefaultTargetAgentId } from '../../domain/agent/group-agents.ts';
 import type { TauriBridge } from '../../domain/ports/desktop-bridge.ts';
-import type { ShortcutBindings } from '../../domain/shell/shortcuts.ts';
 import type { ModalState } from '../../domain/shell/ui-state.ts';
 import { AgentModal } from './AgentModal.tsx';
 import { ScheduleModal } from './ScheduleModal.tsx';
 import { SettingsModal } from './SettingsModal.tsx';
-import { ShortcutsModal } from './ShortcutsModal.tsx';
 import { TaskModal } from './TaskModal.tsx';
 
 /** The form dialog that is currently open, wired to the backend. */
@@ -18,17 +16,14 @@ export const OfficeDialogs = ({
   modal,
   bridge,
   visitDesk,
-  shortcuts,
-  onSaveShortcuts,
   ...context
 }: DialogSubmitContext & {
   snapshot: OfficeSnapshot;
   avatarUrls?: Readonly<Record<string, string>> | undefined;
-  modal: NonNullable<ModalState>;
+  /** The shortcuts dialog needs no office data, so the page shows it on its own. */
+  modal: Exclude<NonNullable<ModalState>, { type: 'shortcuts' }>;
   bridge: TauriBridge;
   visitDesk: (agentId: string) => void;
-  shortcuts: ShortcutBindings;
-  onSaveShortcuts: (bindings: ShortcutBindings) => void;
 }) => {
   const {
     submitTask,
@@ -69,9 +64,6 @@ export const OfficeDialogs = ({
         onRunNow={runScheduleNow}
       />
     );
-  }
-  if (modal.type === 'shortcuts') {
-    return <ShortcutsModal bindings={shortcuts} onSave={onSaveShortcuts} onClose={context.close} />;
   }
   if (modal.type === 'settings') {
     return (

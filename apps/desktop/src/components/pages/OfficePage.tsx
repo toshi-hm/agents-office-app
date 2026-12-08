@@ -22,6 +22,7 @@ import { createAvatarSource } from '../../infrastructure/avatar/avatar-cache.ts'
 import { focusTaskSearch } from '../../infrastructure/dom/focus-trap.ts';
 import { ToastStack } from '../molecules/ToastStack.tsx';
 import { OfficeDialogs } from '../organisms/OfficeDialogs.tsx';
+import { ShortcutsModal } from '../organisms/ShortcutsModal.tsx';
 import { FullOfficePage } from './FullOfficePage.tsx';
 import { MiniOfficePage } from './MiniOfficePage.tsx';
 
@@ -142,15 +143,20 @@ export const OfficePage = ({ bridge }: { bridge: TauriBridge }) => {
           onRetry={refresh}
         />
       )}
-      {mode === 'full' && snapshot && modal && (
+      {mode === 'full' && modal?.type === 'shortcuts' && (
+        <ShortcutsModal
+          bindings={shortcuts.bindings}
+          onSave={shortcuts.save}
+          onClose={closeModal}
+        />
+      )}
+      {mode === 'full' && snapshot && modal && modal.type !== 'shortcuts' && (
         <OfficeDialogs
           {...context}
           snapshot={snapshot}
           avatarUrls={avatarUrls}
           modal={modal}
           close={closeModal}
-          shortcuts={shortcuts.bindings}
-          onSaveShortcuts={shortcuts.save}
         />
       )}
       <ToastStack toasts={toasts} onSelectAgent={select} onDismiss={dismiss} />

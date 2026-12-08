@@ -54,7 +54,8 @@ export const ShortcutsModal = ({
         setRecording(null);
         return;
       }
-      if (event.key === 'Backspace' || event.key === 'Delete') {
+      const bare = !event.metaKey && !event.ctrlKey && !event.altKey && !event.shiftKey;
+      if (bare && (event.key === 'Backspace' || event.key === 'Delete')) {
         setDraft((current) => ({ ...current, [recording]: null }));
         setMessage(null);
         setRecording(null);
@@ -98,6 +99,7 @@ export const ShortcutsModal = ({
           onClick={() => {
             setDraft(DEFAULT_SHORTCUTS);
             setMessage(null);
+            setRecording(null);
           }}
         >
           すべて既定に戻す

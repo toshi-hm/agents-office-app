@@ -62,11 +62,12 @@ describe('shortcut commands', () => {
     expect(calls).toEqual(['cycleTheme', 'closeModal']);
   });
 
-  test('wait for the office to load', () => {
+  test('wait for the office to load, except the local shortcut list', () => {
     const { calls, context } = setup({ ready: false });
+    runCommand('open-settings', context);
     runCommand('open-shortcuts', context);
     runCommand('refresh', context);
-    expect(calls).toEqual(['refresh']);
+    expect(calls).toEqual(['openShortcutsModal', 'refresh']);
   });
 });
 

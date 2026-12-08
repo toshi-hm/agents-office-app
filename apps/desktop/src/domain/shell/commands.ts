@@ -74,7 +74,8 @@ export const runCommand = (command: ShortcutAction | TrayAction, context: Comman
     context.changeMode(mode === 'full' ? 'mini' : 'full', closeModal);
     return;
   }
-  if (!context.ready) return;
+  // The shortcut list is stored on this Mac, so it opens before the office has loaded.
+  if (!context.ready && command !== 'open-shortcuts') return;
   const open = DIALOGS[command];
   if (open) {
     if (mode === 'mini') context.changeMode('full', () => open(context));
