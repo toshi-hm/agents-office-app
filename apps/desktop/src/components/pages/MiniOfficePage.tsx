@@ -9,6 +9,7 @@ import { ConnectionCard } from '../molecules/ConnectionCard.tsx';
 import { MiniAgentPopover } from '../organisms/MiniAgentPopover.tsx';
 import { MiniOfficeHud } from '../organisms/MiniOfficeHud.tsx';
 import { MiniOfficeLayout } from '../templates/MiniOfficeLayout.tsx';
+import type { KeyCombo } from '../../domain/shell/shortcuts.ts';
 
 /** Mini floating office page wiring the diorama, HUD bar and selected agent popover into the template. */
 export const MiniOfficePage = (props: {
@@ -27,6 +28,7 @@ export const MiniOfficePage = (props: {
   onTogglePin: () => void;
   onExpand: () => void;
   onRetry: () => void;
+  expandShortcut?: KeyCombo | null | undefined;
 }) => {
   const { snapshot, avatarUrls, connection, selectedId, actions, onExpand } = props;
   const [labelMode, setLabelMode] = useState<LabelMode>('focus');
@@ -63,6 +65,7 @@ export const MiniOfficePage = (props: {
           onLabelModeChange={setLabelMode}
           onTogglePin={props.onTogglePin}
           onExpand={onExpand}
+          expandShortcut={props.expandShortcut}
         />
       }
       popover={

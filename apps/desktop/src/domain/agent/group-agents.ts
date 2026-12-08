@@ -53,3 +53,17 @@ export const getDefaultTargetAgentId = (
   if (selectedId && agents.some((agent) => agent.id === selectedId)) return selectedId;
   return (agents.find((agent) => agent.role === 'president') ?? agents[0])?.id ?? '';
 };
+
+/** The agent `step` places after (or before) `selectedId` in the roster's order, wrapping around. */
+export const stepAgentId = (
+  teams: readonly Team[],
+  agents: readonly Agent[],
+  selectedId: string | null,
+  step: 1 | -1,
+): string | null => {
+  const ordered = groupAgentsByTeam(teams, agents).flatMap((group) => group.agents);
+  if (ordered.length === 0) return null;
+  const index = ordered.findIndex((agent) => agent.id === selectedId);
+  if (index < 0) return (step === 1 ? ordered[0] : ordered.at(-1))?.id ?? null;
+  return ordered[(index + step + ordered.length) % ordered.length]?.id ?? null;
+};

@@ -15,7 +15,18 @@ import { formatSlotMeter, getTraySummary } from './domain/office/office-summary.
 import { describeIntegration, toggleIntegration } from './domain/settings/integrations.ts';
 import { buildSettingsInput } from './domain/settings/settings-input.ts';
 import { formatRelativeTime, shortenPath } from './domain/shared/format-utils.ts';
-import { isSubmitKey, matchShortcut } from './domain/shell/shortcuts.ts';
+import {
+  DEFAULT_SHORTCUTS,
+  checkBinding,
+  comboFromEvent,
+  diffFromDefaults,
+  formatCombo,
+  isSubmitKey,
+  matchShortcut,
+  parseShortcutBindings,
+  worksInTextFields,
+} from './domain/shell/shortcuts.ts';
+import type { KeyCombo } from './domain/shell/shortcuts.ts';
 import { nextTheme, parseThemePreference, resolveTheme } from './domain/shell/theme.ts';
 import { filterTasks, getCurrentTask } from './domain/task/task-filter.ts';
 import {
@@ -263,27 +274,118 @@ const key = (value: string, patch: object = {}) => ({
   ...patch,
 });
 
+const combo = (value: string, patch: Partial<Omit<KeyCombo, 'key'>> = {}): KeyCombo => ({
+  key: value,
+  meta: false,
+  ctrl: false,
+  alt: false,
+  shift: false,
+  ...patch,
+});
+
 describe('keyboard shortcuts', () => {
-  test('maps the macOS commands', () => {
+  test('maps the default commands', () => {
     expect(matchShortcut(key('n', { metaKey: true }))).toBe('new-task');
     expect(matchShortcut(key('m', { metaKey: true, shiftKey: true }))).toBe('toggle-mini');
     expect(matchShortcut(key('r', { metaKey: true }))).toBe('refresh');
+    expect(matchShortcut(key(',', { metaKey: true }))).toBe('open-settings');
+    expect(matchShortcut(key('N', { metaKey: true, shiftKey: true }))).toBe('new-agent');
     expect(matchShortcut(key('Escape'))).toBe('escape');
+  });
+
+  test('asks the president with / or the ・ the same key types in Japanese', () => {
+    expect(matchShortcut(key('/'))).toBe('ask-president');
+    expect(matchShortcut(key('・'))).toBe('ask-president');
   });
 
   test('leaves other combinations alone', () => {
     expect(matchShortcut(key('n'))).toBeNull();
     expect(matchShortcut(key('m', { metaKey: true }))).toBeNull();
-    expect(matchShortcut(key('n', { metaKey: true, shiftKey: true }))).toBeNull();
     expect(matchShortcut(key('r', { ctrlKey: true }))).toBeNull();
+    expect(matchShortcut(key('/', { altKey: true }))).toBeNull();
+  });
+
+  test('follows the keys the user chose', () => {
+    const bindings = { ...DEFAULT_SHORTCUTS, 'new-task': null, 'open-settings': combo('k') };
+    expect(matchShortcut(key('n', { metaKey: true }), bindings)).toBeNull();
+    expect(matchShortcut(key('k'), bindings)).toBe('open-settings');
+    expect(matchShortcut(key(',', { metaKey: true }), bindings)).toBeNull();
+  });
+
+  test('reads Option combinations from the physical key', () => {
+    const bindings = { ...DEFAULT_SHORTCUTS, refresh: combo('r', { alt: true }) };
+    expect(matchShortcut(key('®', { altKey: true, code: 'KeyR' }), bindings)).toBe('refresh');
+  });
+
+  test('follows the typed letter on other layouts', () => {
+    // Colemak types n with the key that QWERTY calls J.
+    expect(matchShortcut(key('n', { metaKey: true, code: 'KeyJ' }))).toBe('new-task');
+    // A layout without Latin letters falls back to the physical key.
+    expect(matchShortcut(key('т', { metaKey: true, code: 'KeyN' }))).toBe('new-task');
+  });
+
+  test('leaves text editing keys to text fields', () => {
+    expect(worksInTextFields(combo('n', { meta: true }))).toBe(true);
+    expect(worksInTextFields(combo('k', { ctrl: true }))).toBe(false);
+    expect(worksInTextFields(combo('/'))).toBe(false);
+    expect(worksInTextFields(combo('ArrowLeft', { meta: true }))).toBe(false);
+    expect(worksInTextFields(combo('Backspace', { meta: true }))).toBe(false);
   });
 
   test('never interrupts Japanese input', () => {
     expect(matchShortcut(key('Escape', { isComposing: true }))).toBeNull();
     expect(matchShortcut(key('Escape', { keyCode: 229 }))).toBeNull();
+    expect(matchShortcut(key('/', { isComposing: true }))).toBeNull();
     expect(isSubmitKey(key('Enter', { metaKey: true, isComposing: true }))).toBe(false);
     expect(isSubmitKey(key('Enter', { metaKey: true }))).toBe(true);
     expect(isSubmitKey(key('Enter'))).toBe(false);
+  });
+
+  test('records what a key press makes', () => {
+    expect(comboFromEvent(key('Shift', { shiftKey: true }))).toBeNull();
+    expect(comboFromEvent(key('?', { shiftKey: true }))).toEqual(combo('?'));
+    expect(comboFromEvent(key('K', { metaKey: true, shiftKey: true }))).toEqual(
+      combo('k', { meta: true, shift: true }),
+    );
+  });
+
+  test('refuses reserved and taken keys', () => {
+    expect(checkBinding(DEFAULT_SHORTCUTS, 'refresh', combo('q', { meta: true }))).toEqual({
+      ok: false,
+      reason: 'reserved',
+    });
+    expect(
+      checkBinding(DEFAULT_SHORTCUTS, 'refresh', combo('Enter', { meta: true, shift: true })),
+    ).toEqual({ ok: false, reason: 'reserved' });
+    expect(checkBinding(DEFAULT_SHORTCUTS, 'refresh', combo('n', { meta: true }))).toEqual({
+      ok: false,
+      reason: 'taken',
+      by: 'new-task',
+    });
+    expect(checkBinding(DEFAULT_SHORTCUTS, 'refresh', combo('ArrowUp'))).toEqual({
+      ok: false,
+      reason: 'needs-key',
+    });
+    expect(checkBinding(DEFAULT_SHORTCUTS, 'refresh', combo('r', { meta: true }))).toEqual({
+      ok: true,
+    });
+  });
+
+  test('stores only changes and survives broken data', () => {
+    const changed = { ...DEFAULT_SHORTCUTS, refresh: combo('k', { meta: true }), 'new-task': null };
+    const diff = diffFromDefaults(changed);
+    expect(Object.keys(diff).sort()).toEqual(['new-task', 'refresh']);
+    expect(parseShortcutBindings(JSON.parse(JSON.stringify(diff)))).toEqual(changed);
+    expect(parseShortcutBindings('nope')).toEqual(DEFAULT_SHORTCUTS);
+    expect(parseShortcutBindings({ refresh: { key: 5 } })).toEqual(DEFAULT_SHORTCUTS);
+    // A saved key that collides with an earlier command is dropped rather than shadowed.
+    expect(parseShortcutBindings({ refresh: combo('n', { meta: true }) }).refresh).toBeNull();
+  });
+
+  test('formats keys the macOS way', () => {
+    expect(formatCombo(combo('m', { meta: true, shift: true }))).toBe('⇧⌘M');
+    expect(formatCombo(combo('ArrowUp', { alt: true }))).toBe('⌥↑');
+    expect(formatCombo(null)).toBe('');
   });
 });
 

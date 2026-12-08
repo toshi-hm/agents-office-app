@@ -3,7 +3,12 @@ export type { AgentForm, AvatarChange } from './agent-form.ts';
 export { buildCreateAgentInput, buildUpdateAgentInput } from './agent-input.ts';
 export { STATS_DAYS, summarizeAgentWork } from './agent-stats.ts';
 export type { AgentWorkStats, DailyCount } from './agent-stats.ts';
-export { NO_TEAM_GROUP, getDefaultTargetAgentId, groupAgentsByTeam } from './group-agents.ts';
+export {
+  NO_TEAM_GROUP,
+  getDefaultTargetAgentId,
+  groupAgentsByTeam,
+  stepAgentId,
+} from './group-agents.ts';
 export type { TeamGroup } from './group-agents.ts';
 export {
   DEFAULT_MODELS,

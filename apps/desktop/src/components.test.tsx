@@ -7,7 +7,9 @@ import { SettingsModal } from './components/organisms/SettingsModal.tsx';
 import { Sidebar } from './components/organisms/Sidebar.tsx';
 import { TaskModal } from './components/organisms/TaskModal.tsx';
 import { TitleBar } from './components/organisms/TitleBar.tsx';
+import { ShortcutsModal } from './components/organisms/ShortcutsModal.tsx';
 import { MiniOfficePage } from './components/pages/MiniOfficePage.tsx';
+import { DEFAULT_SHORTCUTS } from './domain/shell/shortcuts.ts';
 import { approval, log, snapshot, task } from './test-fixtures.ts';
 
 const noop = () => {};
@@ -45,6 +47,19 @@ const busy = snapshot({
 });
 
 describe('desktop screens', () => {
+  test('shortcuts dialog lists every command with its key', () => {
+    const html = renderToStaticMarkup(
+      createElement(ShortcutsModal, {
+        bindings: { ...DEFAULT_SHORTCUTS, 'cycle-theme': null },
+        onSave: noop,
+        onClose: noop,
+      }),
+    );
+    for (const text of ['社長に依頼', '設定を開く', '⌘,', '⇧⌘M', '未設定', 'すべて既定に戻す']) {
+      expect(html).toContain(text);
+    }
+  });
+
   test('title bar shows slots, approvals and every command', () => {
     const html = renderToStaticMarkup(
       createElement(TitleBar, {
@@ -54,12 +69,14 @@ describe('desktop screens', () => {
         demoBusy: false,
         pinned: false,
         theme: 'light',
+        shortcuts: DEFAULT_SHORTCUTS,
         onShowApprovals: noop,
         onDemo: noop,
         onNewTask: noop,
         onNewAgent: noop,
         onSettings: noop,
         onSchedules: noop,
+        onShortcuts: noop,
         onTogglePin: noop,
         onMini: noop,
         onThemeChange: noop,
@@ -75,6 +92,9 @@ describe('desktop screens', () => {
       '設定',
       '小さなオフィス',
       '常に手前に表示',
+      'キーボードショートカット',
+      '設定 (⌘,)',
+      '⌘N',
       'data-tauri-drag-region',
     ]) {
       expect(html).toContain(text);
