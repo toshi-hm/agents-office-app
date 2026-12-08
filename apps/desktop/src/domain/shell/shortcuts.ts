@@ -175,8 +175,11 @@ export const sameCombo = (a: KeyCombo | null, b: KeyCombo | null): boolean =>
 /** Without Cmd or Ctrl a key would type text, so it only counts outside text fields. */
 export const isPlainCombo = (value: KeyCombo): boolean => !value.meta && !value.ctrl;
 
-/** Text fields use Control (⌃A, ⌃K…) and Option for editing, so only Cmd combinations act there. */
-export const worksInTextFields = (value: KeyCombo): boolean => value.meta;
+/**
+ * Text fields use Control (⌃A, ⌃K…), Option and Cmd with named keys (⌘←, ⌘⌫…) for editing, so
+ * only Cmd with a character key acts there.
+ */
+export const worksInTextFields = (value: KeyCombo): boolean => value.meta && value.key.length === 1;
 
 export const matchShortcut = (
   event: KeyLike,

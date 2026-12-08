@@ -19,7 +19,7 @@ import type { TauriBridge } from '../../domain/ports/desktop-bridge.ts';
 import { runCommand } from '../../domain/shell/commands.ts';
 import { nextTheme } from '../../domain/shell/theme.ts';
 import { createAvatarSource } from '../../infrastructure/avatar/avatar-cache.ts';
-import { focusTaskSearch } from '../../infrastructure/dom/focus-trap.ts';
+import { focusTaskSearch, isSidebarVisible } from '../../infrastructure/dom/focus-trap.ts';
 import { ToastStack } from '../molecules/ToastStack.tsx';
 import { OfficeDialogs } from '../organisms/OfficeDialogs.tsx';
 import { ShortcutsModal } from '../organisms/ShortcutsModal.tsx';
@@ -85,6 +85,8 @@ export const OfficePage = ({ bridge }: { bridge: TauriBridge }) => {
       showAgents: () => selection.setTab('agents'),
       showTasks: () => selection.setTab('tasks'),
       searchTasks: () => {
+        // A narrow window hides the sidebar, so there is no search box to show.
+        if (!isSidebarVisible()) return;
         selection.setTab('tasks');
         focusTaskSearch();
       },

@@ -26,6 +26,12 @@ export const isEditable = (target: EventTarget | null): boolean =>
   target instanceof HTMLSelectElement ||
   (target instanceof HTMLElement && target.isContentEditable);
 
+/** Whether the sidebar is on screen; narrow windows hide it. */
+export const isSidebarVisible = (): boolean => {
+  const sidebar = document.querySelector<HTMLElement>('.sidebar');
+  return sidebar !== null && sidebar.getClientRects().length > 0;
+};
+
 /** Brings the task list's search box up once the list has rendered. */
 export const focusTaskSearch = (): void => {
   requestAnimationFrame(() => {

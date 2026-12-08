@@ -328,6 +328,8 @@ describe('keyboard shortcuts', () => {
     expect(worksInTextFields(combo('n', { meta: true }))).toBe(true);
     expect(worksInTextFields(combo('k', { ctrl: true }))).toBe(false);
     expect(worksInTextFields(combo('/'))).toBe(false);
+    expect(worksInTextFields(combo('ArrowLeft', { meta: true }))).toBe(false);
+    expect(worksInTextFields(combo('Backspace', { meta: true }))).toBe(false);
   });
 
   test('never interrupts Japanese input', () => {
