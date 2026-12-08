@@ -6,15 +6,19 @@ import { useNotifications } from '../../application/hooks/useNotifications.ts';
 import { useOffice } from '../../application/hooks/useOffice.ts';
 import { useOfficeActions } from '../../application/hooks/useOfficeActions.ts';
 import { useOfficeSelection } from '../../application/hooks/useOfficeSelection.ts';
+import { useShortcutBindings } from '../../application/hooks/useShortcutBindings.ts';
 import { useShortcuts } from '../../application/hooks/useShortcuts.ts';
 import { useSpeeches } from '../../application/hooks/useSpeeches.ts';
 import { useTheme } from '../../application/hooks/useTheme.ts';
 import { useToasts } from '../../application/hooks/useToasts.ts';
 import { useTraySync } from '../../application/hooks/useTraySync.ts';
 import { useWindowMode } from '../../application/hooks/useWindowMode.ts';
+import { stepAgentId } from '../../domain/agent/group-agents.ts';
 import type { TauriBridge } from '../../domain/ports/desktop-bridge.ts';
 import { runCommand } from '../../domain/shell/commands.ts';
+import { nextTheme } from '../../domain/shell/theme.ts';
 import { createAvatarSource } from '../../infrastructure/avatar/avatar-cache.ts';
+import { focusTaskSearch } from '../../infrastructure/dom/focus-trap.ts';
 import { ToastStack } from '../molecules/ToastStack.tsx';
 import { OfficeDialogs } from '../organisms/OfficeDialogs.tsx';
 import { FullOfficePage } from './FullOfficePage.tsx';
@@ -37,8 +41,10 @@ export const OfficePage = ({ bridge }: { bridge: TauriBridge }) => {
     openAgentModal,
     openSettingsModal,
     openSchedulesModal,
+    openShortcutsModal,
     closeModal,
   } = useModal(snapshot);
+  const shortcuts = useShortcutBindings();
   const { mode, pinned, togglePin, changeMode } = useWindowMode({
     bridge,
     run,
@@ -58,7 +64,7 @@ export const OfficePage = ({ bridge }: { bridge: TauriBridge }) => {
   const avatarUrls = useAgentAvatars(shownAgents, avatarSource, connection === 'live');
   const refresh = useCallback(() => void store.refresh(), [store]);
 
-  useShortcuts(bridge, (command) =>
+  useShortcuts(bridge, shortcuts.bindings, (command) =>
     runCommand(command, {
       mode,
       modalOpen: modal !== null,
@@ -68,6 +74,26 @@ export const OfficePage = ({ bridge }: { bridge: TauriBridge }) => {
       refresh,
       changeMode,
       openTaskModal: () => openTaskModal(),
+      askPresident: () =>
+        openTaskModal(snapshot?.agents.find((agent) => agent.role === 'president')?.id),
+      openAgentModal: () => openAgentModal(),
+      openSettingsModal,
+      openSchedulesModal,
+      openShortcutsModal,
+      showAgents: () => selection.setTab('agents'),
+      showTasks: () => selection.setTab('tasks'),
+      searchTasks: () => {
+        selection.setTab('tasks');
+        focusTaskSearch();
+      },
+      showApproval: selection.showNextApproval,
+      selectAgent: (step) => {
+        if (!snapshot) return;
+        const next = stepAgentId(snapshot.teams, snapshot.agents, selectedId, step);
+        if (next) select(next);
+      },
+      togglePin,
+      cycleTheme: () => setPreference(nextTheme(preference)),
     }),
   );
   useTraySync(bridge, snapshot, connection);
@@ -102,7 +128,9 @@ export const OfficePage = ({ bridge }: { bridge: TauriBridge }) => {
           themePreference={preference}
           onThemeChange={setPreference}
           onTogglePin={togglePin}
+          shortcuts={shortcuts.bindings}
           onSchedules={openSchedulesModal}
+          onShortcuts={openShortcutsModal}
           onMini={() => changeMode('mini', closeModal)}
           onRetry={refresh}
         />
@@ -114,6 +142,8 @@ export const OfficePage = ({ bridge }: { bridge: TauriBridge }) => {
           avatarUrls={avatarUrls}
           modal={modal}
           close={closeModal}
+          shortcuts={shortcuts.bindings}
+          onSaveShortcuts={shortcuts.save}
         />
       )}
       <ToastStack toasts={toasts} onSelectAgent={select} onDismiss={dismiss} />

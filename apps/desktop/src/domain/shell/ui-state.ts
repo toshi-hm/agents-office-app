@@ -3,6 +3,7 @@ export type ModalState =
   | Readonly<{ type: 'agent'; agentId?: string | undefined }>
   | Readonly<{ type: 'settings' }>
   | Readonly<{ type: 'schedules' }>
+  | Readonly<{ type: 'shortcuts' }>
   | null;
 
 export type SidebarTab = 'agents' | 'tasks';

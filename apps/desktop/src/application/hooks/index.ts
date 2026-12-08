@@ -15,6 +15,7 @@ export { useOffice } from './useOffice.ts';
 export { useOfficeActions } from './useOfficeActions.ts';
 export { useOfficeSelection } from './useOfficeSelection.ts';
 export type { OfficeSelection } from './useOfficeSelection.ts';
+export { useShortcutBindings } from './useShortcutBindings.ts';
 export { useShortcuts } from './useShortcuts.ts';
 export { useSpeeches } from './useSpeeches.ts';
 export { useTheme } from './useTheme.ts';

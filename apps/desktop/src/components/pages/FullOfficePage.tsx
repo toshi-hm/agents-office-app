@@ -4,6 +4,7 @@ import type { OfficeActions } from '../../application/actions/office-actions.ts'
 import type { OfficeSelection } from '../../application/hooks/useOfficeSelection.ts';
 import { getPendingApprovals } from '../../domain/approval/pending-approvals.ts';
 import type { ConnectionState } from '../../domain/office/connection.ts';
+import type { ShortcutBindings } from '../../domain/shell/shortcuts.ts';
 import type { ResolvedTheme, ThemePreference } from '../../domain/shell/theme.ts';
 import { AgentInspector } from '../organisms/AgentInspector.tsx';
 import { CenterStage } from '../organisms/CenterStage.tsx';
@@ -21,11 +22,13 @@ export const FullOfficePage = (props: {
   theme: ResolvedTheme;
   themePreference: ThemePreference;
   pinned: boolean;
+  shortcuts: ShortcutBindings;
   selection: OfficeSelection;
   actions: OfficeActions;
   onThemeChange: (theme: ThemePreference) => void;
   onTogglePin: () => void;
   onSchedules: () => void;
+  onShortcuts: () => void;
   onMini: () => void;
   onRetry: () => void;
 }) => {
@@ -41,12 +44,14 @@ export const FullOfficePage = (props: {
           demoBusy={actions.isBusy('demo')}
           pinned={props.pinned}
           theme={props.themePreference}
+          shortcuts={props.shortcuts}
           onShowApprovals={selection.showNextApproval}
           onDemo={() => actions.runDemo('kickoff')}
           onNewTask={() => actions.openTaskModal()}
           onNewAgent={() => actions.openAgentModal()}
           onSettings={actions.openSettingsModal}
           onSchedules={props.onSchedules}
+          onShortcuts={props.onShortcuts}
           onTogglePin={props.onTogglePin}
           onMini={props.onMini}
           onThemeChange={props.onThemeChange}

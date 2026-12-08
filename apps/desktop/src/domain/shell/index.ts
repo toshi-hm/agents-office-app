@@ -1,7 +1,33 @@
 export { runCommand } from './commands.ts';
 export type { CommandContext, TrayAction } from './commands.ts';
-export { isClearSearchKey, isSubmitKey, matchShortcut } from './shortcuts.ts';
-export type { KeyLike, ShortcutAction } from './shortcuts.ts';
+export {
+  DEFAULT_SHORTCUTS,
+  SHORTCUT_COMMANDS,
+  SHORTCUT_DEFINITIONS,
+  SHORTCUT_LABELS,
+  checkBinding,
+  comboFromEvent,
+  describeBindingCheck,
+  diffFromDefaults,
+  formatCombo,
+  isClearSearchKey,
+  isDefaultBinding,
+  isPlainCombo,
+  isSubmitKey,
+  matchShortcut,
+  parseShortcutBindings,
+  sameCombo,
+  withShortcut,
+} from './shortcuts.ts';
+export type {
+  BindingCheck,
+  KeyCombo,
+  KeyLike,
+  ShortcutAction,
+  ShortcutBindings,
+  ShortcutCommand,
+  ShortcutDefinition,
+} from './shortcuts.ts';
 export {
   THEME_LABELS,
   THEME_ORDER,

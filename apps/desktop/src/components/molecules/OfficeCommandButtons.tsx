@@ -1,9 +1,12 @@
 import { CalendarClock, Play, Plus, Settings, UserPlus } from 'lucide-react';
+import { formatCombo, withShortcut } from '../../domain/shell/shortcuts.ts';
+import type { ShortcutBindings } from '../../domain/shell/shortcuts.ts';
 
 /** The title bar's ways to put the office to work. */
 export const OfficeCommandButtons = ({
   ready,
   demoBusy,
+  shortcuts,
   onDemo,
   onNewTask,
   onNewAgent,
@@ -12,6 +15,7 @@ export const OfficeCommandButtons = ({
 }: {
   ready: boolean;
   demoBusy: boolean;
+  shortcuts: ShortcutBindings;
   onDemo: () => void;
   onNewTask: () => void;
   onNewAgent: () => void;
@@ -34,18 +38,20 @@ export const OfficeCommandButtons = ({
       className="button button--primary"
       disabled={!ready}
       onClick={onNewTask}
-      title="仕事を依頼 (⌘N)"
+      title={withShortcut('仕事を依頼', shortcuts['new-task'])}
     >
       <Plus size={15} aria-hidden="true" />
       <span>仕事を依頼</span>
-      <kbd className="titlebar__label">⌘N</kbd>
+      {shortcuts['new-task'] && (
+        <kbd className="titlebar__label">{formatCombo(shortcuts['new-task'])}</kbd>
+      )}
     </button>
     <button
       type="button"
       className="button button--quiet"
       disabled={!ready}
       onClick={onNewAgent}
-      title="社員を追加"
+      title={withShortcut('社員を追加', shortcuts['new-agent'])}
     >
       <UserPlus size={14} aria-hidden="true" />
       <span className="titlebar__label">社員追加</span>
@@ -55,7 +61,7 @@ export const OfficeCommandButtons = ({
       className="button button--quiet"
       disabled={!ready}
       onClick={onSchedules}
-      title="決まった曜日と時刻に社員へ依頼します"
+      title={withShortcut('決まった曜日と時刻に社員へ依頼します', shortcuts['open-schedules'])}
     >
       <CalendarClock size={14} aria-hidden="true" />
       <span className="titlebar__label">定期依頼</span>
@@ -65,7 +71,7 @@ export const OfficeCommandButtons = ({
       className="button button--quiet"
       disabled={!ready}
       onClick={onSettings}
-      title="設定"
+      title={withShortcut('設定', shortcuts['open-settings'])}
     >
       <Settings size={14} aria-hidden="true" />
       <span className="titlebar__label">設定</span>

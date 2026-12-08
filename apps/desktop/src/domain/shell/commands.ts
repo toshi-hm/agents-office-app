@@ -12,7 +12,41 @@ export type CommandContext = Readonly<{
   refresh: () => void;
   changeMode: (next: WindowMode, after: () => void) => void;
   openTaskModal: () => void;
+  askPresident: () => void;
+  openAgentModal: () => void;
+  openSettingsModal: () => void;
+  openSchedulesModal: () => void;
+  openShortcutsModal: () => void;
+  showAgents: () => void;
+  showTasks: () => void;
+  searchTasks: () => void;
+  showApproval: () => void;
+  selectAgent: (step: 1 | -1) => void;
+  togglePin: () => void;
+  cycleTheme: () => void;
 }>;
+
+type Opener = (context: CommandContext) => void;
+
+/** Commands that open a dialog; dialogs live in the full office only. */
+const DIALOGS: Partial<Record<ShortcutAction, Opener>> = {
+  'new-task': (context) => context.openTaskModal(),
+  'ask-president': (context) => context.askPresident(),
+  'new-agent': (context) => context.openAgentModal(),
+  'open-settings': (context) => context.openSettingsModal(),
+  'open-schedules': (context) => context.openSchedulesModal(),
+  'open-shortcuts': (context) => context.openShortcutsModal(),
+};
+
+/** Commands that move around the full office's panels. */
+const PANELS: Partial<Record<ShortcutAction, Opener>> = {
+  'show-agents': (context) => context.showAgents(),
+  'show-tasks': (context) => context.showTasks(),
+  'search-tasks': (context) => context.searchTasks(),
+  'show-approval': (context) => context.showApproval(),
+  'next-agent': (context) => context.selectAgent(1),
+  'previous-agent': (context) => context.selectAgent(-1),
+};
 
 /** What a keyboard shortcut or tray menu item does in the current screen. */
 export const runCommand = (command: ShortcutAction | TrayAction, context: CommandContext): void => {
@@ -26,12 +60,27 @@ export const runCommand = (command: ShortcutAction | TrayAction, context: Comman
     context.refresh();
     return;
   }
-  // An open dialog holds typed text; only Escape or its own buttons may discard it.
-  if (command === 'toggle-mini') {
-    if (!modalOpen) context.changeMode(mode === 'full' ? 'mini' : 'full', closeModal);
+  if (command === 'cycle-theme') {
+    context.cycleTheme();
     return;
   }
-  if (modalOpen || !context.ready) return;
-  if (mode === 'mini') context.changeMode('full', context.openTaskModal);
-  else context.openTaskModal();
+  if (command === 'toggle-pin') {
+    context.togglePin();
+    return;
+  }
+  // An open dialog holds typed text; only Escape or its own buttons may discard it.
+  if (modalOpen) return;
+  if (command === 'toggle-mini') {
+    context.changeMode(mode === 'full' ? 'mini' : 'full', closeModal);
+    return;
+  }
+  if (!context.ready) return;
+  const open = DIALOGS[command];
+  if (open) {
+    if (mode === 'mini') context.changeMode('full', () => open(context));
+    else open(context);
+    return;
+  }
+  const panel = PANELS[command];
+  if (panel && mode === 'full') panel(context);
 };
