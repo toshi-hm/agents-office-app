@@ -26,5 +26,6 @@ export const createBrowserBridge = (env: Readonly<Record<string, unknown>>): Bri
   openFullDiskAccessSettings: async () => false,
   updateTrayState: async () => {},
   onWindowModeChanged: () => () => {},
+  onWindowHidden: () => () => {},
   onTrayAction: () => () => {},
 });

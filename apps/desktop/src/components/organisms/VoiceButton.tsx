@@ -8,6 +8,8 @@ import type { VoiceSlot } from '../molecules/voice-slot.ts';
 type Voice = Readonly<{
   transcribe: (wav: Blob) => Promise<string>;
   onError: (error: unknown) => void;
+  /** A new number drops whatever is being recorded. */
+  session: number;
 }>;
 
 /** Set once by the page, so every form that takes instructions can be spoken to. */
@@ -40,7 +42,7 @@ const ActiveVoiceButton = ({ voice, ...form }: VoiceButtonProps & { voice: Voice
 
 const VoiceButton = (form: VoiceButtonProps) => {
   const voice = useContext(VoiceContext);
-  return voice && <ActiveVoiceButton {...form} voice={voice} />;
+  return voice && <ActiveVoiceButton key={voice.session} {...form} voice={voice} />;
 };
 
 export const renderVoice: VoiceSlot = (onText, onActive) => (

@@ -1,6 +1,5 @@
 import { OfficeError } from '../db/error.ts';
 import { checkFileAccess } from '../system/file-access.ts';
-import { transcribe } from '../voice/transcribe.ts';
 import { readJsonBody } from './parse-body.ts';
 import { isAuthorized } from './auth.ts';
 import { clearAgentAvatar, getAgentAvatar, setAgentAvatar } from './routes/agent-avatar.ts';
@@ -62,7 +61,7 @@ export const handleRequest = async (
   }
   if (method === 'POST' && path === '/api/voice/transcribe') {
     disableIdleTimeout();
-    return json({ text: await transcribe(await request.blob(), request.signal) });
+    return json({ text: await services.voice.transcribe(await request.blob(), request.signal) });
   }
   if (method === 'PATCH' && path === '/api/settings')
     return updateSettings(request, json, services);

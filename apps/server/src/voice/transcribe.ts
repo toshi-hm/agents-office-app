@@ -12,7 +12,7 @@ const TIMEOUT_MS = 60_000;
  * Turns a WAV recording into text with Qwen3-ASR on this Mac. llama-server lives only for the one
  * request (it loads in about a second), so the model holds no memory while nobody is speaking.
  */
-export const transcribe = async (wav: Blob, cancelled: AbortSignal): Promise<string> => {
+const transcribe = async (wav: Blob, cancelled: AbortSignal): Promise<string> => {
   const executable = Bun.which('llama-server', { PATH: process.env.PATH });
   if (!executable) {
     throw new OfficeError(503, '音声認識に使う llama-server（llama.cpp）が見つかりません');
@@ -22,7 +22,9 @@ export const transcribe = async (wav: Blob, cancelled: AbortSignal): Promise<str
   const dir = await mkdtemp(join(tmpdir(), 'agents-office-voice-'));
   const unix = join(dir, 'llama.sock');
   // --offline: a missing model must fail at once instead of downloading gigabytes unasked.
-  const args = ['-hf', MODEL, '--offline', '--no-ui', '-np', '1', '-c', '8192', '--host', unix];
+  // --sleep-idle-seconds: should this process be killed outright, the orphan frees the model itself.
+  const args = ['-hf', MODEL, '--offline', '--no-ui', '-np', '1', '-c', '8192'];
+  args.push('--sleep-idle-seconds', '60', '--host', unix);
   try {
     const server = Bun.spawn([executable, ...args], {
       stdin: 'ignore',
@@ -55,13 +57,13 @@ export const transcribe = async (wav: Blob, cancelled: AbortSignal): Promise<str
         unix,
         signal,
       });
-      const { text } = (await response.json()) as { text?: unknown };
-      if (!response.ok || typeof text !== 'string') {
-        throw new OfficeError(502, '音声を文字にできませんでした');
-      }
+      const body = response.ok ? ((await response.json().catch(() => null)) as unknown) : null;
+      const text = (body as { text?: unknown } | null)?.text;
+      if (typeof text !== 'string') throw new OfficeError(502, '音声を文字にできませんでした');
       return text.trim() === ECHO ? '' : text.trim();
     } finally {
       server.kill('SIGKILL');
+      await server.exited;
     }
   } catch (error) {
     if (signal.aborted) throw new OfficeError(504, '音声認識が時間内に終わりませんでした');
@@ -69,4 +71,23 @@ export const transcribe = async (wav: Blob, cancelled: AbortSignal): Promise<str
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
+};
+
+export type Transcriber = ReturnType<typeof createTranscriber>;
+
+/** Runs transcriptions, and on close ends those still going so nothing outlives the server. */
+export const createTranscriber = () => {
+  const closing = new AbortController();
+  const jobs = new Set<Promise<string>>();
+  return {
+    transcribe: (wav: Blob, cancelled: AbortSignal): Promise<string> => {
+      const job = transcribe(wav, AbortSignal.any([cancelled, closing.signal]));
+      jobs.add(job);
+      return job.finally(() => jobs.delete(job));
+    },
+    close: async () => {
+      closing.abort();
+      await Promise.allSettled(jobs);
+    },
+  };
 };

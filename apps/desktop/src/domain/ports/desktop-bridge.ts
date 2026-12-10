@@ -32,6 +32,8 @@ export type BridgeCommands = {
   openFullDiskAccessSettings(): Promise<boolean>;
   updateTrayState(state: TrayState): Promise<void>;
   onWindowModeChanged(handler: (mode: WindowMode) => void): () => void;
+  /** The window was closed to the menu bar; the page keeps running unseen. */
+  onWindowHidden(handler: () => void): () => void;
   onTrayAction(handler: (action: TrayAction) => void): () => void;
 };
 

@@ -1,4 +1,4 @@
-import { useCallback, useMemo } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useActionRunner } from '../../application/hooks/useActionRunner.ts';
 import { useAgentAvatars } from '../../application/hooks/useAgentAvatars.ts';
 import { useModal } from '../../application/hooks/useModal.ts';
@@ -117,7 +117,12 @@ export const OfficePage = ({ bridge }: { bridge: TauriBridge }) => {
     openSettingsModal,
     openTask: selection.openTask,
   });
-  const voice = useMemo(() => ({ transcribe: api.transcribe, onError: fail }), [api, fail]);
+  const [voiceSession, setVoiceSession] = useState(0);
+  useEffect(() => bridge.onWindowHidden(() => setVoiceSession((current) => current + 1)), [bridge]);
+  const voice = useMemo(
+    () => ({ transcribe: api.transcribe, onError: fail, session: voiceSession }),
+    [api, fail, voiceSession],
+  );
   const office = { snapshot, connection, error, theme, pinned, actions, speeches, avatarUrls };
 
   return (

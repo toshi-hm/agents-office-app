@@ -3,7 +3,7 @@ mod native_ops;
 mod tray;
 mod window;
 
-use tauri::{Manager, RunEvent, WindowEvent};
+use tauri::{Emitter, Manager, RunEvent, WindowEvent};
 use tauri_plugin_autostart::MacosLauncher;
 
 use backend::{get_backend_config, reload_widgets, ManagedBackend};
@@ -52,6 +52,7 @@ pub fn run() {
                 if window.label() == "main" {
                     api.prevent_close();
                     let _ = window.hide();
+                    let _ = window.emit("office:window-hidden", ());
                 }
             }
         })

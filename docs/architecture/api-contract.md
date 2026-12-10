@@ -84,4 +84,5 @@ last saved never counts.
 
 ### Tauri Events (Rust -> WebView)
 - `office:window-mode-changed`: payload `"full" | "mini"`
+- `office:window-hidden`: payload なし（閉じるボタンでウィンドウを隠したとき。録音を止める）
 - `office:tray-action`: payload `"new-task" | "toggle-mini" | "refresh"`

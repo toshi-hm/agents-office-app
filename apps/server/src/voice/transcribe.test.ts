@@ -91,14 +91,18 @@ test('says what is missing: the program, the model, or a usable answer', async (
 
   answer(`return Response.json({ error: {} }, { status: 400 });`);
   expect((await speak()).status).toBe(502);
+  answer(`return new Response('not json');`);
+  expect((await speak()).status).toBe(502);
 });
 
 test('closing the office stops a transcription in progress', async () => {
   answer('await Bun.sleep(60_000);');
   const pending = speak().catch(() => null);
   await waitFor(() => existsSync(join(bin, 'pid')));
-  const { pid } = started();
+  const { pid, folder } = started();
   await office.close();
+  // Gone by the time close resolves: the real server exits right after.
+  expect(isAlive(pid)).toBe(false);
+  expect(existsSync(folder)).toBe(false);
   await pending;
-  await waitFor(() => !isAlive(pid));
 });
