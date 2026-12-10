@@ -100,7 +100,8 @@ export const createOfficeServer = (options: OfficeServerOptions) => {
     server = Bun.serve({
       hostname: '127.0.0.1',
       port: options.port ?? 4318,
-      maxRequestBodySize: 1024 * 1024,
+      // Two minutes of speech (16 kHz, 16-bit mono WAV) is 3.7 MiB.
+      maxRequestBodySize: 4 * 1024 * 1024,
       async fetch(request, instance) {
         const headers = applyCorsHeaders(request);
         try {

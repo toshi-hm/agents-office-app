@@ -60,6 +60,12 @@ export const createEndpoints = (request: RequestFn, requestBinary: BinaryRequest
       (await request<{ report: IntegrationReport | null }>('GET', '/api/integrations')).report,
     checkIntegrations: async () =>
       (await request<{ report: IntegrationReport }>('POST', '/api/integrations/check')).report,
+    transcribe: async (wav: Blob) =>
+      (
+        (await (await requestBinary('POST', '/api/voice/transcribe', wav)).json()) as {
+          text: string;
+        }
+      ).text,
     updateSettings: async (input: UpdateSettingsInput) =>
       (await request<{ settings: OfficeSettings }>('PATCH', '/api/settings', input)).settings,
     createTask: async (input: CreateTaskInput) =>

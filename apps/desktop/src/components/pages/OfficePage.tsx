@@ -23,6 +23,7 @@ import { focusTaskSearch, isSidebarVisible } from '../../infrastructure/dom/focu
 import { ToastStack } from '../molecules/ToastStack.tsx';
 import { OfficeDialogs } from '../organisms/OfficeDialogs.tsx';
 import { ShortcutsModal } from '../organisms/ShortcutsModal.tsx';
+import { VoiceContext } from '../organisms/VoiceButton.tsx';
 import { FullOfficePage } from './FullOfficePage.tsx';
 import { MiniOfficePage } from './MiniOfficePage.tsx';
 
@@ -116,52 +117,55 @@ export const OfficePage = ({ bridge }: { bridge: TauriBridge }) => {
     openSettingsModal,
     openTask: selection.openTask,
   });
+  const voice = useMemo(() => ({ transcribe: api.transcribe, onError: fail }), [api, fail]);
   const office = { snapshot, connection, error, theme, pinned, actions, speeches, avatarUrls };
 
   return (
-    <div className="app" data-mode={mode} data-native={bridge.isNative}>
-      {mode === 'mini' ? (
-        <MiniOfficePage
-          {...office}
-          selectedId={selectedId}
-          deskVisit={selection.deskVisit}
-          native={bridge.isNative}
-          onTogglePin={togglePin}
-          onExpand={() => changeMode('full', closeModal)}
-          expandShortcut={shortcuts.bindings['toggle-mini']}
-          onRetry={refresh}
-        />
-      ) : (
-        <FullOfficePage
-          {...office}
-          selection={selection}
-          themePreference={preference}
-          onThemeChange={setPreference}
-          onTogglePin={togglePin}
-          shortcuts={shortcuts.bindings}
-          onSchedules={openSchedulesModal}
-          onShortcuts={openShortcutsModal}
-          onMini={() => changeMode('mini', closeModal)}
-          onRetry={refresh}
-        />
-      )}
-      {mode === 'full' && modal?.type === 'shortcuts' && (
-        <ShortcutsModal
-          bindings={shortcuts.bindings}
-          onSave={shortcuts.save}
-          onClose={closeModal}
-        />
-      )}
-      {mode === 'full' && snapshot && modal && modal.type !== 'shortcuts' && (
-        <OfficeDialogs
-          {...context}
-          snapshot={snapshot}
-          avatarUrls={avatarUrls}
-          modal={modal}
-          close={closeModal}
-        />
-      )}
-      <ToastStack toasts={toasts} onSelectAgent={select} onDismiss={dismiss} />
-    </div>
+    <VoiceContext value={voice}>
+      <div className="app" data-mode={mode} data-native={bridge.isNative}>
+        {mode === 'mini' ? (
+          <MiniOfficePage
+            {...office}
+            selectedId={selectedId}
+            deskVisit={selection.deskVisit}
+            native={bridge.isNative}
+            onTogglePin={togglePin}
+            onExpand={() => changeMode('full', closeModal)}
+            expandShortcut={shortcuts.bindings['toggle-mini']}
+            onRetry={refresh}
+          />
+        ) : (
+          <FullOfficePage
+            {...office}
+            selection={selection}
+            themePreference={preference}
+            onThemeChange={setPreference}
+            onTogglePin={togglePin}
+            shortcuts={shortcuts.bindings}
+            onSchedules={openSchedulesModal}
+            onShortcuts={openShortcutsModal}
+            onMini={() => changeMode('mini', closeModal)}
+            onRetry={refresh}
+          />
+        )}
+        {mode === 'full' && modal?.type === 'shortcuts' && (
+          <ShortcutsModal
+            bindings={shortcuts.bindings}
+            onSave={shortcuts.save}
+            onClose={closeModal}
+          />
+        )}
+        {mode === 'full' && snapshot && modal && modal.type !== 'shortcuts' && (
+          <OfficeDialogs
+            {...context}
+            snapshot={snapshot}
+            avatarUrls={avatarUrls}
+            modal={modal}
+            close={closeModal}
+          />
+        )}
+        <ToastStack toasts={toasts} onSelectAgent={select} onDismiss={dismiss} />
+      </div>
+    </VoiceContext>
   );
 };

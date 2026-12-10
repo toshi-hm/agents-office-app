@@ -1,5 +1,6 @@
 import { OfficeError } from '../db/error.ts';
 import { checkFileAccess } from '../system/file-access.ts';
+import { transcribe } from '../voice/transcribe.ts';
 import { readJsonBody } from './parse-body.ts';
 import { isAuthorized } from './auth.ts';
 import { clearAgentAvatar, getAgentAvatar, setAgentAvatar } from './routes/agent-avatar.ts';
@@ -58,6 +59,10 @@ export const handleRequest = async (
     // Each CLI contacts its servers, which can take most of a minute.
     disableIdleTimeout();
     return json({ report: await services.integrations.check() });
+  }
+  if (method === 'POST' && path === '/api/voice/transcribe') {
+    disableIdleTimeout();
+    return json({ text: await transcribe(await request.blob(), request.signal) });
   }
   if (method === 'PATCH' && path === '/api/settings')
     return updateSettings(request, json, services);

@@ -12,6 +12,7 @@ import { AgentStatsCard } from '../molecules/AgentStatsCard.tsx';
 import { ApprovalCard } from '../molecules/ApprovalCard.tsx';
 import { InspectorTabs, inspectorPanelId, inspectorTabId } from '../molecules/InspectorTabs.tsx';
 import { QuickTaskForm } from '../molecules/QuickTaskForm.tsx';
+import { renderVoice } from './VoiceButton.tsx';
 import { CurrentTaskCard } from './CurrentTaskCard.tsx';
 
 const Panel = ({
@@ -119,6 +120,7 @@ export const AgentInspectorBody = ({
           busy={actions.isBusy(`assign:${agent.id}`)}
           onAssign={actions.assign}
           onOpenTaskModal={actions.openTaskModal}
+          voice={renderVoice}
         />
       </Panel>
       <Panel id="conversation" active={tab === 'conversation'}>

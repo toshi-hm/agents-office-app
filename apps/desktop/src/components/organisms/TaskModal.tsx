@@ -5,6 +5,7 @@ import { buildTaskInput, createTaskForm, retargetTaskForm } from '../../domain/t
 import { TaskAssigneeField } from '../molecules/TaskAssigneeField.tsx';
 import { TaskFormFields } from '../molecules/TaskFormFields.tsx';
 import { ModalDialog } from './ModalDialog.tsx';
+import { renderVoice } from './VoiceButton.tsx';
 
 export const TaskModal = ({
   snapshot,
@@ -52,6 +53,7 @@ export const TaskModal = ({
         form={form}
         agent={agent}
         canBrowse={canBrowse}
+        voice={renderVoice}
         onUpdate={setForm}
         onBrowse={() =>
           browse(form.workspacePath, (workspacePath) =>

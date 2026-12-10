@@ -28,6 +28,7 @@
 | `GET` | `/api/integrations` | Yes | - | `200 { report: IntegrationReport \| null }` (the last check; `null` before the first) |
 | `POST` | `/api/integrations/check` | Yes | - | `200 { report: IntegrationReport }` (asks each CLI for its MCP servers; up to a minute) |
 | `GET` | `/api/system/file-access` | Yes | - | `200 { areas: FileAccessArea[] }` (macOS may ask the user first) |
+| `POST` | `/api/voice/transcribe` | Yes | WAV bytes (≤ 4 MiB) | `200 { text: string }` (empty when nothing was said) / `502` / `503` if llama-server or the model is missing / `504` |
 | `POST` | `/api/tasks` | Yes | `CreateTaskInput` | `201 { task: Task }` |
 | `POST` | `/api/tasks/:id/archive` | Yes | - | `200 { task: Task }` (finished tasks) |
 | `POST` | `/api/tasks/:id/restore` | Yes | - | `200 { task: Task }` |

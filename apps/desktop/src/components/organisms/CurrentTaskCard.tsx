@@ -7,6 +7,7 @@ import { ChatComposer } from '../molecules/ChatComposer.tsx';
 import { SubtaskList } from '../molecules/SubtaskList.tsx';
 import { TaskSummary } from '../molecules/TaskSummary.tsx';
 import { TaskConversation } from './TaskConversation.tsx';
+import { renderVoice } from './VoiceButton.tsx';
 import { LiveTaskTiming } from './LiveTaskTiming.tsx';
 
 /** One of the agent's requests as a conversation, with a picker to switch between requests. */
@@ -108,6 +109,7 @@ export const CurrentTaskCard = ({
             <ChatComposer
               key={`composer:${task.id}`}
               busy={actions.isBusy(`instruct:${task.id}`)}
+              voice={renderVoice}
               onSend={(prompt) => actions.instructTask(task.id, prompt)}
             />
           )}

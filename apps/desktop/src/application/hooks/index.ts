@@ -22,4 +22,5 @@ export { useTheme } from './useTheme.ts';
 export { useToasts } from './useToasts.ts';
 export type { PushToast, Toast } from './useToasts.ts';
 export { useTraySync } from './useTraySync.ts';
+export { useVoiceInput } from './useVoiceInput.ts';
 export { useWindowMode } from './useWindowMode.ts';

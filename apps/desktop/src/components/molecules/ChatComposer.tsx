@@ -1,13 +1,17 @@
 import { useState } from 'react';
 import { SendHorizontal } from 'lucide-react';
+import { appendSpeech } from '../../domain/task/append-speech.ts';
+import type { VoiceSlot } from './voice-slot.ts';
 
 /** The reply box under a conversation. Enter adds a line (safe with Japanese input); ⌘Enter sends. */
 export const ChatComposer = ({
   busy,
   onSend,
+  voice,
 }: {
   busy: boolean;
   onSend: (prompt: string) => Promise<boolean>;
+  voice: VoiceSlot;
 }) => {
   const [prompt, setPrompt] = useState('');
   const send = async () => {
@@ -39,6 +43,7 @@ export const ChatComposer = ({
           }
         }}
       />
+      {voice((text) => setPrompt((current) => appendSpeech(current, text)))}
       <button
         type="submit"
         className="button button--primary chat-composer__send"
