@@ -142,7 +142,8 @@ export const ScheduleModal = ({
       )}
       <fieldset className="schedule-form" disabled={saving}>
         <legend>{editingId ? '定期依頼を編集' : '新しい定期依頼'}</legend>
-        <div className="voice-field">
+        {/* Keyed so that speech meant for one schedule never lands in another. */}
+        <div className="voice-field" key={editingId}>
           <TextAreaField
             label="依頼内容"
             data-autofocus

@@ -1,8 +1,8 @@
-import { SAMPLE_RATE, encodeWav } from './encode-wav.ts';
+import { SAMPLE_RATE, encodeWav, isSilent } from './encode-wav.ts';
 
 export type Recording = Readonly<{
-  /** Ends the recording and returns it as WAV. */
-  stop: () => Promise<Blob>;
+  /** Ends the recording and returns it as WAV, or null when nobody spoke. */
+  stop: () => Promise<Blob | null>;
   /** Ends the recording and throws it away. */
   cancel: () => void;
 }>;
@@ -36,8 +36,13 @@ export const startRecording = async (): Promise<Recording> => {
         await stopped;
         const recorded = await new Blob(chunks, { type: recorder.mimeType }).arrayBuffer();
         // Decoding in a 16 kHz context also resamples, whatever the microphone's own rate.
-        const audio = await new OfflineAudioContext(1, 1, SAMPLE_RATE).decodeAudioData(recorded);
-        return encodeWav(audio.getChannelData(0));
+        const audio = await new OfflineAudioContext(1, 1, SAMPLE_RATE)
+          .decodeAudioData(recorded)
+          .catch((cause: unknown) => {
+            throw new Error('録音を読み取れませんでした。もう一度お試しください', { cause });
+          });
+        const samples = audio.getChannelData(0);
+        return isSilent(samples) ? null : encodeWav(samples);
       },
       cancel: end,
     };

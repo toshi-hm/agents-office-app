@@ -39,7 +39,8 @@ export const useVoiceInput = ({
     clearTimeout(limit.current);
     setState('transcribing');
     try {
-      const text = await transcribe(await current.stop());
+      const wav = await current.stop();
+      const text = wav && (await transcribe(wav));
       if (!mounted.current) return;
       if (text) onText(text);
       else onError('音声を聞き取れませんでした');

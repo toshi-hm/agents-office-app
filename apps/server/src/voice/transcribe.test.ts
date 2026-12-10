@@ -70,6 +70,11 @@ test('returns the words and leaves neither a process nor a file behind', async (
   expect(existsSync(folder)).toBe(false);
 });
 
+test('drops an echo of the instruction', async () => {
+  answer(`return Response.json({ text: 'Transcribe audio to text.' });`);
+  expect(await (await speak()).json()).toEqual({ text: '' });
+});
+
 test('needs the token', async () => {
   expect((await speak({})).status).toBe(401);
 });

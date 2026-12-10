@@ -4,6 +4,8 @@ import { join } from 'node:path';
 import { OfficeError } from '../db/error.ts';
 
 const MODEL = 'ggml-org/Qwen3-ASR-1.7B-GGUF:Q8_0';
+/** What llama-server tells the model to do; unclear audio can make the model repeat it. */
+const ECHO = 'Transcribe audio to text.';
 const TIMEOUT_MS = 60_000;
 
 /**
@@ -57,7 +59,7 @@ export const transcribe = async (wav: Blob, cancelled: AbortSignal): Promise<str
       if (!response.ok || typeof text !== 'string') {
         throw new OfficeError(502, '音声を文字にできませんでした');
       }
-      return text.trim();
+      return text.trim() === ECHO ? '' : text.trim();
     } finally {
       server.kill('SIGKILL');
     }

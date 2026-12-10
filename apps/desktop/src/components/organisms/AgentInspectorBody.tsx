@@ -12,6 +12,7 @@ import { AgentStatsCard } from '../molecules/AgentStatsCard.tsx';
 import { ApprovalCard } from '../molecules/ApprovalCard.tsx';
 import { InspectorTabs, inspectorPanelId, inspectorTabId } from '../molecules/InspectorTabs.tsx';
 import { QuickTaskForm } from '../molecules/QuickTaskForm.tsx';
+import type { VoiceSlot } from '../molecules/voice-slot.ts';
 import { renderVoice } from './VoiceButton.tsx';
 import { CurrentTaskCard } from './CurrentTaskCard.tsx';
 
@@ -99,6 +100,9 @@ export const AgentInspectorBody = ({
     setTab(next);
   };
 
+  // Hidden panels stay mounted, so leaving one must take its button away to end the recording.
+  const voiceOn = (id: InspectorTab): VoiceSlot => (tab === id ? renderVoice : () => null);
+
   return (
     <>
       {approvals.length > 0 && (
@@ -120,7 +124,7 @@ export const AgentInspectorBody = ({
           busy={actions.isBusy(`assign:${agent.id}`)}
           onAssign={actions.assign}
           onOpenTaskModal={actions.openTaskModal}
-          voice={renderVoice}
+          voice={voiceOn('quick')}
         />
       </Panel>
       <Panel id="conversation" active={tab === 'conversation'}>
@@ -135,6 +139,7 @@ export const AgentInspectorBody = ({
           logs={logs}
           actions={actions}
           loading={loading}
+          voice={voiceOn('conversation')}
           now={fixedNow}
           onAskNew={() => choose('quick')}
         />

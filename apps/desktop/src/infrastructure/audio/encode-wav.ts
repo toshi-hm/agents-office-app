@@ -1,5 +1,18 @@
 export const SAMPLE_RATE = 16_000;
 const HEADER_BYTES = 44;
+const FRAME = SAMPLE_RATE / 20; // 50 ms
+/** Speech into a Mac's microphone peaks far above this RMS level; a quiet room stays below. */
+const SILENCE_RMS = 0.005;
+
+/** Whether nobody spoke. The speech model makes words up when given silence. */
+export const isSilent = (samples: Float32Array): boolean => {
+  for (let start = 0; start < samples.length; start += FRAME) {
+    const frame = samples.subarray(start, start + FRAME);
+    const power = frame.reduce((sum, sample) => sum + sample * sample, 0) / frame.length;
+    if (Math.sqrt(power) >= SILENCE_RMS) return false;
+  }
+  return true;
+};
 
 /** 16 kHz, 16-bit mono WAV from samples between -1 and 1. */
 export const encodeWav = (samples: Float32Array): Blob => {
