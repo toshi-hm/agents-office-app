@@ -61,6 +61,7 @@ export const ScheduleModal = ({
   const [pending, setPending] = useState<ReadonlySet<string>>(new Set());
   const { error, submit } = useDialogForm(async () => null);
   const [saving, setSaving] = useState(false);
+  const [speaking, setSpeaking] = useState(false);
   const names = new Map(agents.map((agent) => [agent.id, agent.displayName]));
   const agentIds = new Set(names.keys());
   const problem = validateScheduleForm(form, agentIds);
@@ -103,7 +104,7 @@ export const ScheduleModal = ({
     <ModalDialog
       title="定期依頼"
       submitLabel={saving ? '保存中…' : editingId ? '変更を保存' : '追加する'}
-      canSubmit={!saving && problem === null}
+      canSubmit={!saving && !speaking && problem === null}
       error={error}
       onSubmit={save}
       onClose={onClose}
@@ -153,8 +154,10 @@ export const ScheduleModal = ({
             placeholder="例: 未読メールを確認し、返信が必要なものを一覧にしてください"
             onChange={(prompt) => update({ prompt })}
           />
-          {renderVoice((text) =>
-            setForm((current) => ({ ...current, prompt: appendSpeech(current.prompt, text) })),
+          {renderVoice(
+            (text) =>
+              setForm((current) => ({ ...current, prompt: appendSpeech(current.prompt, text) })),
+            setSpeaking,
           )}
         </div>
         <TextField

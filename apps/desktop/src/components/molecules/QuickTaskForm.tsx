@@ -23,9 +23,10 @@ export const QuickTaskForm = ({
   title?: string;
 }) => {
   const [prompt, setPrompt] = useState('');
+  const [speaking, setSpeaking] = useState(false);
   const submit = async (event?: FormEvent) => {
     event?.preventDefault();
-    if (!prompt.trim() || busy) return;
+    if (!prompt.trim() || busy || speaking) return;
     if (await onAssign(agent.id, prompt)) setPrompt('');
   };
   return (
@@ -48,11 +49,11 @@ export const QuickTaskForm = ({
           詳しく指定する
         </button>
         <div className="button-row">
-          {voice((text) => setPrompt((current) => appendSpeech(current, text)))}
+          {voice((text) => setPrompt((current) => appendSpeech(current, text)), setSpeaking)}
           <button
             type="submit"
             className="button button--primary"
-            disabled={!prompt.trim() || busy}
+            disabled={!prompt.trim() || busy || speaking}
           >
             <Send size={13} aria-hidden="true" />
             依頼する

@@ -14,8 +14,9 @@ export const ChatComposer = ({
   voice: VoiceSlot;
 }) => {
   const [prompt, setPrompt] = useState('');
+  const [speaking, setSpeaking] = useState(false);
   const send = async () => {
-    if (!busy && prompt.trim() && (await onSend(prompt))) setPrompt('');
+    if (!busy && !speaking && prompt.trim() && (await onSend(prompt))) setPrompt('');
   };
   return (
     <form
@@ -43,12 +44,12 @@ export const ChatComposer = ({
           }
         }}
       />
-      {voice((text) => setPrompt((current) => appendSpeech(current, text)))}
+      {voice((text) => setPrompt((current) => appendSpeech(current, text)), setSpeaking)}
       <button
         type="submit"
         className="button button--primary chat-composer__send"
         aria-label="送信"
-        disabled={busy || !prompt.trim()}
+        disabled={busy || speaking || !prompt.trim()}
       >
         <SendHorizontal size={15} aria-hidden="true" />
       </button>

@@ -11,10 +11,12 @@ export type VoiceState = 'idle' | 'starting' | 'recording' | 'transcribing';
 export const useVoiceInput = ({
   transcribe,
   onText,
+  onActive,
   onError,
 }: {
   transcribe: (wav: Blob) => Promise<string>;
   onText: (text: string) => void;
+  onActive?: ((active: boolean) => void) | undefined;
   onError: (error: unknown) => void;
 }) => {
   const [state, setState] = useState<VoiceState>('idle');
@@ -32,6 +34,13 @@ export const useVoiceInput = ({
     };
   }, []);
 
+  const active = state !== 'idle';
+  useEffect(() => {
+    if (!active) return;
+    onActive?.(true);
+    return () => onActive?.(false);
+  }, [active, onActive]);
+
   const finish = async () => {
     const current = recording.current;
     if (!current) return;
@@ -40,6 +49,7 @@ export const useVoiceInput = ({
     setState('transcribing');
     try {
       const wav = await current.stop();
+      if (!mounted.current) return;
       const text = wav && (await transcribe(wav));
       if (!mounted.current) return;
       if (text) onText(text);

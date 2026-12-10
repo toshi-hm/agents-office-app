@@ -121,7 +121,8 @@ export const OfficePage = ({ bridge }: { bridge: TauriBridge }) => {
   const office = { snapshot, connection, error, theme, pinned, actions, speeches, avatarUrls };
 
   return (
-    <VoiceContext value={voice}>
+    // A dialog covers the page's own voice button, so taking it away ends a recording there.
+    <VoiceContext value={modal ? null : voice}>
       <div className="app" data-mode={mode} data-native={bridge.isNative}>
         {mode === 'mini' ? (
           <MiniOfficePage
@@ -156,13 +157,15 @@ export const OfficePage = ({ bridge }: { bridge: TauriBridge }) => {
           />
         )}
         {mode === 'full' && snapshot && modal && modal.type !== 'shortcuts' && (
-          <OfficeDialogs
-            {...context}
-            snapshot={snapshot}
-            avatarUrls={avatarUrls}
-            modal={modal}
-            close={closeModal}
-          />
+          <VoiceContext value={voice}>
+            <OfficeDialogs
+              {...context}
+              snapshot={snapshot}
+              avatarUrls={avatarUrls}
+              modal={modal}
+              close={closeModal}
+            />
+          </VoiceContext>
         )}
         <ToastStack toasts={toasts} onSelectAgent={select} onDismiss={dismiss} />
       </div>

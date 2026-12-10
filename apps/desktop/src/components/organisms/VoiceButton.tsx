@@ -20,8 +20,10 @@ const FACES: Readonly<Record<VoiceState, { label: string; Icon: typeof Mic }>> =
   transcribing: { label: '文字に変換中…', Icon: LoaderCircle },
 };
 
-const ActiveVoiceButton = ({ onText, voice }: { onText: (text: string) => void; voice: Voice }) => {
-  const { state, toggle } = useVoiceInput({ ...voice, onText });
+type VoiceButtonProps = { onText: Parameters<VoiceSlot>[0]; onActive: Parameters<VoiceSlot>[1] };
+
+const ActiveVoiceButton = ({ voice, ...form }: VoiceButtonProps & { voice: Voice }) => {
+  const { state, toggle } = useVoiceInput({ ...voice, ...form });
   const { label, Icon } = FACES[state];
   return (
     <IconButton
@@ -36,9 +38,11 @@ const ActiveVoiceButton = ({ onText, voice }: { onText: (text: string) => void; 
   );
 };
 
-const VoiceButton = ({ onText }: { onText: (text: string) => void }) => {
+const VoiceButton = (form: VoiceButtonProps) => {
   const voice = useContext(VoiceContext);
-  return voice && <ActiveVoiceButton onText={onText} voice={voice} />;
+  return voice && <ActiveVoiceButton {...form} voice={voice} />;
 };
 
-export const renderVoice: VoiceSlot = (onText) => <VoiceButton onText={onText} />;
+export const renderVoice: VoiceSlot = (onText, onActive) => (
+  <VoiceButton onText={onText} onActive={onActive} />
+);
