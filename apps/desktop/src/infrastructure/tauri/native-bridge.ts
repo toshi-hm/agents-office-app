@@ -61,6 +61,8 @@ export const createNativeBridge = (invoke: InvokeFn, listen: ListenFn): BridgeCo
       if (payload === 'full' || payload === 'mini') handler(payload);
     }),
 
+  onWindowHidden: (handler) => subscribeToEvent(listen, 'office:window-hidden', () => handler()),
+
   onTrayAction: (handler) =>
     subscribeToEvent(listen, 'office:tray-action', (payload) => {
       if (typeof payload === 'string' && TRAY_ACTIONS.includes(payload)) {

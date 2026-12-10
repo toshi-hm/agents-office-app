@@ -14,6 +14,7 @@ import {
   type WidgetFeedWriterOptions,
 } from '../widget/create-widget-feed-writer.ts';
 import { applyCorsHeaders } from './cors.ts';
+import { createTranscriber } from '../voice/transcribe.ts';
 import { handleRequest } from './handle-request.ts';
 import { createSseHub } from './sse-hub.ts';
 import { logServerError } from '../log-server-error.ts';
@@ -83,6 +84,7 @@ export const createOfficeServer = (options: OfficeServerOptions) => {
     now: options.schedules?.now,
     intervalMs: options.schedules?.intervalMs ?? 20_000,
   });
+  const voice = createTranscriber();
   const services = {
     db,
     runner,
@@ -93,6 +95,7 @@ export const createOfficeServer = (options: OfficeServerOptions) => {
     profiles,
     integrations,
     scheduler,
+    voice,
   };
 
   let server;
@@ -100,7 +103,8 @@ export const createOfficeServer = (options: OfficeServerOptions) => {
     server = Bun.serve({
       hostname: '127.0.0.1',
       port: options.port ?? 4318,
-      maxRequestBodySize: 1024 * 1024,
+      // Two minutes of speech (16 kHz, 16-bit mono WAV) is 3.7 MiB.
+      maxRequestBodySize: 4 * 1024 * 1024,
       async fetch(request, instance) {
         const headers = applyCorsHeaders(request);
         try {
@@ -149,7 +153,7 @@ export const createOfficeServer = (options: OfficeServerOptions) => {
         sse.close();
         const stopped = server.stop(true);
         try {
-          await Promise.all([observer.close(), runner.close(), stopped]);
+          await Promise.all([observer.close(), runner.close(), voice.close(), stopped]);
         } finally {
           widgets?.close();
           db.close();

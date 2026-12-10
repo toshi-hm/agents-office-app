@@ -17,12 +17,14 @@ import {
 } from '../../domain/schedule/schedule-form.ts';
 import type { ScheduleForm } from '../../domain/schedule/schedule-form.ts';
 import { WEEKDAY_NAMES, WEEKDAY_ORDER } from '../../domain/schedule/schedule-format.ts';
+import { appendSpeech } from '../../domain/task/append-speech.ts';
 import { FieldGroup } from '../atoms/FieldGroup.tsx';
 import { TextAreaField } from '../atoms/TextAreaField.tsx';
 import { TextField } from '../atoms/TextField.tsx';
 import { ScheduleListItem } from '../molecules/ScheduleListItem.tsx';
 import { TaskAssigneeField } from '../molecules/TaskAssigneeField.tsx';
 import { ModalDialog } from './ModalDialog.tsx';
+import { renderVoice } from './VoiceButton.tsx';
 
 export type ScheduleHandlers = Readonly<{
   onCreate: (input: CreateScheduleInput) => Promise<void>;
@@ -59,6 +61,7 @@ export const ScheduleModal = ({
   const [pending, setPending] = useState<ReadonlySet<string>>(new Set());
   const { error, submit } = useDialogForm(async () => null);
   const [saving, setSaving] = useState(false);
+  const [speaking, setSpeaking] = useState(false);
   const names = new Map(agents.map((agent) => [agent.id, agent.displayName]));
   const agentIds = new Set(names.keys());
   const problem = validateScheduleForm(form, agentIds);
@@ -101,7 +104,7 @@ export const ScheduleModal = ({
     <ModalDialog
       title="定期依頼"
       submitLabel={saving ? '保存中…' : editingId ? '変更を保存' : '追加する'}
-      canSubmit={!saving && problem === null}
+      canSubmit={!saving && !speaking && problem === null}
       error={error}
       onSubmit={save}
       onClose={onClose}
@@ -140,15 +143,23 @@ export const ScheduleModal = ({
       )}
       <fieldset className="schedule-form" disabled={saving}>
         <legend>{editingId ? '定期依頼を編集' : '新しい定期依頼'}</legend>
-        <TextAreaField
-          label="依頼内容"
-          data-autofocus
-          rows={4}
-          maxLength={SCHEDULE_PROMPT_LIMIT}
-          value={form.prompt}
-          placeholder="例: 未読メールを確認し、返信が必要なものを一覧にしてください"
-          onChange={(prompt) => update({ prompt })}
-        />
+        {/* Keyed so that speech meant for one schedule never lands in another. */}
+        <div className="voice-field" key={editingId}>
+          <TextAreaField
+            label="依頼内容"
+            data-autofocus
+            rows={4}
+            maxLength={SCHEDULE_PROMPT_LIMIT}
+            value={form.prompt}
+            placeholder="例: 未読メールを確認し、返信が必要なものを一覧にしてください"
+            onChange={(prompt) => update({ prompt })}
+          />
+          {renderVoice(
+            (text) =>
+              setForm((current) => ({ ...current, prompt: appendSpeech(current.prompt, text) })),
+            setSpeaking,
+          )}
+        </div>
         <TextField
           label="題名(省略すると依頼内容の1行目)"
           value={form.title}

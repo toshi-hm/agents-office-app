@@ -59,6 +59,10 @@ export const handleRequest = async (
     disableIdleTimeout();
     return json({ report: await services.integrations.check() });
   }
+  if (method === 'POST' && path === '/api/voice/transcribe') {
+    disableIdleTimeout();
+    return json({ text: await services.voice.transcribe(await request.blob(), request.signal) });
+  }
   if (method === 'PATCH' && path === '/api/settings')
     return updateSettings(request, json, services);
   if (method === 'POST' && path === '/api/demo/scenario')

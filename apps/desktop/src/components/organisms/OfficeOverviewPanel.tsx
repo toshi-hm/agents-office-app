@@ -6,6 +6,7 @@ import { ApprovalQueue } from '../molecules/ApprovalQueue.tsx';
 import { DemoCard } from '../molecules/DemoCard.tsx';
 import { OfficeStats } from '../molecules/OfficeStats.tsx';
 import { QuickTaskForm } from '../molecules/QuickTaskForm.tsx';
+import { renderVoice } from './VoiceButton.tsx';
 
 /** Shown in the inspector while no agent is selected. */
 export const OfficeOverviewPanel = ({
@@ -33,6 +34,7 @@ export const OfficeOverviewPanel = ({
           busy={actions.isBusy(`assign:${president.id}`)}
           onAssign={actions.assign}
           onOpenTaskModal={actions.openTaskModal}
+          voice={renderVoice}
           title="社長に依頼"
         />
       )}

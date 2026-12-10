@@ -4,10 +4,12 @@ import { getTaskLogs } from '../../domain/conversation/log-segments.ts';
 import { formatRelativeTime } from '../../domain/shared/format-utils.ts';
 import { isTaskActive } from '../../domain/task/task-filter.ts';
 import { ChatComposer } from '../molecules/ChatComposer.tsx';
+import type { VoiceSlot } from '../molecules/voice-slot.ts';
 import { SubtaskList } from '../molecules/SubtaskList.tsx';
 import { TaskSummary } from '../molecules/TaskSummary.tsx';
 import { TaskConversation } from './TaskConversation.tsx';
 import { LiveTaskTiming } from './LiveTaskTiming.tsx';
+import { renderVoice } from './VoiceButton.tsx';
 
 /** One of the agent's requests as a conversation, with a picker to switch between requests. */
 export const CurrentTaskCard = ({
@@ -22,6 +24,7 @@ export const CurrentTaskCard = ({
   actions,
   loading = false,
   now: fixedNow,
+  voice = renderVoice,
   onAskNew,
 }: {
   task: Task | null;
@@ -38,6 +41,8 @@ export const CurrentTaskCard = ({
   loading?: boolean;
   /** For deterministic tests; otherwise the time of each render, and the timing line keeps its own clock. */
   now?: number | undefined;
+  /** Where the reply box gets its voice button; the inspector withholds it in a hidden tab. */
+  voice?: VoiceSlot;
   /** Leads to asking for work when there is no request to talk about yet. */
   onAskNew?: () => void;
 }) => {
@@ -108,6 +113,7 @@ export const CurrentTaskCard = ({
             <ChatComposer
               key={`composer:${task.id}`}
               busy={actions.isBusy(`instruct:${task.id}`)}
+              voice={voice}
               onSend={(prompt) => actions.instructTask(task.id, prompt)}
             />
           )}

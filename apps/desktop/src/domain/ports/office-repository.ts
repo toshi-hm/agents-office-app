@@ -33,6 +33,8 @@ export type OfficeRepository = Readonly<{
   getFileAccess: () => Promise<FileAccessArea[]>;
   getIntegrations: () => Promise<IntegrationReport | null>;
   checkIntegrations: () => Promise<IntegrationReport>;
+  /** The words spoken in a WAV recording. */
+  transcribe: (wav: Blob) => Promise<string>;
   updateSettings: (input: UpdateSettingsInput) => Promise<OfficeSettings>;
   createTask: (input: CreateTaskInput) => Promise<Task>;
   archiveTask: (taskId: string, archived: boolean) => Promise<unknown>;

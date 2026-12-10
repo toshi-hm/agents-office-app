@@ -5,6 +5,7 @@ import { buildTaskInput, createTaskForm, retargetTaskForm } from '../../domain/t
 import { TaskAssigneeField } from '../molecules/TaskAssigneeField.tsx';
 import { TaskFormFields } from '../molecules/TaskFormFields.tsx';
 import { ModalDialog } from './ModalDialog.tsx';
+import { renderVoice } from './VoiceButton.tsx';
 
 export const TaskModal = ({
   snapshot,
@@ -27,6 +28,7 @@ export const TaskModal = ({
   // Captured once: snapshot refreshes must never overwrite what is being typed.
   const [form, setForm] = useState(() => createTaskForm(find(agentId)));
   const { busy, error, submit, browse } = useDialogForm(onPickDirectory);
+  const [speaking, setSpeaking] = useState(false);
   const agent = find(form.agentId);
   const targetId = agent?.id;
   useEffect(() => {
@@ -37,7 +39,7 @@ export const TaskModal = ({
     <ModalDialog
       title="仕事を依頼"
       submitLabel={busy ? '送信中…' : '依頼する'}
-      canSubmit={!busy && Boolean(form.prompt.trim()) && Boolean(agent)}
+      canSubmit={!busy && !speaking && Boolean(form.prompt.trim()) && Boolean(agent)}
       error={error}
       onSubmit={() => void submit(() => onSubmit(buildTaskInput(form)))}
       onClose={onClose}
@@ -52,6 +54,7 @@ export const TaskModal = ({
         form={form}
         agent={agent}
         canBrowse={canBrowse}
+        voice={(onText) => renderVoice(onText, setSpeaking)}
         onUpdate={setForm}
         onBrowse={() =>
           browse(form.workspacePath, (workspacePath) =>

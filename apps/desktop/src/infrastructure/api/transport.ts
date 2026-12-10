@@ -5,7 +5,7 @@ export type FetchLike = (url: string, init?: RequestInit) => Promise<Response>;
 
 export type RequestFn = <T>(method: string, path: string, body?: unknown) => Promise<T>;
 
-/** Sends or receives raw bytes (face pictures) instead of JSON. */
+/** Sends or receives raw bytes (face pictures, speech) instead of JSON. */
 export type BinaryRequestFn = (
   method: 'GET' | 'POST',
   path: string,

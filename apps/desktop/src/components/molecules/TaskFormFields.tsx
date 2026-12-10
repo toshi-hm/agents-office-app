@@ -1,10 +1,12 @@
 import type { Agent } from '@agents-office-app/domain';
+import { appendSpeech } from '../../domain/task/append-speech.ts';
 import { TITLE_LIMIT, changeTaskProvider, deriveTaskTitle } from '../../domain/task/task-form.ts';
 import type { TaskForm } from '../../domain/task/task-form.ts';
 import { TextAreaField } from '../atoms/TextAreaField.tsx';
 import { TextField } from '../atoms/TextField.tsx';
 import { WorkspaceField } from '../atoms/WorkspaceField.tsx';
 import { ProviderModelFields } from './ProviderModelFields.tsx';
+import type { VoiceSlot } from './voice-slot.ts';
 
 /** What to do and how to run it. Updates are functional so no keystroke is lost. */
 export const TaskFormFields = ({
@@ -13,24 +15,31 @@ export const TaskFormFields = ({
   canBrowse,
   onUpdate,
   onBrowse,
+  voice,
 }: {
   form: TaskForm;
   agent: Agent | undefined;
   canBrowse: boolean;
   onUpdate: (update: (current: TaskForm) => TaskForm) => void;
   onBrowse: () => void;
+  voice: VoiceSlot;
 }) => {
   const patch = (next: Partial<TaskForm>) => onUpdate((current) => ({ ...current, ...next }));
   return (
     <>
-      <TextAreaField
-        label="依頼内容"
-        data-autofocus
-        rows={5}
-        value={form.prompt}
-        placeholder="例: READMEを読んで、改善点を3つ提案してください。"
-        onChange={(prompt) => patch({ prompt })}
-      />
+      <div className="voice-field">
+        <TextAreaField
+          label="依頼内容"
+          data-autofocus
+          rows={5}
+          value={form.prompt}
+          placeholder="例: READMEを読んで、改善点を3つ提案してください。"
+          onChange={(prompt) => patch({ prompt })}
+        />
+        {voice((text) =>
+          onUpdate((current) => ({ ...current, prompt: appendSpeech(current.prompt, text) })),
+        )}
+      </div>
       <TextField
         label="件名（省略可）"
         value={form.title}
