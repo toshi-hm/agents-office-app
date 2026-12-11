@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useAppUpdate } from '../../application/hooks/useAppUpdate.ts';
 import { useActionRunner } from '../../application/hooks/useActionRunner.ts';
 import { useAgentAvatars } from '../../application/hooks/useAgentAvatars.ts';
 import { useModal } from '../../application/hooks/useModal.ts';
@@ -12,6 +13,7 @@ import { useSpeeches } from '../../application/hooks/useSpeeches.ts';
 import { useTheme } from '../../application/hooks/useTheme.ts';
 import { useToasts } from '../../application/hooks/useToasts.ts';
 import { useTraySync } from '../../application/hooks/useTraySync.ts';
+import { useVoiceSetup } from '../../application/hooks/useVoiceSetup.ts';
 import { useWindowMode } from '../../application/hooks/useWindowMode.ts';
 import { stepAgentId } from '../../domain/agent/group-agents.ts';
 import { getPendingApprovals } from '../../domain/approval/pending-approvals.ts';
@@ -21,6 +23,7 @@ import { nextTheme } from '../../domain/shell/theme.ts';
 import { createAvatarSource } from '../../infrastructure/avatar/avatar-cache.ts';
 import { focusTaskSearch, isSidebarVisible } from '../../infrastructure/dom/focus-trap.ts';
 import { ToastStack } from '../molecules/ToastStack.tsx';
+import { UpdateNotice } from '../molecules/UpdateNotice.tsx';
 import { OfficeDialogs } from '../organisms/OfficeDialogs.tsx';
 import { ShortcutsModal } from '../organisms/ShortcutsModal.tsx';
 import { VoiceContext } from '../organisms/VoiceButton.tsx';
@@ -119,10 +122,28 @@ export const OfficePage = ({ bridge }: { bridge: TauriBridge }) => {
   });
   const [voiceSession, setVoiceSession] = useState(0);
   useEffect(() => bridge.onWindowHidden(() => setVoiceSession((current) => current + 1)), [bridge]);
-  const voice = useMemo(
-    () => ({ transcribe: api.transcribe, onError: fail, session: voiceSession }),
-    [api, fail, voiceSession],
+  const voiceReady = useCallback(
+    () => push({ tone: 'success', title: '音声入力を使えるようになりました' }),
+    [push],
   );
+  const { status, install, cancel } = useVoiceSetup(api, connection === 'live', voiceReady, fail);
+  const voice = useMemo(
+    () => ({
+      transcribe: api.transcribe,
+      onError: fail,
+      session: voiceSession,
+      status,
+      install,
+      cancel,
+    }),
+    [api, fail, voiceSession, status, install, cancel],
+  );
+  // Restarting stops running work and drops what is being typed in a dialog.
+  const idle =
+    connection === 'live' &&
+    modal === null &&
+    !snapshot?.tasks.some(({ status: task }) => task === 'running' || task === 'waiting_approval');
+  const appUpdate = useAppUpdate(bridge, idle, fail);
   const office = { snapshot, connection, error, theme, pinned, actions, speeches, avatarUrls };
 
   return (
@@ -171,6 +192,14 @@ export const OfficePage = ({ bridge }: { bridge: TauriBridge }) => {
               close={closeModal}
             />
           </VoiceContext>
+        )}
+        {appUpdate.update && (
+          <UpdateNotice
+            {...appUpdate.update}
+            onInstall={() => void appUpdate.install()}
+            onRestart={appUpdate.restart}
+            onDismiss={appUpdate.dismiss}
+          />
         )}
         <ToastStack toasts={toasts} onSelectAgent={select} onDismiss={dismiss} />
       </div>

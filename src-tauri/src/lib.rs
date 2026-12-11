@@ -1,6 +1,7 @@
 mod backend;
 mod native_ops;
 mod tray;
+mod updates;
 mod window;
 
 use tauri::{Emitter, Manager, RunEvent, WindowEvent};
@@ -13,6 +14,9 @@ use native_ops::{
 };
 use tray::{
     focus_main_window, setup_tray, update_tray_state, TrayRenderCache, LAUNCHED_AT_LOGIN_ARG,
+};
+use updates::{
+    check_for_update, install_update, reopen_if_requested, restart_app, RestartRequested,
 };
 use window::{set_always_on_top, set_window_mode, WindowLayoutState};
 
@@ -32,6 +36,8 @@ pub fn run() {
             MacosLauncher::LaunchAgent,
             Some(vec![LAUNCHED_AT_LOGIN_ARG]),
         ))
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .manage(RestartRequested::default())
         .manage(WindowLayoutState::new())
         .manage(TrayRenderCache::default())
         .setup(|app| {
@@ -66,6 +72,9 @@ pub fn run() {
             open_full_disk_access_settings,
             pick_workspace_directory,
             update_tray_state,
+            check_for_update,
+            install_update,
+            restart_app,
         ])
         .build(tauri::generate_context!())
         .expect("failed to build Agents Office Tauri application");
@@ -92,6 +101,7 @@ pub fn run() {
                 // Leave the host alive briefly while WidgetKit delivers its XPC request.
                 std::thread::sleep(std::time::Duration::from_millis(300));
             }
+            reopen_if_requested(app_handle);
         }
         _ => {}
     });

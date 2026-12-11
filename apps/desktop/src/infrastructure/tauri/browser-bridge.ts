@@ -27,5 +27,9 @@ export const createBrowserBridge = (env: Readonly<Record<string, unknown>>): Bri
   updateTrayState: async () => {},
   onWindowModeChanged: () => () => {},
   onWindowHidden: () => () => {},
+  checkForUpdate: async () => null,
+  installUpdate: async () => {},
+  restartApp: async () => {},
+  onUpdateProgress: () => () => {},
   onTrayAction: () => () => {},
 });

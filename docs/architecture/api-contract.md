@@ -28,7 +28,10 @@
 | `GET` | `/api/integrations` | Yes | - | `200 { report: IntegrationReport \| null }` (the last check; `null` before the first) |
 | `POST` | `/api/integrations/check` | Yes | - | `200 { report: IntegrationReport }` (asks each CLI for its MCP servers; up to a minute) |
 | `GET` | `/api/system/file-access` | Yes | - | `200 { areas: FileAccessArea[] }` (macOS may ask the user first) |
-| `POST` | `/api/voice/transcribe` | Yes | WAV bytes (≤ 4 MiB) | `200 { text: string }` (empty when nothing was said) / `502` / `503` if llama-server or the model is missing / `504` |
+| `GET` | `/api/voice` | Yes | - | `200 { voice: VoiceStatus }` (whether speech recognition is downloaded) |
+| `POST` | `/api/voice` | Yes | - | `200 { voice: VoiceStatus }` (starts or continues the download, about 2.5 GB) |
+| `DELETE` | `/api/voice` | Yes | - | `200 { voice: VoiceStatus }` (stops the download, keeping what arrived) |
+| `POST` | `/api/voice/transcribe` | Yes | WAV bytes (≤ 4 MiB) | `200 { text: string }` (empty when nothing was said) / `502` / `503` if speech recognition is not downloaded or does not start / `504` |
 | `POST` | `/api/tasks` | Yes | `CreateTaskInput` | `201 { task: Task }` |
 | `POST` | `/api/tasks/:id/archive` | Yes | - | `200 { task: Task }` (finished tasks) |
 | `POST` | `/api/tasks/:id/restore` | Yes | - | `200 { task: Task }` |
@@ -69,6 +72,9 @@ last saved never counts.
 | `open_path_in_terminal` | `{ path: string }` | `void` |
 | `pick_workspace_directory` | `{ defaultPath?: string }` | `string \| null` |
 | `update_tray_state` | `{ state: TrayState }` | `void` |
+| `check_for_update` | `{}` | `string \| null`（更新できるバージョン） |
+| `install_update` | `{}` | `void`（ダウンロードして入れ替える。次の起動から新しくなる） |
+| `restart_app` | `{}` | `void` |
 
 `get_backend_config` は、起動完了を通知した最新のバックエンドの接続情報を返します。再起動待ちなどで接続先がない間は、コマンドがエラーを返します。
 
@@ -85,4 +91,5 @@ last saved never counts.
 ### Tauri Events (Rust -> WebView)
 - `office:window-mode-changed`: payload `"full" | "mini"`
 - `office:window-hidden`: payload なし（閉じるボタンでウィンドウを隠したとき。録音を止める）
+- `office:update-progress`: payload `number`（更新のダウンロードの進み具合、％）
 - `office:tray-action`: payload `"new-task" | "toggle-mini" | "refresh"`

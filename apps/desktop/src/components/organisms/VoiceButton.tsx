@@ -1,8 +1,10 @@
-import { createContext, useContext } from 'react';
+import { createContext, useContext, useState } from 'react';
+import type { VoiceStatus } from '@agents-office-app/domain';
 import { LoaderCircle, Mic, Square } from 'lucide-react';
 import { useVoiceInput } from '../../application/hooks/useVoiceInput.ts';
 import type { VoiceState } from '../../application/hooks/useVoiceInput.ts';
 import { IconButton } from '../atoms/IconButton.tsx';
+import { VoiceSetupCard } from '../molecules/VoiceSetupCard.tsx';
 import type { VoiceSlot } from '../molecules/voice-slot.ts';
 
 type Voice = Readonly<{
@@ -10,6 +12,10 @@ type Voice = Readonly<{
   onError: (error: unknown) => void;
   /** A new number drops whatever is being recorded. */
   session: number;
+  /** Null until the backend has told. */
+  status: VoiceStatus | null;
+  install: () => void;
+  cancel: () => void;
 }>;
 
 /** Set once by the page, so every form that takes instructions can be spoken to. */
@@ -26,17 +32,29 @@ type VoiceButtonProps = { onText: Parameters<VoiceSlot>[0]; onActive: Parameters
 
 const ActiveVoiceButton = ({ voice, ...form }: VoiceButtonProps & { voice: Voice }) => {
   const { state, toggle } = useVoiceInput({ ...voice, ...form });
+  const [asking, setAsking] = useState(false);
+  const missing = voice.status && voice.status.state !== 'ready' ? voice.status : null;
   const { label, Icon } = FACES[state];
   return (
-    <IconButton
-      aria-label={label}
-      title={label}
-      aria-pressed={state === 'recording'}
-      aria-busy={state === 'starting' || state === 'transcribing'}
-      onClick={toggle}
-    >
-      <Icon size={15} aria-hidden="true" />
-    </IconButton>
+    <>
+      <IconButton
+        aria-label={label}
+        title={label}
+        aria-pressed={state === 'recording'}
+        aria-busy={state === 'starting' || state === 'transcribing'}
+        onClick={missing && state === 'idle' ? () => setAsking(!asking) : toggle}
+      >
+        <Icon size={15} aria-hidden="true" />
+      </IconButton>
+      {asking && missing && (
+        <VoiceSetupCard
+          status={missing}
+          onInstall={voice.install}
+          onCancel={voice.cancel}
+          onClose={() => setAsking(false)}
+        />
+      )}
+    </>
   );
 };
 

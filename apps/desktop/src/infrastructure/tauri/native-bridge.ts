@@ -63,6 +63,24 @@ export const createNativeBridge = (invoke: InvokeFn, listen: ListenFn): BridgeCo
 
   onWindowHidden: (handler) => subscribeToEvent(listen, 'office:window-hidden', () => handler()),
 
+  checkForUpdate: async () => {
+    const version = await invoke('check_for_update', {});
+    return typeof version === 'string' ? version : null;
+  },
+
+  installUpdate: async () => {
+    await invoke('install_update', {});
+  },
+
+  restartApp: async () => {
+    await invoke('restart_app', {});
+  },
+
+  onUpdateProgress: (handler) =>
+    subscribeToEvent(listen, 'office:update-progress', (payload) => {
+      if (typeof payload === 'number') handler(payload);
+    }),
+
   onTrayAction: (handler) =>
     subscribeToEvent(listen, 'office:tray-action', (payload) => {
       if (typeof payload === 'string' && TRAY_ACTIONS.includes(payload)) {

@@ -34,6 +34,13 @@ export type BridgeCommands = {
   onWindowModeChanged(handler: (mode: WindowMode) => void): () => void;
   /** The window was closed to the menu bar; the page keeps running unseen. */
   onWindowHidden(handler: () => void): () => void;
+  /** The newer version that can be installed, or null. */
+  checkForUpdate(): Promise<string | null>;
+  /** Downloads and installs the newest version; it runs from the next launch. */
+  installUpdate(): Promise<void>;
+  restartApp(): Promise<void>;
+  /** How much of the update has arrived, in percent. */
+  onUpdateProgress(handler: (percent: number) => void): () => void;
   onTrayAction(handler: (action: TrayAction) => void): () => void;
 };
 

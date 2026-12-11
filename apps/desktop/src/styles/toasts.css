@@ -33,3 +33,40 @@
 .toast[data-tone='error'] {
   border-left-color: #e5484d;
 }
+/* An offer at the lower right, beside the inspector so its message box stays usable. */
+.notice-card {
+  position: fixed;
+  z-index: 90;
+  right: calc(var(--inspector-width) + 12px);
+  bottom: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: min(320px, calc(100% - 28px));
+  padding: 13px 15px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow);
+  font-size: 13px;
+  text-align: left;
+}
+.app[data-mode='mini'] > .notice-card {
+  right: 14px;
+}
+.notice-card__text {
+  color: var(--muted);
+  font-size: 12px;
+}
+.notice-card progress {
+  width: 100%;
+  accent-color: var(--accent);
+}
+/* Only lifts the card into the top layer; the card places itself. */
+.notice-layer {
+  border: 0;
+  padding: 0;
+  background: none;
+  overflow: visible;
+}

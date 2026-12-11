@@ -1,28 +1,40 @@
 import { afterEach, beforeEach, expect, test } from 'bun:test';
-import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { createOfficeServer } from '../server.ts';
+import { createVoiceInstaller } from './install.ts';
 
-const originalPath = process.env.PATH;
 let bin: string;
 let office: ReturnType<typeof createOfficeServer>;
 
 beforeEach(() => {
   bin = mkdtempSync(join(tmpdir(), 'fake-llama-'));
-  // Only the fake, so a real llama-server is never started.
-  process.env.PATH = bin;
-  office = createOfficeServer({ port: 0, token: 't', observer: { readProcesses: async () => '' } });
+  office = createOfficeServer({
+    port: 0,
+    token: 't',
+    observer: { readProcesses: async () => '' },
+    voiceDir: bin,
+  });
 });
 
 afterEach(async () => {
-  process.env.PATH = originalPath;
   await office.close();
   rmSync(bin, { recursive: true, force: true });
 });
 
 const install = (body: string) => {
-  const path = join(bin, 'llama-server');
+  const { executable: path, model, projector } = createVoiceInstaller(bin).paths;
+  mkdirSync(dirname(path), { recursive: true });
+  for (const file of [model, projector]) writeFileSync(file, '');
   writeFileSync(
     path,
     `#!${process.execPath}
@@ -79,15 +91,15 @@ test('needs the token', async () => {
   expect((await speak({})).status).toBe(401);
 });
 
-test('says what is missing: the program, the model, or a usable answer', async () => {
+test('says when it is not downloaded, does not start, or gives no usable answer', async () => {
   const missing = await speak();
   expect(missing.status).toBe(503);
-  expect(await missing.text()).toContain('llama-server');
+  expect(await missing.text()).toContain('準備');
 
   install('process.exit(1);');
-  const noModel = await speak();
-  expect(noModel.status).toBe(503);
-  expect(await noModel.text()).toContain('llama download');
+  const broken = await speak();
+  expect(broken.status).toBe(503);
+  expect(await broken.text()).toContain('起動');
 
   answer(`return Response.json({ error: {} }, { status: 400 });`);
   expect((await speak()).status).toBe(502);

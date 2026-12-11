@@ -162,8 +162,8 @@ jobs:
           workspaces: src-tauri -> target
       - name: Prepare placeholder build outputs for tauri-build check
         run: |
-          mkdir -p apps/desktop/dist apps/server/dist
-          touch apps/server/dist/index.js
+          mkdir -p apps/desktop/dist apps/server/dist node_modules/@oven/bun-darwin-aarch64/bin
+          touch apps/server/dist/index.js node_modules/@oven/bun-darwin-aarch64/bin/bun
       - name: Cargo check (locked)
         run: cargo check --locked --manifest-path src-tauri/Cargo.toml
 

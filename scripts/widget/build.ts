@@ -1,7 +1,7 @@
 import { copyFileSync, mkdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import config from '../../src-tauri/tauri.conf.json';
+import config from '../../package.json';
 
 const widget = fileURLToPath(new URL('../../widget/', import.meta.url));
 const output = join(widget, 'build');
