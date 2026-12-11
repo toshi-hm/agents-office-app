@@ -18,6 +18,7 @@ const nativeBridge = () => {
       }
       if (command === 'set_window_mode') return { mode: args?.['mode'] };
       if (command === 'set_always_on_top') return { enabled: args?.['enabled'] };
+      if (command === 'check_for_update') return '0.3.0';
       if (command === 'pick_workspace_directory') return '/picked';
       return undefined;
     },
@@ -69,6 +70,9 @@ describe('native bridge', () => {
       agents: [{ displayName: '社員a1', activityLabel: '承認待ち' }],
     };
     await bridge.updateTrayState(trayState);
+    expect(await bridge.checkForUpdate()).toBe('0.3.0');
+    await bridge.installUpdate();
+    await bridge.restartApp();
     expect(calls).toEqual([
       ['get_backend_config', {}],
       ['set_window_mode', { mode: 'mini' }],
@@ -80,6 +84,9 @@ describe('native bridge', () => {
       ['pick_workspace_directory', { defaultPath: '/c' }],
       ['pick_workspace_directory', {}],
       ['update_tray_state', { state: trayState }],
+      ['check_for_update', {}],
+      ['install_update', {}],
+      ['restart_app', {}],
     ]);
   });
 
@@ -88,12 +95,14 @@ describe('native bridge', () => {
     const seen: string[] = [];
     bridge.onWindowModeChanged((mode) => seen.push(mode));
     bridge.onTrayAction((action) => seen.push(action));
+    bridge.onUpdateProgress((percent) => seen.push(String(percent)));
     await Promise.resolve();
     handlers.get('office:window-mode-changed')!({ payload: 'mini' });
     handlers.get('office:window-mode-changed')!({ payload: 'huge' });
     handlers.get('office:tray-action')!({ payload: 'new-task' });
     handlers.get('office:tray-action')!({ payload: 'quit' });
-    expect(seen).toEqual(['mini', 'new-task']);
+    handlers.get('office:update-progress')!({ payload: 40 });
+    expect(seen).toEqual(['mini', 'new-task', '40']);
   });
 
   test('unlistens even when disposed before registration resolves', async () => {
@@ -137,6 +146,7 @@ describe('browser fallback', () => {
     expect(bridge.isNative).toBe(false);
     expect(await bridge.setWindowMode('mini')).toBe('mini');
     expect(await bridge.setAlwaysOnTop(true)).toBe(true);
+    expect(await bridge.checkForUpdate()).toBeNull();
     expect(await bridge.openPathInFinder('/a')).toBe(false);
     expect(await bridge.openPathInTerminal('/a')).toBe(false);
     expect(await bridge.pickWorkspaceDirectory()).toBeNull();

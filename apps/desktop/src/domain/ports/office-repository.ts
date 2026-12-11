@@ -15,6 +15,7 @@ import type {
   UpdateAgentInput,
   UpdateScheduleInput,
   UpdateSettingsInput,
+  VoiceStatus,
 } from '@agents-office-app/domain';
 
 export type DemoKind = 'kickoff' | 'approval' | 'stop_all';
@@ -33,6 +34,10 @@ export type OfficeRepository = Readonly<{
   getFileAccess: () => Promise<FileAccessArea[]>;
   getIntegrations: () => Promise<IntegrationReport | null>;
   checkIntegrations: () => Promise<IntegrationReport>;
+  getVoice: () => Promise<VoiceStatus>;
+  /** Starts downloading speech recognition; what already arrived is continued. */
+  installVoice: () => Promise<VoiceStatus>;
+  cancelVoiceInstall: () => Promise<VoiceStatus>;
   /** The words spoken in a WAV recording. */
   transcribe: (wav: Blob) => Promise<string>;
   updateSettings: (input: UpdateSettingsInput) => Promise<OfficeSettings>;

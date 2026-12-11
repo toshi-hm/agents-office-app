@@ -59,6 +59,14 @@ export const handleRequest = async (
     disableIdleTimeout();
     return json({ report: await services.integrations.check() });
   }
+  if (path === '/api/voice') {
+    const installer = services.voiceInstaller;
+    if (method === 'POST') installer.start();
+    if (method === 'DELETE') await installer.cancel();
+    if (method === 'GET' || method === 'POST' || method === 'DELETE') {
+      return json({ voice: installer.status() });
+    }
+  }
   if (method === 'POST' && path === '/api/voice/transcribe') {
     disableIdleTimeout();
     return json({ text: await services.voice.transcribe(await request.blob(), request.signal) });

@@ -19,5 +19,7 @@ export const formatDuration = (milliseconds: number): string => {
   return minutes ? `${minutes}分${seconds}秒` : `${seconds}秒`;
 };
 
+export const formatGigabytes = (bytes: number): string => `${(bytes / 1e9).toFixed(1)} GB`;
+
 export const shortenPath = (path: string): string =>
   path.replace(/^\/(?:Users|home)\/[^/]+(?=\/|$)/, '~');

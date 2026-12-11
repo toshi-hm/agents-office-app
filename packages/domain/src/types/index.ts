@@ -10,3 +10,4 @@ export * from './settings.ts';
 export * from './integrations.ts';
 export * from './agent-work.ts';
 export * from './schedule.ts';
+export * from './voice.ts';

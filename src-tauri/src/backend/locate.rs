@@ -1,6 +1,16 @@
 use std::path::{Path, PathBuf};
 use tauri::{AppHandle, Manager};
 
+/// The Bun that ships inside the app, so it runs on a Mac without Bun.
+pub fn bundled_bun(app: &AppHandle) -> Option<PathBuf> {
+    let bun = app
+        .path()
+        .resource_dir()
+        .ok()?
+        .join("_up_/node_modules/@oven/bun-darwin-aarch64/bin/bun");
+    (!cfg!(debug_assertions) && bun.is_file()).then_some(bun)
+}
+
 pub fn find_bun_binary() -> PathBuf {
     if let Ok(path_var) = std::env::var("PATH") {
         for dir in std::env::split_paths(&path_var) {

@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "Agents Office",
-  "version": "0.1.0",
+  "version": "../package.json",
   "identifier": "jp.toshihm.agents-office",
   "build": {
     "beforeDevCommand": "bun run --cwd apps/desktop dev",
@@ -41,10 +41,19 @@
       "icons/icon.icns"
     ],
     "resources": [
-      "../apps/server/dist/index.js"
+      "../apps/server/dist/index.js",
+      "../node_modules/@oven/bun-darwin-aarch64/bin/bun"
     ],
     "macOS": {
       "minimumSystemVersion": "13.0"
+    }
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDQzNDcwRUU2OEY3MzIzRjUKUldUMUkzT1A1ZzVIUStjd2t3aWN3aTIxaXZIeWc3bXNna1BEUThqVlQvVWFqN01mMFJZK0xtSUYK",
+      "endpoints": [
+        "https://github.com/toshi-hm/agents-office-app/releases/latest/download/latest.json"
+      ]
     }
   }
 }

@@ -15,6 +15,7 @@ import type {
   UpdateAgentInput,
   UpdateScheduleInput,
   UpdateSettingsInput,
+  VoiceStatus,
 } from '@agents-office-app/domain';
 import type { DemoKind } from '../../domain/ports/office-repository.ts';
 import type { BinaryRequestFn, RequestFn } from './transport.ts';
@@ -32,6 +33,8 @@ export const createEndpoints = (request: RequestFn, requestBinary: BinaryRequest
         `/api/${scope}/${id(ownerId)}/logs?limit=${limit}`,
       )
     ).logs;
+  const voice = async (method: 'GET' | 'POST' | 'DELETE') =>
+    (await request<{ voice: VoiceStatus }>(method, '/api/voice')).voice;
 
   return {
     getSnapshot: () => request<OfficeSnapshot>('GET', '/api/snapshot'),
@@ -60,6 +63,9 @@ export const createEndpoints = (request: RequestFn, requestBinary: BinaryRequest
       (await request<{ report: IntegrationReport | null }>('GET', '/api/integrations')).report,
     checkIntegrations: async () =>
       (await request<{ report: IntegrationReport }>('POST', '/api/integrations/check')).report,
+    getVoice: () => voice('GET'),
+    installVoice: () => voice('POST'),
+    cancelVoiceInstall: () => voice('DELETE'),
     transcribe: async (wav: Blob) =>
       (
         (await (await requestBinary('POST', '/api/voice/transcribe', wav)).json()) as {

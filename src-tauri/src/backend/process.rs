@@ -4,7 +4,7 @@ use std::time::{Duration, Instant};
 use tauri::{AppHandle, Manager};
 use uuid::Uuid;
 
-use super::locate::{build_enriched_path, find_bun_binary, resolve_server_entry};
+use super::locate::{build_enriched_path, bundled_bun, find_bun_binary, resolve_server_entry};
 use super::log::open_server_log;
 use super::ready_reader::{spawn_ready_reader, wait_for_ready_url};
 use super::BackendConfig;
@@ -38,7 +38,7 @@ impl BackendLauncher {
             .map_err(|e| format!("failed to resolve home dir: {e}"))?
             .join("Library/Logs/AgentsOffice");
         Ok(Self {
-            bun: find_bun_binary(),
+            bun: bundled_bun(app).unwrap_or_else(find_bun_binary),
             entry,
             cwd,
             data_dir,

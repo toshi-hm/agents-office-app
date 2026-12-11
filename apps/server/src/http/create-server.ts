@@ -1,3 +1,4 @@
+import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { OfficeError, now, openOfficeDb } from '../db.ts';
 import { startLogRetention } from '../db/log-retention.ts';
@@ -14,6 +15,7 @@ import {
   type WidgetFeedWriterOptions,
 } from '../widget/create-widget-feed-writer.ts';
 import { applyCorsHeaders } from './cors.ts';
+import { createVoiceInstaller } from '../voice/install.ts';
 import { createTranscriber } from '../voice/transcribe.ts';
 import { handleRequest } from './handle-request.ts';
 import { createSseHub } from './sse-hub.ts';
@@ -25,6 +27,8 @@ export type OfficeServerOptions = {
   dbPath?: string;
   /** Where agent profiles live. Defaults to `agents/` beside the database; none for in-memory. */
   profileRoot?: string;
+  /** Where speech recognition is kept. Defaults to `voice/` beside the database. */
+  voiceDir?: string;
   demoStepMs?: number;
   heartbeatMs?: number;
   observer?: Pick<ObserverOptions, 'intervalMs' | 'readProcesses'>;
@@ -43,11 +47,9 @@ export const createOfficeServer = (options: OfficeServerOptions) => {
   const { publish } = sse;
   let closing: Promise<void> | undefined;
 
-  const profileRoot =
-    options.profileRoot ??
-    (options.dbPath && options.dbPath !== ':memory:'
-      ? join(dirname(options.dbPath), 'agents')
-      : undefined);
+  const dataDir =
+    options.dbPath && options.dbPath !== ':memory:' ? dirname(options.dbPath) : undefined;
+  const profileRoot = options.profileRoot ?? (dataDir && join(dataDir, 'agents'));
   const profiles = profileRoot ? createProfileStore(profileRoot) : undefined;
   for (const agent of db.snapshot().agents) profiles?.ensure(agent);
   const integrations = options.integrations ?? createIntegrationChecker();
@@ -84,7 +86,10 @@ export const createOfficeServer = (options: OfficeServerOptions) => {
     now: options.schedules?.now,
     intervalMs: options.schedules?.intervalMs ?? 20_000,
   });
-  const voice = createTranscriber();
+  const voiceInstaller = createVoiceInstaller(
+    options.voiceDir ?? join(dataDir ?? tmpdir(), dataDir ? 'voice' : 'agents-office-voice'),
+  );
+  const voice = createTranscriber(voiceInstaller);
   const services = {
     db,
     runner,
@@ -96,6 +101,7 @@ export const createOfficeServer = (options: OfficeServerOptions) => {
     integrations,
     scheduler,
     voice,
+    voiceInstaller,
   };
 
   let server;
@@ -153,7 +159,13 @@ export const createOfficeServer = (options: OfficeServerOptions) => {
         sse.close();
         const stopped = server.stop(true);
         try {
-          await Promise.all([observer.close(), runner.close(), voice.close(), stopped]);
+          await Promise.all([
+            observer.close(),
+            runner.close(),
+            voice.close(),
+            voiceInstaller.cancel(),
+            stopped,
+          ]);
         } finally {
           widgets?.close();
           db.close();
