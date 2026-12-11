@@ -1,4 +1,4 @@
-import { createContext, useContext, useState } from 'react';
+import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import type { VoiceStatus } from '@agents-office-app/domain';
 import { LoaderCircle, Mic, Square } from 'lucide-react';
 import { useVoiceInput } from '../../application/hooks/useVoiceInput.ts';
@@ -34,10 +34,22 @@ const ActiveVoiceButton = ({ voice, ...form }: VoiceButtonProps & { voice: Voice
   const { state, toggle } = useVoiceInput({ ...voice, ...form });
   const [asking, setAsking] = useState(false);
   const missing = voice.status && voice.status.state !== 'ready' ? voice.status : null;
+  const offered = asking && missing !== null;
+  const button = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!offered) return;
+    const mic = button.current;
+    return () => {
+      // The card took the focused button away with it.
+      if (document.activeElement === document.body) mic?.focus();
+    };
+  }, [offered]);
   const { label, Icon } = FACES[state];
   return (
     <>
       <IconButton
+        ref={button}
+        data-voice={state}
         aria-label={label}
         title={label}
         aria-pressed={state === 'recording'}
@@ -46,7 +58,7 @@ const ActiveVoiceButton = ({ voice, ...form }: VoiceButtonProps & { voice: Voice
       >
         <Icon size={15} aria-hidden="true" />
       </IconButton>
-      {asking && missing && (
+      {offered && (
         <VoiceSetupCard
           status={missing}
           onInstall={voice.install}

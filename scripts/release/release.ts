@@ -9,6 +9,7 @@
  */
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { plugins } from '../../src-tauri/tauri.conf.json';
 import { version } from '../../package.json';
 import {
   APP,
@@ -25,6 +26,14 @@ const REPOSITORY = 'toshi-hm/agents-office-app';
 const UPDATER_KEY = 'Agents Office Updater Key';
 const ARCHIVE = 'Agents-Office-macos-arm64.app.tar.gz';
 
+/** Names the key pair of a minisign public key or signature, as Tauri encodes them. */
+const keyId = (encoded: string): string =>
+  Buffer.from(Buffer.from(encoded, 'base64').toString().split('\n')[1]!, 'base64').toString(
+    'hex',
+    2,
+    10,
+  );
+
 const main = () => {
   const tag = `v${version}`;
   run(['git', 'fetch', 'origin', 'main']);
@@ -33,8 +42,8 @@ const main = () => {
   if (commit !== read(['git', 'rev-parse', 'origin/main']).trim()) {
     throw new Error('main の最新コミットで実行してください。');
   }
-  if (read(['gh', 'release', 'view', tag, '--repo', REPOSITORY]) !== '') {
-    throw new Error(`${tag} は公開済みです。package.json の version を上げてください。`);
+  if (read(['git', 'ls-remote', '--tags', 'origin', tag]) !== '') {
+    throw new Error(`${tag} は使用済みです。package.json の version を上げてください。`);
   }
   const identity = findIdentity();
 
@@ -56,6 +65,13 @@ const main = () => {
     TAURI_SIGNING_PRIVATE_KEY_PASSWORD: '',
   });
 
+  const signature = readFileSync(`${archive}.sig`, 'utf8');
+  if (keyId(signature) !== keyId(plugins.updater.pubkey)) {
+    throw new Error(
+      '署名鍵がアプリの公開鍵と合いません。公開すると更新できなくなるため中止しました。',
+    );
+  }
+
   const manifest = join(output, 'latest.json');
   writeFileSync(
     manifest,
@@ -65,7 +81,7 @@ const main = () => {
       platforms: {
         'darwin-aarch64': {
           url: `https://github.com/${REPOSITORY}/releases/download/${tag}/${ARCHIVE}`,
-          signature: readFileSync(`${archive}.sig`, 'utf8'),
+          signature,
         },
       },
     }),

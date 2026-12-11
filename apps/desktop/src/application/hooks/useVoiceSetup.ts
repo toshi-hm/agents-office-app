@@ -12,11 +12,19 @@ export const useVoiceSetup = (
   onError: (error: unknown) => void,
 ) => {
   const [status, setStatus] = useState<VoiceStatus | null>(null);
+  const actions = useRef(0);
   const installing = status?.state === 'installing';
 
   useEffect(() => {
     if (!connected) return;
-    const load = () => void api.getVoice().then(setStatus, () => undefined);
+    const load = () => {
+      const asked = actions.current;
+      void api.getVoice().then(
+        // An answer from before the user's last action is out of date.
+        (current) => asked === actions.current && setStatus(current),
+        () => undefined,
+      );
+    };
     load();
     if (!installing) return;
     const timer = setInterval(load, POLL_MS);
@@ -30,13 +38,14 @@ export const useVoiceSetup = (
     previous.current = state;
   }, [state, onReady]);
 
-  const install = useCallback(
-    () => void api.installVoice().then(setStatus, onError),
-    [api, onError],
+  const act = useCallback(
+    (action: () => Promise<VoiceStatus>) => {
+      actions.current += 1;
+      void action().then(setStatus, onError);
+    },
+    [onError],
   );
-  const cancel = useCallback(
-    () => void api.cancelVoiceInstall().then(setStatus, onError),
-    [api, onError],
-  );
+  const install = useCallback(() => act(api.installVoice), [act, api]);
+  const cancel = useCallback(() => act(api.cancelVoiceInstall), [act, api]);
   return { status, install, cancel };
 };

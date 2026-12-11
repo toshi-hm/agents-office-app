@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { TauriBridge } from '../../domain/ports/desktop-bridge.ts';
 
+/** How often a finished update looks for a quiet moment to restart. */
+const RESTART_POLL_MS = 1000;
 const CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000;
 
 export type AppUpdate = Readonly<{
@@ -12,7 +14,7 @@ export type AppUpdate = Readonly<{
 /** Offers a newer version, installs it on request, and restarts once the office is idle. */
 export const useAppUpdate = (
   bridge: TauriBridge,
-  idle: boolean,
+  canRestart: () => Promise<boolean>,
   fail: (error: unknown) => void,
 ) => {
   const [update, setUpdate] = useState<AppUpdate | null>(null);
@@ -49,8 +51,21 @@ export const useAppUpdate = (
   const restart = useCallback(() => void bridge.restartApp().catch(fail), [bridge, fail]);
   const installed = update?.phase === 'installed';
   useEffect(() => {
-    if (installed && idle) restart();
-  }, [installed, idle, restart]);
+    if (!installed) return;
+    let timer: ReturnType<typeof setTimeout>;
+    let stopped = false;
+    const tryRestart = async () => {
+      const ready = await canRestart().catch(() => false);
+      if (stopped) return;
+      if (ready) restart();
+      else timer = setTimeout(() => void tryRestart(), RESTART_POLL_MS);
+    };
+    void tryRestart();
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+    };
+  }, [installed, canRestart, restart]);
 
   const install = async () => {
     if (update?.phase !== 'available') return;

@@ -22,6 +22,7 @@ import { runCommand } from '../../domain/shell/commands.ts';
 import { nextTheme } from '../../domain/shell/theme.ts';
 import { createAvatarSource } from '../../infrastructure/avatar/avatar-cache.ts';
 import { focusTaskSearch, isSidebarVisible } from '../../infrastructure/dom/focus-trap.ts';
+import { hasUnsentInput } from '../../infrastructure/dom/unsent-input.ts';
 import { ToastStack } from '../molecules/ToastStack.tsx';
 import { UpdateNotice } from '../molecules/UpdateNotice.tsx';
 import { OfficeDialogs } from '../organisms/OfficeDialogs.tsx';
@@ -138,12 +139,17 @@ export const OfficePage = ({ bridge }: { bridge: TauriBridge }) => {
     }),
     [api, fail, voiceSession, status, install, cancel],
   );
-  // Restarting stops running work and drops what is being typed in a dialog.
-  const idle =
-    connection === 'live' &&
-    modal === null &&
-    !snapshot?.tasks.some(({ status: task }) => task === 'running' || task === 'waiting_approval');
-  const appUpdate = useAppUpdate(bridge, idle, fail);
+  // Restarting stops running work and drops what is being written. The backend is asked afresh, so
+  // only a task started in the moment before it closes can still be caught.
+  const canRestart = useCallback(async () => {
+    if (modal !== null || hasUnsentInput()) return false;
+    const { tasks } = await api.getSnapshot();
+    return (
+      !hasUnsentInput() &&
+      !tasks.some((task) => task.status === 'running' || task.status === 'waiting_approval')
+    );
+  }, [api, modal]);
+  const appUpdate = useAppUpdate(bridge, canRestart, fail);
   const office = { snapshot, connection, error, theme, pinned, actions, speeches, avatarUrls };
 
   return (
