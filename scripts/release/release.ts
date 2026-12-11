@@ -51,7 +51,7 @@ const main = () => {
   run(['tar', '-czf', archive, '-C', dirname(built), APP], { COPYFILE_DISABLE: '1' });
   const key = read(['security', 'find-generic-password', '-s', UPDATER_KEY, '-w']).trim();
   if (!key) throw new Error(`キーチェーンから「${UPDATER_KEY}」を読み出せません。`);
-  run(['bunx', 'tauri', 'signer', 'sign', archive], {
+  run(['bunx', 'tauri', 'signer', 'sign', '--app-version', version, archive], {
     TAURI_SIGNING_PRIVATE_KEY: key,
     TAURI_SIGNING_PRIVATE_KEY_PASSWORD: '',
   });
