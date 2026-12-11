@@ -1,3 +1,4 @@
+import type { Task } from '@agents-office-app/domain';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useAppUpdate } from '../../application/hooks/useAppUpdate.ts';
 import { useActionRunner } from '../../application/hooks/useActionRunner.ts';
@@ -142,13 +143,12 @@ export const OfficePage = ({ bridge }: { bridge: TauriBridge }) => {
   // Restarting stops running work and drops what is being written. The backend is asked afresh, so
   // only a task started in the moment before it closes can still be caught.
   const canRestart = useCallback(async () => {
-    if (modal !== null || hasUnsentInput()) return false;
-    const { tasks } = await api.getSnapshot();
-    return (
-      !hasUnsentInput() &&
-      !tasks.some((task) => task.status === 'running' || task.status === 'waiting_approval')
-    );
-  }, [api, modal]);
+    const isBusy = (tasks: readonly Task[]) =>
+      hasUnsentInput() ||
+      tasks.some(({ status: task }) => task === 'running' || task === 'waiting_approval');
+    if (modal !== null || isBusy(store.getState().snapshot?.tasks ?? [])) return false;
+    return !isBusy((await api.getSnapshot()).tasks);
+  }, [api, store, modal]);
   const appUpdate = useAppUpdate(bridge, canRestart, fail);
   const office = { snapshot, connection, error, theme, pinned, actions, speeches, avatarUrls };
 
