@@ -15,7 +15,7 @@ export const NoticeCard = ({
 }) => (
   <section className="notice-card" aria-label={title}>
     <strong>{title}</strong>
-    <div className="notice-card__text" role="status">
+    <div className="notice-card__text" role={percent === undefined ? 'status' : undefined}>
       {children}
     </div>
     {percent !== undefined && <progress max={100} value={percent} aria-label={title} />}

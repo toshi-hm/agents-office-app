@@ -33,12 +33,12 @@
 .toast[data-tone='error'] {
   border-left-color: #e5484d;
 }
-/* An offer at the lower right, beside the inspector so its message box stays usable. */
+/* An offer at the lower right, clear of the inspector's message box and the stage's controls. */
 .notice-card {
   position: fixed;
   z-index: 90;
   right: calc(var(--inspector-width) + 12px);
-  bottom: 14px;
+  bottom: 64px;
   display: flex;
   flex-direction: column;
   gap: 8px;
