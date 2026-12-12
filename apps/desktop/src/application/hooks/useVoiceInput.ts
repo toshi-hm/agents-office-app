@@ -31,9 +31,12 @@ export const useVoiceInput = ({
   const mounted = useRef(true);
   /** The words this recording has put in the form, which the next reading replaces. */
   const shown = useRef('');
+  /** Removes the words of a recording that is thrown away. */
+  const takeBack = useRef<(() => void) | null>(null);
   const show = (text: string) => {
     onText(text, shown.current);
     shown.current = text;
+    takeBack.current = () => onText('', text);
   };
 
   useEffect(() => {
@@ -41,6 +44,8 @@ export const useVoiceInput = ({
     return () => {
       mounted.current = false;
       clearTimeout(limit.current);
+      // A recording thrown away takes the words it showed back out of the form.
+      if (recording.current) takeBack.current?.();
       recording.current?.cancel();
       recording.current = null;
     };
@@ -57,6 +62,7 @@ export const useVoiceInput = ({
     const current = recording.current;
     if (!current) return;
     recording.current = null;
+    takeBack.current = null;
     clearTimeout(limit.current);
     setState('transcribing');
     try {

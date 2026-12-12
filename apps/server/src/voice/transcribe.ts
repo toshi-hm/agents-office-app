@@ -27,14 +27,20 @@ const launch = async (
   // A socket in a private folder: no port to collide with, and no other user can reach it.
   const dir = await mkdtemp(join(tmpdir(), 'agents-office-voice-'));
   const unix = join(dir, 'llama.sock');
+  let process: Subprocess;
   // --sleep-idle-seconds: should this process be killed outright, the orphan frees the model itself.
   const args = ['-m', model, '--mmproj', projector, '--no-ui', '-np', '1', '-c', '8192'];
   args.push('--sleep-idle-seconds', '60', '--host', unix);
-  const process = Bun.spawn([executable, ...args], {
-    stdin: 'ignore',
-    stdout: 'ignore',
-    stderr: 'ignore',
-  });
+  try {
+    process = Bun.spawn([executable, ...args], {
+      stdin: 'ignore',
+      stdout: 'ignore',
+      stderr: 'ignore',
+    });
+  } catch (error) {
+    await rm(dir, { recursive: true, force: true });
+    throw error;
+  }
   const engine = { process, unix, dir };
   try {
     const isReady = () =>
@@ -83,17 +89,19 @@ export const createTranscriber = (voice: VoiceInstaller, idleMs = IDLE_MS) => {
   const jobs = new Set<Promise<string>>();
   let engine: Promise<Engine> | null = null;
   let idle: ReturnType<typeof setTimeout> | undefined;
+  /** The last unload; a new engine starts only after the old one is gone. */
+  let unloading = Promise.resolve();
 
-  const unload = async () => {
+  const unload = () => {
     const current = engine;
     engine = null;
-    await current?.then(stop, () => undefined);
+    if (current) unloading = Promise.all([unloading, current.then(stop, () => undefined)]).then();
+    return unloading;
   };
 
   const run = async (wav: Blob, signal: AbortSignal) => {
-    const starting = (engine ??= launch(
-      voice.paths,
-      AbortSignal.any([closing.signal, AbortSignal.timeout(TIMEOUT_MS)]),
+    const starting = (engine ??= unloading.then(() =>
+      launch(voice.paths, AbortSignal.any([closing.signal, AbortSignal.timeout(TIMEOUT_MS)])),
     ));
     const current = await starting.catch((error: unknown) => {
       // The next request tries again.
