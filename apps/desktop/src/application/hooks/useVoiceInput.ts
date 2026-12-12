@@ -4,10 +4,16 @@ import type { Recording } from '../../infrastructure/audio/start-recording.ts';
 
 /** The backend accepts recordings of this length; see maxRequestBodySize. */
 const MAX_RECORDING_MS = 120_000;
+/** How often the words are read again while someone speaks. */
+const LIVE_MS = 1000;
 
 export type VoiceState = 'idle' | 'starting' | 'recording' | 'transcribing';
 
-/** Records on the first toggle and hands over the words on the second. */
+/**
+ * Records on the first toggle and ends on the second. While recording, the words heard so far are
+ * handed over every second or so; at the end the whole recording is read once more, and that
+ * reading replaces them.
+ */
 export const useVoiceInput = ({
   transcribe,
   onText,
@@ -15,7 +21,7 @@ export const useVoiceInput = ({
   onError,
 }: {
   transcribe: (wav: Blob) => Promise<string>;
-  onText: (text: string) => void;
+  onText: (text: string, previous: string) => void;
   onActive?: ((active: boolean) => void) | undefined;
   onError: (error: unknown) => void;
 }) => {
@@ -23,6 +29,12 @@ export const useVoiceInput = ({
   const recording = useRef<Recording | null>(null);
   const limit = useRef<ReturnType<typeof setTimeout>>(undefined);
   const mounted = useRef(true);
+  /** The words this recording has put in the form, which the next reading replaces. */
+  const shown = useRef('');
+  const show = (text: string) => {
+    onText(text, shown.current);
+    shown.current = text;
+  };
 
   useEffect(() => {
     mounted.current = true;
@@ -52,12 +64,24 @@ export const useVoiceInput = ({
       if (!mounted.current) return;
       const text = wav && (await transcribe(wav));
       if (!mounted.current) return;
-      if (text) onText(text);
-      else onError('音声を聞き取れませんでした');
+      show(text || '');
+      if (!text) onError('音声を聞き取れませんでした');
     } catch (error) {
       if (mounted.current) onError(error);
     } finally {
       if (mounted.current) setState('idle');
+    }
+  };
+
+  const listen = async (current: Recording) => {
+    const live = () => recording.current === current && mounted.current;
+    while (live()) {
+      const began = Date.now();
+      const wav = current.peek();
+      // A failed reading is skipped; the final one reports what went wrong.
+      const text = wav ? await transcribe(wav).catch(() => '') : '';
+      if (text && live()) show(text);
+      await new Promise((resolve) => setTimeout(resolve, began + LIVE_MS - Date.now()));
     }
   };
 
@@ -67,6 +91,8 @@ export const useVoiceInput = ({
       const started = await startRecording();
       if (!mounted.current) return started.cancel();
       recording.current = started;
+      shown.current = '';
+      void listen(started);
       limit.current = setTimeout(() => void finish(), MAX_RECORDING_MS);
       setState('recording');
     } catch (error) {

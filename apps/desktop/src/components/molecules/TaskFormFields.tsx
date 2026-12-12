@@ -1,5 +1,5 @@
 import type { Agent } from '@agents-office-app/domain';
-import { appendSpeech } from '../../domain/task/append-speech.ts';
+import { replaceSpeech } from '../../domain/task/append-speech.ts';
 import { TITLE_LIMIT, changeTaskProvider, deriveTaskTitle } from '../../domain/task/task-form.ts';
 import type { TaskForm } from '../../domain/task/task-form.ts';
 import { TextAreaField } from '../atoms/TextAreaField.tsx';
@@ -36,8 +36,11 @@ export const TaskFormFields = ({
           placeholder="例: READMEを読んで、改善点を3つ提案してください。"
           onChange={(prompt) => patch({ prompt })}
         />
-        {voice((text) =>
-          onUpdate((current) => ({ ...current, prompt: appendSpeech(current.prompt, text) })),
+        {voice((text, previous) =>
+          onUpdate((current) => ({
+            ...current,
+            prompt: replaceSpeech(current.prompt, previous, text),
+          })),
         )}
       </div>
       <TextField

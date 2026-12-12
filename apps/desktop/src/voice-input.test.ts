@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { appendSpeech } from './domain/task/append-speech.ts';
+import { appendSpeech, replaceSpeech } from './domain/task/append-speech.ts';
 import { encodeWav, isSilent } from './infrastructure/audio/encode-wav.ts';
 
 test('speech is added after what is already typed', () => {
@@ -24,4 +24,20 @@ test('samples become a 16 kHz mono WAV, with loud ones clipped', async () => {
   expect(view.getUint32(24, true)).toBe(16_000);
   expect(view.getUint32(40, true)).toBe(6);
   expect([44, 46, 48].map((at) => view.getInt16(at, true))).toEqual([0, 32767, -32767]);
+});
+
+test('each reading of the speech replaces the last, keeping what was typed', () => {
+  let field = '書いた';
+  let previous = '';
+  for (const heard of ['今日', '今日は晴れ', '今日は晴れです']) {
+    field = replaceSpeech(field, previous, heard);
+    previous = heard;
+  }
+  expect(field).toBe('書いた\n今日は晴れです');
+  // Nothing heard in the end takes the guess back out.
+  expect(replaceSpeech(field, previous, '')).toBe('書いた\n');
+  // The speech was edited by hand: it stays, and the new reading comes after it.
+  expect(replaceSpeech('今日は雨', '今日は晴れ', '今日は晴れです')).toBe(
+    '今日は雨\n今日は晴れです',
+  );
 });

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { SendHorizontal } from 'lucide-react';
-import { appendSpeech } from '../../domain/task/append-speech.ts';
+import { replaceSpeech } from '../../domain/task/append-speech.ts';
 import type { VoiceSlot } from './voice-slot.ts';
 
 /** The reply box under a conversation. Enter adds a line (safe with Japanese input); ⌘Enter sends. */
@@ -44,7 +44,10 @@ export const ChatComposer = ({
           }
         }}
       />
-      {voice((text) => setPrompt((current) => appendSpeech(current, text)), setSpeaking)}
+      {voice(
+        (text, previous) => setPrompt((current) => replaceSpeech(current, previous, text)),
+        setSpeaking,
+      )}
       <button
         type="submit"
         className="button button--primary chat-composer__send"
