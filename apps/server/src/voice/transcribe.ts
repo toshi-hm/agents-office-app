@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Subprocess } from 'bun';
 import { OfficeError } from '../db/error.ts';
+import { logServerError } from '../log-server-error.ts';
 import type { VoiceInstaller } from './install.ts';
 
 /** What llama-server tells the model to do; unclear audio can make the model repeat it. */
@@ -96,7 +97,12 @@ export const createTranscriber = (voice: VoiceInstaller, idleMs = IDLE_MS) => {
     const current = engine;
     engine = null;
     if (current)
-      unloading = Promise.all([unloading, current.then(stop).catch(() => undefined)]).then();
+      unloading = Promise.all([
+        unloading,
+        current
+          .then(stop)
+          .catch((error: unknown) => logServerError('Voice engine cleanup failed', error)),
+      ]).then();
     return unloading;
   };
 
