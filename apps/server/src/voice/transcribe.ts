@@ -95,7 +95,8 @@ export const createTranscriber = (voice: VoiceInstaller, idleMs = IDLE_MS) => {
   const unload = () => {
     const current = engine;
     engine = null;
-    if (current) unloading = Promise.all([unloading, current.then(stop, () => undefined)]).then();
+    if (current)
+      unloading = Promise.all([unloading, current.then(stop).catch(() => undefined)]).then();
     return unloading;
   };
 

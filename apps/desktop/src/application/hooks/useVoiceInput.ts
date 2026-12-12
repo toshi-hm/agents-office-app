@@ -70,7 +70,8 @@ export const useVoiceInput = ({
       if (!mounted.current) return;
       const text = wav && (await transcribe(wav));
       if (!mounted.current) return;
-      show(text || '');
+      // Final: it is not taken back, even if the form's next recording is thrown away.
+      onText(text || '', shown.current);
       if (!text) onError('音声を聞き取れませんでした');
     } catch (error) {
       if (mounted.current) onError(error);
@@ -98,6 +99,7 @@ export const useVoiceInput = ({
       if (!mounted.current) return started.cancel();
       recording.current = started;
       shown.current = '';
+      takeBack.current = null;
       void listen(started);
       limit.current = setTimeout(() => void finish(), MAX_RECORDING_MS);
       setState('recording');
