@@ -17,7 +17,7 @@ import {
 } from '../../domain/schedule/schedule-form.ts';
 import type { ScheduleForm } from '../../domain/schedule/schedule-form.ts';
 import { WEEKDAY_NAMES, WEEKDAY_ORDER } from '../../domain/schedule/schedule-format.ts';
-import { appendSpeech } from '../../domain/task/append-speech.ts';
+import { replaceSpeech } from '../../domain/task/append-speech.ts';
 import { FieldGroup } from '../atoms/FieldGroup.tsx';
 import { TextAreaField } from '../atoms/TextAreaField.tsx';
 import { TextField } from '../atoms/TextField.tsx';
@@ -155,8 +155,11 @@ export const ScheduleModal = ({
             onChange={(prompt) => update({ prompt })}
           />
           {renderVoice(
-            (text) =>
-              setForm((current) => ({ ...current, prompt: appendSpeech(current.prompt, text) })),
+            (text, previous) =>
+              setForm((current) => ({
+                ...current,
+                prompt: replaceSpeech(current.prompt, previous, text),
+              })),
             setSpeaking,
           )}
         </div>

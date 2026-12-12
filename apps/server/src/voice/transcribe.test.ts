@@ -12,6 +12,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { createOfficeServer } from '../server.ts';
 import { createVoiceInstaller } from './install.ts';
+import { createTranscriber } from './transcribe.ts';
 
 let bin: string;
 let office: ReturnType<typeof createOfficeServer>;
@@ -39,7 +40,7 @@ const install = (body: string) => {
     path,
     `#!${process.execPath}
 const unix = process.argv[process.argv.indexOf('--host') + 1];
-await Bun.write(${JSON.stringify(join(bin, 'pid'))}, process.pid + '\\n' + unix);
+require('node:fs').appendFileSync(${JSON.stringify(join(bin, 'pid'))}, process.pid + ' ' + unix + '\\n');
 ${body}`,
   );
   chmodSync(path, 0o755);
@@ -56,8 +57,9 @@ const speak = (headers: HeadersInit = { Authorization: 'Bearer t' }) =>
   fetch(office.baseUrl + '/api/voice/transcribe', { method: 'POST', headers, body: 'RIFFdata' });
 
 const started = () => {
-  const [pid, unix] = readFileSync(join(bin, 'pid'), 'utf8').split('\n');
-  return { pid: Number(pid), folder: dirname(unix!) };
+  const launches = readFileSync(join(bin, 'pid'), 'utf8').trim().split('\n');
+  const [pid, unix] = launches.at(-1)!.split(' ');
+  return { pid: Number(pid), folder: dirname(unix!), launches: launches.length };
 };
 const isAlive = (pid: number) => {
   try {
@@ -72,14 +74,28 @@ const waitFor = async (check: () => boolean) => {
   expect(check()).toBe(true);
 };
 
-test('returns the words and leaves neither a process nor a file behind', async () => {
+test('returns the words, keeps one model loaded, and leaves nothing behind on close', async () => {
   answer(`return Response.json({ text: ' ' + (await file.text()) + ' ' });`);
   const response = await speak();
   expect(response.status).toBe(200);
   expect(await response.json()).toEqual({ text: 'RIFFdata' });
-  const { pid, folder } = started();
-  await waitFor(() => !isAlive(pid));
+  expect((await speak()).status).toBe(200);
+  const { pid, folder, launches } = started();
+  expect(launches).toBe(1);
+  expect(isAlive(pid)).toBe(true);
+  await office.close();
+  expect(isAlive(pid)).toBe(false);
   expect(existsSync(folder)).toBe(false);
+});
+
+test('unloads the model after a pause', async () => {
+  answer(`return Response.json({ text: 'x' });`);
+  const transcriber = createTranscriber(createVoiceInstaller(bin), 50);
+  const text = await transcriber.transcribe(new Blob(['RIFF']), new AbortController().signal);
+  expect(text).toBe('x');
+  const { pid, folder } = started();
+  await waitFor(() => !isAlive(pid) && !existsSync(folder));
+  await transcriber.close();
 });
 
 test('drops an echo of the instruction', async () => {

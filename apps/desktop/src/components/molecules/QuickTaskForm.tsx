@@ -3,7 +3,7 @@ import type { FormEvent } from 'react';
 import { Send } from 'lucide-react';
 import type { Agent } from '@agents-office-app/domain';
 import { isSubmitKey } from '../../domain/shell/shortcuts.ts';
-import { appendSpeech } from '../../domain/task/append-speech.ts';
+import { replaceSpeech } from '../../domain/task/append-speech.ts';
 import type { VoiceSlot } from './voice-slot.ts';
 
 /** One text box that hands the agent a task with its default settings. */
@@ -49,7 +49,10 @@ export const QuickTaskForm = ({
           詳しく指定する
         </button>
         <div className="button-row">
-          {voice((text) => setPrompt((current) => appendSpeech(current, text)), setSpeaking)}
+          {voice(
+            (text, previous) => setPrompt((current) => replaceSpeech(current, previous, text)),
+            setSpeaking,
+          )}
           <button
             type="submit"
             className="button button--primary"
