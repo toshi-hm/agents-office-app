@@ -37,11 +37,11 @@ test('finds git repositories and GitHub remotes, and refuses missing folders', (
   expect(() => inspectDirectory('relative/path')).toThrow('フォルダが見つかりません');
 });
 
-test('one worktree per repository, on its own branch, holding the same folders', () => {
+test('one worktree per repository, on its own branch, holding the same folders', async () => {
   const worktrees = join(root, 'worktrees');
   const link = join(root, 'link-to-app');
   symlinkSync(join(repo, 'app'), link);
-  const { directories } = checkoutWorktrees([join(repo, 'app'), repo, link], worktrees);
+  const { directories } = await checkoutWorktrees([join(repo, 'app'), repo, link], worktrees);
   const [first] = directories;
   const checkout = first!.slice(0, -'/app'.length);
   expect(checkout.startsWith(join(worktrees, 'repo-'))).toBe(true);
@@ -51,7 +51,7 @@ test('one worktree per repository, on its own branch, holding the same folders',
     .trim()
     .split('\n');
   expect(branches).toHaveLength(1);
-  expect(() => checkoutWorktrees([plain], worktrees)).toThrow('git リポジトリ');
+  await expect(checkoutWorktrees([plain], worktrees)).rejects.toThrow('git リポジトリ');
 
   const spaced = join(root, 'My Project');
   mkdirSync(spaced);
@@ -69,14 +69,16 @@ test('one worktree per repository, on its own branch, holding the same folders',
     '-m',
     'i',
   );
-  expect(checkoutWorktrees([spaced], worktrees).directories[0]).toContain('My Project-');
+  expect((await checkoutWorktrees([spaced], worktrees)).directories[0]).toContain('My Project-');
 });
 
-test('a folder missing from the new worktree is refused, and nothing is left behind', () => {
+test('a folder missing from the new worktree is refused, and nothing is left behind', async () => {
   const worktrees = join(root, 'worktrees-missing');
   mkdirSync(join(repo, 'untracked'));
   const before = Bun.spawnSync(['git', '-C', repo, 'worktree', 'list']).stdout.toString();
-  expect(() => checkoutWorktrees([join(repo, 'untracked')], worktrees)).toThrow('ありません');
+  await expect(checkoutWorktrees([join(repo, 'untracked')], worktrees)).rejects.toThrow(
+    'ありません',
+  );
   expect(Bun.spawnSync(['git', '-C', repo, 'worktree', 'list']).stdout.toString()).toBe(before);
 });
 
@@ -173,4 +175,25 @@ test('projects are saved, and requests under them work in their folders', async 
   } finally {
     await office.close();
   }
+});
+
+test('a folder named like ..fixtures is accepted; a failing checkout hook leaves nothing', async () => {
+  const other = join(root, 'other');
+  mkdirSync(join(other, '..fixtures'), { recursive: true });
+  writeFileSync(join(other, '..fixtures', 'f.txt'), 'f');
+  sh(other, 'git', 'init', '-q');
+  sh(other, 'git', 'add', '.');
+  sh(other, 'git', '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '-m', 'i');
+  const worktrees = join(root, 'worktrees-other');
+  const { directories } = await checkoutWorktrees([join(other, '..fixtures')], worktrees);
+  expect(directories[0]!.endsWith('/..fixtures')).toBe(true);
+
+  writeFileSync(join(other, '.git', 'hooks', 'post-checkout'), '#!/bin/sh\nexit 1\n', {
+    mode: 0o755,
+  });
+  const list = () => Bun.spawnSync(['git', '-C', other, 'worktree', 'list']).stdout.toString();
+  const branches = () => Bun.spawnSync(['git', '-C', other, 'branch']).stdout.toString();
+  const before = [list(), branches()];
+  await expect(checkoutWorktrees([other], worktrees)).rejects.toThrow('worktree を作れません');
+  expect([list(), branches()]).toEqual(before);
 });

@@ -8,8 +8,8 @@ import type { JsonResponse, RouteServices } from './types.ts';
  * With worktrees on, each git folder is swapped for a fresh worktree of its repository. What the
  * request may touch is fixed here, so later edits to the project leave it alone.
  */
-const withProject = (input: CreateTaskInput, db: RouteServices['db']) => {
-  if (!input.projectId) return { input, undo: () => {} };
+const withProject = async (input: CreateTaskInput, db: RouteServices['db']) => {
+  if (!input.projectId) return { input, undo: async () => {} };
   // Checked first so that no worktree is made for a request that cannot be queued.
   db.requireAgent(input.agentId);
   const project = db.requireProject(input.projectId);
@@ -17,7 +17,9 @@ const withProject = (input: CreateTaskInput, db: RouteServices['db']) => {
     ? // Looked at again: a folder may have become a repository since the project was saved.
       project.directories.map(({ path }) => path).filter((path) => inspectDirectory(path).git)
     : [];
-  const checkout = paths.length ? checkoutWorktrees(paths) : { directories: [], undo: () => {} };
+  const checkout = paths.length
+    ? await checkoutWorktrees(paths)
+    : { directories: [], undo: async () => {} };
   const swapped = new Map(paths.map((path, index) => [path, checkout.directories[index]!]));
   const [workspacePath, ...rest] = project.directories.map(({ path }) => swapped.get(path) ?? path);
   return {
@@ -39,12 +41,14 @@ export const createTask = async (
     'agentId',
   ]);
   requireOpen();
-  const { input, undo } = withProject(body, db);
+  const { input, undo } = await withProject(body, db);
+  // The server may have begun closing during the checkout.
+  requireOpen();
   try {
     const [task] = runner.enqueue([input]);
     return json({ task }, 201);
   } catch (error) {
-    undo();
+    await undo();
     throw error;
   }
 };
