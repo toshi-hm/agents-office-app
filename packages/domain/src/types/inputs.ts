@@ -41,6 +41,8 @@ export type CreateTaskInput = Readonly<{
    * the HTTP API cannot supply it.
    */
   directories?: readonly string[];
+  /** Files anywhere may be changed: the project had no folders. Set by the server only. */
+  anywhere?: boolean;
 }>;
 
 export type DecideApprovalInput = Readonly<{

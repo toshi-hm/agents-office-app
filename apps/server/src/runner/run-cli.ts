@@ -24,10 +24,8 @@ export const runCliExecution = async (
   let child: Child;
   try {
     const settings = db.getSettings();
-    const { projectId } = db.requireTask(execution.taskId);
-    const directories = db.getTaskDirectories(execution.taskId);
     // A project without folders has no fixed place to work, so files anywhere may be changed.
-    const anywhere = Boolean(projectId && db.getProject(projectId)?.directories.length === 0);
+    const { directories, anywhere } = db.getTaskScope(execution.taskId);
     const args = buildCliCommand(execution, prompt, {
       macFileAccess: settings.macFileAccess || anywhere,
       directories,

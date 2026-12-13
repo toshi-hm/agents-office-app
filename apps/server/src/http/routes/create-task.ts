@@ -1,21 +1,30 @@
 import type { CreateTaskInput } from '@agents-office-app/domain';
-import { createWorktree } from '../../projects/git.ts';
+import { checkoutWorktrees } from '../../projects/git.ts';
 import { readJsonBody, taskFields } from '../parse-body.ts';
 import type { JsonResponse, RouteServices } from './types.ts';
 
 /**
  * The project's folders become the request's: the first is its workspace, the rest are added.
- * With worktrees on, each git folder is swapped for a fresh worktree of its repository.
+ * With worktrees on, each git folder is swapped for a fresh worktree of its repository. What the
+ * request may touch is fixed here, so later edits to the project leave it alone.
  */
-const withProject = (input: CreateTaskInput, db: RouteServices['db']): CreateTaskInput => {
-  if (!input.projectId) return input;
+const withProject = (input: CreateTaskInput, db: RouteServices['db']) => {
+  if (!input.projectId) return { input, undo: () => {} };
+  // Checked first so that no worktree is made for a request that cannot be queued.
+  db.requireAgent(input.agentId);
   const project = db.requireProject(input.projectId);
-  const label = crypto.randomUUID().slice(0, 8);
-  const directories = project.directories.map(({ path, git }) =>
-    project.useWorktree && git ? createWorktree(path, label) : path,
-  );
-  const [workspacePath, ...rest] = directories;
-  return workspacePath ? { ...input, workspacePath, directories: rest } : input;
+  const paths = project.useWorktree
+    ? project.directories.filter(({ git }) => git).map(({ path }) => path)
+    : [];
+  const checkout = paths.length ? checkoutWorktrees(paths) : { directories: [], undo: () => {} };
+  const swapped = new Map(paths.map((path, index) => [path, checkout.directories[index]!]));
+  const [workspacePath, ...rest] = project.directories.map(({ path }) => swapped.get(path) ?? path);
+  return {
+    input: workspacePath
+      ? { ...input, workspacePath, directories: rest }
+      : { ...input, anywhere: true },
+    undo: checkout.undo,
+  };
 };
 
 export const createTask = async (
@@ -23,12 +32,18 @@ export const createTask = async (
   json: JsonResponse,
   { db, runner, requireOpen }: Pick<RouteServices, 'db' | 'runner' | 'requireOpen'>,
 ) => {
-  const input = await readJsonBody<CreateTaskInput>(request, taskFields, [
+  const body = await readJsonBody<CreateTaskInput>(request, taskFields, [
     'title',
     'prompt',
     'agentId',
   ]);
   requireOpen();
-  const [task] = runner.enqueue([withProject(input, db)]);
-  return json({ task }, 201);
+  const { input, undo } = withProject(body, db);
+  try {
+    const [task] = runner.enqueue([input]);
+    return json({ task }, 201);
+  } catch (error) {
+    undo();
+    throw error;
+  }
 };

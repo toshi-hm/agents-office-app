@@ -1,10 +1,10 @@
 import { Database } from 'bun:sqlite';
 import { afterAll, expect, test } from 'bun:test';
-import { mkdirSync, mkdtempSync, realpathSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Execution, OfficeSnapshot, Project, Task } from '@agents-office-app/domain';
-import { createWorktree, inspectDirectory } from './projects/git.ts';
+import { checkoutWorktrees, inspectDirectory } from './projects/git.ts';
 import { buildCliCommand } from './runner/build-cli-command.ts';
 import { createOfficeServer } from './server.ts';
 
@@ -20,19 +20,9 @@ const repo = join(root, 'repo');
 mkdirSync(join(repo, 'app'), { recursive: true });
 sh(repo, 'git', 'init', '-q', '-b', 'main');
 sh(repo, 'git', 'remote', 'add', 'origin', 'git@github.com:someone/repo.git');
-sh(
-  repo,
-  'git',
-  '-c',
-  'user.name=t',
-  '-c',
-  'user.email=t@t',
-  'commit',
-  '-q',
-  '--allow-empty',
-  '-m',
-  'init',
-);
+writeFileSync(join(repo, 'app', 'a.txt'), 'a');
+sh(repo, 'git', 'add', '.');
+sh(repo, 'git', '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '-m', 'init');
 const plain = join(root, 'plain');
 mkdirSync(plain);
 
@@ -47,14 +37,29 @@ test('finds git repositories and GitHub remotes, and refuses missing folders', (
   expect(() => inspectDirectory('relative/path')).toThrow('フォルダが見つかりません');
 });
 
-test('a worktree is made on its own branch and keeps the folder within the repository', () => {
-  const folder = createWorktree(join(repo, 'app'), 'abc12345', join(root, 'worktrees'));
-  expect(folder).toBe(join(root, 'worktrees', 'repo-abc12345', 'app'));
+test('one worktree per repository, on its own branch, holding the same folders', () => {
+  const worktrees = join(root, 'worktrees');
+  const link = join(root, 'link-to-app');
+  symlinkSync(join(repo, 'app'), link);
+  const { directories } = checkoutWorktrees([join(repo, 'app'), repo, link], worktrees);
+  const [first] = directories;
+  const checkout = first!.slice(0, -'/app'.length);
+  expect(checkout.startsWith(join(worktrees, 'repo-'))).toBe(true);
+  expect(directories).toEqual([join(checkout, 'app'), checkout, join(checkout, 'app')]);
   const branches = Bun.spawnSync(['git', '-C', repo, 'branch', '--list', 'agents-office/*'])
     .stdout.toString()
-    .trim();
-  expect(branches).toContain('agents-office/repo-abc12345');
-  expect(() => createWorktree(plain, 'x', join(root, 'worktrees'))).toThrow('git リポジトリ');
+    .trim()
+    .split('\n');
+  expect(branches).toHaveLength(1);
+  expect(() => checkoutWorktrees([plain], worktrees)).toThrow('git リポジトリ');
+});
+
+test('a folder missing from the new worktree is refused, and nothing is left behind', () => {
+  const worktrees = join(root, 'worktrees-missing');
+  mkdirSync(join(repo, 'untracked'));
+  const before = Bun.spawnSync(['git', '-C', repo, 'worktree', 'list']).stdout.toString();
+  expect(() => checkoutWorktrees([join(repo, 'untracked')], worktrees)).toThrow('ありません');
+  expect(Bun.spawnSync(['git', '-C', repo, 'worktree', 'list']).stdout.toString()).toBe(before);
 });
 
 test('every CLI may change the project folders besides its workspace', () => {
@@ -118,9 +123,8 @@ test('projects are saved, and requests under them work in their folders', async 
     expect(body.task.workspacePath).toBe(join(repo, 'app'));
     expect(body.task.projectId).toBe(project.id);
     const sql = new Database(join(root, 'office.sqlite'), { readonly: true });
-    const row = sql.query('SELECT directories FROM tasks WHERE id = ?').get(body.task.id);
-    sql.close();
-    expect(row).toEqual({ directories: JSON.stringify([plain]) });
+    const scope = sql.query('SELECT directories, anywhere FROM tasks WHERE id = ?');
+    expect(scope.get(body.task.id)).toEqual({ directories: JSON.stringify([plain]), anywhere: 0 });
 
     const empty = (await api<{ project: Project }>('/projects', 'POST', { name: 'なし' })).body
       .project;
@@ -137,6 +141,8 @@ test('projects are saved, and requests under them work in their folders', async 
     expect(free.workspacePath).toBe(
       snapshot0.agents.find(({ id }) => id === 'agent-demo')!.workspacePath,
     );
+    expect(scope.get(free.id)).toEqual({ directories: '[]', anywhere: 1 });
+    sql.close();
 
     const renamed = await api<{ project: Project }>(`/projects/${project.id}`, 'PATCH', {
       name: '改名',

@@ -54,6 +54,8 @@ export const ProjectModal = ({
   const startEditing = (project: Project) => {
     if (editingId === project.id) return stopEditing();
     setEditingId(project.id);
+    // A path typed for another project must not end up in this one.
+    setDraft('');
     setForm({
       name: project.name,
       directories: project.directories.map(({ path }) => path),

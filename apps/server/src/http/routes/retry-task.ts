@@ -29,7 +29,7 @@ export const retryTask = (
       agentId,
       workspacePath,
       projectId,
-      directories: db.getTaskDirectories(id),
+      ...db.getTaskScope(id),
     },
   ]);
   return json({ task }, 201);

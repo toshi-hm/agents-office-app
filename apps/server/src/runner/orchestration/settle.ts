@@ -108,7 +108,7 @@ const delegate = (context: RunContext, execution: Execution, task: Task, report:
         prompt: item.instructions,
         workspacePath: task.workspacePath,
         projectId: task.projectId ?? null,
-        directories: db.getTaskDirectories(task.id),
+        ...db.getTaskScope(task.id),
       },
       task.id,
     );

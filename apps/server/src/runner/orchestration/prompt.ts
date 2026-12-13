@@ -83,10 +83,13 @@ ${block({
 ${agents.map((agent) => describeAgent(agent)).join('\n')}
 - 返答のあと、利用者が承認するとシステムが反映し、結果を返答の末尾に追記する。反映できなかった場合だけ、もう一度呼び出される`;
 
-const projectGuide = (name: string, folders: readonly string[]) =>
-  folders.length
-    ? `## プロジェクト「${name}」\n次のフォルダの中は、確認なしで変更してかまいません。依頼に関係するフォルダで作業してください。\n${folders.map((folder) => `- ${folder}`).join('\n')}`
-    : `## プロジェクト「${name}」\n決まった作業フォルダはありません。必要なファイルは置き場所を考えて作り、作った場所を報告してください。`;
+const projectGuide = (name: string, folders: readonly string[]) => {
+  // The project may have been deleted since; the request keeps its folders anyway.
+  const heading = name ? `## プロジェクト「${name}」` : '## プロジェクト';
+  return folders.length
+    ? `${heading}\n次のフォルダの中は、確認なしで変更してかまいません。依頼に関係するフォルダで作業してください。\n${folders.map((folder) => `- ${folder}`).join('\n')}`
+    : `${heading}\n決まった作業フォルダはありません。必要なファイルは置き場所を考えて作り、作った場所を報告してください。`;
+};
 
 const FILES_GUIDE = `## Mac のファイル操作
 利用者は、作業フォルダの外にあるファイルの操作も許可しています。
@@ -171,11 +174,13 @@ export const buildTaskPrompt = (
   // Without a report a delegate's services are unknown, so none are claimed for it.
   const servicesOf = (other: Agent) =>
     integrations ? usableIntegrations(other.provider, enabled, integrations) : [];
-  const folders = [task.workspacePath, ...db.getTaskDirectories(task.id)];
-  const project = task.projectId ? db.getProject(task.projectId) : null;
+  const scope = db.getTaskScope(task.id);
+  const projectName = task.projectId ? (db.getProject(task.projectId)?.name ?? '') : null;
   const guides = [
-    project ? projectGuide(project.name, project.directories.length ? folders : []) : '',
-    macFileAccess || project?.directories.length === 0 ? FILES_GUIDE : '',
+    projectName === null
+      ? ''
+      : projectGuide(projectName, scope.anywhere ? [] : [task.workspacePath, ...scope.directories]),
+    macFileAccess || scope.anywhere ? FILES_GUIDE : '',
     services.length ? integrationGuide(services, integrations !== null) : '',
     delegates.length ? delegationGuide(delegates, servicesOf) : '',
     canManageOffice(db, task) ? officeGuide(snapshot.agents, snapshot.teams) : '',
