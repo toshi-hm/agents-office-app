@@ -21,7 +21,8 @@ const setup = () => {
   return { installed, source, trash };
 };
 
-describe('replaceApp', () => {
+// ditto and codesign exist only on macOS; the macOS build job runs these.
+describe.skipIf(process.platform !== 'darwin')('replaceApp', () => {
   test('installs the new app and moves the old one to the trash', () => {
     const { installed, source, trash } = setup();
     const previous = replaceApp(source, installed, () => {}, trash);

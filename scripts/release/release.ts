@@ -43,6 +43,15 @@ const prepareInCi = (tag: string) => {
     throw new Error(`タグ ${process.env.GITHUB_REF_NAME} が package.json の ${tag} と違います。`);
   }
   if (!existsSync(built)) throw new Error(`ビルドがありません: ${built}`);
+  tagMustBeBuild(tag);
+};
+
+/** The tag must still name the commit that was built and approved, not one it was moved to. */
+const tagMustBeBuild = (tag: string) => {
+  const tagged = read(['gh', 'api', `repos/${REPOSITORY}/commits/${tag}`, '--jq', '.sha']).trim();
+  if (tagged !== process.env.GITHUB_SHA) {
+    throw new Error(`タグ ${tag} がビルドしたコミットを指していません（${tagged}）。`);
+  }
 };
 
 const prepareOnThisMac = (tag: string): string => {
@@ -108,6 +117,7 @@ const main = () => {
       },
     }),
   );
+  if (ci) tagMustBeBuild(tag);
   const release = ['gh', 'release', 'create', tag, archive, manifest, '--repo', REPOSITORY];
   run([...release, ...target, '--title', tag, '--generate-notes']);
 };
