@@ -211,9 +211,11 @@ export const ProjectModal = ({
           <input
             type="checkbox"
             checked={form.useWorktree}
-            onChange={(event) =>
-              setForm((current) => ({ ...current, useWorktree: event.currentTarget.checked }))
-            }
+            onChange={(event) => {
+              // Read now: React clears currentTarget before the updater runs.
+              const useWorktree = event.currentTarget.checked;
+              setForm((current) => ({ ...current, useWorktree }));
+            }}
           />
           Git のフォルダは、依頼ごとに worktree を作って作業する
         </label>
