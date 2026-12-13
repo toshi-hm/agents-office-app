@@ -72,7 +72,7 @@ jobs:
       # tar keeps the executable bits, which upload-artifact drops.
       - name: Pack the app
         run: COPYFILE_DISABLE=1 tar -czf "$RUNNER_TEMP/app.tar.gz" -C src-tauri/target/release/bundle/macos "Agents Office.app"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: Agents-Office-macOS-app
           path: ${{ runner.temp }}/app.tar.gz
