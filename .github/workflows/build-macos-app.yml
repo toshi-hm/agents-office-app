@@ -46,7 +46,8 @@ jobs:
             echo "::error::タグ $GITHUB_REF_NAME のコミットが main にありません。"
             exit 1
           fi
-          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+          # A draft left by a failed run is replaced by the signing job, so only a published one counts.
+          if [ "$(gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft 2> /dev/null)" = "false" ]; then
             echo "::notice::$GITHUB_REF_NAME は公開済みです（bun run release など）。署名と公開はしません。"
             echo "publish=false" >> "$GITHUB_OUTPUT"
           else
