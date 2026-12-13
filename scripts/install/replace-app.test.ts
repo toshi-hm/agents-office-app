@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { replaceApp } from './replace-app.ts';
@@ -28,6 +28,13 @@ describe.skipIf(process.platform !== 'darwin')('replaceApp', () => {
     const previous = replaceApp(source, installed, () => {}, trash);
     expect(markerOf(installed)).toBe('new');
     expect(markerOf(previous!)).toBe('old');
+  });
+
+  test('installs into an empty folder', () => {
+    const { installed, source, trash } = setup();
+    rmSync(installed, { recursive: true });
+    expect(replaceApp(source, installed, () => {}, trash)).toBeNull();
+    expect(markerOf(installed)).toBe('new');
   });
 
   test('leaves the old app in place when the new one fails its check before the swap', () => {

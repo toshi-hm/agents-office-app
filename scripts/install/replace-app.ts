@@ -1,8 +1,25 @@
 /** Swaps an installed app for a new one, keeping the old one until the new one checks out. */
+import { dlopen, FFIType } from 'bun:ffi';
 import { existsSync, mkdirSync, mkdtempSync, renameSync, rmSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { read, run } from './app-bundle.ts';
+
+const RENAME_SWAP = 0x2;
+
+/** Exchanges two paths atomically (macOS `renamex_np` with RENAME_SWAP). */
+const swapPaths = (a: string, b: string) => {
+  const { symbols, close } = dlopen('/usr/lib/libSystem.B.dylib', {
+    renamex_np: { args: [FFIType.ptr, FFIType.ptr, FFIType.u32], returns: FFIType.i32 },
+  });
+  try {
+    const c = (path: string) => Buffer.from(path + '\0');
+    if (symbols.renamex_np(c(a), c(b), RENAME_SWAP) !== 0)
+      throw new Error(`アプリを入れ替えられませんでした: ${b}`);
+  } finally {
+    close();
+  }
+};
 
 export const requireStopped = (installed: string) => {
   if (read(['ps', '-axo', 'command']).includes(`${installed}/Contents/MacOS/`)) {
@@ -12,8 +29,8 @@ export const requireStopped = (installed: string) => {
 
 /**
  * The new app is copied and checked in a staging folder first, so a failure never leaves a broken
- * app where Finder would show it. The old app goes to the Trash, and comes back if the move or the
- * check of the installed copy fails.
+ * app where Finder would show it. The new app then trades places with the old one in one step, and
+ * the old one goes to the Trash; they trade back if the check of the installed copy fails.
  */
 export const replaceApp = (
   source: string,
@@ -33,20 +50,28 @@ export const replaceApp = (
     const stamp = new Date().toISOString().replace(/[-:T]/g, '').slice(0, 14);
     const previous = join(trash, `${basename(installed, '.app')} (replaced ${stamp}).app`);
     const replaced = existsSync(installed);
-    if (replaced) renameSync(installed, previous);
     // shortcut: two installs at once are not locked against each other; add a lock if that happens.
-    let moved = false;
-    try {
+    if (!replaced) {
       renameSync(staged, installed);
-      moved = true;
+      try {
+        check(installed);
+      } catch (error) {
+        renameSync(installed, staged);
+        throw error;
+      }
+      return null;
+    }
+    // Swapped in one step: if the app were missing even for a moment, macOS would take the
+    // extension as uninstalled and remove the widgets placed on the desktop.
+    swapPaths(staged, installed);
+    try {
       check(installed);
     } catch (error) {
-      // Only the app this run moved in; the staging folder is removed below, taking it along.
-      if (moved) renameSync(installed, staged);
-      if (replaced) renameSync(previous, installed);
+      swapPaths(staged, installed);
       throw error;
     }
-    return replaced ? previous : null;
+    renameSync(staged, previous);
+    return previous;
   } finally {
     // Only the staging folder this run created.
     rmSync(staging, { recursive: true, force: true });
