@@ -34,12 +34,15 @@ export const replaceApp = (
     const previous = join(trash, `${basename(installed, '.app')} (replaced ${stamp}).app`);
     const replaced = existsSync(installed);
     if (replaced) renameSync(installed, previous);
+    // shortcut: two installs at once are not locked against each other; add a lock if that happens.
+    let moved = false;
     try {
       renameSync(staged, installed);
+      moved = true;
       check(installed);
     } catch (error) {
-      // The staging folder is removed below, taking the new app with it.
-      if (existsSync(installed)) renameSync(installed, staged);
+      // Only the app this run moved in; the staging folder is removed below, taking it along.
+      if (moved) renameSync(installed, staged);
       if (replaced) renameSync(previous, installed);
       throw error;
     }
