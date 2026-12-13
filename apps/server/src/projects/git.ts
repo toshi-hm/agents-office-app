@@ -45,7 +45,8 @@ export const checkoutWorktrees = (paths: readonly string[], root = WORKTREE_ROOT
     if (!entry) {
       const name = basename(top) + '-' + label + (made.size ? '-' + (made.size + 1) : '');
       const target = join(root, name);
-      const branch = 'agents-office/' + name;
+      // Folder names may hold characters a branch name cannot.
+      const branch = 'agents-office/' + name.replace(/[^A-Za-z0-9_-]+/g, '-');
       const result = Bun.spawnSync(
         ['git', '-C', top, 'worktree', 'add', '-b', branch, target, 'HEAD'],
         { stdout: 'pipe', stderr: 'pipe' },
@@ -59,12 +60,15 @@ export const checkoutWorktrees = (paths: readonly string[], root = WORKTREE_ROOT
       made.set(top, entry);
     }
     const inner = join(entry.target, relative(top, real));
-    if (relative(entry.target, inner).startsWith('..') || !existsSync(inner))
+    // A link committed in place of the folder could lead out of the worktree.
+    const resolved = existsSync(inner) ? realpathSync(inner) : '';
+    const within = relative(realpathSync(entry.target), resolved);
+    if (!resolved || within.startsWith('..') || !statSync(resolved).isDirectory())
       throw new OfficeError(
         409,
         'worktree に ' + path + ' がありません。中身がまだコミットされていない可能性があります',
       );
-    return inner;
+    return resolved;
   };
   try {
     return { directories: paths.map(checkout), undo };

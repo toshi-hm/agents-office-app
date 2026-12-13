@@ -52,6 +52,24 @@ test('one worktree per repository, on its own branch, holding the same folders',
     .split('\n');
   expect(branches).toHaveLength(1);
   expect(() => checkoutWorktrees([plain], worktrees)).toThrow('git リポジトリ');
+
+  const spaced = join(root, 'My Project');
+  mkdirSync(spaced);
+  sh(spaced, 'git', 'init', '-q');
+  sh(
+    spaced,
+    'git',
+    '-c',
+    'user.name=t',
+    '-c',
+    'user.email=t@t',
+    'commit',
+    '-q',
+    '--allow-empty',
+    '-m',
+    'i',
+  );
+  expect(checkoutWorktrees([spaced], worktrees).directories[0]).toContain('My Project-');
 });
 
 test('a folder missing from the new worktree is refused, and nothing is left behind', () => {

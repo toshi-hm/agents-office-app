@@ -1,5 +1,5 @@
 import type { CreateTaskInput } from '@agents-office-app/domain';
-import { checkoutWorktrees } from '../../projects/git.ts';
+import { checkoutWorktrees, inspectDirectory } from '../../projects/git.ts';
 import { readJsonBody, taskFields } from '../parse-body.ts';
 import type { JsonResponse, RouteServices } from './types.ts';
 
@@ -14,7 +14,8 @@ const withProject = (input: CreateTaskInput, db: RouteServices['db']) => {
   db.requireAgent(input.agentId);
   const project = db.requireProject(input.projectId);
   const paths = project.useWorktree
-    ? project.directories.filter(({ git }) => git).map(({ path }) => path)
+    ? // Looked at again: a folder may have become a repository since the project was saved.
+      project.directories.map(({ path }) => path).filter((path) => inspectDirectory(path).git)
     : [];
   const checkout = paths.length ? checkoutWorktrees(paths) : { directories: [], undo: () => {} };
   const swapped = new Map(paths.map((path, index) => [path, checkout.directories[index]!]));
