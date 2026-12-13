@@ -85,6 +85,10 @@ jobs:
     runs-on: macos-latest
     # The owner approves this environment before the job starts; its secrets exist only here.
     environment: release
+    # One publisher per tag, so a second run never removes the draft the first is uploading to.
+    concurrency:
+      group: release-${{ github.ref }}
+      cancel-in-progress: false
     permissions:
       contents: write
     steps:

@@ -121,9 +121,9 @@ const main = () => {
     tagMustBeBuild(tag);
     // A draft is what an interrupted upload leaves; it was never published. The tag is kept.
     const view = ['gh', 'release', 'view', tag, '--repo', REPOSITORY, '--json', 'isDraft'];
-    if (read([...view, '--jq', '.isDraft']).trim() === 'true') {
-      run(['gh', 'release', 'delete', tag, '--repo', REPOSITORY, '--yes']);
-    }
+    const draft = read([...view, '--jq', '.isDraft']).trim();
+    if (draft === 'false') throw new Error(`${tag} は公開済みです。`);
+    if (draft === 'true') run(['gh', 'release', 'delete', tag, '--repo', REPOSITORY, '--yes']);
   }
   const release = ['gh', 'release', 'create', tag, archive, manifest, '--repo', REPOSITORY];
   run([...release, ...target, '--title', tag, '--generate-notes']);
