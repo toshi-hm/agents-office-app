@@ -27,7 +27,7 @@ jobs:
     outputs:
       publish: ${{ steps.release.outputs.publish }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
       # Checked before the build, so a wrong tag fails before anyone is asked to approve it.
@@ -106,7 +106,7 @@ jobs:
             echo "::error::Environment release のシークレットがありません:$missing。docs/release-signing.md の手順で登録してください。"
             exit 1
           fi
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version-file: package.json
