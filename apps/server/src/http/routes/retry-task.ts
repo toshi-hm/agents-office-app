@@ -6,7 +6,8 @@ export const retryTask = (
   json: JsonResponse,
   { db, runner }: Pick<RouteServices, 'db' | 'runner'>,
 ) => {
-  const { title, prompt, kind, agentId, workspacePath, status, parentTaskId } = db.requireTask(id);
+  const { title, prompt, kind, agentId, workspacePath, status, parentTaskId, projectId } =
+    db.requireTask(id);
   if (parentTaskId) throw new OfficeError(409, '社員どうしの依頼はもう一度依頼できません');
   if (status !== 'failed' && status !== 'cancelled') {
     throw new OfficeError(409, '失敗または停止した仕事だけをもう一度依頼できます');
@@ -19,6 +20,17 @@ export const retryTask = (
     }
     throw error;
   }
-  const [task] = runner.enqueue([{ title, prompt, kind, agentId, workspacePath }]);
+  const [task] = runner.enqueue([
+    // The same folders again, worktrees included, so the retry continues the earlier work.
+    {
+      title,
+      prompt,
+      kind,
+      agentId,
+      workspacePath,
+      projectId,
+      ...db.getTaskScope(id),
+    },
+  ]);
   return json({ task }, 201);
 };

@@ -49,6 +49,7 @@ export const OfficePage = ({ bridge }: { bridge: TauriBridge }) => {
     openAgentModal,
     openSettingsModal,
     openSchedulesModal,
+    openProjectsModal,
     openShortcutsModal,
     closeModal,
   } = useModal(snapshot);
@@ -176,6 +177,7 @@ export const OfficePage = ({ bridge }: { bridge: TauriBridge }) => {
             onTogglePin={togglePin}
             shortcuts={shortcuts.bindings}
             onSchedules={openSchedulesModal}
+            onProjects={openProjectsModal}
             onShortcuts={openShortcutsModal}
             onMini={() => changeMode('mini', closeModal)}
             onRetry={refresh}

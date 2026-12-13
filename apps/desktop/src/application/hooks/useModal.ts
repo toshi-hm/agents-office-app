@@ -20,6 +20,7 @@ export const useModal = (snapshot: OfficeSnapshot | null) => {
   );
   const openSettingsModal = useCallback(() => setModal({ type: 'settings' }), []);
   const openSchedulesModal = useCallback(() => setModal({ type: 'schedules' }), []);
+  const openProjectsModal = useCallback(() => setModal({ type: 'projects' }), []);
   const openShortcutsModal = useCallback(() => setModal({ type: 'shortcuts' }), []);
   const closeModal = useCallback(() => setModal(null), []);
   return {
@@ -28,6 +29,7 @@ export const useModal = (snapshot: OfficeSnapshot | null) => {
     openAgentModal,
     openSettingsModal,
     openSchedulesModal,
+    openProjectsModal,
     openShortcutsModal,
     closeModal,
   };

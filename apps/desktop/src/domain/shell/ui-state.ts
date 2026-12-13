@@ -3,6 +3,7 @@ export type ModalState =
   | Readonly<{ type: 'agent'; agentId?: string | undefined }>
   | Readonly<{ type: 'settings' }>
   | Readonly<{ type: 'schedules' }>
+  | Readonly<{ type: 'projects' }>
   | Readonly<{ type: 'shortcuts' }>
   | null;
 

@@ -120,6 +120,7 @@ export const AgentInspectorBody = ({
       <InspectorTabs tab={tab} live={task ? isTaskActive(task.status) : false} onChange={choose} />
       <Panel id="quick" active={tab === 'quick'}>
         <QuickTaskForm
+          projects={snapshot.projects}
           agent={agent}
           busy={actions.isBusy(`assign:${agent.id}`)}
           onAssign={actions.assign}

@@ -5,6 +5,7 @@ import { isAuthorized } from './auth.ts';
 import { clearAgentAvatar, getAgentAvatar, setAgentAvatar } from './routes/agent-avatar.ts';
 import { createAgent } from './routes/create-agent.ts';
 import { createTask } from './routes/create-task.ts';
+import { createProject, deleteProject, updateProject } from './routes/projects.ts';
 import { decideApproval } from './routes/decide-approval.ts';
 import { deleteAgent } from './routes/delete-agent.ts';
 import { getSnapshot } from './routes/get-snapshot.ts';
@@ -44,6 +45,7 @@ export const handleRequest = async (
     return streamEvents(headers, disableIdleTimeout, services);
   if (method === 'POST' && path === '/api/agents') return createAgent(request, json, services);
   if (method === 'POST' && path === '/api/tasks') return createTask(request, json, services);
+  if (method === 'POST' && path === '/api/projects') return createProject(request, json, services);
   if (method === 'POST' && path === '/api/schedules')
     return createSchedule(request, json, services);
   if (method === 'GET' && path === '/api/system/file-access') {
@@ -76,7 +78,9 @@ export const handleRequest = async (
   if (method === 'POST' && path === '/api/demo/scenario')
     return launchDemoScenario(request, json, services);
 
-  const route = /^\/api\/(agents|tasks|approvals|schedules)\/([^/]+)(?:\/([^/]+))?$/.exec(path);
+  const route = /^\/api\/(agents|tasks|approvals|schedules|projects)\/([^/]+)(?:\/([^/]+))?$/.exec(
+    path,
+  );
   if (!route) throw new OfficeError(404, 'Endpoint not found');
   const [, collection, encodedId, action] = route;
   let id: string;
@@ -130,6 +134,10 @@ export const handleRequest = async (
     if (!action && method === 'PATCH') return updateSchedule(id, request, json, services);
     if (!action && method === 'DELETE') return deleteSchedule(id, json, services);
     if (action === 'run' && method === 'POST') return runSchedule(id, json, services);
+  }
+  if (collection === 'projects' && !action) {
+    if (method === 'PATCH') return updateProject(id, request, json, services);
+    if (method === 'DELETE') return deleteProject(id, json, services);
   }
   if (collection === 'approvals' && action === 'decide' && method === 'POST') {
     return decideApproval(id, request, json, services);

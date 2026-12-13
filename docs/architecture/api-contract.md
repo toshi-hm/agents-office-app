@@ -45,13 +45,24 @@
 | `PATCH` | `/api/schedules/:id` | Yes | `UpdateScheduleInput` | `200 { schedule: TaskSchedule }` |
 | `DELETE` | `/api/schedules/:id` | Yes | - | `200 { ok: true }` |
 | `POST` | `/api/schedules/:id/run` | Yes | - | `201 { task: Task }` (sends the request now) |
+| `POST` | `/api/projects` | Yes | `CreateProjectInput` (absolute folder paths, may be empty) | `201 { project: Project }` / `400` if a folder is missing |
+| `PATCH` | `/api/projects/:id` | Yes | `UpdateProjectInput` | `200 { project: Project }` |
+| `DELETE` | `/api/projects/:id` | Yes | - | `200 { ok: true }` |
 | `POST` | `/api/demo/scenario` | Yes | `{ kind?: "kickoff" \| "approval" \| "stop_all" }` | `200 { ok: true, startedTaskIds: string[] }` |
 
 Tasks handed over by another task carry `parentTaskId` (clients cannot set it). A task in status
 `delegated` waits for those subtasks and holds no slot; stopping it stops them. Agents carry
 `profilePath`. See [orchestration.md](orchestration.md).
 
-Retry creates a task with a new ID and copies the original title, prompt, kind, assignee and
+Projects (`OfficeSnapshot.projects`) group folders. Saving one checks each folder and records
+whether it is in a git repository (`git`) with a GitHub remote (`github`). A task created with
+`projectId` works in the project's first folder and passes the others to the CLI with `--add-dir`,
+so changes inside them need no approval. With `useWorktree`, every git folder is replaced by a new
+worktree under `~/.agents-office/worktrees` on branch `agents-office/<repo>-<id>`; it is not removed
+afterwards. A project without folders keeps the agent's workspace and lets agy work outside it.
+Subtasks and retries keep the same folders.
+
+Retry creates a task with a new ID and copies the original title, prompt, kind, assignee, project and
 workspace path. The original task stays unchanged. Only root tasks in `failed` or `cancelled`
 status can be retried. The endpoint returns `409` for a subtask, any other status or a deleted assignee.
 

@@ -24,8 +24,11 @@ export const runCliExecution = async (
   let child: Child;
   try {
     const settings = db.getSettings();
+    // A project without folders has no fixed place to work, so files anywhere may be changed.
+    const { directories, anywhere } = db.getTaskScope(execution.taskId);
     const args = buildCliCommand(execution, prompt, {
-      macFileAccess: settings.macFileAccess,
+      macFileAccess: settings.macFileAccess || anywhere,
+      directories,
       blockedServers: blockedServers(execution.provider, settings.integrations, integrations),
     });
     const executable = Bun.which(execution.provider, { PATH: process.env.PATH });

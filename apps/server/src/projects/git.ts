@@ -1,0 +1,102 @@
+import { existsSync, realpathSync, statSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { basename, isAbsolute, join, relative, sep } from 'node:path';
+import type { ProjectDirectory } from '@agents-office-app/domain';
+import { OfficeError } from '../db/error.ts';
+
+const WORKTREE_ROOT = join(homedir(), '.agents-office', 'worktrees');
+
+const git = (cwd: string, ...args: string[]): string | null => {
+  const result = Bun.spawnSync(['git', '-C', cwd, ...args], { stdout: 'pipe', stderr: 'pipe' });
+  return result.success ? result.stdout.toString().trim() : null;
+};
+
+/** Checks that a folder exists and finds out whether it is a git repository on GitHub. */
+export const inspectDirectory = (path: string): ProjectDirectory => {
+  if (!path.startsWith('/') || !existsSync(path) || !statSync(path).isDirectory())
+    throw new OfficeError(400, 'フォルダが見つかりません: ' + path);
+  const top = git(path, 'rev-parse', '--show-toplevel');
+  const remotes = top === null ? '' : (git(path, 'remote', '-v') ?? '');
+  return { path, git: top !== null, github: /github\.com[:/]/.test(remotes) };
+};
+
+/**
+ * Makes one worktree per repository holding the given folders, each on a new branch from its
+ * current commit, and returns the same folders inside them. If anything fails, what was made is
+ * removed again; `undo` does the same later. Nothing is removed otherwise: the branch holds the work.
+ */
+/** Runs git without holding up the server; a checkout that hangs (a hook, LFS) is stopped. */
+const gitAsync = async (args: readonly string[], timeout = 120_000) => {
+  const child = Bun.spawn(['git', ...args], { stdout: 'ignore', stderr: 'pipe', timeout });
+  const [code, stderr] = await Promise.all([child.exited, new Response(child.stderr).text()]);
+  return { success: code === 0, stderr: stderr.trim() };
+};
+
+/** True when `path` leads out of `root` (a name such as `..fixtures` stays inside). */
+const isOutside = (root: string, path: string) => {
+  const rel = relative(root, path);
+  return rel === '..' || rel.startsWith('..' + sep) || isAbsolute(rel);
+};
+
+export const checkoutWorktrees = async (paths: readonly string[], root = WORKTREE_ROOT) => {
+  const label = crypto.randomUUID().slice(0, 8);
+  const made = new Map<string, { target: string; branch: string }>();
+  const undo = async () => {
+    for (const [top, { target, branch }] of made) {
+      await gitAsync(['-C', top, 'worktree', 'remove', '--force', target]);
+      await gitAsync(['-C', top, 'branch', '-D', branch]);
+    }
+    made.clear();
+  };
+  const checkout = async (path: string) => {
+    // git reports the repository with links resolved, so the folder must be resolved too.
+    const real = realpathSync(path);
+    const found = git(real, 'rev-parse', '--show-toplevel');
+    if (found === null) throw new OfficeError(400, 'git リポジトリではありません: ' + path);
+    const top = realpathSync(found);
+    let entry = made.get(top);
+    if (!entry) {
+      const name = basename(top) + '-' + label + (made.size ? '-' + (made.size + 1) : '');
+      // Folder names may hold characters a branch name cannot.
+      entry = {
+        target: join(root, name),
+        branch: 'agents-office/' + name.replace(/[^A-Za-z0-9_-]+/g, '-'),
+      };
+      // Recorded first: git may fail after making the worktree (a failing hook), and undo removes it.
+      made.set(top, entry);
+      const result = await gitAsync([
+        '-C',
+        top,
+        'worktree',
+        'add',
+        '-b',
+        entry.branch,
+        entry.target,
+        'HEAD',
+      ]);
+      if (!result.success)
+        throw new OfficeError(409, 'worktree を作れませんでした（' + path + '）: ' + result.stderr);
+    }
+    const inner = join(entry.target, relative(top, real));
+    // A link committed in place of the folder could lead out of the worktree.
+    const resolved = existsSync(inner) ? realpathSync(inner) : '';
+    if (
+      !resolved ||
+      isOutside(realpathSync(entry.target), resolved) ||
+      !statSync(resolved).isDirectory()
+    )
+      throw new OfficeError(
+        409,
+        'worktree に ' + path + ' がありません。中身がまだコミットされていない可能性があります',
+      );
+    return resolved;
+  };
+  try {
+    const directories: string[] = [];
+    for (const path of paths) directories.push(await checkout(path));
+    return { directories, undo };
+  } catch (error) {
+    await undo();
+    throw error;
+  }
+};

@@ -76,6 +76,7 @@ describe('desktop screens', () => {
         onNewAgent: noop,
         onSettings: noop,
         onSchedules: noop,
+        onProjects: noop,
         onShortcuts: noop,
         onTogglePin: noop,
         onMini: noop,

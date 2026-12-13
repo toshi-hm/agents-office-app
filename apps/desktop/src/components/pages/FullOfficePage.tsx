@@ -28,6 +28,7 @@ export const FullOfficePage = (props: {
   onThemeChange: (theme: ThemePreference) => void;
   onTogglePin: () => void;
   onSchedules: () => void;
+  onProjects: () => void;
   onShortcuts: () => void;
   onMini: () => void;
   onRetry: () => void;
@@ -51,6 +52,7 @@ export const FullOfficePage = (props: {
           onNewAgent={() => actions.openAgentModal()}
           onSettings={actions.openSettingsModal}
           onSchedules={props.onSchedules}
+          onProjects={props.onProjects}
           onShortcuts={props.onShortcuts}
           onTogglePin={props.onTogglePin}
           onMini={props.onMini}

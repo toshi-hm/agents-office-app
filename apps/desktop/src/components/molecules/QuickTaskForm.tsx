@@ -1,14 +1,16 @@
 import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { Send } from 'lucide-react';
-import type { Agent } from '@agents-office-app/domain';
+import type { Agent, Project } from '@agents-office-app/domain';
 import { isSubmitKey } from '../../domain/shell/shortcuts.ts';
 import { replaceSpeech } from '../../domain/task/append-speech.ts';
+import { ProjectSelectField } from './ProjectSelectField.tsx';
 import type { VoiceSlot } from './voice-slot.ts';
 
 /** One text box that hands the agent a task with its default settings. */
 export const QuickTaskForm = ({
   agent,
+  projects = [],
   busy,
   onAssign,
   onOpenTaskModal,
@@ -16,18 +18,22 @@ export const QuickTaskForm = ({
   title = 'かんたん依頼',
 }: {
   agent: Agent;
+  projects?: readonly Project[];
   busy: boolean;
-  onAssign: (agentId: string, prompt: string) => Promise<boolean>;
+  onAssign: (agentId: string, prompt: string, projectId?: string) => Promise<boolean>;
   onOpenTaskModal: (agentId: string) => void;
   voice: VoiceSlot;
   title?: string;
 }) => {
   const [prompt, setPrompt] = useState('');
   const [speaking, setSpeaking] = useState(false);
+  // Kept after sending: the next request usually belongs to the same project.
+  const [projectId, setProjectId] = useState('');
   const submit = async (event?: FormEvent) => {
     event?.preventDefault();
     if (!prompt.trim() || busy || speaking) return;
-    if (await onAssign(agent.id, prompt)) setPrompt('');
+    const known = projects.some(({ id }) => id === projectId);
+    if (await onAssign(agent.id, prompt, known ? projectId : undefined)) setPrompt('');
   };
   return (
     <form className="card quick-assign" onSubmit={(event) => void submit(event)}>
@@ -44,6 +50,7 @@ export const QuickTaskForm = ({
           void submit();
         }}
       />
+      <ProjectSelectField projects={projects} value={projectId} onChange={setProjectId} />
       <div className="button-row button-row--between">
         <button type="button" className="link" onClick={() => onOpenTaskModal(agent.id)}>
           詳しく指定する

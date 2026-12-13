@@ -56,6 +56,10 @@ export const initializeSchema = (sql: Database) => {
       lastTaskId TEXT,
       createdAt TEXT NOT NULL, updatedAt TEXT NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS projects (
+      id TEXT PRIMARY KEY, name TEXT NOT NULL, directories TEXT NOT NULL,
+      useWorktree INTEGER NOT NULL, createdAt TEXT NOT NULL, updatedAt TEXT NOT NULL
+    );
     CREATE INDEX IF NOT EXISTS tasks_queue ON tasks(status, createdAt);
     CREATE INDEX IF NOT EXISTS executions_finished ON executions(finishedAt) WHERE finishedAt IS NOT NULL;
     CREATE INDEX IF NOT EXISTS logs_execution ON execution_logs(executionId);
@@ -73,6 +77,10 @@ export const initializeSchema = (sql: Database) => {
   addColumn(sql, 'executions', 'failureReason', 'TEXT');
   addColumn(sql, 'executions', 'pidCommand', 'TEXT');
   addColumn(sql, 'executions', 'pidStartedAt', 'TEXT');
+  addColumn(sql, 'tasks', 'projectId', 'TEXT');
+  // JSON list of folders the run may change besides its workspace.
+  addColumn(sql, 'tasks', 'directories', "TEXT NOT NULL DEFAULT '[]'");
+  addColumn(sql, 'tasks', 'anywhere', 'INTEGER NOT NULL DEFAULT 0');
   detachPresident(sql);
   createTaskCompletions(sql);
   sql.exec(`

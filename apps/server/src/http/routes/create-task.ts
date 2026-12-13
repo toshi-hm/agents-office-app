@@ -1,18 +1,54 @@
 import type { CreateTaskInput } from '@agents-office-app/domain';
+import { checkoutWorktrees, inspectDirectory } from '../../projects/git.ts';
 import { readJsonBody, taskFields } from '../parse-body.ts';
 import type { JsonResponse, RouteServices } from './types.ts';
+
+/**
+ * The project's folders become the request's: the first is its workspace, the rest are added.
+ * With worktrees on, each git folder is swapped for a fresh worktree of its repository. What the
+ * request may touch is fixed here, so later edits to the project leave it alone.
+ */
+const withProject = async (input: CreateTaskInput, db: RouteServices['db']) => {
+  if (!input.projectId) return { input, undo: async () => {} };
+  // Checked first so that no worktree is made for a request that cannot be queued.
+  db.requireAgent(input.agentId);
+  const project = db.requireProject(input.projectId);
+  const paths = project.useWorktree
+    ? // Looked at again: a folder may have become a repository since the project was saved.
+      project.directories.map(({ path }) => path).filter((path) => inspectDirectory(path).git)
+    : [];
+  const checkout = paths.length
+    ? await checkoutWorktrees(paths)
+    : { directories: [], undo: async () => {} };
+  const swapped = new Map(paths.map((path, index) => [path, checkout.directories[index]!]));
+  const [workspacePath, ...rest] = project.directories.map(({ path }) => swapped.get(path) ?? path);
+  return {
+    input: workspacePath
+      ? { ...input, workspacePath, directories: rest }
+      : { ...input, anywhere: true },
+    undo: checkout.undo,
+  };
+};
 
 export const createTask = async (
   request: Request,
   json: JsonResponse,
-  { runner, requireOpen }: Pick<RouteServices, 'runner' | 'requireOpen'>,
+  { db, runner, requireOpen }: Pick<RouteServices, 'db' | 'runner' | 'requireOpen'>,
 ) => {
-  const input = await readJsonBody<CreateTaskInput>(request, taskFields, [
+  const body = await readJsonBody<CreateTaskInput>(request, taskFields, [
     'title',
     'prompt',
     'agentId',
   ]);
   requireOpen();
-  const [task] = runner.enqueue([input]);
-  return json({ task }, 201);
+  const { input, undo } = await withProject(body, db);
+  // The server may have begun closing during the checkout.
+  requireOpen();
+  try {
+    const [task] = runner.enqueue([input]);
+    return json({ task }, 201);
+  } catch (error) {
+    await undo();
+    throw error;
+  }
 };

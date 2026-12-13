@@ -7,6 +7,7 @@ import { backupOfficeDb } from './backup.ts';
 import { createExecutionQueries } from './executions.ts';
 import { createLogQueries } from './logs.ts';
 import { initializeSchema } from './schema.ts';
+import { createProjectQueries } from './projects.ts';
 import { createScheduleQueries } from './schedules.ts';
 import { seedDefaultOffice } from './seed.ts';
 import { createSettingsQueries } from './settings.ts';
@@ -63,6 +64,7 @@ export const openOfficeDb = (path = ':memory:') => {
     continueTask,
     ...createTaskFlowQueries(sql),
     ...createScheduleQueries(sql, requireAgent),
+    ...createProjectQueries(sql),
     snapshot: (externalSessions: readonly ExternalSession[] = []) =>
       buildOfficeSnapshot(sql, externalSessions),
   };
