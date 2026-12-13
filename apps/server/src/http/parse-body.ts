@@ -27,6 +27,7 @@ export const taskFields = {
   prompt: nonEmpty,
   agentId: nonEmpty,
   kind: oneOf('task', 'consultation', 'proposal'),
+  projectId: (value: unknown) => value === null || nonEmpty(value),
   ...settings,
 };
 

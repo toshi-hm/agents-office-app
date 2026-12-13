@@ -41,7 +41,7 @@ export const TaskModal = ({
       submitLabel={busy ? '送信中…' : '依頼する'}
       canSubmit={!busy && !speaking && Boolean(form.prompt.trim()) && Boolean(agent)}
       error={error}
-      onSubmit={() => void submit(() => onSubmit(buildTaskInput(form)))}
+      onSubmit={() => void submit(() => onSubmit(buildTaskInput(form, snapshot.projects)))}
       onClose={onClose}
     >
       <TaskAssigneeField
@@ -53,6 +53,7 @@ export const TaskModal = ({
       <TaskFormFields
         form={form}
         agent={agent}
+        projects={snapshot.projects ?? []}
         canBrowse={canBrowse}
         voice={(onText) => renderVoice(onText, setSpeaking)}
         onUpdate={setForm}

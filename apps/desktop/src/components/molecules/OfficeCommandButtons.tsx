@@ -1,4 +1,4 @@
-import { CalendarClock, Play, Plus, Settings, UserPlus } from 'lucide-react';
+import { CalendarClock, FolderKanban, Play, Plus, Settings, UserPlus } from 'lucide-react';
 import { formatCombo, withShortcut } from '../../domain/shell/shortcuts.ts';
 import type { ShortcutBindings } from '../../domain/shell/shortcuts.ts';
 
@@ -12,6 +12,7 @@ export const OfficeCommandButtons = ({
   onNewAgent,
   onSettings,
   onSchedules,
+  onProjects,
 }: {
   ready: boolean;
   demoBusy: boolean;
@@ -21,6 +22,7 @@ export const OfficeCommandButtons = ({
   onNewAgent: () => void;
   onSettings: () => void;
   onSchedules: () => void;
+  onProjects: () => void;
 }) => (
   <>
     <button
@@ -65,6 +67,16 @@ export const OfficeCommandButtons = ({
     >
       <CalendarClock size={14} aria-hidden="true" />
       <span className="titlebar__label">定期依頼</span>
+    </button>
+    <button
+      type="button"
+      className="button button--quiet"
+      disabled={!ready}
+      onClick={onProjects}
+      title="依頼で使う作業フォルダをプロジェクトとしてまとめます"
+    >
+      <FolderKanban size={14} aria-hidden="true" />
+      <span className="titlebar__label">プロジェクト</span>
     </button>
     <button
       type="button"

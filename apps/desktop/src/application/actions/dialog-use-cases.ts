@@ -1,7 +1,9 @@
 import type {
   Agent,
+  CreateProjectInput,
   CreateScheduleInput,
   CreateTaskInput,
+  UpdateProjectInput,
   UpdateScheduleInput,
   UpdateSettingsInput,
 } from '@agents-office-app/domain';
@@ -77,6 +79,14 @@ export const createDialogUseCases = ({
     deleteSchedule: async (scheduleId: string) => {
       await api.deleteSchedule(scheduleId);
       await notifySaved('定期依頼を削除しました');
+    },
+    createProject: async (input: CreateProjectInput) =>
+      notifySaved('プロジェクトを追加しました', (await api.createProject(input)).name),
+    updateProject: async (projectId: string, input: UpdateProjectInput) =>
+      notifySaved('プロジェクトを更新しました', (await api.updateProject(projectId, input)).name),
+    deleteProject: async (projectId: string) => {
+      await api.deleteProject(projectId);
+      await notifySaved('プロジェクトを削除しました');
     },
     runScheduleNow: async (scheduleId: string) =>
       notifySaved('仕事を依頼しました', (await api.runSchedule(scheduleId)).title),

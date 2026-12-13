@@ -1,6 +1,7 @@
 import type { Agent, AgentActivity, Team } from './agent.ts';
 import type { AgentWorkRecord } from './agent-work.ts';
 import type { ApprovalRequest, Execution, ExternalSession } from './execution.ts';
+import type { Project } from './project.ts';
 import type { TaskSchedule } from './schedule.ts';
 import type { OfficeSettings } from './settings.ts';
 import type { Task } from './task.ts';
@@ -24,6 +25,8 @@ export type OfficeSnapshot = Readonly<{
   tasks: readonly Task[];
   /** Older servers omit it. */
   schedules?: readonly TaskSchedule[];
+  /** Older servers omit it. */
+  projects?: readonly Project[];
   executions: readonly Execution[];
   approvals: readonly ApprovalRequest[];
   externalSessions: readonly ExternalSession[];

@@ -35,6 +35,12 @@ export type CreateTaskInput = Readonly<{
   model?: string;
   effort?: ReasoningEffort;
   workspacePath?: string;
+  projectId?: string | null;
+  /**
+   * Folders the run may change besides its workspace. The server fills it from the project;
+   * the HTTP API cannot supply it.
+   */
+  directories?: readonly string[];
 }>;
 
 export type DecideApprovalInput = Readonly<{

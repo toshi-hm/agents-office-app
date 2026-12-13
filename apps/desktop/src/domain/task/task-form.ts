@@ -1,6 +1,7 @@
 import type {
   Agent,
   CreateTaskInput,
+  Project,
   ProviderKind,
   ReasoningEffort,
 } from '@agents-office-app/domain';
@@ -28,6 +29,8 @@ export type TaskForm = Readonly<{
   model: string;
   effort: ReasoningEffort;
   workspacePath: string;
+  /** Empty for none. */
+  projectId: string;
 }>;
 
 export const createTaskForm = (agent: Agent | undefined): TaskForm => ({
@@ -38,6 +41,7 @@ export const createTaskForm = (agent: Agent | undefined): TaskForm => ({
   model: agent?.model ?? '',
   effort: agent?.effort ?? 'medium',
   workspacePath: agent?.workspacePath ?? '',
+  projectId: '',
 });
 
 /** Switching the target agent keeps the text but adopts that agent's settings. */
@@ -45,6 +49,7 @@ export const retargetTaskForm = (form: TaskForm, agent: Agent | undefined): Task
   ...createTaskForm(agent),
   title: form.title,
   prompt: form.prompt,
+  projectId: form.projectId,
 });
 
 /** Changing provider selects that provider's default model, or restores the agent's own. */
@@ -60,12 +65,17 @@ export const changeTaskProvider = (
 
 /**
  * The model is always sent: an empty one means the CLI default, while omitting it would restore
- * the agent's model. An empty workspace path is omitted so the agent's folder applies.
+ * the agent's model. An empty workspace path is omitted so the agent's folder applies. A project
+ * with folders brings its own, so the workspace path is left to the server then.
  */
-export const buildTaskInput = (form: TaskForm): CreateTaskInput => {
+export const buildTaskInput = (
+  form: TaskForm,
+  projects: readonly Project[] = [],
+): CreateTaskInput => {
   const prompt = form.prompt.trim();
   const model = form.model.trim();
-  const workspacePath = form.workspacePath.trim();
+  const project = projects.find(({ id }) => id === form.projectId);
+  const workspacePath = project?.directories.length ? '' : form.workspacePath.trim();
   return {
     title: form.title.trim() || deriveTaskTitle(prompt),
     prompt,
@@ -75,5 +85,6 @@ export const buildTaskInput = (form: TaskForm): CreateTaskInput => {
     model,
     effort: form.effort,
     ...(workspacePath ? { workspacePath } : {}),
+    ...(project ? { projectId: project.id } : {}),
   };
 };

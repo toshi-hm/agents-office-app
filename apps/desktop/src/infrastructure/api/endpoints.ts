@@ -3,6 +3,7 @@ import type {
   ApprovalDecision,
   ApprovalRequest,
   CreateAgentInput,
+  CreateProjectInput,
   CreateScheduleInput,
   CreateTaskInput,
   ExecutionLog,
@@ -10,9 +11,11 @@ import type {
   IntegrationReport,
   OfficeSettings,
   OfficeSnapshot,
+  Project,
   Task,
   TaskSchedule,
   UpdateAgentInput,
+  UpdateProjectInput,
   UpdateScheduleInput,
   UpdateSettingsInput,
   VoiceStatus,
@@ -109,6 +112,14 @@ export const createEndpoints = (request: RequestFn, requestBinary: BinaryRequest
     },
     runSchedule: async (scheduleId: string) =>
       (await request<{ task: Task }>('POST', `/api/schedules/${id(scheduleId)}/run`)).task,
+    createProject: async (input: CreateProjectInput) =>
+      (await request<{ project: Project }>('POST', '/api/projects', input)).project,
+    updateProject: async (projectId: string, input: UpdateProjectInput) =>
+      (await request<{ project: Project }>('PATCH', `/api/projects/${id(projectId)}`, input))
+        .project,
+    deleteProject: async (projectId: string) => {
+      await request<{ ok: true }>('DELETE', `/api/projects/${id(projectId)}`);
+    },
     runDemo: (kind: DemoKind = 'kickoff') =>
       request<{ ok: true; startedTaskIds: string[] }>('POST', '/api/demo/scenario', { kind }),
   };

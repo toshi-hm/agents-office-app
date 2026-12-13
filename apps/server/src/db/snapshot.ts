@@ -15,6 +15,7 @@ import { deriveAgentStates, deriveOfficeHealth } from '@agents-office-app/domain
 import { agentQuery } from './agents.ts';
 import { now } from './error.ts';
 import { publicAgent, type AgentRow } from './mappers.ts';
+import { readProjects } from './projects.ts';
 import { readSchedules } from './schedules.ts';
 import { readSettings } from './settings.ts';
 
@@ -64,7 +65,7 @@ export const buildOfficeSnapshot = (
   const tasks = sql
     .query<Task, []>(`SELECT id, title, prompt, kind, status, agentId, provider, model,
     effort, workspacePath, createdAt, updatedAt, completedAt, resultSummary, errorMessage,
-    parentTaskId, archivedAt FROM tasks ORDER BY createdAt DESC, rowid DESC`)
+    parentTaskId, archivedAt, projectId FROM tasks ORDER BY createdAt DESC, rowid DESC`)
     .all()
     .map((task) => {
       const thread = messages.get(task.id);
@@ -99,6 +100,7 @@ export const buildOfficeSnapshot = (
     teams,
     tasks,
     schedules,
+    projects: readProjects(sql),
     executions,
     approvals,
     externalSessions,

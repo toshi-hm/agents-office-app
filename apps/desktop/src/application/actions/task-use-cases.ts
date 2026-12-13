@@ -48,14 +48,20 @@ export const createTaskUseCases = ({
       await store.refresh();
       push({ tone: 'success', title: '追加指示を送りました' });
     }),
-  assign: (agentId, prompt) =>
+  assign: (agentId, prompt, projectId) =>
     run(`assign:${agentId}`, async () => {
       visitDesk(agentId);
       const mark = navigationMark();
       const text = prompt.trim();
       const title = deriveTaskTitle(text);
       // Only the request itself: every setting follows the agent on the server.
-      const task = await api.createTask({ title, prompt: text, agentId, kind: 'task' });
+      const task = await api.createTask({
+        title,
+        prompt: text,
+        agentId,
+        kind: 'task',
+        ...(projectId ? { projectId } : {}),
+      });
       push({ tone: 'success', title: '仕事を依頼しました', body: title, agentId });
       // A follow-up instruction should go to the request just sent, not to older work, unless the
       // user has moved on to something else meanwhile. It shows as loading until the refresh.

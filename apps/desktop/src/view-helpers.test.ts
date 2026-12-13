@@ -173,6 +173,29 @@ describe('task form', () => {
     const input = buildTaskInput({ ...createTaskForm(claude), prompt: '調べて', model: '' });
     expect(input.model).toBe('');
   });
+
+  test('a project with folders replaces the workspace; one without keeps it', () => {
+    const project = (id: string, paths: string[]) => ({
+      id,
+      name: id,
+      directories: paths.map((path) => ({ path, git: false, github: false })),
+      useWorktree: false,
+      createdAt: '',
+      updatedAt: '',
+    });
+    const projects = [project('p1', ['/repo']), project('p2', [])];
+    const form = { ...createTaskForm(claude), prompt: '直して', workspacePath: '/tmp/x' };
+    expect(buildTaskInput({ ...form, projectId: 'p1' }, projects)).toMatchObject({
+      projectId: 'p1',
+    });
+    expect(buildTaskInput({ ...form, projectId: 'p1' }, projects).workspacePath).toBeUndefined();
+    expect(buildTaskInput({ ...form, projectId: 'p2' }, projects)).toMatchObject({
+      projectId: 'p2',
+      workspacePath: '/tmp/x',
+    });
+    // A project deleted meanwhile is dropped.
+    expect(buildTaskInput({ ...form, projectId: 'gone' }, projects).projectId).toBeUndefined();
+  });
 });
 
 describe('agent form', () => {

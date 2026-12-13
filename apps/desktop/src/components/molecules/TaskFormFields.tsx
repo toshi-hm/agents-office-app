@@ -1,10 +1,12 @@
-import type { Agent } from '@agents-office-app/domain';
+import type { Agent, Project } from '@agents-office-app/domain';
+import { describeDirectory } from '../../domain/project/project-format.ts';
 import { replaceSpeech } from '../../domain/task/append-speech.ts';
 import { TITLE_LIMIT, changeTaskProvider, deriveTaskTitle } from '../../domain/task/task-form.ts';
 import type { TaskForm } from '../../domain/task/task-form.ts';
 import { TextAreaField } from '../atoms/TextAreaField.tsx';
 import { TextField } from '../atoms/TextField.tsx';
 import { WorkspaceField } from '../atoms/WorkspaceField.tsx';
+import { ProjectSelectField } from './ProjectSelectField.tsx';
 import { ProviderModelFields } from './ProviderModelFields.tsx';
 import type { VoiceSlot } from './voice-slot.ts';
 
@@ -12,6 +14,7 @@ import type { VoiceSlot } from './voice-slot.ts';
 export const TaskFormFields = ({
   form,
   agent,
+  projects,
   canBrowse,
   onUpdate,
   onBrowse,
@@ -19,12 +22,14 @@ export const TaskFormFields = ({
 }: {
   form: TaskForm;
   agent: Agent | undefined;
+  projects: readonly Project[];
   canBrowse: boolean;
   onUpdate: (update: (current: TaskForm) => TaskForm) => void;
   onBrowse: () => void;
   voice: VoiceSlot;
 }) => {
   const patch = (next: Partial<TaskForm>) => onUpdate((current) => ({ ...current, ...next }));
+  const project = projects.find(({ id }) => id === form.projectId);
   return (
     <>
       <div className="voice-field">
@@ -61,13 +66,27 @@ export const TaskFormFields = ({
         onModel={(model) => patch({ model })}
         onEffort={(effort) => patch({ effort })}
       />
-      <WorkspaceField
-        value={form.workspacePath}
-        placeholder="空欄で社員の作業フォルダ"
-        canBrowse={canBrowse}
-        onChange={(workspacePath) => patch({ workspacePath })}
-        onBrowse={onBrowse}
+      <ProjectSelectField
+        projects={projects}
+        value={form.projectId}
+        onChange={(projectId) => patch({ projectId })}
       />
+      {project?.directories.length ? (
+        <div className="field-hint">
+          次のフォルダで作業します（中は確認なしで変更）:
+          {project.directories.map((directory) => (
+            <div key={directory.path}>{describeDirectory(directory, project.useWorktree)}</div>
+          ))}
+        </div>
+      ) : (
+        <WorkspaceField
+          value={form.workspacePath}
+          placeholder="空欄で社員の作業フォルダ"
+          canBrowse={canBrowse}
+          onChange={(workspacePath) => patch({ workspacePath })}
+          onBrowse={onBrowse}
+        />
+      )}
     </>
   );
 };

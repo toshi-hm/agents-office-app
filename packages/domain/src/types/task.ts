@@ -32,6 +32,8 @@ export type Task = Readonly<{
   errorMessage: string | null;
   /** The task whose agent handed this one over; absent or null for the user's own requests. */
   parentTaskId?: string | null;
+  /** The project it was asked under; absent or null for none. */
+  projectId?: string | null;
   archivedAt?: string | null;
   messages?: readonly TaskMessage[];
 }>;

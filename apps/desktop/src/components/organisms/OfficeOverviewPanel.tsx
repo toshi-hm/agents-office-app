@@ -30,6 +30,7 @@ export const OfficeOverviewPanel = ({
       </header>
       {president && (
         <QuickTaskForm
+          projects={snapshot.projects}
           agent={president}
           busy={actions.isBusy(`assign:${president.id}`)}
           onAssign={actions.assign}

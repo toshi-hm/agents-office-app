@@ -18,7 +18,8 @@ export const createTaskQueries = (sql: Database, requireAgent: (id: string) => A
     const provider = input.provider ?? assigned.provider;
     sql.run(
       `INSERT INTO tasks (id, title, prompt, kind, status, agentId, provider, model, effort, workspacePath,
-      createdAt, updatedAt, parentTaskId) VALUES (?, ?, ?, ?, 'queued', ?, ?, ?, ?, ?, ?, ?, ?)`,
+      createdAt, updatedAt, parentTaskId, projectId, directories)
+      VALUES (?, ?, ?, ?, 'queued', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         id,
         input.title,
@@ -32,10 +33,20 @@ export const createTaskQueries = (sql: Database, requireAgent: (id: string) => A
         timestamp,
         timestamp,
         parentTaskId,
+        input.projectId ?? null,
+        JSON.stringify(input.directories ?? []),
       ],
     );
     return requireTask(id);
   };
+
+  /** The folders a request may change besides its workspace. */
+  const getTaskDirectories = (id: string): string[] =>
+    JSON.parse(
+      sql
+        .query<{ directories: string }, [string]>('SELECT directories FROM tasks WHERE id = ?')
+        .get(id)?.directories ?? '[]',
+    ) as string[];
 
   const listQueued = () =>
     sql
@@ -144,6 +155,7 @@ export const createTaskQueries = (sql: Database, requireAgent: (id: string) => A
 
   return {
     createTask,
+    getTaskDirectories,
     requireTask,
     listQueued,
     setTaskStatus,

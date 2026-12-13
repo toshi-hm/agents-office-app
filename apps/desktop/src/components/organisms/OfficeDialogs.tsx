@@ -5,6 +5,7 @@ import { getDefaultTargetAgentId } from '../../domain/agent/group-agents.ts';
 import type { TauriBridge } from '../../domain/ports/desktop-bridge.ts';
 import type { ModalState } from '../../domain/shell/ui-state.ts';
 import { AgentModal } from './AgentModal.tsx';
+import { ProjectModal } from './ProjectModal.tsx';
 import { ScheduleModal } from './ScheduleModal.tsx';
 import { SettingsModal } from './SettingsModal.tsx';
 import { TaskModal } from './TaskModal.tsx';
@@ -33,6 +34,9 @@ export const OfficeDialogs = ({
     updateSchedule,
     deleteSchedule,
     runScheduleNow,
+    createProject,
+    updateProject,
+    deleteProject,
   } = useDialogSubmit(context);
   const pickDirectory = (current: string) => bridge.pickWorkspaceDirectory(current || undefined);
 
@@ -62,6 +66,19 @@ export const OfficeDialogs = ({
         onUpdate={updateSchedule}
         onDelete={deleteSchedule}
         onRunNow={runScheduleNow}
+      />
+    );
+  }
+  if (modal.type === 'projects') {
+    return (
+      <ProjectModal
+        projects={snapshot.projects ?? []}
+        canBrowse={bridge.isNative}
+        onPickDirectory={pickDirectory}
+        onCreate={createProject}
+        onUpdate={updateProject}
+        onDelete={deleteProject}
+        onClose={context.close}
       />
     );
   }

@@ -21,13 +21,17 @@ export const buildCliCommand = (
   {
     macFileAccess = false,
     blockedServers = [],
+    directories = [],
   }: {
     macFileAccess?: boolean;
+    /** Folders of the request's project besides the workspace; changes there need no approval. */
+    directories?: readonly string[];
     /** MCP servers of services the user has not enabled. agy has no switch for one run. */
     blockedServers?: readonly string[];
   } = {},
 ): string[] => {
   const { model, effort } = execution;
+  const addDirs = directories.flatMap((dir) => ['--add-dir', dir]);
   switch (execution.provider) {
     case 'claude':
       return [
@@ -40,6 +44,7 @@ export const buildCliCommand = (
         '--permission-mode',
         'auto',
         '--allowedTools=WebSearch,WebFetch',
+        ...addDirs,
         ...(blockedServers.length
           ? ['--disallowedTools=' + blockedServers.map(claudeToolPrefix).join(',')]
           : []),
@@ -55,6 +60,7 @@ export const buildCliCommand = (
         'exec',
         '--approve-for-me',
         '--skip-git-repo-check',
+        ...addDirs,
         ...(model ? ['-m', model] : []),
         '-c',
         `model_reasoning_effort="${effort}"`,
@@ -74,6 +80,7 @@ export const buildCliCommand = (
         'stream-json',
         ...(agy.model ? ['--model', agy.model] : []),
         ...(agy.effort ? ['--effort', agy.effort] : []),
+        ...addDirs,
         ...(macFileAccess ? ['--settings', buildAgyFileSettings()] : []),
         '--print=' + prompt,
       ];

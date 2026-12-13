@@ -3,6 +3,7 @@ import type {
   ApprovalDecision,
   ApprovalRequest,
   CreateAgentInput,
+  CreateProjectInput,
   CreateScheduleInput,
   CreateTaskInput,
   ExecutionLog,
@@ -10,9 +11,11 @@ import type {
   IntegrationReport,
   OfficeSettings,
   OfficeSnapshot,
+  Project,
   Task,
   TaskSchedule,
   UpdateAgentInput,
+  UpdateProjectInput,
   UpdateScheduleInput,
   UpdateSettingsInput,
   VoiceStatus,
@@ -53,6 +56,9 @@ export type OfficeRepository = Readonly<{
   updateSchedule: (scheduleId: string, input: UpdateScheduleInput) => Promise<TaskSchedule>;
   deleteSchedule: (scheduleId: string) => Promise<void>;
   runSchedule: (scheduleId: string) => Promise<Task>;
+  createProject: (input: CreateProjectInput) => Promise<Project>;
+  updateProject: (projectId: string, input: UpdateProjectInput) => Promise<Project>;
+  deleteProject: (projectId: string) => Promise<void>;
   runDemo: (kind?: DemoKind) => Promise<{ ok: true; startedTaskIds: string[] }>;
 }>;
 
