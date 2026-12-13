@@ -1,10 +1,21 @@
 name: Build macOS App
 
+# A pushed tag `v<version>` builds the app with its widgets, then waits for the owner to approve the
+# `release` environment. Only after that does a job get the certificate, sign the app the way
+# `bun run install:mac` does, and publish it as a GitHub Release. See docs/release-signing.md.
+
 on:
   workflow_dispatch:
   push:
     tags:
       - 'v*'
+  pull_request:
+    paths:
+      - .github/workflows/build-macos-app.yml
+      - scripts/install/**
+      - scripts/release/**
+      - scripts/widget/**
+      - widget/**
 
 permissions:
   contents: read
@@ -13,8 +24,35 @@ jobs:
   bundle-macos:
     name: Bundle Agents Office.app (macOS)
     runs-on: macos-latest
+    outputs:
+      publish: ${{ steps.release.outputs.publish }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      # Checked before the build, so a wrong tag fails before anyone is asked to approve it.
+      - id: release
+        name: Check the release tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="v$(jq -r .version package.json)"
+          if [ "$GITHUB_REF_NAME" != "$version" ]; then
+            echo "::error::タグ $GITHUB_REF_NAME が package.json の $version と違います。"
+            exit 1
+          fi
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "::error::タグ $GITHUB_REF_NAME のコミットが main にありません。"
+            exit 1
+          fi
+          # A draft left by a failed run is replaced by the signing job, so only a published one counts.
+          if [ "$(gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft 2> /dev/null)" = "false" ]; then
+            echo "::notice::$GITHUB_REF_NAME は公開済みです（bun run release など）。署名と公開はしません。"
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          fi
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version-file: package.json
@@ -22,11 +60,86 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: src-tauri -> target
+      - name: Install XcodeGen
+        run: brew install xcodegen
       - run: bun install --frozen-lockfile
-      - run: bun run build
-      - run: bunx tauri build --bundles app
+      - name: Test the install scripts (macOS only)
+        run: bun test scripts/install
+      - name: Build the app with its widgets
+        run: bun run tauri:build:widgets
+        env:
+          CARGO_TARGET_DIR: ${{ github.workspace }}/src-tauri/target
+      # tar keeps the executable bits, which upload-artifact drops.
+      - name: Pack the app
+        run: COPYFILE_DISABLE=1 tar -czf "$RUNNER_TEMP/app.tar.gz" -C src-tauri/target/release/bundle/macos "Agents Office.app"
       - uses: actions/upload-artifact@v4
         with:
           name: Agents-Office-macOS-app
-          path: src-tauri/target/release/bundle/macos/Agents Office.app
+          path: ${{ runner.temp }}/app.tar.gz
           retention-days: 7
+
+  sign-release:
+    name: Sign and publish the release
+    needs: bundle-macos
+    if: needs.bundle-macos.outputs.publish == 'true'
+    runs-on: macos-latest
+    # The owner approves this environment before the job starts; its secrets exist only here.
+    environment: release
+    # One publisher per tag, so a second run never removes the draft the first is uploading to.
+    concurrency:
+      group: release-${{ github.ref }}
+      cancel-in-progress: false
+    permissions:
+      contents: write
+    steps:
+      - name: Check the signing secrets
+        env:
+          P12: ${{ secrets.MACOS_CERTIFICATE_P12 }}
+          P12_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+          UPDATER_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+        run: |
+          missing=""
+          [ -n "$P12" ] || missing="$missing MACOS_CERTIFICATE_P12"
+          [ -n "$P12_PASSWORD" ] || missing="$missing MACOS_CERTIFICATE_PASSWORD"
+          [ -n "$UPDATER_KEY" ] || missing="$missing TAURI_SIGNING_PRIVATE_KEY"
+          if [ -n "$missing" ]; then
+            echo "::error::Environment release のシークレットがありません:$missing。docs/release-signing.md の手順で登録してください。"
+            exit 1
+          fi
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
+      - run: bun install --frozen-lockfile
+      - uses: actions/download-artifact@v4
+        with:
+          name: Agents-Office-macOS-app
+          path: ${{ runner.temp }}
+      - name: Unpack the app
+        run: |
+          mkdir -p src-tauri/target/release/bundle/macos
+          tar -xzf "$RUNNER_TEMP/app.tar.gz" -C src-tauri/target/release/bundle/macos
+      - name: Load the certificate into a temporary keychain
+        env:
+          P12: ${{ secrets.MACOS_CERTIFICATE_P12 }}
+          P12_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+        run: |
+          keychain="$RUNNER_TEMP/signing.keychain-db"
+          keychain_password="$(openssl rand -base64 24)"
+          printf '%s' "$P12" | base64 --decode > "$RUNNER_TEMP/signing.p12"
+          security create-keychain -p "$keychain_password" "$keychain"
+          security set-keychain-settings -lut 3600 "$keychain"
+          security unlock-keychain -p "$keychain_password" "$keychain"
+          security import "$RUNNER_TEMP/signing.p12" -k "$keychain" -P "$P12_PASSWORD" -T /usr/bin/codesign
+          rm "$RUNNER_TEMP/signing.p12"
+          # Lets codesign use the key without the dialog a person would answer.
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$keychain_password" "$keychain" > /dev/null
+          security list-keychains -d user -s "$keychain" $(security list-keychains -d user | tr -d '"')
+      - name: Sign and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+        run: bun run scripts/release/release.ts --ci
+      - name: Remove the temporary keychain
+        if: always()
+        run: security delete-keychain "$RUNNER_TEMP/signing.keychain-db" || true

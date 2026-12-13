@@ -159,9 +159,12 @@ bun run install:mac
 新しいバージョンを公開する手順:
 
 1. `package.json` の `version` を上げる PR を main にマージする。
-2. 最新の main で `bun run release` を実行する。キーチェーンの確認が2回出るので「許可」を選ぶ。
+2. main のそのコミットにタグ `v<version>` を付けて push する。GitHub Actions がビルドし、持ち主が承認すると署名して GitHub Releases に公開する。
+3. このMacでは `bun run update:mac` で公開されたアプリに置き換える。キーチェーンの鍵は使わない。
 
-ビルド、署名、GitHub Releases への公開までを行います。公開すると、インストール済みのアプリに更新の案内が出ます（起動時と6時間ごとに確認）。更新の配布物は、このMacのキーチェーンにある「Agents Office Updater Key」で署名し、アプリが検証します。**この鍵を失うと、配布済みのアプリを更新できなくなります**。キーチェーンアクセスで内容を表示し、安全な場所に控えておきます。
+手順と、持ち主がする準備（証明書とシークレットの登録）は [リリースの署名](docs/architecture/release-signing.md) を参照してください。このMacで署名して公開する `bun run release` も使えます（キーチェーンの確認が2回出るので「許可」を選ぶ）。
+
+どちらの方法でも、ビルド、署名、GitHub Releases への公開までを行います。公開すると、インストール済みのアプリに更新の案内が出ます（起動時と6時間ごとに確認）。更新の配布物は、このMacのキーチェーンにある「Agents Office Updater Key」で署名し、アプリが検証します。**この鍵を失うと、配布済みのアプリを更新できなくなります**。キーチェーンアクセスで内容を表示し、安全な場所に控えておきます。
 
 公証（Apple Developer Program への加入が必要）には未対応のため、ほかの人の Mac で初めて開くと macOS に止められます。Releases の `.app.tar.gz` を展開して「アプリケーション」に移し、一度開いたあと、「システム設定」→「プライバシーとセキュリティ」の「このまま開く」を選びます。2回目以降とアプリ内の更新では、この操作は要りません。
 
@@ -187,7 +190,7 @@ bun run tauri:build
 bun run tauri:build:widgets
 ```
 
-生成された `src-tauri/target/release/bundle/macos/Agents Office.app` にウィジェットが組み込まれます。ad-hoc 署名はローカル利用向けです。このMacで使う場合は、固定の証明書で署名する `bun run install:mac` を使います。配布用の署名と公証には未対応です。`.dmg` と `tauri:dev` にはウィジェットは含まれません。
+生成された `src-tauri/target/release/bundle/macos/Agents Office.app` にウィジェットが組み込まれます。ad-hoc 署名はローカル利用向けです。このMacで使う場合は、固定の証明書で署名する `bun run install:mac` か、GitHub Actions で同じ証明書で署名したリリースを入れる `bun run update:mac` を使います。公証には未対応です。`.dmg` と `tauri:dev` にはウィジェットは含まれません。
 
 データはアプリの Bun バックエンドが `~/Library/Application Support/jp.toshihm.agents-office/widget-feed.json` に書き出します（プロンプト、作業フォルダ、ログ、エラー詳細は含みません）。`bun run dev` や `bun run dev:server` で単独起動したサーバーのデータはウィジェットに反映されません。ウィジェットの更新時期は macOS が調整するため、表示が遅れることがあります。
 

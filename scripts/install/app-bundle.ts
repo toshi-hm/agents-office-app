@@ -4,6 +4,9 @@ import { join, resolve } from 'node:path';
 import { CERTIFICATE_NAME, pickIdentity } from './signing.ts';
 
 export const APP = 'Agents Office.app';
+export const REPOSITORY = 'toshi-hm/agents-office-app';
+/** The release asset that holds the signed app. */
+export const ARCHIVE = 'Agents-Office-macos-arm64.app.tar.gz';
 const root = resolve(import.meta.dir, '../..');
 // The build is told to write here, whatever this Mac's Cargo settings say.
 export const targetDirectory = join(root, 'src-tauri/target');
