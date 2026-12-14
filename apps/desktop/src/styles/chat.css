@@ -46,6 +46,8 @@
 }
 .chat__list {
   display: grid;
+  /* minmax(0, …) keeps a long code block scrolling inside its bubble instead of widening the chat. */
+  grid-template-columns: minmax(0, 1fr);
   gap: 10px;
   margin: 0;
   padding: 0;
@@ -79,6 +81,7 @@
 }
 .chat__body {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 2px;
   min-width: 0;
   max-width: calc(100% - 38px);
