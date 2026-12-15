@@ -5,6 +5,7 @@ import { buildPaletteItems, filterPaletteItems } from '../../domain/shell/comman
 import type { PaletteItem } from '../../domain/shell/command-palette.ts';
 import { formatCombo } from '../../domain/shell/shortcuts.ts';
 import type { ShortcutBindings } from '../../domain/shell/shortcuts.ts';
+import { trapTabFocus } from '../../infrastructure/dom/focus-trap.ts';
 
 // shortcut: only the first matches are drawn; add virtual scrolling if people keep thousands of tasks.
 const MAX_SHOWN = 60;
@@ -29,6 +30,7 @@ export const CommandPalette = ({
 }) => {
   const listId = useId();
   const panel = useRef<HTMLDivElement>(null);
+  const list = useRef<HTMLUListElement>(null);
   useAutoFocus(panel);
   const [query, setQuery] = useState('');
   const [active, setActive] = useState(0);
@@ -51,6 +53,7 @@ export const CommandPalette = ({
         role="dialog"
         aria-modal="true"
         aria-label="コマンドパレット"
+        onKeyDown={(event) => trapTabFocus(event, panel.current)}
       >
         <input
           className="palette__input"
@@ -65,6 +68,8 @@ export const CommandPalette = ({
           onChange={(event) => {
             setQuery(event.target.value);
             setActive(0);
+            // The first match is the one Enter runs, so it must be in view.
+            list.current?.scrollTo({ top: 0 });
           }}
           onKeyDown={(event) => {
             // Enter and arrows confirm a Japanese conversion while the IME is composing.
@@ -79,7 +84,7 @@ export const CommandPalette = ({
             }
           }}
         />
-        <ul id={listId} className="palette__list" role="listbox" aria-label="候補">
+        <ul ref={list} id={listId} className="palette__list" role="listbox" aria-label="候補">
           {shown.map((item, index) => (
             <li
               key={`${item.kind}:${item.id}`}
