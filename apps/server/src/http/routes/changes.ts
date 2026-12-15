@@ -1,3 +1,4 @@
+import { realpathSync } from 'node:fs';
 import type { ChangeAction } from '@agents-office-app/domain';
 import { OfficeError } from '../../db/error.ts';
 import { reviewChanges } from '../../projects/changes.ts';
@@ -5,9 +6,32 @@ import { oneOf, readJsonBody, text } from '../parse-body.ts';
 import type { RouteServices } from './types.ts';
 
 const busy = new Set<string>();
+
+const lockKey = (target: string): string => {
+  try {
+    return realpathSync(target);
+  } catch {
+    return target;
+  }
+};
+
+export const isWorktreeBusy = (target: string): boolean => busy.has(lockKey(target));
+
+export const withWorktreeLock = async <T>(target: string, work: () => Promise<T>): Promise<T> => {
+  const key = lockKey(target);
+  if (busy.has(key)) throw new OfficeError(409, '変更の処理中です');
+  busy.add(key);
+  try {
+    return await work();
+  } finally {
+    busy.delete(key);
+  }
+};
+
 export const checkReviewIdle = (id: string, db: RouteServices['db']) => {
-  const key = db.getWorktrees(id)[0]?.target;
-  if (key && busy.has(key)) throw new OfficeError(409, '変更の処理中です');
+  if (db.getWorktrees(id).some((tree) => isWorktreeBusy(tree.target))) {
+    throw new OfficeError(409, '変更の処理中です');
+  }
 };
 
 export const taskChanges = async (
@@ -36,17 +60,15 @@ export const taskChanges = async (
   checkReviewIdle(id, db);
   const tree = trees.find((item) => item.branch === command.branch);
   if (!tree) throw new OfficeError(404, '作業ツリーが見つかりません');
-  const key = trees[0]!.target;
-  if (db.worktreesInUse(key)) throw new OfficeError(409, '別の依頼が作業ツリーを使用中です');
-  busy.add(key);
-  try {
+  if (db.worktreesInUse(tree.target))
+    throw new OfficeError(409, '別の依頼が作業ツリーを使用中です');
+  return withWorktreeLock(tree.target, async () => {
     const result = await reviewChanges(tree, command);
     if (result.resolved) {
       tree.resolved = result.resolved;
       db.saveWorktrees(id, trees);
+      if (result.resolved === 'discard') db.markWorktreeDiscarded(tree.target);
     }
     return [result];
-  } finally {
-    busy.delete(key);
-  }
+  });
 };

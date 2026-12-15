@@ -1,7 +1,9 @@
+import { GitBranch } from 'lucide-react';
 import { formatUsage } from '../../domain/shared/format-usage.ts';
 import type { Agent, Execution, ExecutionLog, Task } from '@agents-office-app/domain';
 import type { OfficeActions } from '../../application/actions/office-actions.ts';
 import { getTaskLogs } from '../../domain/conversation/log-segments.ts';
+import { taskWorktreeTarget } from '../../domain/project/worktree-format.ts';
 import { formatRelativeTime } from '../../domain/shared/format-utils.ts';
 import { isTaskActive } from '../../domain/task/task-filter.ts';
 import { ChatComposer } from '../molecules/ChatComposer.tsx';
@@ -58,6 +60,7 @@ export const CurrentTaskCard = ({
   const runs = task ? executions.filter((run) => run.taskId === task.id) : [];
   // Subtasks read best in the order they were handed out.
   const subtasks = task ? allTasks.filter((t) => t.parentTaskId === task.id).reverse() : [];
+  const worktreeTarget = task ? taskWorktreeTarget(task) : null;
 
   return (
     <section className="card card--conversation">
@@ -91,6 +94,16 @@ export const CurrentTaskCard = ({
               onRetry={actions.retryTask}
             />
             <LiveTaskTiming task={task} execution={runs[0]} logs={taskLogs} now={fixedNow} />
+            {task.projectId && worktreeTarget && (
+              <button
+                type="button"
+                className="link task-worktree-link"
+                onClick={() => actions.openWorktreesModal(task.projectId!, worktreeTarget)}
+              >
+                <GitBranch size={12} aria-hidden="true" />
+                worktree を管理
+              </button>
+            )}
             <p className="empty">
               この仕事のトークンと費用
               <br />

@@ -14,7 +14,16 @@ export type TaskWorktree = {
   resolved?: 'merge' | 'discard';
 };
 
-const WORKTREE_ROOT = join(homedir(), '.agents-office', 'worktrees');
+export const WORKTREE_ROOT = join(homedir(), '.agents-office', 'worktrees');
+
+/** True when `path` points inside `root` (or equals `root`). */
+export const isInsideDirectory = (root: string, path: string): boolean => {
+  const rel = relative(root, path);
+  return rel !== '..' && !rel.startsWith('..' + sep) && !isAbsolute(rel);
+};
+
+export const isInsideWorktreeRoot = (path: string, root = WORKTREE_ROOT): boolean =>
+  isInsideDirectory(root, path);
 
 const git = (cwd: string, ...args: string[]): string | null => {
   const result = Bun.spawnSync(['git', '-C', cwd, ...args], { stdout: 'pipe', stderr: 'pipe' });

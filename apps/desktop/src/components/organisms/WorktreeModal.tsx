@@ -1,0 +1,198 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import type {
+  CreateWorktreePrInput,
+  OpenWorktreeApp,
+  Project,
+  ProjectWorktree,
+} from '@agents-office-app/domain';
+import type { OfficeRepository } from '../../domain/ports/office-repository.ts';
+import { describeError } from '../../domain/shared/error-utils.ts';
+import { WorktreeListItem } from '../molecules/WorktreeListItem.tsx';
+import { ModalDialog } from './ModalDialog.tsx';
+
+type WorktreeApi = Pick<
+  OfficeRepository,
+  | 'listProjectWorktrees'
+  | 'deleteProjectWorktree'
+  | 'openProjectWorktree'
+  | 'createProjectWorktreePr'
+>;
+
+/** Manages git worktrees created for a project: inspect status, open, push/PR, and delete. */
+export const WorktreeModal = ({
+  projects,
+  initialProjectId,
+  focusTarget,
+  api,
+  onRefreshSnapshot,
+  onOpenTask,
+  onNotify,
+  onClose,
+}: {
+  projects: readonly Project[];
+  initialProjectId: string;
+  focusTarget?: string | undefined;
+  api: WorktreeApi;
+  onRefreshSnapshot: () => Promise<void>;
+  onOpenTask: (taskId: string) => void;
+  onNotify: (title: string, body?: string) => void;
+  onClose: () => void;
+}) => {
+  const [projectId, setProjectId] = useState(
+    () => projects.find((p) => p.id === initialProjectId)?.id ?? projects[0]?.id ?? '',
+  );
+  const [worktrees, setWorktrees] = useState<ProjectWorktree[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [busyTarget, setBusyTarget] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [prUrls, setPrUrls] = useState<Readonly<Record<string, string>>>({});
+  const [revision, setRevision] = useState(0);
+  const listRef = useRef<HTMLUListElement>(null);
+
+  const selectedProject = projects.find((project) => project.id === projectId) ?? null;
+
+  const reload = useCallback(() => setRevision((value) => value + 1), []);
+
+  useEffect(() => {
+    if (!projectId) {
+      setWorktrees([]);
+      return;
+    }
+    let active = true;
+    setLoading(true);
+    setError(null);
+    void api.listProjectWorktrees(projectId).then(
+      (items) => {
+        if (!active) return;
+        setWorktrees(items);
+        setLoading(false);
+      },
+      (reason: unknown) => {
+        if (!active) return;
+        setError(describeError(reason));
+        setLoading(false);
+      },
+    );
+    return () => {
+      active = false;
+    };
+  }, [api, projectId, revision]);
+
+  const runOnTarget = async <T,>(target: string, work: () => Promise<T>): Promise<T | null> => {
+    setBusyTarget(target);
+    setError(null);
+    try {
+      return await work();
+    } catch (reason: unknown) {
+      setError(describeError(reason));
+      return null;
+    } finally {
+      setBusyTarget(null);
+    }
+  };
+
+  const handleOpen = (target: string, app: OpenWorktreeApp) => {
+    void runOnTarget(target, async () => {
+      await api.openProjectWorktree(projectId, target, app);
+    });
+  };
+
+  const handleCreatePr = async (
+    target: string,
+    input: Omit<CreateWorktreePrInput, 'target'>,
+  ): Promise<boolean> => {
+    const result = await runOnTarget(target, () =>
+      api.createProjectWorktreePr(projectId, { target, ...input }),
+    );
+    if (!result) return false;
+    setPrUrls((current) => ({ ...current, [target]: result.url }));
+    onNotify('PR を作成しました', result.url || result.branch);
+    reload();
+    return true;
+  };
+
+  const handleDelete = (worktree: ProjectWorktree) => {
+    void runOnTarget(worktree.target, async () => {
+      await api.deleteProjectWorktree(projectId, worktree.target);
+      onNotify('worktree を削除しました', worktree.branch);
+      await onRefreshSnapshot();
+      reload();
+    });
+  };
+
+  useEffect(() => {
+    if (!focusTarget || loading) return;
+    const targetElement = listRef.current?.querySelector<HTMLElement>('[data-highlighted]');
+    targetElement?.scrollIntoView({ block: 'nearest' });
+  }, [focusTarget, loading, worktrees]);
+
+  const focusMissing =
+    Boolean(focusTarget) &&
+    projectId === initialProjectId &&
+    !loading &&
+    !error &&
+    !worktrees.some((item) => item.target === focusTarget);
+
+  return (
+    <ModalDialog
+      title={selectedProject ? `worktree 管理 — ${selectedProject.name}` : 'worktree 管理'}
+      submitLabel={loading ? '読み込み中…' : '再読み込み'}
+      canSubmit={!loading && busyTarget === null && Boolean(projectId)}
+      error={error}
+      onSubmit={reload}
+      onClose={onClose}
+    >
+      {projects.length > 1 && (
+        <div className="field">
+          <label htmlFor="worktree-project-select">プロジェクト</label>
+          <select
+            id="worktree-project-select"
+            value={projectId}
+            disabled={loading || busyTarget !== null}
+            onChange={(event) => setProjectId(event.currentTarget.value)}
+          >
+            {projects.map((project) => (
+              <option key={project.id} value={project.id}>
+                {project.name}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
+
+      {focusMissing && (
+        <p className="notice">
+          選択した依頼の worktree
+          はすでに削除されています。再実行する場合は新しく依頼を作り直してください。
+        </p>
+      )}
+
+      {!projectId ? (
+        <p className="empty">プロジェクトが選択されていません</p>
+      ) : loading && worktrees.length === 0 ? (
+        <p className="empty">worktree を読み込み中…</p>
+      ) : worktrees.length === 0 ? (
+        <p className="empty">管理中の worktree はありません</p>
+      ) : (
+        <ul ref={listRef} className="worktree-list" aria-label="プロジェクトの worktree 一覧">
+          {worktrees.map((worktree) => (
+            <WorktreeListItem
+              key={worktree.target}
+              worktree={worktree}
+              highlighted={Boolean(focusTarget && worktree.target === focusTarget)}
+              busy={busyTarget !== null}
+              prUrl={prUrls[worktree.target]}
+              onOpen={(app) => handleOpen(worktree.target, app)}
+              onCreatePr={(input) => handleCreatePr(worktree.target, input)}
+              onDelete={() => handleDelete(worktree)}
+              onOpenTask={(taskId) => {
+                onClose();
+                onOpenTask(taskId);
+              }}
+            />
+          ))}
+        </ul>
+      )}
+    </ModalDialog>
+  );
+};

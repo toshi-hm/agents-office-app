@@ -10,12 +10,14 @@ export const ConfirmButton = ({
   onConfirm,
   disabled = false,
   className = 'button button--danger-quiet',
+  title,
 }: {
   children: ReactNode;
   confirmLabel: string;
   onConfirm: () => void;
   disabled?: boolean;
   className?: string;
+  title?: string;
 }) => {
   const [armed, setArmed] = useState(false);
   useEffect(() => {
@@ -28,6 +30,7 @@ export const ConfirmButton = ({
       type="button"
       className={armed ? 'button button--danger' : className}
       disabled={disabled}
+      title={title}
       onBlur={() => setArmed(false)}
       onClick={() => {
         if (armed) onConfirm();

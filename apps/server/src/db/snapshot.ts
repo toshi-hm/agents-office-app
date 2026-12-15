@@ -77,16 +77,22 @@ export const buildOfficeSnapshot = (
     if (row.nextTaskId) relayedFrom.set(row.nextTaskId, row.taskId);
   }
   const tasks = sql
-    .query<Task, []>(`SELECT id, title, prompt, kind, status, agentId, provider, model,
+    .query<Task & { worktrees?: string | null }, []>(
+      `SELECT id, title, prompt, kind, status, agentId, provider, model,
     effort, workspacePath, createdAt, updatedAt, completedAt, resultSummary, errorMessage,
-    parentTaskId, archivedAt, projectId FROM tasks ORDER BY createdAt DESC, rowid DESC`)
+    parentTaskId, archivedAt, projectId, worktrees FROM tasks ORDER BY createdAt DESC, rowid DESC`,
+    )
     .all()
-    .map((task) => {
+    .map(({ worktrees, ...task }) => {
       const thread = messages.get(task.id);
+      const parsed = worktrees
+        ? (JSON.parse(worktrees) as { target: string }[]).map((tree) => tree.target)
+        : [];
       const relay = relays.get(task.id);
       const from = relayedFrom.get(task.id);
       return {
         ...task,
+        ...(parsed.length ? { worktreeTargets: parsed } : {}),
         ...(thread ? { messages: thread } : {}),
         ...(relay ? { relay } : {}),
         ...(from ? { relayFromTaskId: from } : {}),

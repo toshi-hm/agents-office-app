@@ -6,6 +6,7 @@ import { clearAgentAvatar, getAgentAvatar, setAgentAvatar } from './routes/agent
 import { createAgent } from './routes/create-agent.ts';
 import { createTask } from './routes/create-task.ts';
 import { createProject, deleteProject, updateProject } from './routes/projects.ts';
+import { projectWorktrees } from './routes/worktrees.ts';
 import { decideApproval } from './routes/decide-approval.ts';
 import { deleteAgent } from './routes/delete-agent.ts';
 import { getSnapshot } from './routes/get-snapshot.ts';
@@ -164,6 +165,14 @@ export const handleRequest = async (
   if (collection === 'projects' && !action) {
     if (method === 'PATCH') return updateProject(id, request, json, services);
     if (method === 'DELETE') return deleteProject(id, json, services);
+  }
+  if (
+    collection === 'projects' &&
+    action === 'worktrees' &&
+    (method === 'GET' || method === 'POST' || method === 'DELETE')
+  ) {
+    disableIdleTimeout();
+    return projectWorktrees(id, request, url, json, services);
   }
   if (collection === 'approvals' && action === 'decide' && method === 'POST') {
     return decideApproval(id, request, json, services);

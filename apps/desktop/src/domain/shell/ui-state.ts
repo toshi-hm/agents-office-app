@@ -5,6 +5,7 @@ export type ModalState =
   | Readonly<{ type: 'schedules' }>
   | Readonly<{ type: 'daily-report' }>
   | Readonly<{ type: 'projects' }>
+  | Readonly<{ type: 'worktrees'; projectId: string; focusTarget?: string | undefined }>
   | Readonly<{ type: 'shortcuts' }>
   | Readonly<{ type: 'palette' }>
   | null;

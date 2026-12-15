@@ -35,6 +35,8 @@ export type Task = Readonly<{
   parentTaskId?: string | null;
   /** The project it was asked under; absent or null for none. */
   projectId?: string | null;
+  /** Worktree directories created for this task; absent when the task has no worktrees. */
+  worktreeTargets?: readonly string[];
   archivedAt?: string | null;
   /** The requests to make after this one succeeds; `nextTaskId` is set once the next is made. */
   relay?: Readonly<{ steps: readonly RelayStep[]; nextTaskId: string | null }> | null;

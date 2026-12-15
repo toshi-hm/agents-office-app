@@ -56,6 +56,7 @@ export const OfficePage = ({ bridge }: { bridge: TauriBridge }) => {
     openSchedulesModal,
     openDailyReportModal,
     openProjectsModal,
+    openWorktreesModal,
     openShortcutsModal,
     openPalette,
     closeModal,
@@ -135,6 +136,7 @@ export const OfficePage = ({ bridge }: { bridge: TauriBridge }) => {
     openTaskModal,
     openAgentModal,
     openSettingsModal,
+    openWorktreesModal,
     openTask: selection.openTask,
   });
   const [voiceSession, setVoiceSession] = useState(0);
@@ -234,6 +236,8 @@ export const OfficePage = ({ bridge }: { bridge: TauriBridge }) => {
                 snapshot={snapshot}
                 avatarUrls={avatarUrls}
                 modal={modal}
+                openTask={selection.openTask}
+                openWorktreesModal={openWorktreesModal}
                 close={closeModal}
               />
             </VoiceContext>
