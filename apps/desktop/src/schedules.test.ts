@@ -23,6 +23,8 @@ const schedule = (id: string, patch: Partial<TaskSchedule> = {}): TaskSchedule =
   time: '09:00',
   weekdays: [1, 2, 3, 4, 5],
   enabled: true,
+  runAt: null,
+  settings: null,
   lastRunAt: null,
   lastScheduledAt: null,
   lastTaskId: null,

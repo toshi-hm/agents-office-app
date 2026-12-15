@@ -6,6 +6,7 @@ import type {
   ApprovalRequest,
   CreateAgentInput,
   CreateProjectInput,
+  CreateReservationInput,
   CreateScheduleInput,
   CreateTaskInput,
   CreateWorktreePrInput,
@@ -130,7 +131,7 @@ export const createEndpoints = (request: RequestFn, requestBinary: BinaryRequest
     deleteTemplate: async (key: string) => {
       await request('DELETE', '/api/templates/' + id(key));
     },
-    createSchedule: async (input: CreateScheduleInput) =>
+    createSchedule: async (input: CreateScheduleInput | CreateReservationInput) =>
       (await request<{ schedule: TaskSchedule }>('POST', '/api/schedules', input)).schedule,
     updateSchedule: async (scheduleId: string, input: UpdateScheduleInput) =>
       (

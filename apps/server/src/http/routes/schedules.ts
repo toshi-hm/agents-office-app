@@ -1,7 +1,11 @@
 import { SCHEDULE_PROMPT_LIMIT, isScheduleTime, isWeekdayList } from '@agents-office-app/domain';
-import type { CreateScheduleInput, UpdateScheduleInput } from '@agents-office-app/domain';
+import type {
+  CreateReservationInput,
+  CreateScheduleInput,
+  UpdateScheduleInput,
+} from '@agents-office-app/domain';
 import { OfficeError } from '../../db/error.ts';
-import { readJsonBody } from '../parse-body.ts';
+import { readJsonBody, readObject, taskFields, validateBody } from '../parse-body.ts';
 import type { JsonResponse, RouteServices } from './types.ts';
 
 type Services = Pick<RouteServices, 'db' | 'changed' | 'requireOpen' | 'scheduler'>;
@@ -21,20 +25,37 @@ const scheduleFields = {
   enabled: (value: unknown) => typeof value === 'boolean',
 };
 
+const { projectId: _project, ...reservationTaskFields } = taskFields;
+const reservationFields = {
+  ...reservationTaskFields,
+  prompt: filled(SCHEDULE_PROMPT_LIMIT),
+  // Only a time still to come: one already past would be sent without the user seeing it wait.
+  runAt: (value: unknown) => typeof value === 'string' && Date.parse(value) > Date.now(),
+};
+
+/** A body with `runAt` reserves one request; any other makes a weekly schedule. */
 export const createSchedule = async (
   request: Request,
   json: JsonResponse,
   { db, changed, requireOpen }: Services,
 ) => {
-  const input = await readJsonBody<CreateScheduleInput>(request, scheduleFields, [
-    'title',
-    'prompt',
-    'agentId',
-    'time',
-    'weekdays',
-  ]);
+  const body = await readObject(request);
+  const input = Object.hasOwn(body, 'runAt')
+    ? validateBody<CreateReservationInput>(body, reservationFields, [
+        'title',
+        'prompt',
+        'agentId',
+        'runAt',
+      ])
+    : validateBody<CreateScheduleInput>(body, scheduleFields, [
+        'title',
+        'prompt',
+        'agentId',
+        'time',
+        'weekdays',
+      ]);
   requireOpen();
-  const schedule = db.createSchedule(input);
+  const schedule = 'runAt' in input ? db.createReservation(input) : db.createSchedule(input);
   changed();
   return json({ schedule }, 201);
 };

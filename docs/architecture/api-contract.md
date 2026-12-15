@@ -48,7 +48,7 @@
 | `POST` | `/api/templates` | Yes | `{ name: string, prompt: string, agentId?: string \| null }` | `201 { template: PromptTemplate }` |
 | `PATCH` | `/api/templates/:id` | Yes | Same as POST (omitting agentId clears the default) | `200 { template: PromptTemplate }` |
 | `DELETE` | `/api/templates/:id` | Yes | - | `200 { ok: true }` |
-| `POST` | `/api/schedules` | Yes | `CreateScheduleInput` (`time`: `HH:MM`, `weekdays`: 0 = Sunday … 6) | `201 { schedule: TaskSchedule }` |
+| `POST` | `/api/schedules` | Yes | `CreateScheduleInput` (`time`: `HH:MM`, `weekdays`: 0 = Sunday … 6) or `CreateReservationInput` | `201 { schedule: TaskSchedule }` |
 | `PATCH` | `/api/schedules/:id` | Yes | `UpdateScheduleInput` | `200 { schedule: TaskSchedule }` |
 | `DELETE` | `/api/schedules/:id` | Yes | - | `200 { ok: true }` |
 | `POST` | `/api/schedules/:id/run` | Yes | - | `201 { task: Task }` (sends the request now) |
@@ -79,7 +79,15 @@ workspace path. The original task stays unchanged. Only root tasks in `failed` o
 status can be retried. The endpoint returns `409` for a subtask, any other status, a deleted assignee,
 or a deleted worktree (with a message advising the user to create a new request).
 
-Schedules (`OfficeSnapshot.schedules`) send their request to the agent at the given local time on the
+For a one-time request, post `title`, `prompt` (up to 4,000 characters), `agentId` and a future
+`runAt` (ISO 8601 timestamp). Optional task fields are `kind`, `provider`, `model`, `effort`,
+`workspacePath` and `relay`. Reservations appear in `OfficeSnapshot.schedules` with a UTC `runAt`, empty
+`time` and `weekdays`, and the optional fields in `settings`. Weekly schedules have null `runAt`
+and `settings`. DELETE cancels a reservation and PATCH returns 400. Sending automatically or via
+`/run` removes it in the same transaction that creates the task. If the time passed before startup
+or more than 15 minutes ago, `lastScheduledAt` marks it as waiting for explicit send or cancellation.
+
+Weekly schedules (`OfficeSnapshot.schedules`) send their request to the agent at the given local time on the
 chosen days, checked every 20 seconds while the backend runs. A time missed by more than 15 minutes
 (the Mac was asleep or the app closed) is skipped, and a time that passed before the schedule was
 last saved never counts.

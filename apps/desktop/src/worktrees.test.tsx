@@ -32,6 +32,8 @@ const actions: OfficeActions = {
   deleteAgent: noop,
   openInFinder: noop,
   openInTerminal: noop,
+  sendReservation: noop,
+  cancelReservation: noop,
   runDemo: noop,
   isBusy: () => false,
 };

@@ -34,6 +34,7 @@ export const OfficeDialogs = ({
 }) => {
   const {
     submitTask,
+    reserveTask,
     submitAgent,
     submitSettings,
     createSchedule,
@@ -56,6 +57,7 @@ export const OfficeDialogs = ({
         onPickDirectory={pickDirectory}
         onClose={context.close}
         onSubmit={submitTask}
+        onReserve={reserveTask}
         onVisitDesk={visitDesk}
       />
     );
@@ -66,7 +68,8 @@ export const OfficeDialogs = ({
   if (modal.type === 'schedules') {
     return (
       <ScheduleModal
-        schedules={snapshot.schedules ?? []}
+        // Reservations are listed with the work, not with the weekly schedules.
+        schedules={(snapshot.schedules ?? []).filter((schedule) => schedule.runAt === null)}
         agents={snapshot.agents}
         teams={snapshot.teams}
         defaultAgentId={getDefaultTargetAgentId(snapshot.agents, null)}
