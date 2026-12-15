@@ -77,6 +77,21 @@ export const createRunner = (
     for (const approval of approvals) publish({ type: 'approval_decided', approval });
   };
 
+  /** A request that succeeded hands its result on to the next one the user lined up. */
+  const startRelay = (execution: Execution, task: Task) => {
+    try {
+      const next = db.startRelay(task);
+      if (next) {
+        const name = db.requireAgent(next.agentId).displayName;
+        context.log(execution, 'system', `◆ 結果を付けて ${name} に次の仕事を依頼しました\n`);
+      }
+    } catch (error) {
+      // The next agent may have left; the finished request stays a success all the same.
+      const reason = error instanceof Error ? error.message : String(error);
+      context.log(execution, 'system', `◆ 次の仕事を依頼できませんでした: ${reason}\n`);
+    }
+  };
+
   const finish = (
     execution: Execution,
     task: Task,
@@ -93,6 +108,7 @@ export const createRunner = (
         db.reopenTask(task.id);
       } else {
         publish({ type: 'task_finished', task: current });
+        startRelay(execution, current);
       }
     })();
   };

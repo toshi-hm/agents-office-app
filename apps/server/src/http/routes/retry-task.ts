@@ -20,6 +20,8 @@ export const retryTask = (
     }
     throw error;
   }
+  // The lined-up requests go with the retry unless they were already made.
+  const relay = db.getRelay(id);
   const [task] = runner.enqueue([
     // The same folders again, worktrees included, so the retry continues the earlier work.
     {
@@ -30,6 +32,7 @@ export const retryTask = (
       workspacePath,
       projectId,
       ...db.getTaskScope(id),
+      relay: relay && !relay.nextTaskId ? relay.steps : [],
     },
   ]);
   return json({ task }, 201);

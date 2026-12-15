@@ -60,6 +60,9 @@ export const initializeSchema = (sql: Database) => {
       id TEXT PRIMARY KEY, name TEXT NOT NULL, directories TEXT NOT NULL,
       useWorktree INTEGER NOT NULL, createdAt TEXT NOT NULL, updatedAt TEXT NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS task_relays (
+      taskId TEXT PRIMARY KEY REFERENCES tasks(id), steps TEXT NOT NULL, nextTaskId TEXT
+    );
     CREATE INDEX IF NOT EXISTS tasks_queue ON tasks(status, createdAt);
     CREATE INDEX IF NOT EXISTS executions_finished ON executions(finishedAt) WHERE finishedAt IS NOT NULL;
     CREATE INDEX IF NOT EXISTS logs_execution ON execution_logs(executionId);

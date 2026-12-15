@@ -1,4 +1,5 @@
 import type { ProviderKind, ReasoningEffort } from './agent.ts';
+import type { RelayStep } from './inputs.ts';
 
 export type TaskKind = 'task' | 'consultation' | 'proposal';
 
@@ -35,5 +36,9 @@ export type Task = Readonly<{
   /** The project it was asked under; absent or null for none. */
   projectId?: string | null;
   archivedAt?: string | null;
+  /** The requests to make after this one succeeds; `nextTaskId` is set once the next is made. */
+  relay?: Readonly<{ steps: readonly RelayStep[]; nextTaskId: string | null }> | null;
+  /** The request whose success made this one. */
+  relayFromTaskId?: string | null;
   messages?: readonly TaskMessage[];
 }>;

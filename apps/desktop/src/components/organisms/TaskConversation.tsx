@@ -41,8 +41,13 @@ export const TaskConversation = ({
       logs: getTaskLogs(logs, task.id),
       subtasks,
       requesterId: parent?.agentId ?? null,
+      relay: {
+        from: allTasks.find((t) => t.id === task.relayFromTaskId),
+        next: allTasks.find((t) => t.id === task.relay?.nextTaskId),
+        nextAgentName: agentsById.get(task.relay?.steps[0]?.agentId ?? '')?.displayName,
+      },
     });
-  }, [task, allTasks, executions, logs]);
+  }, [task, allTasks, executions, logs, agentsById]);
   return (
     <Conversation
       entries={entries}

@@ -1,0 +1,54 @@
+import type { Database } from 'bun:sqlite';
+import { composeRelayPrompt, shouldStartRelay } from '@agents-office-app/domain';
+import type { RelayStep, Task } from '@agents-office-app/domain';
+import type { createTaskQueries } from './tasks.ts';
+
+type TaskQueries = ReturnType<typeof createTaskQueries>;
+
+type RelayRow = { taskId: string; steps: string; nextTaskId: string | null };
+
+/** The requests to make after a request succeeds, kept so a restart does not lose them. */
+export const createRelayQueries = (
+  sql: Database,
+  { createTask, getTaskScope }: Pick<TaskQueries, 'createTask' | 'getTaskScope'>,
+  getResult: (taskId: string) => string,
+) => {
+  const getRelay = (taskId: string): Task['relay'] => {
+    const row = sql
+      .query<RelayRow, [string]>('SELECT * FROM task_relays WHERE taskId = ?')
+      .get(taskId);
+    return row ? { steps: JSON.parse(row.steps) as RelayStep[], nextTaskId: row.nextTaskId } : null;
+  };
+
+  /**
+   * Makes the next request of a finished one, at most once. Runs inside the transaction that
+   * records the finish, so the next request exists exactly when the success does.
+   */
+  const startRelay = sql.transaction((task: Task): Task | null => {
+    const relay = getRelay(task.id);
+    if (!relay || !shouldStartRelay({ status: task.status, relay })) return null;
+    const [step, ...rest] = relay.steps;
+    const next = createTask({
+      agentId: step!.agentId,
+      title: step!.prompt.trim().split('\n')[0]!.slice(0, 40),
+      prompt: composeRelayPrompt(step!.prompt, getResult(task.id) || task.resultSummary || ''),
+      projectId: task.projectId ?? null,
+      // A project's folders (and worktrees) stay with the work; otherwise the agent's own apply.
+      ...(task.projectId ? { workspacePath: task.workspacePath, ...getTaskScope(task.id) } : {}),
+      relay: rest,
+    });
+    sql.run('UPDATE task_relays SET nextTaskId = ? WHERE taskId = ?', [next.id, task.id]);
+    return next;
+  });
+
+  return { getRelay, startRelay };
+};
+
+/** Saves what to hand on once the task succeeds. Called from `createTask`. */
+export const saveRelay = (sql: Database, taskId: string, steps: readonly RelayStep[]) => {
+  if (!steps.length) return;
+  sql.run('INSERT INTO task_relays (taskId, steps) VALUES (?, ?)', [
+    taskId,
+    JSON.stringify(steps.map(({ agentId, prompt }) => ({ agentId, prompt }))),
+  ]);
+};
