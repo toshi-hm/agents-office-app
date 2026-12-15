@@ -1,3 +1,4 @@
+import { isReservationWaiting } from '@agents-office-app/domain';
 import type { OfficeSnapshot } from '@agents-office-app/domain';
 import type { OfficeActions } from '../../application/actions/office-actions.ts';
 import type { SidebarTab } from '../../domain/shell/ui-state.ts';
@@ -33,7 +34,10 @@ export const Sidebar = ({
   onTabChange: (tab: SidebarTab) => void;
   actions: OfficeActions;
 }) => {
-  const activeTasks = snapshot?.tasks.filter((task) => isTaskActive(task.status)).length ?? 0;
+  // A reservation that missed its time waits for an answer, so it is counted to be noticed.
+  const activeTasks =
+    (snapshot?.tasks.filter((task) => isTaskActive(task.status)).length ?? 0) +
+    (snapshot?.schedules?.filter(isReservationWaiting).length ?? 0);
   return (
     <nav className="sidebar panel" aria-label="社員と仕事">
       <SidebarTabs

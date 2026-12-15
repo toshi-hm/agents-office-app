@@ -1,10 +1,12 @@
 import { useState, type ReactNode } from 'react';
 import type { OfficeSnapshot, Task } from '@agents-office-app/domain';
 import type { OfficeActions } from '../../application/actions/office-actions.ts';
+import { useNow } from '../../application/hooks/useNow.ts';
 import { filterTasks } from '../../domain/task/task-filter.ts';
 import type { TaskFilter } from '../../domain/task/task-filter.ts';
 import { searchTasks } from '../../domain/task/task-search.ts';
 import { TaskFilterBar } from '../molecules/TaskFilterBar.tsx';
+import { ReservationListItem } from '../molecules/ReservationListItem.tsx';
 import { TaskListItem } from '../molecules/TaskListItem.tsx';
 import { TaskSearchField } from '../molecules/TaskSearchField.tsx';
 
@@ -19,6 +21,10 @@ export const TaskListPanel = ({
   const [filter, setFilter] = useState<TaskFilter>('all');
   const [query, setQuery] = useState('');
   const names = new Map(snapshot.agents.map((agent) => [agent.id, agent.displayName]));
+  const reservations = (snapshot.schedules ?? [])
+    .filter((schedule) => schedule.runAt !== null)
+    .sort((a, b) => (a.runAt ?? '').localeCompare(b.runAt ?? ''));
+  const now = new Date(useNow(reservations.length > 0, 30_000));
   const tasks = searchTasks(filterTasks(snapshot.tasks, filter), query, names);
   const searched = query.trim();
   const allById = new Map(snapshot.tasks.map((task) => [task.id, task]));
@@ -68,6 +74,24 @@ export const TaskListPanel = ({
   };
   return (
     <>
+      {reservations.length > 0 && (
+        <section aria-label="予約">
+          <h3 className="section-title">予約</h3>
+          <ul className="schedule-list">
+            {reservations.map((reservation) => (
+              <ReservationListItem
+                key={reservation.id}
+                reservation={reservation}
+                agentName={names.get(reservation.agentId) ?? null}
+                now={now}
+                busy={actions.isBusy(`reservation:${reservation.id}`)}
+                onSend={() => actions.sendReservation(reservation.id)}
+                onCancel={() => actions.cancelReservation(reservation.id)}
+              />
+            ))}
+          </ul>
+        </section>
+      )}
       <TaskSearchField query={query} onChange={setQuery} />
       <TaskFilterBar filter={filter} onChange={setFilter} />
       {/* One region stays mounted so screen readers hear every change of the result. */}

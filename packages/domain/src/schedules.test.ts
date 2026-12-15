@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import {
   SCHEDULE_GRACE_MS,
+  isReservationOverdue,
   isScheduleDue,
   isScheduleTime,
   isWeekdayList,
@@ -22,6 +23,8 @@ const schedule = (patch: Partial<TaskSchedule> = {}): TaskSchedule => ({
   time: '09:00',
   weekdays: [1, 2, 3, 4, 5],
   enabled: true,
+  runAt: null,
+  settings: null,
   lastRunAt: null,
   lastScheduledAt: null,
   lastTaskId: null,
@@ -94,4 +97,16 @@ describe('schedule timing', () => {
     expect(isScheduleDue(schedule({ enabled: false }), at(1, 9, 5))).toBe(false);
     expect(isScheduleDue(schedule({ weekdays: [0, 6] }), at(1, 9, 5))).toBe(false);
   });
+});
+
+test('one-time requests wait for confirmation if missed, even just before startup', () => {
+  const request = schedule({ runAt: at(1, 9).toISOString(), weekdays: [] });
+  expect(isScheduleDue(request, at(1, 8, 59))).toBe(false);
+  expect(isScheduleDue(request, at(1, 9))).toBe(true);
+  expect(isReservationOverdue(request, at(1, 9), at(1, 8))).toBe(false);
+  expect(isReservationOverdue(request, at(1, 9, 1), at(1, 9, 1))).toBe(true);
+  expect(isReservationOverdue(request, at(1, 9, 16), at(1, 8))).toBe(true);
+  expect(isScheduleDue({ ...request, lastScheduledAt: at(1, 9).toISOString() }, at(1, 9, 1))).toBe(
+    false,
+  );
 });

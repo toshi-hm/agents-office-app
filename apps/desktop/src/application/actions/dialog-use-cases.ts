@@ -1,6 +1,7 @@
 import type {
   Agent,
   CreateProjectInput,
+  CreateReservationInput,
   CreateScheduleInput,
   CreateTaskInput,
   UpdateProjectInput,
@@ -56,6 +57,11 @@ export const createDialogUseCases = ({
       // it as loading until it arrives. A choice made while waiting wins over the new request.
       if (navigationMark() === mark) showTask(task.agentId, task.id);
       await store.refresh();
+    },
+    reserveTask: async (input: CreateReservationInput) => {
+      const schedule = await api.createSchedule(input);
+      close();
+      await notifySaved('依頼を予約しました', schedule.title);
     },
     submitAgent: async (editing: Agent | undefined, form: AgentForm) => {
       const saved = editing

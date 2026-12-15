@@ -6,6 +6,7 @@ import type {
   ApprovalRequest,
   CreateAgentInput,
   CreateProjectInput,
+  CreateReservationInput,
   CreateScheduleInput,
   CreateTaskInput,
   ExecutionLog,
@@ -62,7 +63,7 @@ export type OfficeRepository = Readonly<{
   listTemplates: () => Promise<PromptTemplate[]>;
   saveTemplate: (input: TemplateInput, id?: string) => Promise<PromptTemplate>;
   deleteTemplate: (id: string) => Promise<void>;
-  createSchedule: (input: CreateScheduleInput) => Promise<TaskSchedule>;
+  createSchedule: (input: CreateScheduleInput | CreateReservationInput) => Promise<TaskSchedule>;
   updateSchedule: (scheduleId: string, input: UpdateScheduleInput) => Promise<TaskSchedule>;
   deleteSchedule: (scheduleId: string) => Promise<void>;
   runSchedule: (scheduleId: string) => Promise<Task>;
