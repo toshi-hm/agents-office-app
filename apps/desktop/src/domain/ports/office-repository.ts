@@ -8,12 +8,15 @@ import type {
   CreateProjectInput,
   CreateScheduleInput,
   CreateTaskInput,
+  CreateWorktreePrInput,
   ExecutionLog,
   FileAccessArea,
   IntegrationReport,
   OfficeSettings,
   OfficeSnapshot,
+  OpenWorktreeApp,
   Project,
+  ProjectWorktree,
   PromptTemplate,
   TemplateInput,
   Task,
@@ -23,6 +26,7 @@ import type {
   UpdateScheduleInput,
   UpdateSettingsInput,
   VoiceStatus,
+  WorktreePrResult,
 } from '@agents-office-app/domain';
 
 export type DemoKind = 'kickoff' | 'approval' | 'stop_all';
@@ -67,6 +71,13 @@ export type OfficeRepository = Readonly<{
   createProject: (input: CreateProjectInput) => Promise<Project>;
   updateProject: (projectId: string, input: UpdateProjectInput) => Promise<Project>;
   deleteProject: (projectId: string) => Promise<void>;
+  listProjectWorktrees: (projectId: string) => Promise<ProjectWorktree[]>;
+  deleteProjectWorktree: (projectId: string, target: string) => Promise<void>;
+  openProjectWorktree: (projectId: string, target: string, app: OpenWorktreeApp) => Promise<void>;
+  createProjectWorktreePr: (
+    projectId: string,
+    input: CreateWorktreePrInput,
+  ) => Promise<WorktreePrResult>;
   runDemo: (kind?: DemoKind) => Promise<{ ok: true; startedTaskIds: string[] }>;
 }>;
 

@@ -63,13 +63,22 @@ export const buildOfficeSnapshot = (
     messages.set(taskId, thread);
   }
   const tasks = sql
-    .query<Task, []>(`SELECT id, title, prompt, kind, status, agentId, provider, model,
+    .query<Task & { worktrees?: string | null }, []>(
+      `SELECT id, title, prompt, kind, status, agentId, provider, model,
     effort, workspacePath, createdAt, updatedAt, completedAt, resultSummary, errorMessage,
-    parentTaskId, archivedAt, projectId FROM tasks ORDER BY createdAt DESC, rowid DESC`)
+    parentTaskId, archivedAt, projectId, worktrees FROM tasks ORDER BY createdAt DESC, rowid DESC`,
+    )
     .all()
-    .map((task) => {
+    .map(({ worktrees, ...task }) => {
       const thread = messages.get(task.id);
-      return thread ? { ...task, messages: thread } : task;
+      const parsed = worktrees
+        ? (JSON.parse(worktrees) as { target: string }[]).map((tree) => tree.target)
+        : [];
+      return {
+        ...task,
+        ...(parsed.length ? { worktreeTargets: parsed } : {}),
+        ...(thread ? { messages: thread } : {}),
+      };
     });
   const executions = sql
     .query<Execution, []>(`SELECT id, taskId, agentId, slotNo, provider, model, effort, pid,

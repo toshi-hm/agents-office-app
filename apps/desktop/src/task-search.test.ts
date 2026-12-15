@@ -91,6 +91,7 @@ describe('task search', () => {
       openTaskModal: noop,
       openAgentModal: noop,
       openSettingsModal: noop,
+      openWorktreesModal: noop,
       deleteAgent: noop,
       openInFinder: noop,
       openInTerminal: noop,

@@ -16,6 +16,7 @@ export type OfficeActions = Readonly<{
   openTaskModal: (agentId?: string) => void;
   openAgentModal: (agentId?: string) => void;
   openSettingsModal: () => void;
+  openWorktreesModal: (projectId: string, focusTarget?: string) => void;
   deleteAgent: (agentId: string) => void;
   openInFinder: (path: string) => void;
   openInTerminal: (path: string) => void;

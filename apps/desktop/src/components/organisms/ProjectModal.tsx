@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { FolderSearch, Pencil, Plus, Trash2, X } from 'lucide-react';
+import { FolderSearch, GitBranch, Pencil, Plus, Trash2, X } from 'lucide-react';
 import type { CreateProjectInput, Project, UpdateProjectInput } from '@agents-office-app/domain';
 import { useDialogForm } from '../../application/hooks/useDialogForm.ts';
 import { describeDirectory } from '../../domain/project/project-format.ts';
@@ -20,6 +20,7 @@ export const ProjectModal = ({
   onCreate,
   onUpdate,
   onDelete,
+  onOpenWorktrees,
   onClose,
 }: {
   projects: readonly Project[];
@@ -28,6 +29,7 @@ export const ProjectModal = ({
   onCreate: (input: CreateProjectInput) => Promise<void>;
   onUpdate: (id: string, input: UpdateProjectInput) => Promise<void>;
   onDelete: (id: string) => Promise<void>;
+  onOpenWorktrees?: (projectId: string) => void;
   onClose: () => void;
 }) => {
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -113,6 +115,16 @@ export const ProjectModal = ({
                 )}
               </div>
               <div className="schedule-item__actions">
+                {onOpenWorktrees && project.directories.some((directory) => directory.git) && (
+                  <IconButton
+                    aria-label={`「${project.name}」の worktree を管理`}
+                    title="worktree 管理"
+                    disabled={busy}
+                    onClick={() => onOpenWorktrees(project.id)}
+                  >
+                    <GitBranch size={13} aria-hidden="true" />
+                  </IconButton>
+                )}
                 <IconButton
                   aria-label={`「${project.name}」を編集`}
                   title="編集"

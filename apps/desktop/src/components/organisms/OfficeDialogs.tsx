@@ -10,6 +10,7 @@ import { ProjectModal } from './ProjectModal.tsx';
 import { ScheduleModal } from './ScheduleModal.tsx';
 import { SettingsModal } from './SettingsModal.tsx';
 import { TaskModal } from './TaskModal.tsx';
+import { WorktreeModal } from './WorktreeModal.tsx';
 
 /** The form dialog that is currently open, wired to the backend. */
 export const OfficeDialogs = ({
@@ -18,6 +19,8 @@ export const OfficeDialogs = ({
   modal,
   bridge,
   visitDesk,
+  openTask,
+  openWorktreesModal,
   ...context
 }: DialogSubmitContext & {
   snapshot: OfficeSnapshot;
@@ -26,6 +29,8 @@ export const OfficeDialogs = ({
   modal: Exclude<NonNullable<ModalState>, { type: 'shortcuts' | 'palette' }>;
   bridge: TauriBridge;
   visitDesk: (agentId: string) => void;
+  openTask: (taskId: string) => void;
+  openWorktreesModal: (projectId: string, focusTarget?: string) => void;
 }) => {
   const {
     submitTask,
@@ -82,6 +87,21 @@ export const OfficeDialogs = ({
         onCreate={createProject}
         onUpdate={updateProject}
         onDelete={deleteProject}
+        onOpenWorktrees={(projectId) => openWorktreesModal(projectId)}
+        onClose={context.close}
+      />
+    );
+  }
+  if (modal.type === 'worktrees') {
+    return (
+      <WorktreeModal
+        projects={snapshot.projects ?? []}
+        initialProjectId={modal.projectId}
+        focusTarget={modal.focusTarget}
+        api={context.api}
+        onRefreshSnapshot={() => context.store.refresh()}
+        onOpenTask={openTask}
+        onNotify={(title, body) => context.push({ tone: 'success', title, body })}
         onClose={context.close}
       />
     );

@@ -8,12 +8,15 @@ import type {
   CreateProjectInput,
   CreateScheduleInput,
   CreateTaskInput,
+  CreateWorktreePrInput,
   ExecutionLog,
   FileAccessArea,
   IntegrationReport,
   OfficeSettings,
   OfficeSnapshot,
+  OpenWorktreeApp,
   Project,
+  ProjectWorktree,
   PromptTemplate,
   TemplateInput,
   Task,
@@ -23,6 +26,7 @@ import type {
   UpdateScheduleInput,
   UpdateSettingsInput,
   VoiceStatus,
+  WorktreePrResult,
 } from '@agents-office-app/domain';
 import type { DemoKind } from '../../domain/ports/office-repository.ts';
 import type { BinaryRequestFn, RequestFn } from './transport.ts';
@@ -143,6 +147,31 @@ export const createEndpoints = (request: RequestFn, requestBinary: BinaryRequest
     deleteProject: async (projectId: string) => {
       await request<{ ok: true }>('DELETE', `/api/projects/${id(projectId)}`);
     },
+    listProjectWorktrees: async (projectId: string) =>
+      (
+        await request<{ worktrees: ProjectWorktree[] }>(
+          'GET',
+          `/api/projects/${id(projectId)}/worktrees`,
+        )
+      ).worktrees,
+    deleteProjectWorktree: async (projectId: string, target: string) => {
+      await request<{ ok: true }>(
+        'DELETE',
+        `/api/projects/${id(projectId)}/worktrees?target=${id(target)}`,
+      );
+    },
+    openProjectWorktree: async (projectId: string, target: string, app: OpenWorktreeApp) => {
+      await request<{ ok: true }>('POST', `/api/projects/${id(projectId)}/worktrees`, {
+        action: 'open',
+        target,
+        app,
+      });
+    },
+    createProjectWorktreePr: (projectId: string, input: CreateWorktreePrInput) =>
+      request<WorktreePrResult>('POST', `/api/projects/${id(projectId)}/worktrees`, {
+        action: 'pr',
+        ...input,
+      }),
     runDemo: (kind: DemoKind = 'kickoff') =>
       request<{ ok: true; startedTaskIds: string[] }>('POST', '/api/demo/scenario', { kind }),
   };

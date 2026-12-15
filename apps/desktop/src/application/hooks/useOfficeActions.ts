@@ -11,6 +11,7 @@ export const useOfficeActions = ({
   openTaskModal,
   openAgentModal,
   openSettingsModal,
+  openWorktreesModal,
   openTask,
   ...context
 }: ActionContext & {
@@ -19,6 +20,7 @@ export const useOfficeActions = ({
   openTaskModal: OfficeActions['openTaskModal'];
   openAgentModal: OfficeActions['openAgentModal'];
   openSettingsModal: OfficeActions['openSettingsModal'];
+  openWorktreesModal: OfficeActions['openWorktreesModal'];
 }): OfficeActions => {
   const { api, store, bridge, run, push, select, visitDesk, showTask, navigationMark } = context;
   return useMemo<OfficeActions>(() => {
@@ -32,6 +34,7 @@ export const useOfficeActions = ({
       openTaskModal,
       openAgentModal,
       openSettingsModal,
+      openWorktreesModal,
       isBusy: (key) => busy.has(key),
     };
   }, [
@@ -48,6 +51,7 @@ export const useOfficeActions = ({
     openTaskModal,
     openAgentModal,
     openSettingsModal,
+    openWorktreesModal,
     openTask,
   ]);
 };

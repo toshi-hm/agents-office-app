@@ -1,7 +1,27 @@
-import type { TaskWorktree } from '../projects/git.ts';
+import { existsSync, realpathSync } from 'node:fs';
+import { isInsideDirectory, type TaskWorktree } from '../projects/git.ts';
 import type { Database } from 'bun:sqlite';
 import type { Agent, CreateTaskInput, Task } from '@agents-office-app/domain';
 import { OfficeError, now } from './error.ts';
+
+const canonicalPath = (path: string): string => {
+  try {
+    return realpathSync(path);
+  } catch {
+    return path;
+  }
+};
+
+export type ProjectWorktreeTaskRow = Readonly<{
+  id: string;
+  title: string;
+  status: Task['status'];
+  createdAt: string;
+  completedAt: string | null;
+  workspacePath: string;
+  directories: readonly string[];
+  worktrees: readonly TaskWorktree[];
+}>;
 
 export const createTaskQueries = (sql: Database, requireAgent: (id: string) => Agent) => {
   const getTask = (id: string) =>
@@ -49,16 +69,74 @@ export const createTaskQueries = (sql: Database, requireAgent: (id: string) => A
         .get(id)?.worktrees ?? '[]',
     );
   // Retries use the same set of worktrees. Never discard one while another request uses it.
-  const worktreesInUse = (target: string) =>
-    Boolean(
-      sql
-        .query<{ id: string }, [string]>(
-          "SELECT id FROM tasks WHERE completedAt IS NULL AND json_extract(worktrees, '$[0].target') = ? LIMIT 1",
-        )
-        .get(target),
-    );
+  const worktreesInUse = (target: string) => {
+    const normalized = canonicalPath(target);
+    const active = sql
+      .query<{ workspacePath: string; directories: string; worktrees: string | null }, []>(
+        'SELECT workspacePath, directories, worktrees FROM tasks WHERE completedAt IS NULL',
+      )
+      .all();
+    return active.some((row) => {
+      const trees = row.worktrees ? (JSON.parse(row.worktrees) as TaskWorktree[]) : [];
+      if (trees.some((tree) => canonicalPath(tree.target) === normalized)) return true;
+      const dirs = JSON.parse(row.directories || '[]') as string[];
+      return [row.workspacePath, ...dirs].some(
+        (dir) => dir && isInsideDirectory(normalized, canonicalPath(dir)),
+      );
+    });
+  };
   const saveWorktrees = (id: string, trees: TaskWorktree[]) =>
     sql.run('UPDATE tasks SET worktrees = ? WHERE id = ?', [JSON.stringify(trees), id]);
+
+  const listProjectTasksForWorktrees = (projectId: string): ProjectWorktreeTaskRow[] =>
+    sql
+      .query<
+        {
+          id: string;
+          title: string;
+          status: Task['status'];
+          createdAt: string;
+          completedAt: string | null;
+          workspacePath: string;
+          directories: string;
+          worktrees: string | null;
+        },
+        [string]
+      >(
+        `SELECT id, title, status, createdAt, completedAt, workspacePath, directories, worktrees
+        FROM tasks WHERE projectId = ? ORDER BY createdAt DESC, rowid DESC`,
+      )
+      .all(projectId)
+      .map((row) => ({
+        id: row.id,
+        title: row.title,
+        status: row.status,
+        createdAt: row.createdAt,
+        completedAt: row.completedAt,
+        workspacePath: row.workspacePath,
+        directories: JSON.parse(row.directories || '[]') as string[],
+        worktrees: row.worktrees ? (JSON.parse(row.worktrees) as TaskWorktree[]) : [],
+      }));
+
+  const markWorktreeDiscarded = (target: string) => {
+    const normalized = canonicalPath(target);
+    const rows = sql
+      .query<{ id: string; worktrees: string }, []>(
+        'SELECT id, worktrees FROM tasks WHERE worktrees IS NOT NULL',
+      )
+      .all();
+    for (const row of rows) {
+      const trees = JSON.parse(row.worktrees) as TaskWorktree[];
+      let changed = false;
+      for (const tree of trees) {
+        if (canonicalPath(tree.target) === normalized && tree.resolved !== 'discard') {
+          tree.resolved = 'discard';
+          changed = true;
+        }
+      }
+      if (changed) saveWorktrees(row.id, trees);
+    }
+  };
 
   /**
    * Where a request may change files, as fixed when it was asked: folders besides its workspace,
@@ -146,7 +224,12 @@ export const createTaskQueries = (sql: Database, requireAgent: (id: string) => A
   const addTaskInstruction = sql.transaction((id: string, text: string) => {
     const task = requireTask(id);
     const trees = getWorktrees(id);
-    if (task.parentTaskId || task.archivedAt || trees.some((tree) => tree.resolved === 'discard'))
+    if (trees.some((tree) => tree.resolved === 'discard' || !existsSync(tree.target)))
+      throw new OfficeError(
+        409,
+        'この依頼の worktree は削除されています。新しく依頼を作り直してください',
+      );
+    if (task.parentTaskId || task.archivedAt)
       throw new OfficeError(409, 'この仕事には追加指示を送れません');
     requireAgent(task.agentId);
     if (task.completedAt) {
@@ -191,6 +274,8 @@ export const createTaskQueries = (sql: Database, requireAgent: (id: string) => A
     getWorktrees,
     saveWorktrees,
     worktreesInUse,
+    listProjectTasksForWorktrees,
+    markWorktreeDiscarded,
     getTaskScope,
     requireTask,
     listQueued,

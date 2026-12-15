@@ -54,6 +54,9 @@
 | `POST` | `/api/projects` | Yes | `CreateProjectInput` (absolute folder paths, may be empty) | `201 { project: Project }` / `400` if a folder is missing |
 | `PATCH` | `/api/projects/:id` | Yes | `UpdateProjectInput` | `200 { project: Project }` |
 | `DELETE` | `/api/projects/:id` | Yes | - | `200 { ok: true }` |
+| `GET` | `/api/projects/:id/worktrees` | Yes | - | `200 { worktrees: ProjectWorktree[] }` (git is queried asynchronously) |
+| `POST` | `/api/projects/:id/worktrees` | Yes | `{ action: "open", target, app: "finder" \| "editor" }` or `{ action: "pr", target, title?, body?, draft? }` | `200 { ok: true }` / `200 WorktreePrResult` / `404` / `409` |
+| `DELETE` | `/api/projects/:id/worktrees` | Yes | `?target=<path>` (or JSON `{ target }`) | `200 { ok: true }` / `404` / `409` if in use or busy |
 | `POST` | `/api/demo/scenario` | Yes | `{ kind?: "kickoff" \| "approval" \| "stop_all" }` | `200 { ok: true, startedTaskIds: string[] }` |
 
 Tasks handed over by another task carry `parentTaskId` (clients cannot set it). A task in status
@@ -65,12 +68,15 @@ whether it is in a git repository (`git`) with a GitHub remote (`github`). A tas
 `projectId` works in the project's first folder and passes the others to the CLI with `--add-dir`,
 so changes inside them need no approval. With `useWorktree`, every git folder is replaced by a new
 worktree under `~/.agents-office/worktrees` on branch `agents-office/<repo>-<id>`; it is not removed
-afterwards. A project without folders keeps the agent's workspace and lets agy work outside it.
-Subtasks and retries keep the same folders.
+afterwards and can be inspected, opened in Finder or an editor, pushed to create a GitHub PR, or
+deleted (when unused) via `/api/projects/:id/worktrees`. Tasks with worktrees include `worktreeTargets`
+in snapshots so the UI can jump directly to their worktree. A project without folders keeps the agent's
+workspace and lets agy work outside it. Subtasks and retries keep the same folders.
 
 Retry creates a task with a new ID and copies the original title, prompt, kind, assignee, project and
 workspace path. The original task stays unchanged. Only root tasks in `failed` or `cancelled`
-status can be retried. The endpoint returns `409` for a subtask, any other status or a deleted assignee.
+status can be retried. The endpoint returns `409` for a subtask, any other status, a deleted assignee,
+or a deleted worktree (with a message advising the user to create a new request).
 
 Schedules (`OfficeSnapshot.schedules`) send their request to the agent at the given local time on the
 chosen days, checked every 20 seconds while the backend runs. A time missed by more than 15 minutes

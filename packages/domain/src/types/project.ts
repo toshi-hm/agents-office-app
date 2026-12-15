@@ -1,3 +1,5 @@
+import type { TaskStatus } from './task.ts';
+
 /** A folder of a project, with what was found about it when the project was saved. */
 export type ProjectDirectory = Readonly<{
   path: string;
@@ -28,3 +30,50 @@ export type CreateProjectInput = Readonly<{
 }>;
 
 export type UpdateProjectInput = Partial<CreateProjectInput>;
+
+export type WorktreeTaskLink = Readonly<{
+  id: string;
+  title: string;
+  status: TaskStatus;
+  createdAt: string;
+}>;
+
+/** One managed git worktree belonging to a project. */
+export type ProjectWorktree = Readonly<{
+  /** Absolute path to the worktree directory. */
+  target: string;
+  /** Absolute path to the source git repository top-level directory. */
+  top: string;
+  /** Branch checked out in this worktree (e.g. agents-office/repo-1234abcd). */
+  branch: string;
+  /** Original branch when created (empty if detached). */
+  original: string;
+  /** ISO timestamp when this worktree was created. */
+  createdAt: string;
+  /** True when uncommitted or untracked changes exist in the worktree. */
+  dirty: boolean;
+  /** Commits ahead of the original branch, or null if comparison is unavailable. */
+  ahead: number | null;
+  /** Commits behind the original branch, or null if comparison is unavailable. */
+  behind: number | null;
+  /** True when the repository has a GitHub remote (recorded on the project). */
+  github: boolean;
+  /** True when an active (incomplete) request currently uses this worktree. */
+  inUse: boolean;
+  /** Linked requests using this worktree, newest first. */
+  tasks: readonly WorktreeTaskLink[];
+}>;
+
+export type OpenWorktreeApp = 'finder' | 'editor';
+
+export type CreateWorktreePrInput = Readonly<{
+  target: string;
+  title?: string;
+  body?: string;
+  draft?: boolean;
+}>;
+
+export type WorktreePrResult = Readonly<{
+  url: string;
+  branch: string;
+}>;
