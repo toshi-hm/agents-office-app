@@ -142,3 +142,23 @@ test('passes codex text through unchanged', () => {
   reader.end();
   expect(logs).toEqual([['stdout', '{"type":"x"} partial']]);
 });
+
+test('reads Claude result usage including USD', () => {
+  const { reader } = collect('claude');
+  reader.push(
+    '{"type":"result","subtype":"success","is_error":false,"result":"OK","total_cost_usd":0.00231,"usage":{"input_tokens":3,"cache_read_input_tokens":128,"output_tokens":5}}\n',
+  );
+  expect(reader.usage()).toEqual({ inputTokens: 3, outputTokens: 5, costUsd: 0.00231 });
+});
+
+test('keeps Codex final answer separate from turn usage', () => {
+  const { reader, text } = collect('codex');
+  reader.push(
+    '{"type":"item.completed","item":{"id":"item_0","type":"agent_message","text":"OK"}}\n{"type":"turn.com',
+  );
+  reader.push('pleted","usage":{"input_tokens":148,"cached_input_tokens":128,"output_tokens":0}}');
+  reader.end();
+  expect(reader.report()?.text).toBe('OK');
+  expect(text()).toBe('OK\n');
+  expect(reader.usage()).toEqual({ inputTokens: 148, outputTokens: 0, costUsd: null });
+});

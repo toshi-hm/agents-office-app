@@ -1,3 +1,4 @@
+import { formatUsage } from '../../domain/shared/format-usage.ts';
 import type { Agent, Execution, ExecutionLog, Task } from '@agents-office-app/domain';
 import type { OfficeActions } from '../../application/actions/office-actions.ts';
 import { getTaskLogs } from '../../domain/conversation/log-segments.ts';
@@ -88,6 +89,11 @@ export const CurrentTaskCard = ({
               onRetry={actions.retryTask}
             />
             <LiveTaskTiming task={task} execution={runs[0]} logs={taskLogs} now={fixedNow} />
+            <p className="empty">
+              この仕事のトークンと費用
+              <br />
+              {formatUsage(runs.filter((run) => run.finishedAt))}
+            </p>
             <SubtaskList subtasks={subtasks} agents={agents} onSelectAgent={actions.select} />
           </div>
           {/* Each key resets its own state when another request opens; siblings must not share one. */}

@@ -58,6 +58,7 @@ export const buildCliCommand = (
         // The default workspace holds several repositories and is not one itself.
         'codex',
         'exec',
+        '--json',
         '--approve-for-me',
         '--skip-git-repo-check',
         ...addDirs,

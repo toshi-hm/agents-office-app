@@ -1,5 +1,5 @@
 import type { Database } from 'bun:sqlite';
-import type { Execution, Task } from '@agents-office-app/domain';
+import type { Execution, ExecutionUsage, Task } from '@agents-office-app/domain';
 import {
   readCliProcessIdentity,
   signalCliGroup,
@@ -127,6 +127,14 @@ export const createExecutionQueries = (
   });
 
   return {
+    recordUsage: (id: string, usage: ExecutionUsage) => {
+      sql.run('UPDATE executions SET inputTokens = ?, outputTokens = ?, costUsd = ? WHERE id = ?', [
+        usage.inputTokens,
+        usage.outputTokens,
+        usage.costUsd,
+        id,
+      ]);
+    },
     getExecution,
     beginExecution,
     setExecutionStatus,

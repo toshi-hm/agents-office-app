@@ -5,6 +5,7 @@ export const STATS_DAYS = 7;
 export type DailyCount = Readonly<{ date: string; label: string; count: number }>;
 
 export type AgentWorkStats = Readonly<{
+  usage: readonly Execution[];
   succeeded: number;
   failed: number;
   cancelled: number;
@@ -75,6 +76,12 @@ export const summarizeAgentWork = (
   }
 
   return {
+    usage: executions.filter(
+      (run) =>
+        run.agentId === agentId &&
+        run.finishedAt &&
+        byDate.has(localDateKey(new Date(run.finishedAt))),
+    ),
     succeeded,
     failed,
     cancelled,

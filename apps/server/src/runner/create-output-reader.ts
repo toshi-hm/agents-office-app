@@ -1,4 +1,4 @@
-import type { LogStream, ProviderKind } from '@agents-office-app/domain';
+import type { ExecutionUsage, LogStream, ProviderKind } from '@agents-office-app/domain';
 
 type Json = Readonly<Record<string, unknown>>;
 type Emit = (stream: LogStream, text: string) => void;
@@ -47,15 +47,27 @@ const describeTool = (name: string, input: unknown): string => {
   return `▶ ${name}${detail ? `: ${oneLine(detail)}` : ''}`;
 };
 
-/**
- * Turns CLI stdout into readable progress. claude and agy report JSON events line by line;
- * codex already prints its progress as text, which passes through untouched.
- */
+const tokens = (value: unknown) =>
+  typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 ? value : null;
+
+const readUsage = (event: Json): ExecutionUsage => {
+  const usage = asObject(event.usage);
+  const cost = event.total_cost_usd;
+  return {
+    inputTokens: tokens(usage.input_tokens),
+    outputTokens: tokens(usage.output_tokens),
+    costUsd:
+      event.type === 'result' && typeof cost === 'number' && Number.isFinite(cost) && cost >= 0
+        ? cost
+        : null,
+  };
+};
 export const createOutputReader = (
   provider: ProviderKind,
   emit: Emit,
   now: () => number = Date.now,
 ) => {
+  let usage: ExecutionUsage | null = null;
   let buffer = '';
   let report: CliReport | null = null;
   let atLineStart = true;
@@ -120,6 +132,7 @@ export const createOutputReader = (
         line('system', `${indent}✗ ツールが失敗しました: ${oneLine(reason ?? '')}`);
       }
     } else if (event.type === 'result') {
+      usage = readUsage(event);
       const denied = [...new Set(asList(event.permission_denials).map((d) => asText(d.tool_name)))];
       if (denied.length) line('system', `権限がなく実行できなかったツール: ${denied.join(', ')}`);
       const failed = event.is_error === true;
@@ -161,13 +174,36 @@ export const createOutputReader = (
     return true;
   };
 
-  const read = provider === 'claude' ? readClaude : provider === 'agy' ? readAgy : null;
-  const readLine = (raw: string) => {
+  const readCodex = (event: Json): boolean => {
+    const item = asObject(event.item);
+    if (event.type === 'item.completed' && item.type === 'agent_message') {
+      finish(asText(item.text), false);
+    } else if (event.type === 'item.started' && item.type === 'command_execution') {
+      line('system', describeTool('command', item));
+    } else if (event.type === 'turn.completed') {
+      usage = readUsage(event);
+    } else if (event.type === 'turn.failed') {
+      finish(asText(asObject(event.error).message), true);
+    } else if (event.type === 'error') {
+      line('system', asText(event.message));
+    }
+    return typeof event.type === 'string';
+  };
+
+  const read =
+    provider === 'codex'
+      ? readCodex
+      : provider === 'claude'
+        ? readClaude
+        : provider === 'agy'
+          ? readAgy
+          : null;
+  const readLine = (raw: string, ending = '\n') => {
     const event = parseLine(raw);
     // Anything that is not an event (warnings, plain errors) is shown as it came.
     if (event && read?.(event)) return;
     unparsed = `${unparsed}${raw}\n`.slice(-4_000);
-    write('stdout', `${raw}\n`);
+    write('stdout', raw + ending);
   };
 
   return {
@@ -178,10 +214,11 @@ export const createOutputReader = (
       for (const raw of lines) if (raw.trim()) readLine(raw);
     },
     end: () => {
-      if (buffer.trim()) readLine(buffer);
+      if (buffer.trim()) readLine(buffer, provider === 'codex' ? '' : '\n');
       buffer = '';
       flushPartial();
     },
+    usage: () => usage,
     report: (): CliReport | null => report,
     unparsed: (): string => unparsed,
   };
