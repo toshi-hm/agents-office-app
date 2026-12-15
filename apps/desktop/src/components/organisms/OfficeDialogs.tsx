@@ -21,8 +21,8 @@ export const OfficeDialogs = ({
 }: DialogSubmitContext & {
   snapshot: OfficeSnapshot;
   avatarUrls?: Readonly<Record<string, string>> | undefined;
-  /** The shortcuts dialog needs no office data, so the page shows it on its own. */
-  modal: Exclude<NonNullable<ModalState>, { type: 'shortcuts' }>;
+  /** The shortcuts dialog and the palette are shown by the page on their own. */
+  modal: Exclude<NonNullable<ModalState>, { type: 'shortcuts' | 'palette' }>;
   bridge: TauriBridge;
   visitDesk: (agentId: string) => void;
 }) => {
