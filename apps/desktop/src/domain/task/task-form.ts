@@ -5,6 +5,7 @@ import type {
   Project,
   ProviderKind,
   ReasoningEffort,
+  RelayStep,
 } from '@agents-office-app/domain';
 import { getModelForProvider } from '../agent/provider-models.ts';
 
@@ -34,6 +35,8 @@ export type TaskForm = Readonly<{
   projectId: string;
   /** Local `YYYY-MM-DDTHH:MM` to send it at, as the date field gives it; null sends it now. */
   runAt: string | null;
+  /** Requests to make, in order, once this one has succeeded. */
+  relay: readonly RelayStep[];
 }>;
 
 export const createTaskForm = (agent: Agent | undefined): TaskForm => ({
@@ -46,6 +49,7 @@ export const createTaskForm = (agent: Agent | undefined): TaskForm => ({
   workspacePath: agent?.workspacePath ?? '',
   projectId: '',
   runAt: null,
+  relay: [],
 });
 
 /** Switching the target agent keeps the text but adopts that agent's settings. */
@@ -55,6 +59,7 @@ export const retargetTaskForm = (form: TaskForm, agent: Agent | undefined): Task
   prompt: form.prompt,
   projectId: form.projectId,
   runAt: form.runAt,
+  relay: form.relay,
 });
 
 /** Changing provider selects that provider's default model, or restores the agent's own. */
@@ -91,6 +96,9 @@ export const buildTaskInput = (
     effort: form.effort,
     ...(workspacePath ? { workspacePath } : {}),
     ...(project ? { projectId: project.id } : {}),
+    ...(form.relay.length
+      ? { relay: form.relay.map(({ agentId, prompt }) => ({ agentId, prompt: prompt.trim() })) }
+      : {}),
   };
 };
 
@@ -110,3 +118,6 @@ export const buildReservationInput = (form: TaskForm): CreateReservationInput =>
   ...buildTaskInput(form),
   runAt: new Date(form.runAt ?? '').toISOString(),
 });
+/** Every lined-up request needs someone and something to do before the form may be sent. */
+export const isRelayComplete = (relay: readonly RelayStep[]): boolean =>
+  relay.every(({ agentId, prompt }) => agentId && prompt.trim());

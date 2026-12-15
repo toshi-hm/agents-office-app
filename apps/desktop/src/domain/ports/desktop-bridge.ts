@@ -28,6 +28,10 @@ export type BridgeCommands = {
   openPathInFinder(path: string): Promise<boolean>;
   openPathInTerminal(path: string): Promise<boolean>;
   pickWorkspaceDirectory(defaultPath?: string): Promise<string | null>;
+  /** Full paths of the picked files; null when the host gives no paths (browser preview). */
+  pickAttachmentFiles(): Promise<string[] | null>;
+  /** Files dropped from Finder, with where they landed in page pixels. The browser never calls. */
+  onFileDrop(handler: (paths: string[], x: number, y: number) => void): () => void;
   /** Resolves false when the host cannot open System Settings (browser preview). */
   openFullDiskAccessSettings(): Promise<boolean>;
   updateTrayState(state: TrayState): Promise<void>;

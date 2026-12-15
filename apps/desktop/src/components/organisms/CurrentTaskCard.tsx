@@ -11,6 +11,7 @@ import { TaskSummary } from '../molecules/TaskSummary.tsx';
 import { ChangeCards } from '../molecules/ChangeCards.tsx';
 import { TaskConversation } from './TaskConversation.tsx';
 import { LiveTaskTiming } from './LiveTaskTiming.tsx';
+import { renderAttachments } from './AttachmentBar.tsx';
 import { renderVoice } from './VoiceButton.tsx';
 
 /** One of the agent's requests as a conversation, with a picker to switch between requests. */
@@ -125,6 +126,8 @@ export const CurrentTaskCard = ({
               key={`composer:${task.id}`}
               busy={actions.isBusy(`instruct:${task.id}`)}
               voice={voice}
+              workspacePath={task.workspacePath}
+              attachments={renderAttachments}
               onSend={(prompt) => actions.instructTask(task.id, prompt)}
             />
           )}

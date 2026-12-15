@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { OfficeActions } from './application/actions/office-actions.ts';
+import { AttachmentBar, AttachmentContext } from './components/organisms/AttachmentBar.tsx';
 import { AgentInspector } from './components/organisms/AgentInspector.tsx';
 import { SettingsModal } from './components/organisms/SettingsModal.tsx';
 import { Sidebar } from './components/organisms/Sidebar.tsx';
@@ -50,6 +51,31 @@ const busy = snapshot({
 });
 
 describe('desktop screens', () => {
+  const host = {
+    pickFiles: null,
+    save: async () => '',
+    onDrop: () => noop,
+    onError: noop,
+    macFileAccess: false,
+  };
+
+  test('attachment bar shows each file and warns about ones outside the work folder', () => {
+    const bar = createElement(AttachmentBar, {
+      paths: ['/w/app/a.ts', '/Users/me/Desktop/shot.png'],
+      onChange: noop,
+      folders: ['/w/app'],
+    });
+    const html = renderToStaticMarkup(createElement(AttachmentContext, { value: host }, bar));
+    for (const text of ['添付', 'a.ts', 'shot.png', 'shot.pngを外す', '作業フォルダの外']) {
+      expect(html).toContain(text);
+    }
+    const allowed = renderToStaticMarkup(
+      createElement(AttachmentContext, { value: { ...host, macFileAccess: true } }, bar),
+    );
+    expect(allowed).not.toContain('作業フォルダの外');
+    expect(renderToStaticMarkup(bar)).toBe('');
+  });
+
   test('shortcuts dialog lists every command with its key', () => {
     const html = renderToStaticMarkup(
       createElement(ShortcutsModal, {
@@ -334,17 +360,23 @@ describe('desktop screens', () => {
 
   test('task dialog defaults to the requested agent', () => {
     const html = renderToStaticMarkup(
-      createElement(TaskModal, {
-        snapshot: busy,
-        agentId: 'p1',
-        onReserve: async () => {},
-        canBrowse: false,
-        onPickDirectory: async () => null,
-        onSubmit: async () => {},
-        onClose: noop,
-      }),
+      createElement(
+        AttachmentContext,
+        { value: host },
+        createElement(TaskModal, {
+          snapshot: busy,
+          agentId: 'p1',
+          onReserve: async () => {},
+          canBrowse: false,
+          onPickDirectory: async () => null,
+          onSubmit: async () => {},
+          onClose: noop,
+        }),
+      ),
     );
     expect(html).toContain('<option value="p1" selected="">社長さん（社長）</option>');
+    for (const label of ['添付', '次に頼む仕事を追加', '送信日時を指定'])
+      expect(html).toContain(label);
     expect(html).toContain('Antigravity');
     expect(html).toContain('フォルダ選択はデスクトップアプリで利用できます');
   });

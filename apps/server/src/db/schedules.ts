@@ -73,6 +73,7 @@ export const createScheduleQueries = (sql: Database, requireAgent: (id: string) 
     ...settings
   }: CreateReservationInput): TaskSchedule => {
     requireAgent(agentId);
+    for (const step of settings.relay ?? []) requireAgent(step.agentId);
     const id = crypto.randomUUID();
     const timestamp = now();
     sql.run(

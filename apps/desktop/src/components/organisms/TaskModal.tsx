@@ -7,16 +7,20 @@ import type {
 } from '@agents-office-app/domain';
 import { useDialogForm } from '../../application/hooks/useDialogForm.ts';
 import { useNow } from '../../application/hooks/useNow.ts';
+import { appendAttachments } from '../../domain/task/attachments.ts';
 import {
   buildReservationInput,
   buildTaskInput,
   createTaskForm,
+  isRelayComplete,
   reservationProblem,
   retargetTaskForm,
 } from '../../domain/task/task-form.ts';
+import { RelayStepsField } from '../molecules/RelayStepsField.tsx';
 import { TaskReservationField } from '../molecules/TaskReservationField.tsx';
 import { TaskAssigneeField } from '../molecules/TaskAssigneeField.tsx';
 import { TaskFormFields } from '../molecules/TaskFormFields.tsx';
+import { AttachmentBar } from './AttachmentBar.tsx';
 import { ModalDialog } from './ModalDialog.tsx';
 import { renderVoice } from './VoiceButton.tsx';
 
@@ -44,6 +48,8 @@ export const TaskModal = ({
   const [form, setForm] = useState(() => createTaskForm(find(agentId)));
   const { busy, error, submit, browse } = useDialogForm(onPickDirectory);
   const [speaking, setSpeaking] = useState(false);
+  const [attachments, setAttachments] = useState<readonly string[]>([]);
+  const project = snapshot.projects?.find(({ id }) => id === form.projectId);
   const agent = find(form.agentId);
   const targetId = agent?.id;
   const reserving = form.runAt !== null;
@@ -56,14 +62,22 @@ export const TaskModal = ({
     <ModalDialog
       title="仕事を依頼"
       submitLabel={busy ? '送信中…' : reserving ? '予約する' : '依頼する'}
-      canSubmit={!busy && !speaking && Boolean(form.prompt.trim()) && Boolean(agent) && !problem}
+      canSubmit={
+        !busy &&
+        !speaking &&
+        Boolean(form.prompt.trim()) &&
+        Boolean(agent) &&
+        isRelayComplete(form.relay) &&
+        !problem
+      }
       error={error}
       onSubmit={() =>
-        void submit(() =>
-          reserving
-            ? onReserve(buildReservationInput(form))
-            : onSubmit(buildTaskInput(form, snapshot.projects)),
-        )
+        void submit(() => {
+          const request = { ...form, prompt: appendAttachments(form.prompt, attachments) };
+          return reserving
+            ? onReserve(buildReservationInput(request))
+            : onSubmit(buildTaskInput(request, snapshot.projects));
+        })
       }
       onClose={onClose}
     >
@@ -94,12 +108,29 @@ export const TaskModal = ({
         projects={snapshot.projects ?? []}
         canBrowse={canBrowse}
         voice={(onText) => renderVoice(onText, setSpeaking)}
+        attachments={
+          <AttachmentBar
+            paths={attachments}
+            onChange={setAttachments}
+            folders={
+              project?.directories.length
+                ? project.directories.map(({ path }) => path)
+                : [form.workspacePath || agent?.workspacePath || '']
+            }
+          />
+        }
         onUpdate={setForm}
         onBrowse={() =>
           browse(form.workspacePath, (workspacePath) =>
             setForm((current) => ({ ...current, workspacePath })),
           )
         }
+      />
+      <RelayStepsField
+        teams={snapshot.teams}
+        agents={snapshot.agents}
+        steps={form.relay}
+        onChange={(relay) => setForm((current) => ({ ...current, relay }))}
       />
       <TaskReservationField
         runAt={form.runAt}

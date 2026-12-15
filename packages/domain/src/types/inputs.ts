@@ -26,6 +26,9 @@ export type UpdateAgentInput = Readonly<{
   statusNote?: string | null;
 }>;
 
+/** A request to make once the one before it has finished successfully. */
+export type RelayStep = Readonly<{ agentId: string; prompt: string }>;
+
 export type CreateTaskInput = Readonly<{
   title: string;
   prompt: string;
@@ -43,6 +46,8 @@ export type CreateTaskInput = Readonly<{
   directories?: readonly string[];
   /** Files anywhere may be changed: the project had no folders. Set by the server only. */
   anywhere?: boolean;
+  /** Requests to hand on in order, each with the result of the one before it. */
+  relay?: readonly RelayStep[];
 }>;
 
 export type DecideApprovalInput = Readonly<{

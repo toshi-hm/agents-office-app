@@ -34,7 +34,7 @@ export type TaskSchedule = Readonly<{
 
 export type ReservationSettings = Pick<
   CreateTaskInput,
-  'kind' | 'provider' | 'model' | 'effort' | 'workspacePath'
+  'kind' | 'provider' | 'model' | 'effort' | 'workspacePath' | 'relay'
 >;
 
 /** A request sent once at `runAt`. Projects are not supported: their worktrees are made on sending. */

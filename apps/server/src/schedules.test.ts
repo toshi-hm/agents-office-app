@@ -313,7 +313,9 @@ const reservation = {
 test('only outstanding reservations run at the specified time', () => {
   const office = setupScheduler(at(1, 8));
   try {
-    const due = office.db.createReservation(reservation);
+    const prompt = '確認する\n\n添付ファイル:\n- /work/report.md';
+    const relay = [{ agentId: 'agent-dev-agy', prompt: '要約する' }];
+    const due = office.db.createReservation({ ...reservation, prompt, relay });
     const early = office.db.createReservation(reservation);
     const cancelled = office.db.createReservation(reservation);
     office.db.deleteSchedule(cancelled.id);
@@ -325,6 +327,8 @@ test('only outstanding reservations run at the specified time', () => {
     expect(() => office.scheduler.runNow(due.id)).toThrow();
     expect(office.sent).toHaveLength(2);
     expect(office.sent[1]?.model).toBe('test-model');
+    const scheduled = office.db.snapshot().tasks.find(({ id }) => id === office.sent[1]?.id);
+    expect(scheduled).toMatchObject({ prompt, relay: { steps: relay } });
     expect(office.db.listSchedules()).toEqual([]);
   } finally {
     office.scheduler.close();

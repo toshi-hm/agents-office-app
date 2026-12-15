@@ -30,6 +30,7 @@ import { hasUnsentInput } from '../../infrastructure/dom/unsent-input.ts';
 import { ToastStack } from '../molecules/ToastStack.tsx';
 import { UpdateNotice } from '../molecules/UpdateNotice.tsx';
 import { CommandPalette } from '../organisms/CommandPalette.tsx';
+import { AttachmentContext } from '../organisms/AttachmentBar.tsx';
 import { OfficeDialogs } from '../organisms/OfficeDialogs.tsx';
 import { ShortcutsModal } from '../organisms/ShortcutsModal.tsx';
 import { VoiceContext } from '../organisms/VoiceButton.tsx';
@@ -154,6 +155,17 @@ export const OfficePage = ({ bridge }: { bridge: TauriBridge }) => {
     }),
     [api, fail, voiceSession, status, install, cancel],
   );
+  const macFileAccess = snapshot?.settings.macFileAccess ?? false;
+  const attachments = useMemo(
+    () => ({
+      pickFiles: bridge.isNative ? bridge.pickAttachmentFiles : null,
+      save: api.saveAttachment,
+      onDrop: bridge.onFileDrop,
+      onError: fail,
+      macFileAccess,
+    }),
+    [api, bridge, fail, macFileAccess],
+  );
   // Restarting stops running work and drops what is being written. The backend is asked afresh, so
   // only a task started in the moment before it closes can still be caught.
   const canRestart = useCallback(async () => {
@@ -238,5 +250,9 @@ export const OfficePage = ({ bridge }: { bridge: TauriBridge }) => {
       </div>
     </VoiceContext>
   );
-  return <TemplateContext value={{ api, agents: snapshot?.agents ?? [] }}>{page}</TemplateContext>;
+  return (
+    <TemplateContext value={{ api, agents: snapshot?.agents ?? [] }}>
+      <AttachmentContext value={attachments}>{page}</AttachmentContext>
+    </TemplateContext>
+  );
 };
