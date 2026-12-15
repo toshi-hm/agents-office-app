@@ -1,5 +1,6 @@
 import type {
   Agent,
+  CreateReservationInput,
   CreateTaskInput,
   Project,
   ProviderKind,
@@ -31,6 +32,8 @@ export type TaskForm = Readonly<{
   workspacePath: string;
   /** Empty for none. */
   projectId: string;
+  /** Local `YYYY-MM-DDTHH:MM` to send it at, as the date field gives it; null sends it now. */
+  runAt: string | null;
 }>;
 
 export const createTaskForm = (agent: Agent | undefined): TaskForm => ({
@@ -42,6 +45,7 @@ export const createTaskForm = (agent: Agent | undefined): TaskForm => ({
   effort: agent?.effort ?? 'medium',
   workspacePath: agent?.workspacePath ?? '',
   projectId: '',
+  runAt: null,
 });
 
 /** Switching the target agent keeps the text but adopts that agent's settings. */
@@ -50,6 +54,7 @@ export const retargetTaskForm = (form: TaskForm, agent: Agent | undefined): Task
   title: form.title,
   prompt: form.prompt,
   projectId: form.projectId,
+  runAt: form.runAt,
 });
 
 /** Changing provider selects that provider's default model, or restores the agent's own. */
@@ -88,3 +93,20 @@ export const buildTaskInput = (
     ...(project ? { projectId: project.id } : {}),
   };
 };
+
+/** Why the reservation cannot be made yet, or null when it can. */
+export const reservationProblem = (form: TaskForm, now: Date): string | null => {
+  if (form.runAt === null) return null;
+  if (form.projectId) return '予約した依頼ではプロジェクトを選べません';
+  const time = new Date(form.runAt);
+  if (Number.isNaN(time.getTime())) return '送信日時を入力してください';
+  if (time <= now) return '送信日時には、これから先の日時を入力してください';
+  return null;
+};
+
+/** The same request, kept by the server until `runAt`. Projects are not supported here. */
+export const buildReservationInput = (form: TaskForm): CreateReservationInput => ({
+  // Without the project list no projectId is added.
+  ...buildTaskInput(form),
+  runAt: new Date(form.runAt ?? '').toISOString(),
+});

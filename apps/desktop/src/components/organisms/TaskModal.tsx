@@ -1,8 +1,20 @@
 import { TemplatePicker } from './TemplatePicker.tsx';
 import { useEffect, useState } from 'react';
-import type { CreateTaskInput, OfficeSnapshot } from '@agents-office-app/domain';
+import type {
+  CreateReservationInput,
+  CreateTaskInput,
+  OfficeSnapshot,
+} from '@agents-office-app/domain';
 import { useDialogForm } from '../../application/hooks/useDialogForm.ts';
-import { buildTaskInput, createTaskForm, retargetTaskForm } from '../../domain/task/task-form.ts';
+import { useNow } from '../../application/hooks/useNow.ts';
+import {
+  buildReservationInput,
+  buildTaskInput,
+  createTaskForm,
+  reservationProblem,
+  retargetTaskForm,
+} from '../../domain/task/task-form.ts';
+import { TaskReservationField } from '../molecules/TaskReservationField.tsx';
 import { TaskAssigneeField } from '../molecules/TaskAssigneeField.tsx';
 import { TaskFormFields } from '../molecules/TaskFormFields.tsx';
 import { ModalDialog } from './ModalDialog.tsx';
@@ -14,6 +26,7 @@ export const TaskModal = ({
   canBrowse,
   onPickDirectory,
   onSubmit,
+  onReserve,
   onVisitDesk,
   onClose,
 }: {
@@ -23,6 +36,7 @@ export const TaskModal = ({
   onPickDirectory: (current: string) => Promise<string | null>;
   onVisitDesk?: (id: string) => void;
   onSubmit: (input: CreateTaskInput) => Promise<void>;
+  onReserve: (input: CreateReservationInput) => Promise<void>;
   onClose: () => void;
 }) => {
   const find = (id: string) => snapshot.agents.find((agent) => agent.id === id);
@@ -32,6 +46,8 @@ export const TaskModal = ({
   const [speaking, setSpeaking] = useState(false);
   const agent = find(form.agentId);
   const targetId = agent?.id;
+  const reserving = form.runAt !== null;
+  const problem = reservationProblem(form, new Date(useNow(reserving, 15_000)));
   useEffect(() => {
     if (targetId) onVisitDesk?.(targetId);
   }, [targetId, onVisitDesk]);
@@ -39,10 +55,16 @@ export const TaskModal = ({
   return (
     <ModalDialog
       title="仕事を依頼"
-      submitLabel={busy ? '送信中…' : '依頼する'}
-      canSubmit={!busy && !speaking && Boolean(form.prompt.trim()) && Boolean(agent)}
+      submitLabel={busy ? '送信中…' : reserving ? '予約する' : '依頼する'}
+      canSubmit={!busy && !speaking && Boolean(form.prompt.trim()) && Boolean(agent) && !problem}
       error={error}
-      onSubmit={() => void submit(() => onSubmit(buildTaskInput(form, snapshot.projects)))}
+      onSubmit={() =>
+        void submit(() =>
+          reserving
+            ? onReserve(buildReservationInput(form))
+            : onSubmit(buildTaskInput(form, snapshot.projects)),
+        )
+      }
       onClose={onClose}
     >
       <TaskAssigneeField
@@ -78,6 +100,11 @@ export const TaskModal = ({
             setForm((current) => ({ ...current, workspacePath })),
           )
         }
+      />
+      <TaskReservationField
+        runAt={form.runAt}
+        problem={problem}
+        onChange={(runAt) => setForm((current) => ({ ...current, runAt }))}
       />
     </ModalDialog>
   );

@@ -89,6 +89,9 @@ export const initializeSchema = (sql: Database) => {
   addColumn(sql, 'tasks', 'directories', "TEXT NOT NULL DEFAULT '[]'");
   addColumn(sql, 'tasks', 'worktrees', 'TEXT');
   addColumn(sql, 'tasks', 'anywhere', 'INTEGER NOT NULL DEFAULT 0');
+  // A reservation's one-off time, and its run settings as JSON.
+  addColumn(sql, 'schedules', 'runAt', 'TEXT');
+  addColumn(sql, 'schedules', 'settings', 'TEXT');
   detachPresident(sql);
   createTaskCompletions(sql);
   sql.exec(`

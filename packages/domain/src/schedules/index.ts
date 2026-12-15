@@ -47,7 +47,8 @@ export const nextScheduledRun = (schedule: Timing, now: Date): Date | null => {
 /**
  * Whether the schedule should send its request now. A time that passed before the schedule was
  * last saved or ran on time never counts, and one missed by more than the grace period is skipped.
- * Sending by hand does not use up a time.
+ * Sending by hand does not use up a time. A reservation is due once, from its time until the grace
+ * period ends; `lastScheduledAt` marks that its time has been dealt with.
  */
 export const isScheduleDue = (
   schedule: TaskSchedule,
@@ -55,6 +56,10 @@ export const isScheduleDue = (
   graceMs = SCHEDULE_GRACE_MS,
 ): boolean => {
   if (!schedule.enabled) return false;
+  if (schedule.runAt !== null) {
+    const late = now.getTime() - Date.parse(schedule.runAt);
+    return !schedule.lastScheduledAt && late >= 0 && late <= graceMs;
+  }
   const slot = latestScheduledRun(schedule, now);
   if (!slot) return false;
   const since = Math.max(
@@ -63,3 +68,22 @@ export const isScheduleDue = (
   );
   return slot.getTime() > since && now.getTime() - slot.getTime() <= graceMs;
 };
+
+/**
+ * Whether a reservation's time passed while it could not be sent on time: before the office
+ * started (`startedAt`), or by more than the grace period. The user decides whether to send it.
+ */
+export const isReservationOverdue = (
+  schedule: TaskSchedule,
+  now: Date,
+  startedAt: Date,
+  graceMs = SCHEDULE_GRACE_MS,
+): boolean => {
+  if (schedule.runAt === null || schedule.lastScheduledAt) return false;
+  const runAt = Date.parse(schedule.runAt);
+  return runAt <= now.getTime() && (runAt < startedAt.getTime() || now.getTime() - runAt > graceMs);
+};
+
+/** A reservation whose time has been dealt with but which was not sent: it waits for the user. */
+export const isReservationWaiting = (schedule: TaskSchedule): boolean =>
+  schedule.runAt !== null && schedule.lastScheduledAt !== null;

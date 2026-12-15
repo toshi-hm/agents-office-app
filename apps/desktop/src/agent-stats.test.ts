@@ -107,6 +107,8 @@ describe('agent work stats', () => {
       archiveTask: noop,
       retryTask: noop,
       taskChanges: async () => [],
+      sendReservation: () => {},
+      cancelReservation: () => {},
       instructTask: async () => true,
       assign: async () => true,
       openTaskModal: noop,

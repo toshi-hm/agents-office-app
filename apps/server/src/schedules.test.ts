@@ -1,3 +1,6 @@
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { expect, test } from 'bun:test';
 import type { OfficeSnapshot, Task, TaskSchedule } from '@agents-office-app/domain';
 import { openOfficeDb } from './db.ts';
@@ -7,8 +10,7 @@ import { createOfficeServer } from './server.ts';
 // Tuesday 1 December 2026, local time.
 const at = (day: number, hours: number, minutes = 0) => new Date(2026, 11, day, hours, minutes);
 
-const setupScheduler = (start: Date) => {
-  const db = openOfficeDb();
+const setupScheduler = (start: Date, db = openOfficeDb()) => {
   let clock = start;
   const sent: Task[] = [];
   let changes = 0;
@@ -180,6 +182,8 @@ test('a failing check is logged and the timer keeps going', async () => {
       requireSchedule: () => {
         throw new Error('unused');
       },
+      markScheduleMissed: () => {},
+      deleteSchedule: () => {},
       markScheduleRun: () => {},
     },
     enqueue: () => [],
@@ -252,6 +256,15 @@ test('schedules are managed over HTTP and can be run at once', async () => {
     }
     expect((await api('/schedules', 'POST', { ...input, agentId: 'missing' })).status).toBe(404);
 
+    const once = { ...reservation, runAt: new Date(Date.now() + 60000).toISOString() };
+    expect(
+      (await api('/schedules', 'POST', { ...once, runAt: new Date(0).toISOString() })).status,
+    ).toBe(400);
+    expect((await api('/schedules', 'POST', once)).status).toBe(201);
+    const [pending] = (await snapshot()).schedules ?? [];
+    expect(pending?.runAt).toBe(once.runAt);
+    expect((await api('/schedules/' + pending?.id, 'DELETE')).status).toBe(200);
+
     const created = await api('/schedules', 'POST', { ...input, weekdays: [5, 1] });
     expect(created.status).toBe(201);
     const { schedule } = (await created.json()) as { schedule: TaskSchedule };
@@ -286,5 +299,66 @@ test('schedules are managed over HTTP and can be run at once', async () => {
     expect((await api('/schedules/' + schedule.id, 'DELETE')).status).toBe(404);
   } finally {
     await office.close();
+  }
+});
+
+const reservation = {
+  title: '確認',
+  prompt: '確認する',
+  agentId: 'agent-demo',
+  runAt: at(1, 9).toISOString(),
+  model: 'test-model',
+};
+
+test('only outstanding reservations run at the specified time', () => {
+  const office = setupScheduler(at(1, 8));
+  try {
+    const due = office.db.createReservation(reservation);
+    const early = office.db.createReservation(reservation);
+    const cancelled = office.db.createReservation(reservation);
+    office.db.deleteSchedule(cancelled.id);
+    office.scheduler.runNow(early.id);
+    expect(office.scheduler.tick()).toBe(0);
+    office.setClock(at(1, 9));
+    expect(office.scheduler.tick()).toBe(1);
+    expect(office.scheduler.tick()).toBe(0);
+    expect(() => office.scheduler.runNow(due.id)).toThrow();
+    expect(office.sent).toHaveLength(2);
+    expect(office.sent[1]?.model).toBe('test-model');
+    expect(office.db.listSchedules()).toEqual([]);
+  } finally {
+    office.scheduler.close();
+    office.db.close();
+  }
+});
+
+test('a reservation missed while closed survives restart and waits for an explicit send', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'office-reservation-'));
+  const path = join(dir, 'office.sqlite');
+  try {
+    const db = openOfficeDb(path);
+    const { id } = db.createReservation(reservation);
+    db.close();
+    const office = setupScheduler(at(1, 9, 1), openOfficeDb(path));
+    try {
+      expect(office.scheduler.tick()).toBe(0);
+      expect(office.db.requireSchedule(id).lastScheduledAt).toBe(at(1, 9, 1).toISOString());
+      expect(office.scheduler.tick()).toBe(0);
+      expect(office.sent).toHaveLength(0);
+      office.scheduler.runNow(id);
+      expect(office.sent).toHaveLength(1);
+      expect(office.scheduler.tick()).toBe(0);
+    } finally {
+      office.scheduler.close();
+      office.db.close();
+    }
+    const reopened = openOfficeDb(path);
+    try {
+      expect(reopened.listSchedules()).toEqual([]);
+    } finally {
+      reopened.close();
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
   }
 });

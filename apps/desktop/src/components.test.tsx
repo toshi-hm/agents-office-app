@@ -21,6 +21,8 @@ const actions: OfficeActions = {
   archiveTask: noop,
   retryTask: noop,
   taskChanges: async () => [],
+  sendReservation: () => {},
+  cancelReservation: () => {},
   instructTask: async () => true,
   assign: async () => true,
   openTaskModal: noop,
@@ -335,6 +337,7 @@ describe('desktop screens', () => {
       createElement(TaskModal, {
         snapshot: busy,
         agentId: 'p1',
+        onReserve: async () => {},
         canBrowse: false,
         onPickDirectory: async () => null,
         onSubmit: async () => {},

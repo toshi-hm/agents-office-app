@@ -1,3 +1,5 @@
+import type { CreateTaskInput } from './inputs.ts';
+
 /** 0 is Sunday, as in `Date#getDay`. */
 export type Weekday = 0 | 1 | 2 | 3 | 4 | 5 | 6;
 
@@ -13,7 +15,7 @@ export type TaskSchedule = Readonly<{
   agentId: string;
   /** Local time of day, `HH:MM` on the 24-hour clock. */
   time: string;
-  /** The days it runs on, sorted; never empty. */
+  /** The days it runs on, sorted; empty only for a reservation. */
   weekdays: readonly Weekday[];
   enabled: boolean;
   /** When it last sent its request, on time or by hand. */
@@ -22,9 +24,23 @@ export type TaskSchedule = Readonly<{
   lastScheduledAt: string | null;
   /** The request it sent last; null before the first run or when the agent could not take it. */
   lastTaskId: string | null;
+  /** When a reservation sends its request, once. Null for a weekly schedule. */
+  runAt: string | null;
+  /** How a reservation runs its request; null for a weekly schedule, which follows the agent. */
+  settings: ReservationSettings | null;
   createdAt: string;
   updatedAt: string;
 }>;
+
+export type ReservationSettings = Pick<
+  CreateTaskInput,
+  'kind' | 'provider' | 'model' | 'effort' | 'workspacePath'
+>;
+
+/** A request sent once at `runAt`. Projects are not supported: their worktrees are made on sending. */
+export type CreateReservationInput = Readonly<
+  Pick<CreateTaskInput, 'title' | 'prompt' | 'agentId'> & ReservationSettings & { runAt: string }
+>;
 
 export type CreateScheduleInput = Readonly<{
   title: string;

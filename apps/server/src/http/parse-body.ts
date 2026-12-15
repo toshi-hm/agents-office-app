@@ -36,7 +36,9 @@ export const readJsonBody = async <T>(
   fields: Record<string, Rule>,
   required: string[] = [],
   optional = false,
-) => {
+) => validateBody<T>(await readObject(request, optional), fields, required);
+
+export const readObject = async (request: Request, optional = false): Promise<Body> => {
   const raw = await request.text();
   let parsed: unknown;
   try {
@@ -47,7 +49,10 @@ export const readJsonBody = async <T>(
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
     throw new OfficeError(400, 'Expected a JSON object');
   }
-  const input = parsed as Body;
+  return parsed as Body;
+};
+
+export const validateBody = <T>(input: Body, fields: Record<string, Rule>, required: string[]) => {
   for (const name of required) {
     if (!Object.hasOwn(input, name)) throw new OfficeError(400, 'Missing field: ' + name);
   }

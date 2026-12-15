@@ -2,6 +2,7 @@ import type { Database } from 'bun:sqlite';
 import { sortWeekdays } from '@agents-office-app/domain';
 import type {
   Agent,
+  CreateReservationInput,
   CreateScheduleInput,
   TaskSchedule,
   UpdateScheduleInput,
@@ -9,15 +10,17 @@ import type {
 } from '@agents-office-app/domain';
 import { OfficeError, now } from './error.ts';
 
-type ScheduleRow = Omit<TaskSchedule, 'weekdays' | 'enabled'> & {
+type ScheduleRow = Omit<TaskSchedule, 'weekdays' | 'enabled' | 'settings'> & {
   weekdays: string;
   enabled: number;
+  settings: string | null;
 };
 
-const toSchedule = ({ weekdays, enabled, ...row }: ScheduleRow): TaskSchedule => ({
+const toSchedule = ({ weekdays, enabled, settings, ...row }: ScheduleRow): TaskSchedule => ({
   ...row,
   weekdays: weekdays.split(',').filter(Boolean).map(Number) as Weekday[],
   enabled: enabled === 1,
+  settings: settings === null ? null : (JSON.parse(settings) as TaskSchedule['settings']),
 });
 
 /** Every schedule, earliest time of day first. */
@@ -61,8 +64,37 @@ export const createScheduleQueries = (sql: Database, requireAgent: (id: string) 
     return requireSchedule(id);
   };
 
+  /** A request sent once at `runAt`; it has no weekly time. */
+  const createReservation = ({
+    title,
+    prompt,
+    agentId,
+    runAt,
+    ...settings
+  }: CreateReservationInput): TaskSchedule => {
+    requireAgent(agentId);
+    const id = crypto.randomUUID();
+    const timestamp = now();
+    sql.run(
+      `INSERT INTO schedules (id, title, prompt, agentId, time, weekdays, enabled, runAt, settings,
+      createdAt, updatedAt) VALUES (?, ?, ?, ?, '', '', 1, ?, ?, ?, ?)`,
+      [
+        id,
+        title.trim(),
+        prompt.trim(),
+        agentId,
+        new Date(runAt).toISOString(),
+        JSON.stringify(settings),
+        timestamp,
+        timestamp,
+      ],
+    );
+    return requireSchedule(id);
+  };
+
   const updateSchedule = sql.transaction((id: string, input: UpdateScheduleInput): TaskSchedule => {
     const current = requireSchedule(id);
+    if (current.runAt !== null) throw new OfficeError(400, 'A reservation cannot be changed');
     if (input.agentId !== undefined) requireAgent(input.agentId);
     const next = { ...current, ...input };
     sql.run(
@@ -99,10 +131,17 @@ export const createScheduleQueries = (sql: Database, requireAgent: (id: string) 
     );
   };
 
+  /** A reservation's time has passed without sending it; it now waits for the user. */
+  const markScheduleMissed = (id: string, at: string) => {
+    sql.run('UPDATE schedules SET lastScheduledAt = ? WHERE id = ?', [at, id]);
+  };
+
   return {
     listSchedules,
     requireSchedule,
     createSchedule,
+    createReservation,
+    markScheduleMissed,
     updateSchedule,
     deleteSchedule,
     markScheduleRun,
