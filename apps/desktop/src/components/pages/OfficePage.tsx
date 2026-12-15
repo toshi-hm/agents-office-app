@@ -1,3 +1,4 @@
+import { TemplateContext } from '../organisms/TemplatePicker.tsx';
 import type { Task } from '@agents-office-app/domain';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useAppUpdate } from '../../application/hooks/useAppUpdate.ts';
@@ -153,7 +154,7 @@ export const OfficePage = ({ bridge }: { bridge: TauriBridge }) => {
   const appUpdate = useAppUpdate(bridge, canRestart, fail);
   const office = { snapshot, connection, error, theme, pinned, actions, speeches, avatarUrls };
 
-  return (
+  const page = (
     // A dialog covers the page's own voice button, so taking it away ends a recording there.
     <VoiceContext value={modal ? null : voice}>
       <div className="app" data-mode={mode} data-native={bridge.isNative}>
@@ -213,4 +214,5 @@ export const OfficePage = ({ bridge }: { bridge: TauriBridge }) => {
       </div>
     </VoiceContext>
   );
+  return <TemplateContext value={{ api, agents: snapshot?.agents ?? [] }}>{page}</TemplateContext>;
 };

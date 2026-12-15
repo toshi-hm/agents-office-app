@@ -41,6 +41,10 @@
 | `GET` | `/api/tasks/:id/logs` | Yes | `?limit=200` | `200 { logs: ExecutionLog[] }` |
 | `GET` | `/api/agents/:id/logs` | Yes | `?limit=200` | `200 { logs: ExecutionLog[] }` |
 | `POST` | `/api/approvals/:id/decide` | Yes | `DecideApprovalInput` | `200 { approval: ApprovalRequest }` |
+| `GET` | `/api/templates` | Yes | - | `200 { templates: PromptTemplate[] }` |
+| `POST` | `/api/templates` | Yes | `{ name: string, prompt: string, agentId?: string \| null }` | `201 { template: PromptTemplate }` |
+| `PATCH` | `/api/templates/:id` | Yes | Same as POST (omitting agentId clears the default) | `200 { template: PromptTemplate }` |
+| `DELETE` | `/api/templates/:id` | Yes | - | `200 { ok: true }` |
 | `POST` | `/api/schedules` | Yes | `CreateScheduleInput` (`time`: `HH:MM`, `weekdays`: 0 = Sunday … 6) | `201 { schedule: TaskSchedule }` |
 | `PATCH` | `/api/schedules/:id` | Yes | `UpdateScheduleInput` | `200 { schedule: TaskSchedule }` |
 | `DELETE` | `/api/schedules/:id` | Yes | - | `200 { ok: true }` |

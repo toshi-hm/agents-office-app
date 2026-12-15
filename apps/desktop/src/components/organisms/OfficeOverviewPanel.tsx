@@ -1,3 +1,4 @@
+import { TemplatePicker } from './TemplatePicker.tsx';
 import type { OfficeSnapshot } from '@agents-office-app/domain';
 import type { OfficeActions } from '../../application/actions/office-actions.ts';
 import { getPendingApprovals } from '../../domain/approval/pending-approvals.ts';
@@ -36,6 +37,7 @@ export const OfficeOverviewPanel = ({
           onAssign={actions.assign}
           onOpenTaskModal={actions.openTaskModal}
           voice={renderVoice}
+          templates={(insert) => <TemplatePicker onInsert={insert} />}
           title="社長に依頼"
         />
       )}

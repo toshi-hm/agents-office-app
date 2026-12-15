@@ -242,3 +242,15 @@
   color: var(--muted);
   font-size: 10px;
 }
+
+.template-picker,
+.template-picker fieldset {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+}
+.template-picker > .link {
+  justify-self: start;
+}
