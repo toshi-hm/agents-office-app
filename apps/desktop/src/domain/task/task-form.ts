@@ -4,6 +4,7 @@ import type {
   Project,
   ProviderKind,
   ReasoningEffort,
+  RelayStep,
 } from '@agents-office-app/domain';
 import { getModelForProvider } from '../agent/provider-models.ts';
 
@@ -31,6 +32,8 @@ export type TaskForm = Readonly<{
   workspacePath: string;
   /** Empty for none. */
   projectId: string;
+  /** Requests to make, in order, once this one has succeeded. */
+  relay: readonly RelayStep[];
 }>;
 
 export const createTaskForm = (agent: Agent | undefined): TaskForm => ({
@@ -42,6 +45,7 @@ export const createTaskForm = (agent: Agent | undefined): TaskForm => ({
   effort: agent?.effort ?? 'medium',
   workspacePath: agent?.workspacePath ?? '',
   projectId: '',
+  relay: [],
 });
 
 /** Switching the target agent keeps the text but adopts that agent's settings. */
@@ -50,6 +54,7 @@ export const retargetTaskForm = (form: TaskForm, agent: Agent | undefined): Task
   title: form.title,
   prompt: form.prompt,
   projectId: form.projectId,
+  relay: form.relay,
 });
 
 /** Changing provider selects that provider's default model, or restores the agent's own. */
@@ -86,5 +91,12 @@ export const buildTaskInput = (
     effort: form.effort,
     ...(workspacePath ? { workspacePath } : {}),
     ...(project ? { projectId: project.id } : {}),
+    ...(form.relay.length
+      ? { relay: form.relay.map(({ agentId, prompt }) => ({ agentId, prompt: prompt.trim() })) }
+      : {}),
   };
 };
+
+/** Every lined-up request needs someone and something to do before the form may be sent. */
+export const isRelayComplete = (relay: readonly RelayStep[]): boolean =>
+  relay.every(({ agentId, prompt }) => agentId && prompt.trim());

@@ -146,3 +146,25 @@
   user-select: all;
   -webkit-user-select: all;
 }
+.relay-steps {
+  gap: 8px;
+  padding: 0;
+}
+.relay-steps__item {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  border: 1px dashed var(--border);
+  border-radius: 10px;
+}
+.relay-steps__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--muted);
+  font-size: 11px;
+}
+.relay-steps > .button {
+  align-self: flex-start;
+}

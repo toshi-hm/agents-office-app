@@ -3,7 +3,13 @@ import { useEffect, useState } from 'react';
 import type { CreateTaskInput, OfficeSnapshot } from '@agents-office-app/domain';
 import { useDialogForm } from '../../application/hooks/useDialogForm.ts';
 import { appendAttachments } from '../../domain/task/attachments.ts';
-import { buildTaskInput, createTaskForm, retargetTaskForm } from '../../domain/task/task-form.ts';
+import {
+  buildTaskInput,
+  createTaskForm,
+  isRelayComplete,
+  retargetTaskForm,
+} from '../../domain/task/task-form.ts';
+import { RelayStepsField } from '../molecules/RelayStepsField.tsx';
 import { TaskAssigneeField } from '../molecules/TaskAssigneeField.tsx';
 import { TaskFormFields } from '../molecules/TaskFormFields.tsx';
 import { AttachmentBar } from './AttachmentBar.tsx';
@@ -44,7 +50,13 @@ export const TaskModal = ({
     <ModalDialog
       title="仕事を依頼"
       submitLabel={busy ? '送信中…' : '依頼する'}
-      canSubmit={!busy && !speaking && Boolean(form.prompt.trim()) && Boolean(agent)}
+      canSubmit={
+        !busy &&
+        !speaking &&
+        Boolean(form.prompt.trim()) &&
+        Boolean(agent) &&
+        isRelayComplete(form.relay)
+      }
       error={error}
       onSubmit={() =>
         void submit(() =>
@@ -102,6 +114,12 @@ export const TaskModal = ({
             setForm((current) => ({ ...current, workspacePath })),
           )
         }
+      />
+      <RelayStepsField
+        teams={snapshot.teams}
+        agents={snapshot.agents}
+        steps={form.relay}
+        onChange={(relay) => setForm((current) => ({ ...current, relay }))}
       />
     </ModalDialog>
   );

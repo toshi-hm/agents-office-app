@@ -14,7 +14,15 @@ export type ConversationEntry =
       /** Progress lines (stderr / system) written while this answer was produced. */
       workLogs: readonly ExecutionLog[];
     }>
-  | Readonly<{ kind: 'handoff'; key: string; from: string; task: Task; at: string }>
+  | Readonly<{
+      kind: 'handoff';
+      key: string;
+      from: string;
+      task: Task;
+      at: string;
+      /** Set for a relay: the request this one came from, or the one it handed on to. */
+      relation?: 'previous' | 'next';
+    }>
   | Readonly<{
       kind: 'notice';
       key: string;
@@ -41,6 +49,13 @@ const RUNNING_EXECUTIONS = new Set<Execution['status']>([
   'stopping',
 ]);
 
+const describePendingRelay = (status: Task['status'], name: string): string => {
+  if (status === 'failed') return '失敗したため、次の仕事は依頼しません';
+  if (status === 'cancelled') return '停止したため、次の仕事は依頼しません';
+  if (status === 'succeeded') return '次の仕事を依頼できませんでした';
+  return `完了したら、結果を付けて ${name} に次の仕事を依頼します`;
+};
+
 /**
  * One request as a chat: the request itself, each answer, each follow-up instruction and the
  * requests handed to subordinates, in the order they happened.
@@ -54,7 +69,14 @@ export const buildConversation = ({
   logs,
   subtasks,
   requesterId = null,
+  relay = {},
 }: {
+  /** The relay around this request: where it came from and what follows it. */
+  relay?: Readonly<{
+    from?: Task | undefined;
+    next?: Task | undefined;
+    nextAgentName?: string | undefined;
+  }>;
   task: Task;
   /** The agent who handed this request over; null when the user asked. */
   requesterId?: string | null;
@@ -107,6 +129,16 @@ export const buildConversation = ({
     logsByRun.set(log.executionId, group);
   }
 
+  if (relay.from) {
+    entries.push({
+      kind: 'handoff',
+      key: `relay-from:${relay.from.id}`,
+      from: relay.from.agentId,
+      task: relay.from,
+      at: task.createdAt,
+      relation: 'previous',
+    });
+  }
   entries.push({
     kind: 'message',
     key: `request:${task.id}`,
@@ -189,6 +221,24 @@ export const buildConversation = ({
       key: `cancelled:${task.id}`,
       tone: 'info',
       text: '停止しました',
+      at: task.completedAt,
+    });
+  }
+  if (relay.next) {
+    entries.push({
+      kind: 'handoff',
+      key: `relay-next:${relay.next.id}`,
+      from: task.agentId,
+      task: relay.next,
+      at: relay.next.createdAt,
+      relation: 'next',
+    });
+  } else if (task.relay?.steps.length) {
+    entries.push({
+      kind: 'notice',
+      key: `relay:${task.id}`,
+      tone: 'info',
+      text: describePendingRelay(task.status, relay.nextAgentName ?? '退職した社員'),
       at: task.completedAt,
     });
   }
