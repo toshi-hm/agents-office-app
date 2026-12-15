@@ -1,5 +1,7 @@
 import type {
   Agent,
+  ChangeSummary,
+  ChangeAction,
   ApprovalDecision,
   ApprovalRequest,
   CreateAgentInput,
@@ -85,6 +87,12 @@ export const createEndpoints = (request: RequestFn, requestBinary: BinaryRequest
       request('POST', `/api/tasks/${id(taskId)}/instruct`, { prompt }),
     stopTask: async (taskId: string) =>
       (await request<{ task: Task }>('POST', `/api/tasks/${id(taskId)}/stop`)).task,
+    taskChanges: (taskId: string, command?: ChangeAction) =>
+      request<ChangeSummary[]>(
+        command ? 'POST' : 'GET',
+        '/api/tasks/' + id(taskId) + '/changes',
+        command,
+      ),
     retryTask: async (taskId: string) =>
       (await request<{ task: Task }>('POST', `/api/tasks/${id(taskId)}/retry`)).task,
     getTaskLogs: (taskId: string, limit = 200) => getLogs('tasks', taskId, limit),

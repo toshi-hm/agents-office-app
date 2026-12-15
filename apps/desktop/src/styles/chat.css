@@ -305,3 +305,29 @@
     animation: none;
   }
 }
+
+.change-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+  margin-top: 10px;
+  padding: 10px;
+  border-radius: 10px;
+  background: var(--surface-sunken);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.change-file {
+  border: 0;
+  background: none;
+  color: inherit;
+  text-align: left;
+  text-decoration: underline;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.change-actions {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}

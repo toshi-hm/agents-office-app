@@ -1,0 +1,52 @@
+import type { ChangeAction } from '@agents-office-app/domain';
+import { OfficeError } from '../../db/error.ts';
+import { reviewChanges } from '../../projects/changes.ts';
+import { oneOf, readJsonBody, text } from '../parse-body.ts';
+import type { RouteServices } from './types.ts';
+
+const busy = new Set<string>();
+export const checkReviewIdle = (id: string, db: RouteServices['db']) => {
+  const key = db.getWorktrees(id)[0]?.target;
+  if (key && busy.has(key)) throw new OfficeError(409, '変更の処理中です');
+};
+
+export const taskChanges = async (
+  id: string,
+  request: Request,
+  { db, requireOpen }: Pick<RouteServices, 'db' | 'requireOpen'>,
+) => {
+  const command =
+    request.method === 'POST'
+      ? await readJsonBody<ChangeAction>(
+          request,
+          {
+            action: oneOf('merge', 'discard', 'open', 'diff'),
+            branch: text,
+            version: text,
+            file: text,
+          },
+          ['action', 'branch', 'version'],
+        )
+      : null;
+  requireOpen();
+  const task = db.requireTask(id);
+  if (task.status !== 'succeeded') throw new OfficeError(409, '完了した依頼だけ操作できます');
+  const trees = db.getWorktrees(id);
+  if (!command) return Promise.all(trees.map((tree) => reviewChanges(tree)));
+  checkReviewIdle(id, db);
+  const tree = trees.find((item) => item.branch === command.branch);
+  if (!tree) throw new OfficeError(404, '作業ツリーが見つかりません');
+  const key = trees[0]!.target;
+  if (db.worktreesInUse(key)) throw new OfficeError(409, '別の依頼が作業ツリーを使用中です');
+  busy.add(key);
+  try {
+    const result = await reviewChanges(tree, command);
+    if (result.resolved) {
+      tree.resolved = result.resolved;
+      db.saveWorktrees(id, trees);
+    }
+    return [result];
+  } finally {
+    busy.delete(key);
+  }
+};

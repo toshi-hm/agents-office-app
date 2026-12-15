@@ -37,3 +37,20 @@ export type Task = Readonly<{
   archivedAt?: string | null;
   messages?: readonly TaskMessage[];
 }>;
+
+export type ChangeSummary = {
+  branch: string;
+  original: string;
+  version: string;
+  files: string[];
+  additions: number;
+  deletions: number;
+  resolved?: 'merge' | 'discard';
+};
+
+export type ChangeAction = {
+  branch: string;
+  version: string;
+  action: 'open' | 'diff' | 'merge' | 'discard';
+  file?: string;
+};
