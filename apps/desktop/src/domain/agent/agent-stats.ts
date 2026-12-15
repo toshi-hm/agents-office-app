@@ -20,7 +20,7 @@ export type AgentWorkStats = Readonly<{
 
 const WEEKDAY_LABELS = ['日', '月', '火', '水', '木', '金', '土'] as const;
 
-const localDateKey = (time: Date): string => {
+export const localDateKey = (time: Date): string => {
   const month = String(time.getMonth() + 1).padStart(2, '0');
   const day = String(time.getDate()).padStart(2, '0');
   return `${time.getFullYear()}-${month}-${day}`;

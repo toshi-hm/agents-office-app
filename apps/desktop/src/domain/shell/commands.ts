@@ -16,6 +16,7 @@ export type CommandContext = Readonly<{
   openAgentModal: () => void;
   openSettingsModal: () => void;
   openSchedulesModal: () => void;
+  openDailyReportModal: () => void;
   openShortcutsModal: () => void;
   openPalette: () => void;
   showAgents: () => void;
@@ -36,6 +37,7 @@ const DIALOGS: Partial<Record<ShortcutAction, Opener>> = {
   'new-agent': (context) => context.openAgentModal(),
   'open-settings': (context) => context.openSettingsModal(),
   'open-schedules': (context) => context.openSchedulesModal(),
+  'open-daily-report': (context) => context.openDailyReportModal(),
   'open-shortcuts': (context) => context.openShortcutsModal(),
   'open-palette': (context) => context.openPalette(),
 };

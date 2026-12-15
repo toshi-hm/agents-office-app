@@ -24,6 +24,7 @@ const setup = (patch: Partial<CommandContext> = {}) => {
     openAgentModal: note('openAgentModal'),
     openSettingsModal: note('openSettingsModal'),
     openSchedulesModal: note('openSchedulesModal'),
+    openDailyReportModal: note('openDailyReportModal'),
     openShortcutsModal: note('openShortcutsModal'),
     openPalette: note('openPalette'),
     showAgents: note('showAgents'),

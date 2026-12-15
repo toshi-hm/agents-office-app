@@ -32,6 +32,7 @@ describe('command palette', () => {
   test('ignores full width and case like the task search', () => {
     expect(found('yamada')).toEqual(['agent:a1', 'task:t1']);
     expect(found('ＷＥＥＫＬＹ report')).toEqual(['task:t2']);
+    expect(found('日報')).toEqual(['command:open-daily-report']);
     expect(found('設定')).toEqual(['command:open-settings']);
   });
 
