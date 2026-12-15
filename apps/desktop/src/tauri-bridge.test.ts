@@ -20,6 +20,7 @@ const nativeBridge = () => {
       if (command === 'set_always_on_top') return { enabled: args?.['enabled'] };
       if (command === 'check_for_update') return '0.3.0';
       if (command === 'pick_workspace_directory') return '/picked';
+      if (command === 'pick_attachment_files') return ['/a.png', 3];
       return undefined;
     },
     listen: async (event, handler) => {
@@ -53,6 +54,7 @@ describe('native bridge', () => {
     expect(await bridge.openFullDiskAccessSettings()).toBe(true);
     expect(await bridge.pickWorkspaceDirectory('/c')).toBe('/picked');
     await bridge.pickWorkspaceDirectory();
+    expect(await bridge.pickAttachmentFiles()).toEqual(['/a.png']);
     const trayState = {
       status: 'ready' as const,
       summary: {
@@ -83,6 +85,7 @@ describe('native bridge', () => {
       ['open_full_disk_access_settings', {}],
       ['pick_workspace_directory', { defaultPath: '/c' }],
       ['pick_workspace_directory', {}],
+      ['pick_attachment_files', {}],
       ['update_tray_state', { state: trayState }],
       ['check_for_update', {}],
       ['install_update', {}],
@@ -103,6 +106,20 @@ describe('native bridge', () => {
     handlers.get('office:tray-action')!({ payload: 'quit' });
     handlers.get('office:update-progress')!({ payload: 40 });
     expect(seen).toEqual(['mini', 'new-task', '40']);
+  });
+
+  test('reports dropped files in page pixels', async () => {
+    const { bridge, handlers } = nativeBridge();
+    const seen: unknown[] = [];
+    bridge.onFileDrop((paths, x, y) => seen.push([paths, x, y]));
+    await Promise.resolve();
+    const scale = globalThis.devicePixelRatio || 1;
+    handlers.get('tauri://drag-drop')!({
+      payload: { paths: ['/x.txt'], position: { x: 20 * scale, y: 10 * scale } },
+    });
+    handlers.get('tauri://drag-drop')!({ payload: { paths: [], position: { x: 1, y: 1 } } });
+    handlers.get('tauri://drag-drop')!({ payload: { paths: ['/y'] } });
+    expect(seen).toEqual([[['/x.txt'], 20, 10]]);
   });
 
   test('unlistens even when disposed before registration resolves', async () => {
@@ -150,6 +167,8 @@ describe('browser fallback', () => {
     expect(await bridge.openPathInFinder('/a')).toBe(false);
     expect(await bridge.openPathInTerminal('/a')).toBe(false);
     expect(await bridge.pickWorkspaceDirectory()).toBeNull();
+    expect(await bridge.pickAttachmentFiles()).toBeNull();
+    bridge.onFileDrop(() => {})();
     await bridge.updateTrayState({ status: 'loading' });
     await bridge.sendNativeNotification('a', 'b');
     bridge.onTrayAction(() => {})();

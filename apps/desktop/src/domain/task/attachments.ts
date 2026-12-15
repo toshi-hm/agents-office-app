@@ -1,0 +1,31 @@
+/** Files handed to a CLI by path: the request names them, their contents are not copied. */
+
+/** The request with a list of attached files at the end. No files leaves it as it is. */
+export const appendAttachments = (prompt: string, paths: readonly string[]): string =>
+  paths.length === 0
+    ? prompt
+    : `${prompt.trimEnd()}\n\n添付ファイル:\n${paths.map((path) => `- ${path}`).join('\n')}`;
+
+/** Adds new paths after the current ones, each path once. */
+export const mergeAttachments = (
+  current: readonly string[],
+  added: readonly string[],
+): readonly string[] => [...new Set([...current, ...added.filter(Boolean)])];
+
+/** The last part of a path, shown on its chip. */
+export const attachmentName = (path: string): string =>
+  path.replace(/\/+$/, '').split('/').pop() || path;
+
+const isInside = (path: string, folder: string): boolean => {
+  const root = folder.replace(/\/+$/, '');
+  return root !== '' && (path === root || path.startsWith(`${root}/`));
+};
+
+/** Whether some attached path lies outside every work folder. No known folder: nothing to warn. */
+export const hasOutsideAttachment = (
+  paths: readonly string[],
+  folders: readonly string[],
+): boolean => {
+  const known = folders.filter(Boolean);
+  return known.length > 0 && paths.some((path) => !known.some((folder) => isInside(path, folder)));
+};
