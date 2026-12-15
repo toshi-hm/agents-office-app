@@ -1,3 +1,5 @@
+import { useNow } from '../../application/hooks/useNow.ts';
+import { formatUsage } from '../../domain/shared/format-usage.ts';
 import { TemplatePicker } from './TemplatePicker.tsx';
 import type { OfficeSnapshot } from '@agents-office-app/domain';
 import type { OfficeActions } from '../../application/actions/office-actions.ts';
@@ -17,6 +19,7 @@ export const OfficeOverviewPanel = ({
   snapshot: OfficeSnapshot;
   actions: OfficeActions;
 }) => {
+  const today = new Date(useNow(true, 60_000)).toDateString();
   const approvals = getPendingApprovals(snapshot.approvals);
   const counts = countByActivity(snapshot);
   const president = snapshot.agents.find((agent) => agent.role === 'president');
@@ -47,6 +50,15 @@ export const OfficeOverviewPanel = ({
         pendingApprovals={approvals.length}
         externalSessionsCount={snapshot.health.externalSessionsCount}
       />
+      <p className="empty">
+        今日のトークンと費用
+        <br />
+        {formatUsage(
+          snapshot.executions.filter(
+            (run) => run.finishedAt && new Date(run.finishedAt).toDateString() === today,
+          ),
+        )}
+      </p>
       <ApprovalQueue
         approvals={approvals}
         agents={snapshot.agents}

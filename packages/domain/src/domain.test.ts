@@ -101,6 +101,9 @@ describe('deriveAgentActivities & deriveOfficeHealth', () => {
       workspacePath: '/Users/user/work',
       startedAt: '2026-11-26T00:00:00.000Z',
       finishedAt: null,
+      inputTokens: null,
+      outputTokens: null,
+      costUsd: null,
       exitCode: null,
       summary: null,
     };

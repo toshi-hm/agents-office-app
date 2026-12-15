@@ -1,3 +1,4 @@
+import { formatUsage } from '../../domain/shared/format-usage.ts';
 import type { AgentWorkStats } from '../../domain/agent/agent-stats.ts';
 import { formatDuration, formatRelativeTime } from '../../domain/shared/format-utils.ts';
 
@@ -27,6 +28,11 @@ export const AgentStatsCard = ({ stats, now }: { stats: AgentWorkStats; now: num
           <span className="stats-tile__value">{stats.cancelled}</span>
         </div>
       </div>
+      <p className="empty">
+        直近7日のトークンと費用
+        <br />
+        {formatUsage(stats.usage)}
+      </p>
       <dl className="facts">
         <dt>成功率</dt>
         <dd>{stats.successRate === null ? '—' : `${stats.successRate}%`}</dd>

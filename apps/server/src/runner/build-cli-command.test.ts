@@ -35,6 +35,7 @@ describe('reasoning effort', () => {
     expect(command('codex', 'gpt-6.1-terra', 'high')).toEqual([
       'codex',
       'exec',
+      '--json',
       '--approve-for-me',
       '--skip-git-repo-check',
       '-m',

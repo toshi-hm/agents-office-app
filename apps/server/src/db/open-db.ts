@@ -52,6 +52,7 @@ export const openOfficeDb = (path = ':memory:') => {
     deleteAgent,
     requireAgent,
     ...avatars,
+    recordUsage: executions.recordUsage,
     beginExecution,
     setExecutionStatus,
     finishExecution,
