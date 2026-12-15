@@ -15,7 +15,8 @@ export type ShortcutCommand =
   | 'search-tasks'
   | 'show-approval'
   | 'next-agent'
-  | 'previous-agent';
+  | 'previous-agent'
+  | 'open-palette';
 
 export type ShortcutAction = ShortcutCommand | 'escape';
 
@@ -66,6 +67,7 @@ export const SHORTCUT_DEFINITIONS: readonly ShortcutDefinition[] = [
   { command: 'refresh', label: '再読み込み', group: '表示' },
   { command: 'open-settings', label: '設定を開く', group: 'アプリ' },
   { command: 'open-shortcuts', label: 'ショートカット一覧を開く', group: 'アプリ' },
+  { command: 'open-palette', label: 'コマンドパレットを開く', group: 'アプリ' },
 ];
 
 export const SHORTCUT_COMMANDS: readonly ShortcutCommand[] = SHORTCUT_DEFINITIONS.map(
@@ -104,6 +106,7 @@ export const DEFAULT_SHORTCUTS: ShortcutBindings = {
   refresh: combo('r', { meta: true }),
   'open-settings': combo(',', { meta: true }),
   'open-shortcuts': combo('/', { meta: true }),
+  'open-palette': combo('k', { meta: true }),
 };
 
 /** Characters that the same physical key types in Japanese or full-width input. */

@@ -395,7 +395,7 @@ describe('keyboard shortcuts', () => {
   });
 
   test('stores only changes and survives broken data', () => {
-    const changed = { ...DEFAULT_SHORTCUTS, refresh: combo('k', { meta: true }), 'new-task': null };
+    const changed = { ...DEFAULT_SHORTCUTS, refresh: combo('j', { meta: true }), 'new-task': null };
     const diff = diffFromDefaults(changed);
     expect(Object.keys(diff).sort()).toEqual(['new-task', 'refresh']);
     expect(parseShortcutBindings(JSON.parse(JSON.stringify(diff)))).toEqual(changed);

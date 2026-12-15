@@ -5,6 +5,7 @@ export type ModalState =
   | Readonly<{ type: 'schedules' }>
   | Readonly<{ type: 'projects' }>
   | Readonly<{ type: 'shortcuts' }>
+  | Readonly<{ type: 'palette' }>
   | null;
 
 export type SidebarTab = 'agents' | 'tasks';

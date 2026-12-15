@@ -1,7 +1,7 @@
 import type { Task } from '@agents-office-app/domain';
 
 /** Full-width letters, case and extra spaces do not change what a search finds. */
-const normalizeForSearch = (text: string): string => text.normalize('NFKC').toLowerCase();
+export const normalizeForSearch = (text: string): string => text.normalize('NFKC').toLowerCase();
 
 /** Splits a search into words; every word must be found. */
 export const parseTaskQuery = (query: string): readonly string[] =>

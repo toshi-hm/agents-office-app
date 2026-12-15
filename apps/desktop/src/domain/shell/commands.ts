@@ -17,6 +17,7 @@ export type CommandContext = Readonly<{
   openSettingsModal: () => void;
   openSchedulesModal: () => void;
   openShortcutsModal: () => void;
+  openPalette: () => void;
   showAgents: () => void;
   showTasks: () => void;
   searchTasks: () => void;
@@ -36,6 +37,7 @@ const DIALOGS: Partial<Record<ShortcutAction, Opener>> = {
   'open-settings': (context) => context.openSettingsModal(),
   'open-schedules': (context) => context.openSchedulesModal(),
   'open-shortcuts': (context) => context.openShortcutsModal(),
+  'open-palette': (context) => context.openPalette(),
 };
 
 /** Commands that move around the full office's panels. */
