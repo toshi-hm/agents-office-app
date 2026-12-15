@@ -87,6 +87,9 @@ export const buildConversation = ({
       workspacePath: task.workspacePath,
       startedAt: log.timestamp,
       finishedAt: null,
+      inputTokens: null,
+      outputTokens: null,
+      costUsd: null,
       exitCode: null,
       summary: null,
     });

@@ -14,6 +14,8 @@ import type {
   OfficeSettings,
   OfficeSnapshot,
   Project,
+  PromptTemplate,
+  TemplateInput,
   Task,
   TaskSchedule,
   UpdateAgentInput,
@@ -105,6 +107,19 @@ export const createEndpoints = (request: RequestFn, requestBinary: BinaryRequest
           { decision },
         )
       ).approval,
+    listTemplates: async () =>
+      (await request<{ templates: PromptTemplate[] }>('GET', '/api/templates')).templates,
+    saveTemplate: async (input: TemplateInput, key?: string) =>
+      (
+        await request<{ template: PromptTemplate }>(
+          key ? 'PATCH' : 'POST',
+          key ? '/api/templates/' + id(key) : '/api/templates',
+          input,
+        )
+      ).template,
+    deleteTemplate: async (key: string) => {
+      await request('DELETE', '/api/templates/' + id(key));
+    },
     createSchedule: async (input: CreateScheduleInput) =>
       (await request<{ schedule: TaskSchedule }>('POST', '/api/schedules', input)).schedule,
     updateSchedule: async (scheduleId: string, input: UpdateScheduleInput) =>

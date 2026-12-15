@@ -25,6 +25,9 @@ const run = (id: string, patch: Partial<Execution>): Execution => ({
   workspacePath: '/tmp',
   startedAt: daysAgo(0),
   finishedAt: daysAgo(0),
+  inputTokens: null,
+  outputTokens: null,
+  costUsd: null,
   exitCode: 0,
   summary: null,
   ...patch,
@@ -128,4 +131,21 @@ describe('agent work stats', () => {
     expect(html).toContain('実績');
     expect(html).toContain('まだありません');
   });
+});
+
+test('counts only the selected agent’s last seven local days and distinguishes missing usage from zero', () => {
+  const stats = summarizeAgentWork(
+    undefined,
+    [
+      run('a', { finishedAt: daysAgo(6), inputTokens: 123, outputTokens: 0, costUsd: 0.001 }),
+      run('b', { finishedAt: daysAgo(7), inputTokens: 456 }),
+      run('c', { agentId: 'other', inputTokens: 789 }),
+      run('d', {}),
+    ],
+    'a1',
+    NOW,
+  );
+  expect(renderToStaticMarkup(createElement(AgentStatsCard, { stats, now: NOW }))).toContain(
+    '入力 123（一部不明） / 出力 0（一部不明） / 費用 $0.001（一部不明）',
+  );
 });

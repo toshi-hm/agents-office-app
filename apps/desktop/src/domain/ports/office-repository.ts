@@ -14,6 +14,8 @@ import type {
   OfficeSettings,
   OfficeSnapshot,
   Project,
+  PromptTemplate,
+  TemplateInput,
   Task,
   TaskSchedule,
   UpdateAgentInput,
@@ -55,6 +57,9 @@ export type OfficeRepository = Readonly<{
   getTaskLogs: (taskId: string, limit?: number) => Promise<ExecutionLog[]>;
   getAgentLogs: (agentId: string, limit?: number) => Promise<ExecutionLog[]>;
   decideApproval: (approvalId: string, decision: ApprovalDecision) => Promise<ApprovalRequest>;
+  listTemplates: () => Promise<PromptTemplate[]>;
+  saveTemplate: (input: TemplateInput, id?: string) => Promise<PromptTemplate>;
+  deleteTemplate: (id: string) => Promise<void>;
   createSchedule: (input: CreateScheduleInput) => Promise<TaskSchedule>;
   updateSchedule: (scheduleId: string, input: UpdateScheduleInput) => Promise<TaskSchedule>;
   deleteSchedule: (scheduleId: string) => Promise<void>;

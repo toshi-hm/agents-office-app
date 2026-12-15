@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { FormEvent } from 'react';
+import type { FormEvent, ReactNode } from 'react';
 import { Send } from 'lucide-react';
 import type { Agent, Project } from '@agents-office-app/domain';
 import { isSubmitKey } from '../../domain/shell/shortcuts.ts';
@@ -15,6 +15,7 @@ export const QuickTaskForm = ({
   onAssign,
   onOpenTaskModal,
   voice,
+  templates,
   title = 'かんたん依頼',
 }: {
   agent: Agent;
@@ -23,6 +24,7 @@ export const QuickTaskForm = ({
   onAssign: (agentId: string, prompt: string, projectId?: string) => Promise<boolean>;
   onOpenTaskModal: (agentId: string) => void;
   voice: VoiceSlot;
+  templates?: (insert: (text: string) => void) => ReactNode;
   title?: string;
 }) => {
   const [prompt, setPrompt] = useState('');
@@ -50,6 +52,7 @@ export const QuickTaskForm = ({
           void submit();
         }}
       />
+      {templates?.((text) => setPrompt((current) => (current ? current + '\n' + text : text)))}
       <ProjectSelectField projects={projects} value={projectId} onChange={setProjectId} />
       <div className="button-row button-row--between">
         <button type="button" className="link" onClick={() => onOpenTaskModal(agent.id)}>
