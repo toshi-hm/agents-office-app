@@ -23,6 +23,7 @@ export const Conversation = ({
   agents,
   avatarUrls,
   live,
+  children,
   onOpenTask,
   onSelectAgent,
 }: {
@@ -30,6 +31,7 @@ export const Conversation = ({
   agents: ReadonlyMap<string, Agent>;
   avatarUrls?: Readonly<Record<string, string>> | undefined;
   live: boolean;
+  children?: React.ReactNode;
   onOpenTask: (taskId: string) => void;
   onSelectAgent: (agentId: string) => void;
 }) => {
@@ -56,6 +58,7 @@ export const Conversation = ({
       element.scrollTop = element.scrollHeight;
     });
     observer.observe(element);
+    if (element.firstElementChild) observer.observe(element.firstElementChild);
     return () => observer.disconnect();
   }, [following]);
 
@@ -76,28 +79,31 @@ export const Conversation = ({
           );
         }}
       >
-        <ol className="chat__list">
-          {entries.map((entry) => {
-            const at = 'at' in entry ? entry.at : null;
-            const day = dayOf(at);
-            const separator = day && day !== previousDay ? day : null;
-            if (day) previousDay = day;
-            return (
-              <ConversationEntryItem
-                key={entry.key}
-                entry={entry}
-                daySeparator={separator}
-                agents={agents}
-                avatarUrl={(() => {
-                  const id = avatarAgentOf(entry);
-                  return id ? avatarUrls?.[id] : undefined;
-                })()}
-                onOpenTask={onOpenTask}
-                onSelectAgent={onSelectAgent}
-              />
-            );
-          })}
-        </ol>
+        <div>
+          <ol className="chat__list">
+            {entries.map((entry) => {
+              const at = 'at' in entry ? entry.at : null;
+              const day = dayOf(at);
+              const separator = day && day !== previousDay ? day : null;
+              if (day) previousDay = day;
+              return (
+                <ConversationEntryItem
+                  key={entry.key}
+                  entry={entry}
+                  daySeparator={separator}
+                  agents={agents}
+                  avatarUrl={(() => {
+                    const id = avatarAgentOf(entry);
+                    return id ? avatarUrls?.[id] : undefined;
+                  })()}
+                  onOpenTask={onOpenTask}
+                  onSelectAgent={onSelectAgent}
+                />
+              );
+            })}
+          </ol>
+          {children}
+        </div>
       </div>
       {live && !following && (
         <button type="button" className="chat__latest" onClick={() => setFollowing(true)}>

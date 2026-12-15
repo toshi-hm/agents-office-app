@@ -8,6 +8,7 @@ import { ChatComposer } from '../molecules/ChatComposer.tsx';
 import type { VoiceSlot } from '../molecules/voice-slot.ts';
 import { SubtaskList } from '../molecules/SubtaskList.tsx';
 import { TaskSummary } from '../molecules/TaskSummary.tsx';
+import { ChangeCards } from '../molecules/ChangeCards.tsx';
 import { TaskConversation } from './TaskConversation.tsx';
 import { LiveTaskTiming } from './LiveTaskTiming.tsx';
 import { renderVoice } from './VoiceButton.tsx';
@@ -108,7 +109,11 @@ export const CurrentTaskCard = ({
             live={live}
             onOpenTask={actions.openTask}
             onSelectAgent={actions.select}
-          />
+          >
+            {task.projectId && !task.parentTaskId && task.status === 'succeeded' && (
+              <ChangeCards id={task.id} request={actions.taskChanges} />
+            )}
+          </TaskConversation>
           {task.parentTaskId || task.archivedAt ? (
             <p className="chat-composer__note">
               {task.archivedAt

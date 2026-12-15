@@ -87,6 +87,7 @@ export const initializeSchema = (sql: Database) => {
   addColumn(sql, 'tasks', 'projectId', 'TEXT');
   // JSON list of folders the run may change besides its workspace.
   addColumn(sql, 'tasks', 'directories', "TEXT NOT NULL DEFAULT '[]'");
+  addColumn(sql, 'tasks', 'worktrees', 'TEXT');
   addColumn(sql, 'tasks', 'anywhere', 'INTEGER NOT NULL DEFAULT 0');
   detachPresident(sql);
   createTaskCompletions(sql);

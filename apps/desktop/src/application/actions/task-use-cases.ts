@@ -12,8 +12,9 @@ export const createTaskUseCases = ({
   navigationMark,
 }: ActionContext): Pick<
   OfficeActions,
-  'decide' | 'stopTask' | 'retryTask' | 'assign' | 'archiveTask' | 'instructTask'
+  'taskChanges' | 'decide' | 'stopTask' | 'retryTask' | 'assign' | 'archiveTask' | 'instructTask'
 > => ({
+  taskChanges: api.taskChanges,
   decide: (approvalId, decision) =>
     void run(`approval:${approvalId}`, async () => {
       await api.decideApproval(approvalId, decision);

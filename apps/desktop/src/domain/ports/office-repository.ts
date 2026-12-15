@@ -1,5 +1,7 @@
 import type {
   Agent,
+  ChangeSummary,
+  ChangeAction,
   ApprovalDecision,
   ApprovalRequest,
   CreateAgentInput,
@@ -50,6 +52,7 @@ export type OfficeRepository = Readonly<{
   archiveTask: (taskId: string, archived: boolean) => Promise<unknown>;
   instructTask: (taskId: string, prompt: string) => Promise<unknown>;
   stopTask: (taskId: string) => Promise<Task>;
+  taskChanges: (taskId: string, command?: ChangeAction) => Promise<ChangeSummary[]>;
   retryTask: (taskId: string) => Promise<Task>;
   getTaskLogs: (taskId: string, limit?: number) => Promise<ExecutionLog[]>;
   getAgentLogs: (agentId: string, limit?: number) => Promise<ExecutionLog[]>;
