@@ -51,6 +51,8 @@ export type OfficeRepository = Readonly<{
   cancelVoiceInstall: () => Promise<VoiceStatus>;
   /** The words spoken in a WAV recording. */
   transcribe: (wav: Blob) => Promise<string>;
+  /** Keeps a file that has no path of its own (a pasted picture) and answers where it is. */
+  saveAttachment: (file: Blob, name: string) => Promise<string>;
   updateSettings: (input: UpdateSettingsInput) => Promise<OfficeSettings>;
   createTask: (input: CreateTaskInput) => Promise<Task>;
   archiveTask: (taskId: string, archived: boolean) => Promise<unknown>;

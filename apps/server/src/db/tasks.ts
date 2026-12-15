@@ -3,6 +3,7 @@ import { isInsideDirectory, type TaskWorktree } from '../projects/git.ts';
 import type { Database } from 'bun:sqlite';
 import type { Agent, CreateTaskInput, Task } from '@agents-office-app/domain';
 import { OfficeError, now } from './error.ts';
+import { saveRelay } from './task-relay.ts';
 
 const canonicalPath = (path: string): string => {
   try {
@@ -34,6 +35,7 @@ export const createTaskQueries = (sql: Database, requireAgent: (id: string) => A
   /** `parentTaskId` is set by orchestration only; the HTTP API cannot supply it. */
   const createTask = (input: CreateTaskInput, parentTaskId: string | null = null): Task => {
     const assigned = requireAgent(input.agentId);
+    for (const step of input.relay ?? []) requireAgent(step.agentId);
     const id = crypto.randomUUID();
     const timestamp = now();
     const provider = input.provider ?? assigned.provider;
@@ -59,6 +61,7 @@ export const createTaskQueries = (sql: Database, requireAgent: (id: string) => A
         input.anywhere ? 1 : 0,
       ],
     );
+    saveRelay(sql, id, input.relay ?? []);
     return requireTask(id);
   };
 

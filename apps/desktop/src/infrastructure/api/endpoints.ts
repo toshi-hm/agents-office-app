@@ -83,6 +83,12 @@ export const createEndpoints = (request: RequestFn, requestBinary: BinaryRequest
           text: string;
         }
       ).text,
+    saveAttachment: async (file: Blob, name: string) =>
+      (
+        (await (
+          await requestBinary('POST', `/api/attachments?name=${encodeURIComponent(name)}`, file)
+        ).json()) as { path: string }
+      ).path,
     updateSettings: async (input: UpdateSettingsInput) =>
       (await request<{ settings: OfficeSettings }>('PATCH', '/api/settings', input)).settings,
     createTask: async (input: CreateTaskInput) =>

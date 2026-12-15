@@ -34,7 +34,8 @@
 | `POST` | `/api/voice` | Yes | - | `200 { voice: VoiceStatus }` (starts or continues the download, about 2.5 GB) |
 | `DELETE` | `/api/voice` | Yes | - | `200 { voice: VoiceStatus }` (stops the download, keeping what arrived) |
 | `POST` | `/api/voice/transcribe` | Yes | WAV bytes (≤ 4 MiB) | `200 { text: string }` (empty when nothing was said) / `502` / `503` if speech recognition is not downloaded or does not start / `504` |
-| `POST` | `/api/tasks` | Yes | `CreateTaskInput` | `201 { task: Task }` |
+| `POST` | `/api/attachments` | Yes | `?name=<file name>`, file bytes (≤ 20 MiB) | `200 { path: string }` (kept in `attachments/` beside the database) / `413` |
+| `POST` | `/api/tasks` | Yes | `CreateTaskInput` (`relay`: up to 5 `{ agentId, prompt }` to request in order after a success) | `201 { task: Task }` |
 | `POST` | `/api/tasks/:id/archive` | Yes | - | `200 { task: Task }` (finished tasks) |
 | `POST` | `/api/tasks/:id/restore` | Yes | - | `200 { task: Task }` |
 | `POST` | `/api/tasks/:id/instruct` | Yes | `{ prompt: string }` | `200 { task: Task }` (same task ID) |
@@ -94,6 +95,7 @@ last saved never counts.
 | `open_path_in_finder` | `{ path: string }` | `void` |
 | `open_path_in_terminal` | `{ path: string }` | `void` |
 | `pick_workspace_directory` | `{ defaultPath?: string }` | `string \| null` |
+| `pick_attachment_files` | `{}` | `string[]`（キャンセルで空） |
 | `update_tray_state` | `{ state: TrayState }` | `void` |
 | `check_for_update` | `{}` | `string \| null`（更新できるバージョン） |
 | `install_update` | `{}` | `void`（ダウンロードして入れ替える。次の起動から新しくなる） |
@@ -116,3 +118,4 @@ last saved never counts.
 - `office:window-hidden`: payload なし（閉じるボタンでウィンドウを隠したとき。録音を止める）
 - `office:update-progress`: payload `number`（更新のダウンロードの進み具合、％）
 - `office:tray-action`: payload `"new-task" | "toggle-mini" | "refresh"`
+- `tauri://drag-drop`: payload `{ paths: string[], position: { x, y } }`（Tauri 標準。Finder からのファイルのドロップ。位置は物理ピクセル）

@@ -331,3 +331,9 @@
   gap: 6px;
   flex-wrap: wrap;
 }
+
+.chat-composer-box {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}

@@ -1,6 +1,7 @@
 import { OfficeError } from '../db/error.ts';
 
 type Body = Record<string, unknown>;
+const MAX_RELAY_STEPS = 5;
 type Rule = (value: unknown) => boolean;
 const nonEmpty: Rule = (value) =>
   typeof value === 'string' && value.trim().length > 0 && !value.includes('\0');
@@ -28,6 +29,16 @@ export const taskFields = {
   agentId: nonEmpty,
   kind: oneOf('task', 'consultation', 'proposal'),
   projectId: (value: unknown) => value === null || nonEmpty(value),
+  relay: (value: unknown) =>
+    Array.isArray(value) &&
+    value.length <= MAX_RELAY_STEPS &&
+    value.every(
+      (step: unknown) =>
+        typeof step === 'object' &&
+        step !== null &&
+        nonEmpty((step as Record<string, unknown>).agentId) &&
+        nonEmpty((step as Record<string, unknown>).prompt),
+    ),
   ...settings,
 };
 

@@ -15,3 +15,39 @@ textarea {
   color: var(--muted);
   opacity: 0.75;
 }
+.attachment-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.attachment-bar__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+.attachment-bar__add {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+.chip.attachment-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  max-width: min(220px, 100%);
+}
+.attachment-chip > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.attachment-chip button {
+  flex: none;
+  display: inline-flex;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}

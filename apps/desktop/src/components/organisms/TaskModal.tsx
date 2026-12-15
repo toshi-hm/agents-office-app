@@ -2,9 +2,17 @@ import { TemplatePicker } from './TemplatePicker.tsx';
 import { useEffect, useState } from 'react';
 import type { CreateTaskInput, OfficeSnapshot } from '@agents-office-app/domain';
 import { useDialogForm } from '../../application/hooks/useDialogForm.ts';
-import { buildTaskInput, createTaskForm, retargetTaskForm } from '../../domain/task/task-form.ts';
+import { appendAttachments } from '../../domain/task/attachments.ts';
+import {
+  buildTaskInput,
+  createTaskForm,
+  isRelayComplete,
+  retargetTaskForm,
+} from '../../domain/task/task-form.ts';
+import { RelayStepsField } from '../molecules/RelayStepsField.tsx';
 import { TaskAssigneeField } from '../molecules/TaskAssigneeField.tsx';
 import { TaskFormFields } from '../molecules/TaskFormFields.tsx';
+import { AttachmentBar } from './AttachmentBar.tsx';
 import { ModalDialog } from './ModalDialog.tsx';
 import { renderVoice } from './VoiceButton.tsx';
 
@@ -30,6 +38,8 @@ export const TaskModal = ({
   const [form, setForm] = useState(() => createTaskForm(find(agentId)));
   const { busy, error, submit, browse } = useDialogForm(onPickDirectory);
   const [speaking, setSpeaking] = useState(false);
+  const [attachments, setAttachments] = useState<readonly string[]>([]);
+  const project = snapshot.projects?.find(({ id }) => id === form.projectId);
   const agent = find(form.agentId);
   const targetId = agent?.id;
   useEffect(() => {
@@ -40,9 +50,24 @@ export const TaskModal = ({
     <ModalDialog
       title="仕事を依頼"
       submitLabel={busy ? '送信中…' : '依頼する'}
-      canSubmit={!busy && !speaking && Boolean(form.prompt.trim()) && Boolean(agent)}
+      canSubmit={
+        !busy &&
+        !speaking &&
+        Boolean(form.prompt.trim()) &&
+        Boolean(agent) &&
+        isRelayComplete(form.relay)
+      }
       error={error}
-      onSubmit={() => void submit(() => onSubmit(buildTaskInput(form, snapshot.projects)))}
+      onSubmit={() =>
+        void submit(() =>
+          onSubmit(
+            buildTaskInput(
+              { ...form, prompt: appendAttachments(form.prompt, attachments) },
+              snapshot.projects,
+            ),
+          ),
+        )
+      }
       onClose={onClose}
     >
       <TaskAssigneeField
@@ -72,12 +97,29 @@ export const TaskModal = ({
         projects={snapshot.projects ?? []}
         canBrowse={canBrowse}
         voice={(onText) => renderVoice(onText, setSpeaking)}
+        attachments={
+          <AttachmentBar
+            paths={attachments}
+            onChange={setAttachments}
+            folders={
+              project?.directories.length
+                ? project.directories.map(({ path }) => path)
+                : [form.workspacePath || agent?.workspacePath || '']
+            }
+          />
+        }
         onUpdate={setForm}
         onBrowse={() =>
           browse(form.workspacePath, (workspacePath) =>
             setForm((current) => ({ ...current, workspacePath })),
           )
         }
+      />
+      <RelayStepsField
+        teams={snapshot.teams}
+        agents={snapshot.agents}
+        steps={form.relay}
+        onChange={(relay) => setForm((current) => ({ ...current, relay }))}
       />
     </ModalDialog>
   );

@@ -34,6 +34,7 @@ import {
   changeTaskProvider,
   createTaskForm,
   deriveTaskTitle,
+  isRelayComplete,
   retargetTaskForm,
 } from './domain/task/task-form.ts';
 import { TEAMS, agent, approval, log, snapshot, task } from './test-fixtures.ts';
@@ -151,6 +152,16 @@ describe('task form', () => {
     const switched = changeTaskProvider(createTaskForm(claude), 'codex', claude);
     expect(switched.model).toBe(DEFAULT_MODELS[switched.provider]);
     expect(changeTaskProvider(switched, 'claude', claude).model).toBe('opus');
+  });
+
+  test('sends lined-up requests only when there are any, and only once they are filled in', () => {
+    const form = { ...createTaskForm(claude), prompt: '調べて' };
+    expect(buildTaskInput(form)).not.toHaveProperty('relay');
+    const relay = [{ agentId: 'd', prompt: ' 書いて ' }];
+    expect(buildTaskInput({ ...form, relay }).relay).toEqual([{ agentId: 'd', prompt: '書いて' }]);
+    expect(isRelayComplete(relay)).toBe(true);
+    expect(isRelayComplete([{ agentId: '', prompt: '書いて' }])).toBe(false);
+    expect(isRelayComplete([{ agentId: 'd', prompt: ' ' }])).toBe(false);
   });
 
   test('omits an empty workspace but sends an empty model', () => {

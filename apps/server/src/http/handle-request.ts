@@ -14,6 +14,7 @@ import { health } from './routes/health.ts';
 import { launchDemoScenario } from './routes/launch-demo-scenario.ts';
 import { listLogs } from './routes/list-logs.ts';
 import { checkReviewIdle, taskChanges } from './routes/changes.ts';
+import { saveAttachment } from './routes/save-attachment.ts';
 import { retryTask } from './routes/retry-task.ts';
 import { createSchedule, deleteSchedule, runSchedule, updateSchedule } from './routes/schedules.ts';
 import { saveTemplate } from './routes/templates.ts';
@@ -81,6 +82,8 @@ export const handleRequest = async (
     disableIdleTimeout();
     return json({ text: await services.voice.transcribe(await request.blob(), request.signal) });
   }
+  if (method === 'POST' && path === '/api/attachments')
+    return saveAttachment(request, url, json, services.attachmentsDir);
   if (method === 'PATCH' && path === '/api/settings')
     return updateSettings(request, json, services);
   if (method === 'POST' && path === '/api/demo/scenario')

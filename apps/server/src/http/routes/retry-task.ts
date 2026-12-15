@@ -39,6 +39,7 @@ export const retryTask = (
         : '作業フォルダが見つからないため、もう一度依頼できません: ' + missing,
     );
   }
+  const relay = db.getRelay(id);
   const [task] = runner.enqueue(
     [
       // The same folders again, worktrees included, so the retry continues the earlier work.
@@ -50,6 +51,7 @@ export const retryTask = (
         workspacePath,
         projectId,
         ...scope,
+        relay: relay && !relay.nextTaskId ? relay.steps : [],
       },
     ],
     ([created]) => {

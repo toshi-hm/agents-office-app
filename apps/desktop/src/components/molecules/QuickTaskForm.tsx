@@ -4,6 +4,8 @@ import { Send } from 'lucide-react';
 import type { Agent, Project } from '@agents-office-app/domain';
 import { isSubmitKey } from '../../domain/shell/shortcuts.ts';
 import { replaceSpeech } from '../../domain/task/append-speech.ts';
+import { appendAttachments } from '../../domain/task/attachments.ts';
+import type { AttachmentSlot } from './attachment-slot.ts';
 import { ProjectSelectField } from './ProjectSelectField.tsx';
 import type { VoiceSlot } from './voice-slot.ts';
 
@@ -16,6 +18,7 @@ export const QuickTaskForm = ({
   onOpenTaskModal,
   voice,
   templates,
+  attachments,
   title = 'かんたん依頼',
 }: {
   agent: Agent;
@@ -25,17 +28,23 @@ export const QuickTaskForm = ({
   onOpenTaskModal: (agentId: string) => void;
   voice: VoiceSlot;
   templates?: (insert: (text: string) => void) => ReactNode;
+  /** The attach button; none where the form takes no files. */
+  attachments?: AttachmentSlot;
   title?: string;
 }) => {
   const [prompt, setPrompt] = useState('');
   const [speaking, setSpeaking] = useState(false);
   // Kept after sending: the next request usually belongs to the same project.
   const [projectId, setProjectId] = useState('');
+  const [attached, setAttached] = useState<readonly string[]>([]);
+  const project = projects.find(({ id }) => id === projectId);
   const submit = async (event?: FormEvent) => {
     event?.preventDefault();
     if (!prompt.trim() || busy || speaking) return;
-    const known = projects.some(({ id }) => id === projectId);
-    if (await onAssign(agent.id, prompt, known ? projectId : undefined)) setPrompt('');
+    if (await onAssign(agent.id, appendAttachments(prompt, attached), project?.id)) {
+      setPrompt('');
+      setAttached([]);
+    }
   };
   return (
     <form className="card quick-assign" onSubmit={(event) => void submit(event)}>
@@ -53,6 +62,13 @@ export const QuickTaskForm = ({
         }}
       />
       {templates?.((text) => setPrompt((current) => (current ? current + '\n' + text : text)))}
+      {attachments?.(
+        attached,
+        setAttached,
+        project?.directories.length
+          ? project.directories.map(({ path }) => path)
+          : [agent.workspacePath],
+      )}
       <ProjectSelectField projects={projects} value={projectId} onChange={setProjectId} />
       <div className="button-row button-row--between">
         <button type="button" className="link" onClick={() => onOpenTaskModal(agent.id)}>
