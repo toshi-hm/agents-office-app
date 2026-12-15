@@ -1,3 +1,4 @@
+import type { TaskWorktree } from '../projects/git.ts';
 import type { Database } from 'bun:sqlite';
 import type { Agent, CreateTaskInput, Task } from '@agents-office-app/domain';
 import { OfficeError, now } from './error.ts';
@@ -43,6 +44,24 @@ export const createTaskQueries = (sql: Database, requireAgent: (id: string) => A
     saveRelay(sql, id, input.relay ?? []);
     return requireTask(id);
   };
+
+  const getWorktrees = (id: string): TaskWorktree[] =>
+    JSON.parse(
+      sql
+        .query<{ worktrees: string | null }, [string]>('SELECT worktrees FROM tasks WHERE id = ?')
+        .get(id)?.worktrees ?? '[]',
+    );
+  // Retries use the same set of worktrees. Never discard one while another request uses it.
+  const worktreesInUse = (target: string) =>
+    Boolean(
+      sql
+        .query<{ id: string }, [string]>(
+          "SELECT id FROM tasks WHERE completedAt IS NULL AND json_extract(worktrees, '$[0].target') = ? LIMIT 1",
+        )
+        .get(target),
+    );
+  const saveWorktrees = (id: string, trees: TaskWorktree[]) =>
+    sql.run('UPDATE tasks SET worktrees = ? WHERE id = ?', [JSON.stringify(trees), id]);
 
   /**
    * Where a request may change files, as fixed when it was asked: folders besides its workspace,
@@ -129,10 +148,15 @@ export const createTaskQueries = (sql: Database, requireAgent: (id: string) => A
 
   const addTaskInstruction = sql.transaction((id: string, text: string) => {
     const task = requireTask(id);
-    if (task.parentTaskId || task.archivedAt)
+    const trees = getWorktrees(id);
+    if (task.parentTaskId || task.archivedAt || trees.some((tree) => tree.resolved === 'discard'))
       throw new OfficeError(409, 'この仕事には追加指示を送れません');
     requireAgent(task.agentId);
     if (task.completedAt) {
+      if (trees.some((tree) => tree.resolved === 'merge')) {
+        for (const tree of trees) delete tree.resolved;
+        saveWorktrees(id, trees);
+      }
       addTaskReply(task);
       reopenTask(id);
     }
@@ -167,6 +191,9 @@ export const createTaskQueries = (sql: Database, requireAgent: (id: string) => A
 
   return {
     createTask,
+    getWorktrees,
+    saveWorktrees,
+    worktreesInUse,
     getTaskScope,
     requireTask,
     listQueued,

@@ -94,7 +94,7 @@ export const buildOfficeSnapshot = (
     });
   const executions = sql
     .query<Execution, []>(`SELECT id, taskId, agentId, slotNo, provider, model, effort, pid,
-    status, workspacePath, startedAt, finishedAt, exitCode, summary, instructionRevision, failureReason
+    status, workspacePath, startedAt, finishedAt, exitCode, summary, instructionRevision, failureReason, inputTokens, outputTokens, costUsd
     FROM executions ORDER BY startedAt DESC, rowid DESC`)
     .all();
   const schedules = readSchedules(sql);

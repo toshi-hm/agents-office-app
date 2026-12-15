@@ -16,22 +16,29 @@ export type ApprovalDecision = 'allow' | 'deny';
 
 export type LogStream = 'stdout' | 'stderr' | 'system';
 
-export type Execution = Readonly<{
-  id: string;
-  taskId: string;
-  agentId: string;
-  slotNo: number | null;
-  provider: ProviderKind;
-  model: string;
-  effort: ReasoningEffort;
-  pid: number | null;
-  status: ExecutionStatus;
-  workspacePath: string;
-  startedAt: string;
-  finishedAt: string | null;
-  exitCode: number | null;
-  summary: string | null;
+export type ExecutionUsage = Readonly<{
+  inputTokens: number | null;
+  outputTokens: number | null;
+  costUsd: number | null;
 }>;
+
+export type Execution = ExecutionUsage &
+  Readonly<{
+    id: string;
+    taskId: string;
+    agentId: string;
+    slotNo: number | null;
+    provider: ProviderKind;
+    model: string;
+    effort: ReasoningEffort;
+    pid: number | null;
+    status: ExecutionStatus;
+    workspacePath: string;
+    startedAt: string;
+    finishedAt: string | null;
+    exitCode: number | null;
+    summary: string | null;
+  }>;
 
 /** `toolName` of a request to change agents or settings. Its detail must be read before allowing. */
 export const OFFICE_APPROVAL_TOOL = 'office.update';

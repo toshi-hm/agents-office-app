@@ -16,6 +16,10 @@ export const initializeSchema = (sql: Database) => {
       effort TEXT NOT NULL, workspacePath TEXT NOT NULL, avatarColor TEXT NOT NULL,
       statusNote TEXT, createdAt TEXT NOT NULL, updatedAt TEXT NOT NULL, deletedAt TEXT
     );
+    CREATE TABLE IF NOT EXISTS prompt_templates (
+      id TEXT PRIMARY KEY, name TEXT NOT NULL, prompt TEXT NOT NULL,
+      agentId TEXT REFERENCES agents(id) ON DELETE SET NULL
+    );
     CREATE TABLE IF NOT EXISTS tasks (
       id TEXT PRIMARY KEY, title TEXT NOT NULL, prompt TEXT NOT NULL, kind TEXT NOT NULL,
       status TEXT NOT NULL, agentId TEXT NOT NULL REFERENCES agents(id), provider TEXT NOT NULL,
@@ -80,9 +84,13 @@ export const initializeSchema = (sql: Database) => {
   addColumn(sql, 'executions', 'failureReason', 'TEXT');
   addColumn(sql, 'executions', 'pidCommand', 'TEXT');
   addColumn(sql, 'executions', 'pidStartedAt', 'TEXT');
+  addColumn(sql, 'executions', 'inputTokens', 'INTEGER');
+  addColumn(sql, 'executions', 'outputTokens', 'INTEGER');
+  addColumn(sql, 'executions', 'costUsd', 'REAL');
   addColumn(sql, 'tasks', 'projectId', 'TEXT');
   // JSON list of folders the run may change besides its workspace.
   addColumn(sql, 'tasks', 'directories', "TEXT NOT NULL DEFAULT '[]'");
+  addColumn(sql, 'tasks', 'worktrees', 'TEXT');
   addColumn(sql, 'tasks', 'anywhere', 'INTEGER NOT NULL DEFAULT 0');
   detachPresident(sql);
   createTaskCompletions(sql);

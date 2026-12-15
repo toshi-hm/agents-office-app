@@ -11,6 +11,8 @@
 - Widget reload (stdout, after the handshake): `{"type":"widget-reload"}` when the data in `widget-feed.json` changed; the Tauri host asks WidgetKit to redraw (shape: `WidgetFeed` in `packages/domain`)
 - CORS: allow `http://localhost:*`, `http://127.0.0.1:*`, `tauri://localhost`, `http://tauri.localhost`
 
+スナップショットの `executions[]` には実行ごとの `inputTokens`、`outputTokens`、`costUsd`（各 `number | null`）を含める。Claude の `result` と Codex の `turn.completed` から入力と出力を記録する。Claude の入力は `usage.input_tokens`、`usage.cache_creation_input_tokens`、`usage.cache_read_input_tokens` の合計。Codex の入力はキャッシュ分を含む `usage.input_tokens` をそのまま使う。出力はともに `usage.output_tokens`。費用は Claude の `total_cost_usd`（米ドル）のみ。既存の実行や未取得の項目は `null` とし、実測値の 0 と区別する。
+
 ### Endpoints
 
 | Method | Path | Auth | Request / Query | Response |
@@ -41,6 +43,10 @@
 | `GET` | `/api/tasks/:id/logs` | Yes | `?limit=200` | `200 { logs: ExecutionLog[] }` |
 | `GET` | `/api/agents/:id/logs` | Yes | `?limit=200` | `200 { logs: ExecutionLog[] }` |
 | `POST` | `/api/approvals/:id/decide` | Yes | `DecideApprovalInput` | `200 { approval: ApprovalRequest }` |
+| `GET` | `/api/templates` | Yes | - | `200 { templates: PromptTemplate[] }` |
+| `POST` | `/api/templates` | Yes | `{ name: string, prompt: string, agentId?: string \| null }` | `201 { template: PromptTemplate }` |
+| `PATCH` | `/api/templates/:id` | Yes | Same as POST (omitting agentId clears the default) | `200 { template: PromptTemplate }` |
+| `DELETE` | `/api/templates/:id` | Yes | - | `200 { ok: true }` |
 | `POST` | `/api/schedules` | Yes | `CreateScheduleInput` (`time`: `HH:MM`, `weekdays`: 0 = Sunday … 6) | `201 { schedule: TaskSchedule }` |
 | `PATCH` | `/api/schedules/:id` | Yes | `UpdateScheduleInput` | `200 { schedule: TaskSchedule }` |
 | `DELETE` | `/api/schedules/:id` | Yes | - | `200 { ok: true }` |

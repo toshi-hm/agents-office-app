@@ -1,0 +1,125 @@
+import { mkdtemp, realpath, rm, stat, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join, sep } from 'node:path';
+import type { ChangeAction, ChangeSummary } from '@agents-office-app/domain';
+import { OfficeError } from '../db/error.ts';
+import { gitAsync, type TaskWorktree } from './git.ts';
+
+const run = async (cwd: string, args: string[], index?: string) => {
+  const result = await gitAsync(
+    ['-C', cwd, ...args],
+    120000,
+    index ? { ...process.env, GIT_INDEX_FILE: index } : process.env,
+  );
+  if (!result.success) throw new OfficeError(409, result.stderr || 'Git の操作に失敗しました');
+  return result.stdout.replace(/\n$/, '');
+};
+
+// Build a snapshot without staging anything in the user's index.
+const snapshot = async (target: string) => {
+  const dir = await mkdtemp(join(tmpdir(), 'office-index-'));
+  try {
+    const index = join(dir, 'index');
+    await run(target, ['read-tree', 'HEAD'], index);
+    await run(target, ['add', '-A'], index);
+    return await run(target, ['write-tree'], index);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+};
+
+const openText = async (path: string) => {
+  const child = Bun.spawn(['open', '-t', path], { stderr: 'pipe', timeout: 15000 });
+  const [code, message] = await Promise.all([child.exited, new Response(child.stderr).text()]);
+  if (code !== 0) throw new OfficeError(409, message || 'エディタを開けませんでした');
+};
+
+export const reviewChanges = async (
+  tree: TaskWorktree,
+  command?: ChangeAction,
+): Promise<ChangeSummary> => {
+  const { top, target, branch, original, base, resolved } = tree;
+  const summary: ChangeSummary = {
+    branch,
+    original,
+    files: [],
+    additions: 0,
+    deletions: 0,
+    version: '',
+  };
+  if (resolved) {
+    if (command) throw new OfficeError(409, '操作済みです');
+    return { ...summary, resolved };
+  }
+  const git = (...args: string[]) => run(target, args);
+  const source = (...args: string[]) => run(top, args);
+  if (
+    (await git('branch', '--show-current')) !== branch ||
+    (await realpath(await git('rev-parse', '--show-toplevel'))) !== (await realpath(target)) ||
+    (await git('rev-parse', '--path-format=absolute', '--git-common-dir')) !==
+      (await source('rev-parse', '--path-format=absolute', '--git-common-dir'))
+  )
+    throw new OfficeError(409, '作業ツリーが変更されています');
+  const head = await git('rev-parse', 'HEAD');
+  const hash = await snapshot(target);
+  summary.version = [head, hash, await git('write-tree')].join(':');
+  const stats = await git('diff', '--numstat', '-z', '--no-renames', base, hash, '--');
+  for (const row of stats.split('\0')) {
+    if (!row) continue;
+    const [added, deleted, ...name] = row.split('\t');
+    summary.files.push(name.join('\t'));
+    summary.additions += Number(added) || 0;
+    summary.deletions += Number(deleted) || 0;
+  }
+  if (!command) return summary;
+  if (command.version !== summary.version || command.branch !== branch)
+    throw new OfficeError(409, '変更内容が更新されました。もう一度確認してください');
+  if (command.action === 'open') {
+    const file = command.file;
+    if (!file || !summary.files.includes(file)) throw new OfficeError(400, '対象外のファイルです');
+    const path = await realpath(join(target, file)).catch(() => null);
+    if (!path || !path.startsWith((await realpath(target)) + sep) || !(await stat(path)).isFile())
+      throw new OfficeError(409, '削除済みか作業ツリー外のファイルです');
+    await openText(path);
+  } else if (command.action === 'diff') {
+    const patch = await git('diff', '--no-ext-diff', '--no-textconv', base, hash, '--');
+    const dir = await mkdtemp(join(tmpdir(), 'office-diff-'));
+    const path = join(dir, 'changes.diff');
+    await writeFile(path, patch + '\n', { mode: 0o600 });
+    try {
+      await openText(path);
+    } finally {
+      setTimeout(() => void rm(dir, { recursive: true, force: true }), 3600000).unref();
+    }
+  } else if (command.action === 'discard') {
+    await source('worktree', 'remove', '--force', target);
+    await source('update-ref', '-d', 'refs/heads/' + branch, head);
+    summary.resolved = 'discard';
+  } else if (command.action === 'merge') {
+    if (
+      !original ||
+      (await source('branch', '--show-current')) !== original ||
+      (await source('status', '--porcelain'))
+    )
+      throw new OfficeError(409, '元のブランチに戻り、未コミットの変更を片付けてください');
+    await git('merge-base', '--is-ancestor', base, head);
+    // A previous uncommitted snapshot may already be in the original branch.
+    const previous = tree.mergedCommit;
+    const parents = previous && previous !== head ? ['-p', previous] : [];
+    const commit =
+      !parents.length && hash === (await git('rev-parse', 'HEAD^{tree}'))
+        ? head
+        : await git('commit-tree', hash, '-p', head, ...parents, '-m', 'Apply ' + branch);
+    // Check conflicts before touching the original working directory.
+    const check = await gitAsync(['-C', top, 'merge-tree', '--write-tree', 'HEAD', commit]);
+    if (!check.success)
+      throw new OfficeError(
+        409,
+        check.stderr || '変更が競合しています。元のブランチは変更していません',
+      );
+    await source('merge', '--no-edit', '--no-overwrite-ignore', commit);
+    tree.mergedCommit = commit;
+    summary.resolved = 'merge';
+  }
+  return summary;
+};

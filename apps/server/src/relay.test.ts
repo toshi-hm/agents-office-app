@@ -197,3 +197,27 @@ test('a retry of a failed request keeps what was lined up after it', async () =>
     db.close();
   }
 });
+
+test('keeps the shared worktree in use until the next request finishes', () => {
+  const db = openOfficeDb();
+  try {
+    const tree = { top: '/repo', target: '/work', branch: 'topic', original: 'main', base: 'abc' };
+    const first = db.createTask({
+      agentId: 'agent-demo',
+      title: '実装',
+      prompt: '実装してください',
+      projectId: 'project',
+      workspacePath: tree.target,
+      relay: [{ agentId: 'agent-demo', prompt: '確認してください' }],
+    });
+    db.saveWorktrees(first.id, [tree]);
+    const next = db.startRelay(db.finishTask(first.id, 'succeeded', '結果'))!;
+    expect(next.workspacePath).toBe(tree.target);
+    expect(db.getWorktrees(next.id)).toEqual([tree]);
+    expect(db.worktreesInUse(tree.target)).toBe(true);
+    db.finishTask(next.id, 'succeeded', '確認済み');
+    expect(db.worktreesInUse(tree.target)).toBe(false);
+  } finally {
+    db.close();
+  }
+});

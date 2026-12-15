@@ -17,6 +17,7 @@ export const TaskConversation = ({
   agents,
   avatarUrls,
   live,
+  children,
   onOpenTask,
   onSelectAgent,
 }: {
@@ -27,6 +28,7 @@ export const TaskConversation = ({
   agents: readonly Agent[];
   avatarUrls?: Readonly<Record<string, string>> | undefined;
   live: boolean;
+  children?: React.ReactNode;
   onOpenTask: (taskId: string) => void;
   onSelectAgent: (agentId: string) => void;
 }) => {
@@ -56,6 +58,8 @@ export const TaskConversation = ({
       live={live}
       onOpenTask={onOpenTask}
       onSelectAgent={onSelectAgent}
-    />
+    >
+      {children}
+    </Conversation>
   );
 };

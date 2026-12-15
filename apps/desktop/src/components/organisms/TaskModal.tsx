@@ -1,3 +1,4 @@
+import { TemplatePicker } from './TemplatePicker.tsx';
 import { useEffect, useState } from 'react';
 import type { CreateTaskInput, OfficeSnapshot } from '@agents-office-app/domain';
 import { useDialogForm } from '../../application/hooks/useDialogForm.ts';
@@ -63,6 +64,21 @@ export const TaskModal = ({
         onChange={(id) => setForm((current) => retargetTaskForm(current, find(id)))}
       />
       <TaskFormFields
+        templates={
+          <TemplatePicker
+            onInsert={(text, id) =>
+              setForm((current) => {
+                const target = id ? find(id) : undefined;
+                return {
+                  ...(target && target.id !== current.agentId
+                    ? retargetTaskForm(current, target)
+                    : current),
+                  prompt: current.prompt ? current.prompt + '\n' + text : text,
+                };
+              })
+            }
+          />
+        }
         form={form}
         agent={agent}
         projects={snapshot.projects ?? []}

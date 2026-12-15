@@ -1,3 +1,4 @@
+import { formatUsage } from '../../domain/shared/format-usage.ts';
 import type { Agent, Execution, ExecutionLog, Task } from '@agents-office-app/domain';
 import type { OfficeActions } from '../../application/actions/office-actions.ts';
 import { getTaskLogs } from '../../domain/conversation/log-segments.ts';
@@ -7,6 +8,7 @@ import { ChatComposer } from '../molecules/ChatComposer.tsx';
 import type { VoiceSlot } from '../molecules/voice-slot.ts';
 import { SubtaskList } from '../molecules/SubtaskList.tsx';
 import { TaskSummary } from '../molecules/TaskSummary.tsx';
+import { ChangeCards } from '../molecules/ChangeCards.tsx';
 import { TaskConversation } from './TaskConversation.tsx';
 import { LiveTaskTiming } from './LiveTaskTiming.tsx';
 import { renderVoice } from './VoiceButton.tsx';
@@ -88,6 +90,11 @@ export const CurrentTaskCard = ({
               onRetry={actions.retryTask}
             />
             <LiveTaskTiming task={task} execution={runs[0]} logs={taskLogs} now={fixedNow} />
+            <p className="empty">
+              この仕事のトークンと費用
+              <br />
+              {formatUsage(runs.filter((run) => run.finishedAt))}
+            </p>
             <SubtaskList subtasks={subtasks} agents={agents} onSelectAgent={actions.select} />
           </div>
           {/* Each key resets its own state when another request opens; siblings must not share one. */}
@@ -102,7 +109,11 @@ export const CurrentTaskCard = ({
             live={live}
             onOpenTask={actions.openTask}
             onSelectAgent={actions.select}
-          />
+          >
+            {task.projectId && !task.parentTaskId && task.status === 'succeeded' && (
+              <ChangeCards id={task.id} request={actions.taskChanges} />
+            )}
+          </TaskConversation>
           {task.parentTaskId || task.archivedAt ? (
             <p className="chat-composer__note">
               {task.archivedAt

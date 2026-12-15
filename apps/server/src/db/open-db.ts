@@ -8,6 +8,7 @@ import { createExecutionQueries } from './executions.ts';
 import { createLogQueries } from './logs.ts';
 import { initializeSchema } from './schema.ts';
 import { createProjectQueries } from './projects.ts';
+import { createTemplateQueries } from './templates.ts';
 import { createScheduleQueries } from './schedules.ts';
 import { seedDefaultOffice } from './seed.ts';
 import { createSettingsQueries } from './settings.ts';
@@ -38,6 +39,7 @@ export const openOfficeDb = (path = ':memory:') => {
   seedDefaultOffice(sql, createAgent);
   const tasks = createTaskQueries(sql, requireAgent);
   const { requireTask, setTaskStatus } = tasks;
+  const flow = createTaskFlowQueries(sql);
   const executions = createExecutionQueries(sql, tasks);
   const { beginExecution, setExecutionStatus, finishExecution, continueTask, recover } = executions;
   const { requestApproval, decideApproval } = createApprovalQueries(sql, executions, setTaskStatus);
@@ -52,6 +54,7 @@ export const openOfficeDb = (path = ':memory:') => {
     deleteAgent,
     requireAgent,
     ...avatars,
+    recordUsage: executions.recordUsage,
     beginExecution,
     setExecutionStatus,
     finishExecution,
@@ -63,8 +66,9 @@ export const openOfficeDb = (path = ':memory:') => {
     updateSettings,
     ...tasks,
     continueTask,
-    ...createTaskFlowQueries(sql),
-    ...createRelayQueries(sql, tasks, createTaskFlowQueries(sql).getResult),
+    ...flow,
+    ...createRelayQueries(sql, tasks, flow.getResult),
+    ...createTemplateQueries(sql, requireAgent),
     ...createScheduleQueries(sql, requireAgent),
     ...createProjectQueries(sql),
     snapshot: (externalSessions: readonly ExternalSession[] = []) =>

@@ -1,5 +1,7 @@
 import type {
   Agent,
+  ChangeSummary,
+  ChangeAction,
   ApprovalDecision,
   ApprovalRequest,
   CreateAgentInput,
@@ -12,6 +14,8 @@ import type {
   OfficeSettings,
   OfficeSnapshot,
   Project,
+  PromptTemplate,
+  TemplateInput,
   Task,
   TaskSchedule,
   UpdateAgentInput,
@@ -48,10 +52,14 @@ export type OfficeRepository = Readonly<{
   archiveTask: (taskId: string, archived: boolean) => Promise<unknown>;
   instructTask: (taskId: string, prompt: string) => Promise<unknown>;
   stopTask: (taskId: string) => Promise<Task>;
+  taskChanges: (taskId: string, command?: ChangeAction) => Promise<ChangeSummary[]>;
   retryTask: (taskId: string) => Promise<Task>;
   getTaskLogs: (taskId: string, limit?: number) => Promise<ExecutionLog[]>;
   getAgentLogs: (agentId: string, limit?: number) => Promise<ExecutionLog[]>;
   decideApproval: (approvalId: string, decision: ApprovalDecision) => Promise<ApprovalRequest>;
+  listTemplates: () => Promise<PromptTemplate[]>;
+  saveTemplate: (input: TemplateInput, id?: string) => Promise<PromptTemplate>;
+  deleteTemplate: (id: string) => Promise<void>;
   createSchedule: (input: CreateScheduleInput) => Promise<TaskSchedule>;
   updateSchedule: (scheduleId: string, input: UpdateScheduleInput) => Promise<TaskSchedule>;
   deleteSchedule: (scheduleId: string) => Promise<void>;

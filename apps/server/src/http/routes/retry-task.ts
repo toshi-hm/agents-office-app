@@ -20,20 +20,25 @@ export const retryTask = (
     }
     throw error;
   }
-  // The lined-up requests go with the retry unless they were already made.
   const relay = db.getRelay(id);
-  const [task] = runner.enqueue([
-    // The same folders again, worktrees included, so the retry continues the earlier work.
-    {
-      title,
-      prompt,
-      kind,
-      agentId,
-      workspacePath,
-      projectId,
-      ...db.getTaskScope(id),
-      relay: relay && !relay.nextTaskId ? relay.steps : [],
+  const [task] = runner.enqueue(
+    [
+      // The same folders again, worktrees included, so the retry continues the earlier work.
+      {
+        title,
+        prompt,
+        kind,
+        agentId,
+        workspacePath,
+        projectId,
+        ...db.getTaskScope(id),
+        relay: relay && !relay.nextTaskId ? relay.steps : [],
+      },
+    ],
+    ([created]) => {
+      const trees = db.getWorktrees(id);
+      if (trees.length) db.saveWorktrees(created!.id, trees);
     },
-  ]);
+  );
   return json({ task }, 201);
 };

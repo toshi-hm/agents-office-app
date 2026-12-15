@@ -10,7 +10,12 @@ type RelayRow = { taskId: string; steps: string; nextTaskId: string | null };
 /** The requests to make after a request succeeds, kept so a restart does not lose them. */
 export const createRelayQueries = (
   sql: Database,
-  { createTask, getTaskScope }: Pick<TaskQueries, 'createTask' | 'getTaskScope'>,
+  {
+    createTask,
+    getTaskScope,
+    getWorktrees,
+    saveWorktrees,
+  }: Pick<TaskQueries, 'createTask' | 'getTaskScope' | 'getWorktrees' | 'saveWorktrees'>,
   getResult: (taskId: string) => string,
 ) => {
   const getRelay = (taskId: string): Task['relay'] => {
@@ -37,6 +42,8 @@ export const createRelayQueries = (
       ...(task.projectId ? { workspacePath: task.workspacePath, ...getTaskScope(task.id) } : {}),
       relay: rest,
     });
+    const trees = getWorktrees(task.id);
+    if (trees.length) saveWorktrees(next.id, trees);
     sql.run('UPDATE task_relays SET nextTaskId = ? WHERE taskId = ?', [next.id, task.id]);
     return next;
   });

@@ -5,6 +5,7 @@ export const STATS_DAYS = 7;
 export type DailyCount = Readonly<{ date: string; label: string; count: number }>;
 
 export type AgentWorkStats = Readonly<{
+  usage: readonly Execution[];
   succeeded: number;
   failed: number;
   cancelled: number;
@@ -19,7 +20,7 @@ export type AgentWorkStats = Readonly<{
 
 const WEEKDAY_LABELS = ['日', '月', '火', '水', '木', '金', '土'] as const;
 
-const localDateKey = (time: Date): string => {
+export const localDateKey = (time: Date): string => {
   const month = String(time.getMonth() + 1).padStart(2, '0');
   const day = String(time.getDate()).padStart(2, '0');
   return `${time.getFullYear()}-${month}-${day}`;
@@ -75,6 +76,12 @@ export const summarizeAgentWork = (
   }
 
   return {
+    usage: executions.filter(
+      (run) =>
+        run.agentId === agentId &&
+        run.finishedAt &&
+        byDate.has(localDateKey(new Date(run.finishedAt))),
+    ),
     succeeded,
     failed,
     cancelled,
