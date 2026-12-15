@@ -29,6 +29,7 @@ test('launches each CLI in the task workspace, captures both streams, and escala
           "if (args.join(' ') === 'mcp list --json') { console.log('[]'); process.exit(0); }",
           "if (args.includes('block')) process.on('SIGTERM', () => console.error('ignored SIGTERM'));",
           'console.log(JSON.stringify({ args, cwd: process.cwd() }));',
+          "if (args.includes('--json')) console.log(JSON.stringify({type:'turn.completed',usage:{input_tokens:32,output_tokens:0}}));",
           "console.error('diagnostic');",
           "if (args.includes('block')) setInterval(() => {}, 1000);",
           "else if (args.includes('--print=fail')) process.exitCode = 17;",
@@ -91,6 +92,7 @@ test('launches each CLI in the task workspace, captures both streams, and escala
       ],
       codex: [
         'exec',
+        '--json',
         '--approve-for-me',
         '--skip-git-repo-check',
         '-m',
@@ -107,6 +109,11 @@ test('launches each CLI in the task workspace, captures both streams, and escala
     for (const provider of providers) {
       const task = enqueue(provider, '-example');
       await waitUntil(() => ['succeeded', 'failed'].includes(db.requireTask(task.id).status));
+      expect(db.snapshot().executions.find((run) => run.taskId === task.id)).toMatchObject({
+        inputTokens: provider === 'codex' ? 32 : null,
+        outputTokens: provider === 'codex' ? 0 : null,
+        costUsd: null,
+      });
       const output = db.listLogs('task', task.id);
       expect({
         status: db.requireTask(task.id).status,

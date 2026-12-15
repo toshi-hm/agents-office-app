@@ -14,6 +14,7 @@ import { launchDemoScenario } from './routes/launch-demo-scenario.ts';
 import { listLogs } from './routes/list-logs.ts';
 import { retryTask } from './routes/retry-task.ts';
 import { createSchedule, deleteSchedule, runSchedule, updateSchedule } from './routes/schedules.ts';
+import { saveTemplate } from './routes/templates.ts';
 import { stopTask } from './routes/stop-task.ts';
 import { streamEvents } from './routes/stream-events.ts';
 import type { RouteServices } from './routes/types.ts';
@@ -46,6 +47,10 @@ export const handleRequest = async (
   if (method === 'POST' && path === '/api/agents') return createAgent(request, json, services);
   if (method === 'POST' && path === '/api/tasks')
     return createTask(request, json, services, disableIdleTimeout);
+  if (path === '/api/templates') {
+    if (method === 'GET') return json({ templates: services.db.listTemplates() });
+    if (method === 'POST') return saveTemplate(request, json, services);
+  }
   if (method === 'POST' && path === '/api/projects') return createProject(request, json, services);
   if (method === 'POST' && path === '/api/schedules')
     return createSchedule(request, json, services);
@@ -79,9 +84,10 @@ export const handleRequest = async (
   if (method === 'POST' && path === '/api/demo/scenario')
     return launchDemoScenario(request, json, services);
 
-  const route = /^\/api\/(agents|tasks|approvals|schedules|projects)\/([^/]+)(?:\/([^/]+))?$/.exec(
-    path,
-  );
+  const route =
+    /^\/api\/(agents|tasks|approvals|schedules|projects|templates)\/([^/]+)(?:\/([^/]+))?$/.exec(
+      path,
+    );
   if (!route) throw new OfficeError(404, 'Endpoint not found');
   const [, collection, encodedId, action] = route;
   let id: string;
@@ -131,6 +137,13 @@ export const handleRequest = async (
   }
   if (collection === 'tasks' && action === 'stop' && method === 'POST')
     return stopTask(id, json, services);
+  if (collection === 'templates' && !action) {
+    if (method === 'PATCH') return saveTemplate(request, json, services, id);
+    if (method === 'DELETE') {
+      services.db.deleteTemplate(id);
+      return json({ ok: true });
+    }
+  }
   if (collection === 'schedules') {
     if (!action && method === 'PATCH') return updateSchedule(id, request, json, services);
     if (!action && method === 'DELETE') return deleteSchedule(id, json, services);
