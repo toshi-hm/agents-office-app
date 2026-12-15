@@ -44,7 +44,8 @@ export const handleRequest = async (
   if (method === 'GET' && path === '/api/events')
     return streamEvents(headers, disableIdleTimeout, services);
   if (method === 'POST' && path === '/api/agents') return createAgent(request, json, services);
-  if (method === 'POST' && path === '/api/tasks') return createTask(request, json, services);
+  if (method === 'POST' && path === '/api/tasks')
+    return createTask(request, json, services, disableIdleTimeout);
   if (method === 'POST' && path === '/api/projects') return createProject(request, json, services);
   if (method === 'POST' && path === '/api/schedules')
     return createSchedule(request, json, services);

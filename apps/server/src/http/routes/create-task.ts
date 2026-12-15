@@ -8,7 +8,7 @@ import type { JsonResponse, RouteServices } from './types.ts';
  * With worktrees on, each git folder is swapped for a fresh worktree of its repository. What the
  * request may touch is fixed here, so later edits to the project leave it alone.
  */
-const withProject = async (input: CreateTaskInput, db: RouteServices['db']) => {
+export const withProject = async (input: CreateTaskInput, db: RouteServices['db']) => {
   if (!input.projectId) return { input, undo: async () => {} };
   // Checked first so that no worktree is made for a request that cannot be queued.
   db.requireAgent(input.agentId);
@@ -34,6 +34,8 @@ export const createTask = async (
   request: Request,
   json: JsonResponse,
   { db, runner, requireOpen }: Pick<RouteServices, 'db' | 'runner' | 'requireOpen'>,
+  disableIdleTimeout: () => void,
+  prepare: typeof withProject = withProject,
 ) => {
   const body = await readJsonBody<CreateTaskInput>(request, taskFields, [
     'title',
@@ -41,10 +43,13 @@ export const createTask = async (
     'agentId',
   ]);
   requireOpen();
-  const { input, undo } = await withProject(body, db);
-  // The server may have begun closing during the checkout.
-  requireOpen();
+  // Making worktrees can take up to two minutes; Bun would otherwise close the idle connection,
+  // the client would see an error while the task is still queued, and a retry would queue it twice.
+  if (body.projectId) disableIdleTimeout();
+  const { input, undo } = await prepare(body, db);
   try {
+    // The server may have begun closing during the checkout; the worktrees are removed again then.
+    requireOpen();
     const [task] = runner.enqueue([input]);
     return json({ task }, 201);
   } catch (error) {
