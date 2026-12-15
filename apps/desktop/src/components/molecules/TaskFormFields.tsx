@@ -21,6 +21,7 @@ export const TaskFormFields = ({
   onBrowse,
   templates,
   voice,
+  attachments,
 }: {
   form: TaskForm;
   agent: Agent | undefined;
@@ -30,6 +31,8 @@ export const TaskFormFields = ({
   onBrowse: () => void;
   templates?: ReactNode;
   voice: VoiceSlot;
+  /** Shown under the request text. */
+  attachments?: ReactNode;
 }) => {
   const patch = (next: Partial<TaskForm>) => onUpdate((current) => ({ ...current, ...next }));
   const project = projects.find(({ id }) => id === form.projectId);
@@ -52,6 +55,7 @@ export const TaskFormFields = ({
         )}
       </div>
       {templates}
+      {attachments}
       <TextField
         label="件名（省略可）"
         value={form.title}

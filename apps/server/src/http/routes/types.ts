@@ -10,6 +10,8 @@ import type { createSseHub } from '../sse-hub.ts';
 
 export type JsonResponse = (value: unknown, status?: number) => Response;
 export type RouteServices = {
+  /** Where files pasted into a request are kept. */
+  attachmentsDir: string;
   db: OfficeDb;
   runner: ReturnType<typeof createRunner>;
   snapshot: () => OfficeSnapshot;

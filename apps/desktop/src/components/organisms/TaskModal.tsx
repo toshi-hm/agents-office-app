@@ -2,6 +2,7 @@ import { TemplatePicker } from './TemplatePicker.tsx';
 import { useEffect, useState } from 'react';
 import type { CreateTaskInput, OfficeSnapshot } from '@agents-office-app/domain';
 import { useDialogForm } from '../../application/hooks/useDialogForm.ts';
+import { appendAttachments } from '../../domain/task/attachments.ts';
 import {
   buildTaskInput,
   createTaskForm,
@@ -11,6 +12,7 @@ import {
 import { RelayStepsField } from '../molecules/RelayStepsField.tsx';
 import { TaskAssigneeField } from '../molecules/TaskAssigneeField.tsx';
 import { TaskFormFields } from '../molecules/TaskFormFields.tsx';
+import { AttachmentBar } from './AttachmentBar.tsx';
 import { ModalDialog } from './ModalDialog.tsx';
 import { renderVoice } from './VoiceButton.tsx';
 
@@ -36,6 +38,8 @@ export const TaskModal = ({
   const [form, setForm] = useState(() => createTaskForm(find(agentId)));
   const { busy, error, submit, browse } = useDialogForm(onPickDirectory);
   const [speaking, setSpeaking] = useState(false);
+  const [attachments, setAttachments] = useState<readonly string[]>([]);
+  const project = snapshot.projects?.find(({ id }) => id === form.projectId);
   const agent = find(form.agentId);
   const targetId = agent?.id;
   useEffect(() => {
@@ -54,7 +58,16 @@ export const TaskModal = ({
         isRelayComplete(form.relay)
       }
       error={error}
-      onSubmit={() => void submit(() => onSubmit(buildTaskInput(form, snapshot.projects)))}
+      onSubmit={() =>
+        void submit(() =>
+          onSubmit(
+            buildTaskInput(
+              { ...form, prompt: appendAttachments(form.prompt, attachments) },
+              snapshot.projects,
+            ),
+          ),
+        )
+      }
       onClose={onClose}
     >
       <TaskAssigneeField
@@ -84,6 +97,17 @@ export const TaskModal = ({
         projects={snapshot.projects ?? []}
         canBrowse={canBrowse}
         voice={(onText) => renderVoice(onText, setSpeaking)}
+        attachments={
+          <AttachmentBar
+            paths={attachments}
+            onChange={setAttachments}
+            folders={
+              project?.directories.length
+                ? project.directories.map(({ path }) => path)
+                : [form.workspacePath || agent?.workspacePath || '']
+            }
+          />
+        }
         onUpdate={setForm}
         onBrowse={() =>
           browse(form.workspacePath, (workspacePath) =>

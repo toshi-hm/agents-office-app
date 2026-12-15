@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { OfficeActions } from './application/actions/office-actions.ts';
+import { AttachmentBar, AttachmentContext } from './components/organisms/AttachmentBar.tsx';
 import { AgentInspector } from './components/organisms/AgentInspector.tsx';
 import { SettingsModal } from './components/organisms/SettingsModal.tsx';
 import { Sidebar } from './components/organisms/Sidebar.tsx';
@@ -48,6 +49,30 @@ const busy = snapshot({
 });
 
 describe('desktop screens', () => {
+  test('attachment bar shows each file and warns about ones outside the work folder', () => {
+    const bar = createElement(AttachmentBar, {
+      paths: ['/w/app/a.ts', '/Users/me/Desktop/shot.png'],
+      onChange: noop,
+      folders: ['/w/app'],
+    });
+    const host = {
+      pickFiles: null,
+      save: async () => '',
+      onDrop: () => noop,
+      onError: noop,
+      macFileAccess: false,
+    };
+    const html = renderToStaticMarkup(createElement(AttachmentContext, { value: host }, bar));
+    for (const text of ['添付', 'a.ts', 'shot.png', 'shot.pngを外す', '作業フォルダの外']) {
+      expect(html).toContain(text);
+    }
+    const allowed = renderToStaticMarkup(
+      createElement(AttachmentContext, { value: { ...host, macFileAccess: true } }, bar),
+    );
+    expect(allowed).not.toContain('作業フォルダの外');
+    expect(renderToStaticMarkup(bar)).toBe('');
+  });
+
   test('shortcuts dialog lists every command with its key', () => {
     const html = renderToStaticMarkup(
       createElement(ShortcutsModal, {

@@ -52,6 +52,29 @@ export const createNativeBridge = (invoke: InvokeFn, listen: ListenFn): BridgeCo
     return typeof picked === 'string' && picked ? picked : null;
   },
 
+  pickAttachmentFiles: async () => {
+    const picked = await invoke('pick_attachment_files', {});
+    return Array.isArray(picked) ? picked.filter((path) => typeof path === 'string') : [];
+  },
+
+  // Tauri takes file drops itself (the page gets no drop event) and reports physical pixels.
+  onFileDrop: (handler) =>
+    subscribeToEvent(listen, 'tauri://drag-drop', (payload) => {
+      const { paths, position } = (payload ?? {}) as {
+        paths?: unknown;
+        position?: { x?: unknown; y?: unknown };
+      };
+      if (
+        !Array.isArray(paths) ||
+        typeof position?.x !== 'number' ||
+        typeof position.y !== 'number'
+      )
+        return;
+      const scale = globalThis.devicePixelRatio || 1;
+      const files = paths.filter((path): path is string => typeof path === 'string');
+      if (files.length) handler(files, position.x / scale, position.y / scale);
+    }),
+
   updateTrayState: async (state) => {
     await invoke('update_tray_state', { state });
   },
