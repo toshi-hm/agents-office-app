@@ -4,6 +4,7 @@ import type { DialogSubmitContext } from '../../application/hooks/useDialogSubmi
 import { getDefaultTargetAgentId } from '../../domain/agent/group-agents.ts';
 import type { TauriBridge } from '../../domain/ports/desktop-bridge.ts';
 import type { ModalState } from '../../domain/shell/ui-state.ts';
+import { DailyReportModal } from './DailyReportModal.tsx';
 import { AgentModal } from './AgentModal.tsx';
 import { ProjectModal } from './ProjectModal.tsx';
 import { ScheduleModal } from './ScheduleModal.tsx';
@@ -53,6 +54,9 @@ export const OfficeDialogs = ({
         onVisitDesk={visitDesk}
       />
     );
+  }
+  if (modal.type === 'daily-report') {
+    return <DailyReportModal snapshot={snapshot} onClose={context.close} />;
   }
   if (modal.type === 'schedules') {
     return (

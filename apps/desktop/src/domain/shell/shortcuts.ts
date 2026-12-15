@@ -5,6 +5,7 @@ export type ShortcutCommand =
   | 'new-agent'
   | 'open-settings'
   | 'open-schedules'
+  | 'open-daily-report'
   | 'open-shortcuts'
   | 'toggle-mini'
   | 'toggle-pin'
@@ -55,6 +56,7 @@ export const SHORTCUT_DEFINITIONS: readonly ShortcutDefinition[] = [
   { command: 'new-task', label: '仕事を依頼', group: '依頼' },
   { command: 'new-agent', label: '社員を追加', group: '依頼' },
   { command: 'open-schedules', label: '定期依頼を開く', group: '依頼' },
+  { command: 'open-daily-report', label: '日報を開く', group: '依頼' },
   { command: 'show-agents', label: '社員の一覧を表示', group: '移動' },
   { command: 'show-tasks', label: '仕事の一覧を表示', group: '移動' },
   { command: 'search-tasks', label: '仕事を検索', group: '移動' },
@@ -93,6 +95,7 @@ export const DEFAULT_SHORTCUTS: ShortcutBindings = {
   'new-task': combo('n', { meta: true }),
   'new-agent': combo('n', { meta: true, shift: true }),
   'open-schedules': combo('e', { meta: true, shift: true }),
+  'open-daily-report': null,
   'show-agents': combo('1', { meta: true }),
   'show-tasks': combo('2', { meta: true }),
   'search-tasks': combo('f', { meta: true }),
