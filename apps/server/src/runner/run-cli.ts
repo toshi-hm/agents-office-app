@@ -102,7 +102,7 @@ export const runCliExecution = async (
       summary,
       exitCode: exit.value,
       answer: output,
-      error: [report?.failed ? report.text : '', diagnostics, reader.unparsed()]
+      error: [report?.failed ? report.text : '', diagnostics, reader.diagnostics()]
         .filter(Boolean)
         .join('\n'),
     };

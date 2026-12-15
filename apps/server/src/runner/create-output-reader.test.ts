@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import type { LogStream, ProviderKind } from '@agents-office-app/domain';
+import { isModelUnavailable } from './detect-unavailable.ts';
 import { createOutputReader } from './create-output-reader.ts';
 
 const collect = (provider: ProviderKind) => {
@@ -146,9 +147,13 @@ test('passes codex text through unchanged', () => {
 test('reads Claude result usage including USD', () => {
   const { reader } = collect('claude');
   reader.push(
-    '{"type":"result","subtype":"success","is_error":false,"result":"OK","total_cost_usd":0.00231,"usage":{"input_tokens":3,"cache_read_input_tokens":128,"output_tokens":5}}\n',
+    '{"type":"result","subtype":"success","is_error":false,"result":"OK","total_cost_usd":0.0036084000000000008,"usage":{"input_tokens":2,"cache_creation_input_tokens":17448,"cache_read_input_tokens":11660,"output_tokens":4}}\n',
   );
-  expect(reader.usage()).toEqual({ inputTokens: 3, outputTokens: 5, costUsd: 0.00231 });
+  expect(reader.usage()).toEqual({
+    inputTokens: 29110,
+    outputTokens: 4,
+    costUsd: 0.0036084000000000008,
+  });
 });
 
 test('keeps Codex final answer separate from turn usage', () => {
@@ -161,4 +166,38 @@ test('keeps Codex final answer separate from turn usage', () => {
   expect(reader.report()?.text).toBe('OK');
   expect(text()).toBe('OK\n');
   expect(reader.usage()).toEqual({ inputTokens: 148, outputTokens: 0, costUsd: null });
+});
+
+test('Codex logs intermediate messages and reports only the last answer', () => {
+  const { reader, send, text } = collect('codex');
+  for (const message of ['確認します。', 'OK']) {
+    send({ type: 'item.completed', item: { type: 'agent_message', text: message } });
+  }
+  send({
+    type: 'turn.completed',
+    usage: {
+      input_tokens: 19936,
+      cached_input_tokens: 6784,
+      cache_write_input_tokens: 0,
+      output_tokens: 5,
+      reasoning_output_tokens: 0,
+    },
+  });
+  reader.end();
+  expect(text()).toBe('確認します。\nOK\n');
+  expect(reader.report()).toEqual({ text: 'OK', failed: false });
+  expect(reader.usage()).toEqual({ inputTokens: 19936, outputTokens: 5, costUsd: null });
+});
+
+test('Codex usage limits in either error event trigger model switching', () => {
+  const message = 'Request failed\nYou have reached your usage limit';
+  for (const event of [
+    { type: 'error', message },
+    { type: 'turn.failed', error: { message } },
+  ]) {
+    const { reader, send } = collect('codex');
+    send(event);
+    reader.end();
+    expect(isModelUnavailable('codex', reader.diagnostics())).toBe(true);
+  }
 });

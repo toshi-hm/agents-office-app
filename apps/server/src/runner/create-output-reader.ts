@@ -53,8 +53,16 @@ const tokens = (value: unknown) =>
 const readUsage = (event: Json): ExecutionUsage => {
   const usage = asObject(event.usage);
   const cost = event.total_cost_usd;
+  const input = tokens(usage.input_tokens);
+  const created = tokens(usage.cache_creation_input_tokens ?? 0);
+  const read = tokens(usage.cache_read_input_tokens ?? 0);
   return {
-    inputTokens: tokens(usage.input_tokens),
+    inputTokens:
+      event.type === 'turn.completed'
+        ? input
+        : input === null || created === null || read === null
+          ? null
+          : tokens(input + created + read),
     outputTokens: tokens(usage.output_tokens),
     costUsd:
       event.type === 'result' && typeof cost === 'number' && Number.isFinite(cost) && cost >= 0
@@ -76,8 +84,8 @@ export const createOutputReader = (
   let thinking = false;
   let partial = '';
   let flushedAt = 0;
-  /** Lines that were not events, such as a bare error message. */
-  let unparsed = '';
+  /** Plain errors and CLI diagnostics used to decide whether to switch models. */
+  let diagnostics = '';
 
   const write = (stream: LogStream, text: string) => {
     if (!text) return;
@@ -182,10 +190,15 @@ export const createOutputReader = (
       line('system', describeTool('command', item));
     } else if (event.type === 'turn.completed') {
       usage = readUsage(event);
-    } else if (event.type === 'turn.failed') {
-      finish(asText(asObject(event.error).message), true);
-    } else if (event.type === 'error') {
-      line('system', asText(event.message));
+    } else if (event.type === 'turn.failed' || event.type === 'error') {
+      const message =
+        event.type === 'turn.failed'
+          ? asText(asObject(event.error).message)
+          : asText(event.message);
+      // Only CLI error lines qualify for model switching, never agent or command output.
+      diagnostics = `error: ${message.replace(/\s+/g, ' ')}\n${diagnostics}`.slice(0, 4_000);
+      if (event.type === 'turn.failed') finish(message, true);
+      else line('system', message);
     }
     return typeof event.type === 'string';
   };
@@ -202,7 +215,7 @@ export const createOutputReader = (
     const event = parseLine(raw);
     // Anything that is not an event (warnings, plain errors) is shown as it came.
     if (event && read?.(event)) return;
-    unparsed = `${unparsed}${raw}\n`.slice(-4_000);
+    diagnostics = `${diagnostics}${raw}\n`.slice(-4_000);
     write('stdout', raw + ending);
   };
 
@@ -220,6 +233,6 @@ export const createOutputReader = (
     },
     usage: () => usage,
     report: (): CliReport | null => report,
-    unparsed: (): string => unparsed,
+    diagnostics: (): string => diagnostics,
   };
 };
