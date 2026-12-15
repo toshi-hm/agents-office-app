@@ -13,6 +13,7 @@ import { createScheduleQueries } from './schedules.ts';
 import { seedDefaultOffice } from './seed.ts';
 import { createSettingsQueries } from './settings.ts';
 import { createTaskFlowQueries } from './task-flow.ts';
+import { createRelayQueries } from './task-relay.ts';
 import { buildOfficeSnapshot } from './snapshot.ts';
 import { createTaskQueries } from './tasks.ts';
 
@@ -38,6 +39,7 @@ export const openOfficeDb = (path = ':memory:') => {
   seedDefaultOffice(sql, createAgent);
   const tasks = createTaskQueries(sql, requireAgent);
   const { requireTask, setTaskStatus } = tasks;
+  const flow = createTaskFlowQueries(sql);
   const executions = createExecutionQueries(sql, tasks);
   const { beginExecution, setExecutionStatus, finishExecution, continueTask, recover } = executions;
   const { requestApproval, decideApproval } = createApprovalQueries(sql, executions, setTaskStatus);
@@ -64,7 +66,8 @@ export const openOfficeDb = (path = ':memory:') => {
     updateSettings,
     ...tasks,
     continueTask,
-    ...createTaskFlowQueries(sql),
+    ...flow,
+    ...createRelayQueries(sql, tasks, flow.getResult),
     ...createTemplateQueries(sql, requireAgent),
     ...createScheduleQueries(sql, requireAgent),
     ...createProjectQueries(sql),

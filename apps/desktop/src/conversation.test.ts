@@ -108,6 +108,34 @@ describe('buildConversation', () => {
     });
     expect(failed.at(-1)).toMatchObject({ kind: 'notice', tone: 'error', text: '失敗しました' });
   });
+
+  test('links a relay to the request before it and the one after it', () => {
+    const relay = { steps: [{ agentId: 'a3', prompt: '書く' }], nextTaskId: null };
+    const show = (status: 'queued' | 'failed' | 'cancelled') =>
+      buildConversation({
+        task: task('t1', { status, relay }),
+        executions: [],
+        logs: [],
+        subtasks: [],
+        relay: { nextAgentName: '書き手' },
+      }).at(-1);
+    expect(show('queued')).toMatchObject({
+      kind: 'notice',
+      text: '完了したら、結果を付けて 書き手 に次の仕事を依頼します',
+    });
+    expect(show('failed')).toMatchObject({ text: '失敗したため、次の仕事は依頼しません' });
+    expect(show('cancelled')).toMatchObject({ text: '停止したため、次の仕事は依頼しません' });
+
+    const linked = buildConversation({
+      task: task('t2', { status: 'succeeded', relay: { ...relay, nextTaskId: 't3' } }),
+      executions: [],
+      logs: [],
+      subtasks: [],
+      relay: { from: task('t1', { agentId: 'a0' }), next: task('t3', { agentId: 'a3' }) },
+    });
+    expect(linked[0]).toMatchObject({ kind: 'handoff', relation: 'previous', task: { id: 't1' } });
+    expect(linked.at(-1)).toMatchObject({ kind: 'handoff', relation: 'next', task: { id: 't3' } });
+  });
 });
 
 describe('speech bubbles', () => {

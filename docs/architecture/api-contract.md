@@ -34,7 +34,7 @@
 | `POST` | `/api/voice` | Yes | - | `200 { voice: VoiceStatus }` (starts or continues the download, about 2.5 GB) |
 | `DELETE` | `/api/voice` | Yes | - | `200 { voice: VoiceStatus }` (stops the download, keeping what arrived) |
 | `POST` | `/api/voice/transcribe` | Yes | WAV bytes (≤ 4 MiB) | `200 { text: string }` (empty when nothing was said) / `502` / `503` if speech recognition is not downloaded or does not start / `504` |
-| `POST` | `/api/tasks` | Yes | `CreateTaskInput` | `201 { task: Task }` |
+| `POST` | `/api/tasks` | Yes | `CreateTaskInput` (`relay`: up to 5 `{ agentId, prompt }` to request in order after a success) | `201 { task: Task }` |
 | `POST` | `/api/tasks/:id/archive` | Yes | - | `200 { task: Task }` (finished tasks) |
 | `POST` | `/api/tasks/:id/restore` | Yes | - | `200 { task: Task }` |
 | `POST` | `/api/tasks/:id/instruct` | Yes | `{ prompt: string }` | `200 { task: Task }` (same task ID) |
