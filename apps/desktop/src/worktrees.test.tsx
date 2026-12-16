@@ -10,6 +10,7 @@ import {
   defaultWorktreePrTitle,
   formatAheadBehind,
   taskWorktreeTarget,
+  worktreeDeleteLoss,
 } from './domain/project/worktree-format.ts';
 import { createApiClient } from './infrastructure/api/http-client.ts';
 import { agent, task } from './test-fixtures.ts';
@@ -90,6 +91,56 @@ describe('worktree domain formatters', () => {
     expect(defaultWorktreePrTitle(sampleWorktree({ tasks: [] }))).toBe(
       'agents-office/repo-1234abcd',
     );
+  });
+});
+
+describe('worktree deletion warnings (#100)', () => {
+  test('names the work a deletion would lose', () => {
+    expect(worktreeDeleteLoss({ dirty: false, ahead: 0 })).toBeNull();
+    expect(worktreeDeleteLoss({ dirty: false, ahead: null })).toBeNull();
+    expect(worktreeDeleteLoss({ dirty: true, ahead: 0 })).toBe('未コミットの変更');
+    expect(worktreeDeleteLoss({ dirty: false, ahead: 2 })).toBe('未マージの 2 コミット');
+    expect(worktreeDeleteLoss({ dirty: true, ahead: 3 })).toBe(
+      '未コミットの変更と未マージの 3 コミット',
+    );
+  });
+
+  test('the delete button says what is lost', () => {
+    const render = (patch: Partial<ProjectWorktree>) =>
+      renderToStaticMarkup(
+        createElement(WorktreeListItem, {
+          worktree: sampleWorktree(patch),
+          highlighted: false,
+          busy: false,
+          onOpen: noop,
+          onCreatePr: async () => true,
+          onDelete: noop,
+          onOpenTask: noop,
+        }),
+      );
+    expect(render({ dirty: true, ahead: 2 })).toContain(
+      'worktree と専用ブランチを削除します（未コミットの変更と未マージの 2 コミットも失われます）',
+    );
+    expect(render({ dirty: false, ahead: 0 })).toContain(
+      'title="worktree と専用ブランチを削除します"',
+    );
+  });
+
+  test('the API client asks to force only when told to', async () => {
+    const calls: string[] = [];
+    const client = createApiClient(
+      async () => ({ baseUrl: 'http://127.0.0.1:4318', token: 'secret' }),
+      async (url) => {
+        calls.push(String(url));
+        return Response.json({ ok: true });
+      },
+    );
+    await client.deleteProjectWorktree('p1', '/wt/a');
+    await client.deleteProjectWorktree('p1', '/wt/a', true);
+    expect(calls).toEqual([
+      'http://127.0.0.1:4318/api/projects/p1/worktrees?target=%2Fwt%2Fa',
+      'http://127.0.0.1:4318/api/projects/p1/worktrees?target=%2Fwt%2Fa&force=1',
+    ]);
   });
 });
 

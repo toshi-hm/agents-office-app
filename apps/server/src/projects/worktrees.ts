@@ -262,17 +262,28 @@ const findProjectWorktree = async (
   return found;
 };
 
-/** Removes a project worktree and its dedicated branch after verifying it is unused. */
+/**
+ * Removes a project worktree and its dedicated branch after verifying it is unused. A worktree with
+ * uncommitted changes or commits not on its original branch is removed only with `force`, because
+ * `worktree remove --force` and `branch -D` lose that work for good (#100).
+ */
 export const deleteProjectWorktree = async (
   project: Project,
   target: string,
   tasks: readonly ProjectWorktreeTaskRow[],
   isTargetInUse: (target: string) => boolean,
   onDiscarded: (target: string) => void,
+  force = false,
 ): Promise<void> => {
   const found = await findProjectWorktree(project, target, tasks, isTargetInUse);
   if (found.inUse || isTargetInUse(found.target)) {
     throw new OfficeError(409, '進行中の依頼が使用しているため削除できません');
+  }
+  if (!force && (found.dirty || (found.ahead ?? 0) > 0)) {
+    throw new OfficeError(
+      409,
+      'この worktree には未コミットの変更か未マージのコミットがあります。失われてもよいことを確認してから削除してください',
+    );
   }
   await withWorktreeLock(found.target, async () => {
     if (isTargetInUse(found.target)) {

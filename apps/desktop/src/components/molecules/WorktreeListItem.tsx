@@ -5,7 +5,11 @@ import type {
   OpenWorktreeApp,
   ProjectWorktree,
 } from '@agents-office-app/domain';
-import { defaultWorktreePrTitle, formatAheadBehind } from '../../domain/project/worktree-format.ts';
+import {
+  defaultWorktreePrTitle,
+  formatAheadBehind,
+  worktreeDeleteLoss,
+} from '../../domain/project/worktree-format.ts';
 import { shortenPath } from '../../domain/shared/format-utils.ts';
 import { ConfirmButton } from '../atoms/ConfirmButton.tsx';
 import { TaskStatusBadge } from '../atoms/TaskStatusBadge.tsx';
@@ -57,6 +61,7 @@ export const WorktreeListItem = ({
   const [body, setBody] = useState('');
   const [draft, setDraft] = useState(false);
   const prBlockReason = prDisabledReason(worktree);
+  const deleteLoss = worktreeDeleteLoss(worktree);
 
   const togglePrForm = () => {
     if (!prOpen) {
@@ -144,12 +149,16 @@ export const WorktreeListItem = ({
           </button>
         )}
         <ConfirmButton
-          confirmLabel="worktree とブランチを削除"
+          confirmLabel={
+            deleteLoss ? `${deleteLoss}も失われます。削除する` : 'worktree とブランチを削除'
+          }
           disabled={busy || worktree.inUse}
           title={
             worktree.inUse
               ? '進行中の依頼が使用しているため削除できません'
-              : 'worktree と専用ブランチを削除します'
+              : deleteLoss
+                ? `worktree と専用ブランチを削除します（${deleteLoss}も失われます）`
+                : 'worktree と専用ブランチを削除します'
           }
           onConfirm={onDelete}
         >

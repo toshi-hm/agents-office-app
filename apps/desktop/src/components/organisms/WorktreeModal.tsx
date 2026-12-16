@@ -5,6 +5,7 @@ import type {
   Project,
   ProjectWorktree,
 } from '@agents-office-app/domain';
+import { worktreeDeleteLoss } from '../../domain/project/worktree-format.ts';
 import type { OfficeRepository } from '../../domain/ports/office-repository.ts';
 import { describeError } from '../../domain/shared/error-utils.ts';
 import { WorktreeListItem } from '../molecules/WorktreeListItem.tsx';
@@ -113,7 +114,12 @@ export const WorktreeModal = ({
 
   const handleDelete = (worktree: ProjectWorktree) => {
     void runOnTarget(worktree.target, async () => {
-      await api.deleteProjectWorktree(projectId, worktree.target);
+      // The confirm button named what is lost, so the server may go ahead with it (#100).
+      await api.deleteProjectWorktree(
+        projectId,
+        worktree.target,
+        worktreeDeleteLoss(worktree) !== null,
+      );
       onNotify('worktree を削除しました', worktree.branch);
       await onRefreshSnapshot();
       reload();

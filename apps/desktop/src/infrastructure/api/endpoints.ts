@@ -161,10 +161,10 @@ export const createEndpoints = (request: RequestFn, requestBinary: BinaryRequest
           `/api/projects/${id(projectId)}/worktrees`,
         )
       ).worktrees,
-    deleteProjectWorktree: async (projectId: string, target: string) => {
+    deleteProjectWorktree: async (projectId: string, target: string, force = false) => {
       await request<{ ok: true }>(
         'DELETE',
-        `/api/projects/${id(projectId)}/worktrees?target=${id(target)}`,
+        `/api/projects/${id(projectId)}/worktrees?target=${id(target)}${force ? '&force=1' : ''}`,
       );
     },
     openProjectWorktree: async (projectId: string, target: string, app: OpenWorktreeApp) => {

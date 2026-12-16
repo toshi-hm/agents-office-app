@@ -49,10 +49,19 @@ export const projectWorktrees = async (
       : (await readJsonBody<{ target: string }>(request, { target: nonEmptyPath }, ['target']))
           .target;
     if (!nonEmptyPath(target)) throw new OfficeError(400, 'Invalid field: target');
-    await deleteProjectWorktree(project, target, tasks, db.worktreesInUse, (discarded) => {
-      db.markWorktreeDiscarded(discarded);
-      changed();
-    });
+    // `force=1` is sent once the person has been told what the deletion loses (#100).
+    const force = url.searchParams.get('force') === '1';
+    await deleteProjectWorktree(
+      project,
+      target,
+      tasks,
+      db.worktreesInUse,
+      (discarded) => {
+        db.markWorktreeDiscarded(discarded);
+        changed();
+      },
+      force,
+    );
     return json({ ok: true });
   }
 
