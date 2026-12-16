@@ -1,8 +1,9 @@
 /** Swaps an installed app for a new one, keeping the old one until the new one checks out. */
-import { dlopen, FFIType } from 'bun:ffi';
+import { dlopen, FFIType, read as readPointer } from 'bun:ffi';
 import { existsSync, mkdirSync, mkdtempSync, renameSync, rmSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
+import { getSystemErrorName } from 'node:util';
 import { read, run } from './app-bundle.ts';
 
 const RENAME_SWAP = 0x2;
@@ -11,15 +12,29 @@ const RENAME_SWAP = 0x2;
 const swapPaths = (a: string, b: string) => {
   const { symbols, close } = dlopen('/usr/lib/libSystem.B.dylib', {
     renamex_np: { args: [FFIType.ptr, FFIType.ptr, FFIType.u32], returns: FFIType.i32 },
+    __error: { args: [], returns: FFIType.ptr },
   });
   try {
     const c = (path: string) => Buffer.from(path + '\0');
-    if (symbols.renamex_np(c(a), c(b), RENAME_SWAP) !== 0)
-      throw new Error(`アプリを入れ替えられませんでした: ${b}`);
+    if (symbols.renamex_np(c(a), c(b), RENAME_SWAP) !== 0) {
+      // errno is per thread; read it right away before anything else can change it.
+      const errno = readPointer.i32(symbols.__error()!);
+      throw new Error(`アプリを入れ替えられませんでした（${getSystemErrorName(-errno)}）: ${b}`);
+    }
   } finally {
     close();
   }
 };
+
+const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
+
+/** The check's error stays as the cause, so a failed rollback does not hide why the install failed. */
+const rollbackFailed = (rollbackError: unknown, cause: unknown, previous?: string) =>
+  new Error(
+    `新しいアプリの確認に失敗し、元にも戻せませんでした（${messageOf(rollbackError)}）。確認の失敗: ${messageOf(cause)}` +
+      (previous ? `。以前のアプリはここに残しています: ${previous}` : ''),
+    { cause },
+  );
 
 export const requireStopped = (installed: string) => {
   if (read(['ps', '-axo', 'command']).includes(`${installed}/Contents/MacOS/`)) {
@@ -41,6 +56,8 @@ export const replaceApp = (
   const folder = dirname(installed);
   mkdirSync(folder, { recursive: true });
   const staging = mkdtempSync(join(folder, '.agents-office-install-'));
+  // Set when the old app is left in the staging folder, so it must not be removed.
+  let keepStaging = false;
   try {
     const staged = join(staging, basename(installed));
     run(['ditto', source, staged]);
@@ -56,7 +73,11 @@ export const replaceApp = (
       try {
         check(installed);
       } catch (error) {
-        renameSync(installed, staged);
+        try {
+          renameSync(installed, staged);
+        } catch (rollbackError) {
+          throw rollbackFailed(rollbackError, error);
+        }
         throw error;
       }
       return null;
@@ -67,13 +88,26 @@ export const replaceApp = (
     try {
       check(installed);
     } catch (error) {
-      swapPaths(staged, installed);
+      try {
+        swapPaths(staged, installed);
+      } catch (rollbackError) {
+        keepStaging = true;
+        throw rollbackFailed(rollbackError, error, staged);
+      }
       throw error;
     }
-    renameSync(staged, previous);
-    return previous;
+    try {
+      renameSync(staged, previous);
+      return previous;
+    } catch (error) {
+      // e.g. EXDEV or a permission error: keep the old app rather than delete it with the staging folder.
+      keepStaging = true;
+      console.warn(`以前のアプリをゴミ箱へ移せませんでした（${messageOf(error)}）。`);
+      console.warn(`以前のアプリはここに残しています: ${staged}`);
+      return staged;
+    }
   } finally {
     // Only the staging folder this run created.
-    rmSync(staging, { recursive: true, force: true });
+    if (!keepStaging) rmSync(staging, { recursive: true, force: true });
   }
 };
