@@ -5,6 +5,7 @@ import type {
   Project,
   ProjectWorktree,
 } from '@agents-office-app/domain';
+import { worktreeDeleteLoss } from '../../domain/project/worktree-format.ts';
 import type { OfficeRepository } from '../../domain/ports/office-repository.ts';
 import { describeError } from '../../domain/shared/error-utils.ts';
 import { WorktreeListItem } from '../molecules/WorktreeListItem.tsx';
@@ -111,13 +112,27 @@ export const WorktreeModal = ({
     return true;
   };
 
-  const handleDelete = (worktree: ProjectWorktree) => {
-    void runOnTarget(worktree.target, async () => {
-      await api.deleteProjectWorktree(projectId, worktree.target);
+  const handleDelete = async (worktree: ProjectWorktree) => {
+    const deleted = await runOnTarget(worktree.target, async () => {
+      // The confirm button named what is lost, so the server may go ahead with it (#100).
+      await api.deleteProjectWorktree(
+        projectId,
+        worktree.target,
+        worktreeDeleteLoss(worktree) !== null,
+      );
       onNotify('worktree を削除しました', worktree.branch);
       await onRefreshSnapshot();
       reload();
+      return true;
     });
+    if (deleted) return;
+    // The server may refuse because the worktree changed after it was listed (#100). Refresh the
+    // rows while keeping the error shown, so the next confirm names what the deletion would lose.
+    try {
+      setWorktrees(await api.listProjectWorktrees(projectId));
+    } catch {
+      // Keep the delete error; the person can still reload by hand.
+    }
   };
 
   useEffect(() => {
@@ -184,7 +199,7 @@ export const WorktreeModal = ({
               prUrl={prUrls[worktree.target]}
               onOpen={(app) => handleOpen(worktree.target, app)}
               onCreatePr={(input) => handleCreatePr(worktree.target, input)}
-              onDelete={() => handleDelete(worktree)}
+              onDelete={() => void handleDelete(worktree)}
               onOpenTask={(taskId) => {
                 onClose();
                 onOpenTask(taskId);

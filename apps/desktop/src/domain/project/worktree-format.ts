@@ -28,3 +28,18 @@ export const taskWorktreeTarget = (task: Task): string | null => {
 /** Default PR title for a worktree, using its latest linked task title when present. */
 export const defaultWorktreePrTitle = (worktree: ProjectWorktree): string =>
   worktree.tasks[0]?.title || worktree.branch;
+
+/**
+ * What deleting a worktree would also throw away, or null when nothing would be lost. Deleting
+ * removes the worktree with `--force` and its branch with `-D`, so uncommitted changes and commits
+ * not on the original branch are gone for good (#100).
+ */
+export const worktreeDeleteLoss = (
+  worktree: Pick<ProjectWorktree, 'dirty' | 'ahead'>,
+): string | null => {
+  const unmerged = worktree.ahead !== null && worktree.ahead > 0 ? worktree.ahead : 0;
+  if (worktree.dirty && unmerged) return `未コミットの変更と未マージの ${unmerged} コミット`;
+  if (worktree.dirty) return '未コミットの変更';
+  if (unmerged) return `未マージの ${unmerged} コミット`;
+  return null;
+};

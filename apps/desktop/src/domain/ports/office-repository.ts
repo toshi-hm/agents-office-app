@@ -75,7 +75,8 @@ export type OfficeRepository = Readonly<{
   updateProject: (projectId: string, input: UpdateProjectInput) => Promise<Project>;
   deleteProject: (projectId: string) => Promise<void>;
   listProjectWorktrees: (projectId: string) => Promise<ProjectWorktree[]>;
-  deleteProjectWorktree: (projectId: string, target: string) => Promise<void>;
+  /** `force` deletes even with uncommitted changes or unmerged commits (the person was told). */
+  deleteProjectWorktree: (projectId: string, target: string, force?: boolean) => Promise<void>;
   openProjectWorktree: (projectId: string, target: string, app: OpenWorktreeApp) => Promise<void>;
   createProjectWorktreePr: (
     projectId: string,

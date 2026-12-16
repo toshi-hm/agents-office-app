@@ -230,14 +230,28 @@ describe('project worktree management', () => {
         ),
       ).rejects.toThrow('worktree が見つかりません');
 
-      // Finish task -> delete succeeds
+      // Finish task -> uncommitted changes block deletion unless forced (#100)
       db.finishTask(task.id, 'succeeded', 'ok');
+      await writeFile(join(tree.target, 'unsaved.txt'), 'work in progress');
+      await expect(
+        deleteProjectWorktree(
+          project,
+          tree.target,
+          db.listProjectTasksForWorktrees(project.id),
+          db.worktreesInUse,
+          db.markWorktreeDiscarded,
+        ),
+      ).rejects.toThrow('未コミットの変更か未マージのコミットがあります');
+      expect(existsSync(tree.target)).toBe(true);
+
+      // Forced -> delete succeeds
       await deleteProjectWorktree(
         project,
         tree.target,
         db.listProjectTasksForWorktrees(project.id),
         db.worktreesInUse,
         db.markWorktreeDiscarded,
+        true,
       );
 
       expect(existsSync(tree.target)).toBe(false);
