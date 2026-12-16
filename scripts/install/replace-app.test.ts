@@ -2,7 +2,8 @@ import { describe, expect, test } from 'bun:test';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { replaceApp } from './replace-app.ts';
+import { constants } from 'node:os';
+import { errnoName, replaceApp, rethrowAfterUndo } from './replace-app.ts';
 
 const fakeApp = (path: string, marker: string) => {
   mkdirSync(join(path, 'Contents'), { recursive: true });
@@ -20,6 +21,41 @@ const setup = () => {
   fakeApp(source, 'new');
   return { installed, source, trash };
 };
+
+describe('rollback of a failed install (#77)', () => {
+  test('rethrows the first failure after undoing', () => {
+    const undone: string[] = [];
+    const first = new Error('bad after move');
+    expect(() => rethrowAfterUndo(first, () => undone.push('undo'), '元に戻す処理')).toThrow(first);
+    expect(undone).toEqual(['undo']);
+  });
+
+  test('keeps the first failure as message and cause when undoing fails too', () => {
+    const first = new Error('bad after move');
+    let thrown: unknown;
+    try {
+      rethrowAfterUndo(
+        first,
+        () => {
+          throw new Error('swap failed');
+        },
+        '元のアプリへの入れ替え',
+      );
+    } catch (error) {
+      thrown = error;
+    }
+    expect(thrown).toBeInstanceOf(Error);
+    const { message, cause } = thrown as Error;
+    expect(message).toStartWith('bad after move');
+    expect(message).toContain('元のアプリへの入れ替えにも失敗しました: swap failed');
+    expect(cause).toBe(first);
+  });
+
+  test('names errno values so a non-APFS volume can be told apart', () => {
+    expect(errnoName(constants.errno.ENOENT)).toBe('ENOENT');
+    expect(errnoName(-12345)).toBe('-12345');
+  });
+});
 
 // ditto and codesign exist only on macOS; the macOS build job runs these.
 describe.skipIf(process.platform !== 'darwin')('replaceApp', () => {
@@ -65,5 +101,12 @@ describe.skipIf(process.platform !== 'darwin')('replaceApp', () => {
       ),
     ).toThrow('bad after move');
     expect(markerOf(installed)).toBe('old');
+  });
+
+  test('keeps the old app instead of deleting it when it cannot go to the trash', () => {
+    const { installed, source, trash } = setup();
+    const previous = replaceApp(source, installed, () => {}, join(trash, 'missing'));
+    expect(markerOf(installed)).toBe('new');
+    expect(markerOf(previous!)).toBe('old');
   });
 });
