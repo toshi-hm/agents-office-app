@@ -25,17 +25,21 @@ export const isInsideDirectory = (root: string, path: string): boolean => {
 export const isInsideWorktreeRoot = (path: string, root = WORKTREE_ROOT): boolean =>
   isInsideDirectory(root, path);
 
-const git = (cwd: string, ...args: string[]): string | null => {
-  const result = Bun.spawnSync(['git', '-C', cwd, ...args], { stdout: 'pipe', stderr: 'pipe' });
-  return result.success ? result.stdout.toString().trim() : null;
+/** How long looking at a folder may take; a stuck network volume must not hold up a save. */
+const INSPECT_TIMEOUT = 15_000;
+
+/** Output of git in `cwd`, or null when it fails. Never blocks the server while git runs (#74). */
+const git = async (cwd: string, ...args: string[]): Promise<string | null> => {
+  const result = await gitAsync(['-C', cwd, ...args], INSPECT_TIMEOUT);
+  return result.success ? result.stdout.trim() : null;
 };
 
 /** Checks that a folder exists and finds out whether it is a git repository on GitHub. */
-export const inspectDirectory = (path: string): ProjectDirectory => {
+export const inspectDirectory = async (path: string): Promise<ProjectDirectory> => {
   if (!path.startsWith('/') || !existsSync(path) || !statSync(path).isDirectory())
     throw new OfficeError(400, 'フォルダが見つかりません: ' + path);
-  const top = git(path, 'rev-parse', '--show-toplevel');
-  const remotes = top === null ? '' : (git(path, 'remote', '-v') ?? '');
+  const top = await git(path, 'rev-parse', '--show-toplevel');
+  const remotes = top === null ? '' : ((await git(path, 'remote', '-v')) ?? '');
   return { path, git: top !== null, github: /github\.com[:/]/.test(remotes) };
 };
 
