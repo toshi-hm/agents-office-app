@@ -1,14 +1,19 @@
+import { GitBranch } from 'lucide-react';
+import { formatUsage } from '../../domain/shared/format-usage.ts';
 import type { Agent, Execution, ExecutionLog, Task } from '@agents-office-app/domain';
 import type { OfficeActions } from '../../application/actions/office-actions.ts';
 import { getTaskLogs } from '../../domain/conversation/log-segments.ts';
+import { taskWorktreeTarget } from '../../domain/project/worktree-format.ts';
 import { formatRelativeTime } from '../../domain/shared/format-utils.ts';
 import { isTaskActive } from '../../domain/task/task-filter.ts';
 import { ChatComposer } from '../molecules/ChatComposer.tsx';
 import type { VoiceSlot } from '../molecules/voice-slot.ts';
 import { SubtaskList } from '../molecules/SubtaskList.tsx';
 import { TaskSummary } from '../molecules/TaskSummary.tsx';
+import { ChangeCards } from '../molecules/ChangeCards.tsx';
 import { TaskConversation } from './TaskConversation.tsx';
 import { LiveTaskTiming } from './LiveTaskTiming.tsx';
+import { renderAttachments } from './AttachmentBar.tsx';
 import { renderVoice } from './VoiceButton.tsx';
 
 /** One of the agent's requests as a conversation, with a picker to switch between requests. */
@@ -55,6 +60,7 @@ export const CurrentTaskCard = ({
   const runs = task ? executions.filter((run) => run.taskId === task.id) : [];
   // Subtasks read best in the order they were handed out.
   const subtasks = task ? allTasks.filter((t) => t.parentTaskId === task.id).reverse() : [];
+  const worktreeTarget = task ? taskWorktreeTarget(task) : null;
 
   return (
     <section className="card card--conversation">
@@ -88,6 +94,21 @@ export const CurrentTaskCard = ({
               onRetry={actions.retryTask}
             />
             <LiveTaskTiming task={task} execution={runs[0]} logs={taskLogs} now={fixedNow} />
+            {task.projectId && worktreeTarget && (
+              <button
+                type="button"
+                className="link task-worktree-link"
+                onClick={() => actions.openWorktreesModal(task.projectId!, worktreeTarget)}
+              >
+                <GitBranch size={12} aria-hidden="true" />
+                worktree を管理
+              </button>
+            )}
+            <p className="empty">
+              この仕事のトークンと費用
+              <br />
+              {formatUsage(runs.filter((run) => run.finishedAt))}
+            </p>
             <SubtaskList subtasks={subtasks} agents={agents} onSelectAgent={actions.select} />
           </div>
           {/* Each key resets its own state when another request opens; siblings must not share one. */}
@@ -102,7 +123,11 @@ export const CurrentTaskCard = ({
             live={live}
             onOpenTask={actions.openTask}
             onSelectAgent={actions.select}
-          />
+          >
+            {task.projectId && !task.parentTaskId && task.status === 'succeeded' && (
+              <ChangeCards id={task.id} request={actions.taskChanges} />
+            )}
+          </TaskConversation>
           {task.parentTaskId || task.archivedAt ? (
             <p className="chat-composer__note">
               {task.archivedAt
@@ -114,6 +139,8 @@ export const CurrentTaskCard = ({
               key={`composer:${task.id}`}
               busy={actions.isBusy(`instruct:${task.id}`)}
               voice={voice}
+              workspacePath={task.workspacePath}
+              attachments={renderAttachments}
               onSend={(prompt) => actions.instructTask(task.id, prompt)}
             />
           )}

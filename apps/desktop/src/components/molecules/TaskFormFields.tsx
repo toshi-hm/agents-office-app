@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import type { Agent, Project } from '@agents-office-app/domain';
 import { describeDirectory } from '../../domain/project/project-format.ts';
 import { replaceSpeech } from '../../domain/task/append-speech.ts';
@@ -18,7 +19,9 @@ export const TaskFormFields = ({
   canBrowse,
   onUpdate,
   onBrowse,
+  templates,
   voice,
+  attachments,
 }: {
   form: TaskForm;
   agent: Agent | undefined;
@@ -26,7 +29,10 @@ export const TaskFormFields = ({
   canBrowse: boolean;
   onUpdate: (update: (current: TaskForm) => TaskForm) => void;
   onBrowse: () => void;
+  templates?: ReactNode;
   voice: VoiceSlot;
+  /** Shown under the request text. */
+  attachments?: ReactNode;
 }) => {
   const patch = (next: Partial<TaskForm>) => onUpdate((current) => ({ ...current, ...next }));
   const project = projects.find(({ id }) => id === form.projectId);
@@ -48,6 +54,8 @@ export const TaskFormFields = ({
           })),
         )}
       </div>
+      {templates}
+      {attachments}
       <TextField
         label="件名（省略可）"
         value={form.title}

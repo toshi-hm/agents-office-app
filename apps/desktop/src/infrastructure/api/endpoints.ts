@@ -1,17 +1,25 @@
 import type {
   Agent,
+  ChangeSummary,
+  ChangeAction,
   ApprovalDecision,
   ApprovalRequest,
   CreateAgentInput,
   CreateProjectInput,
+  CreateReservationInput,
   CreateScheduleInput,
   CreateTaskInput,
+  CreateWorktreePrInput,
   ExecutionLog,
   FileAccessArea,
   IntegrationReport,
   OfficeSettings,
   OfficeSnapshot,
+  OpenWorktreeApp,
   Project,
+  ProjectWorktree,
+  PromptTemplate,
+  TemplateInput,
   Task,
   TaskSchedule,
   UpdateAgentInput,
@@ -19,6 +27,7 @@ import type {
   UpdateScheduleInput,
   UpdateSettingsInput,
   VoiceStatus,
+  WorktreePrResult,
 } from '@agents-office-app/domain';
 import type { DemoKind } from '../../domain/ports/office-repository.ts';
 import type { BinaryRequestFn, RequestFn } from './transport.ts';
@@ -75,6 +84,12 @@ export const createEndpoints = (request: RequestFn, requestBinary: BinaryRequest
           text: string;
         }
       ).text,
+    saveAttachment: async (file: Blob, name: string) =>
+      (
+        (await (
+          await requestBinary('POST', `/api/attachments?name=${encodeURIComponent(name)}`, file)
+        ).json()) as { path: string }
+      ).path,
     updateSettings: async (input: UpdateSettingsInput) =>
       (await request<{ settings: OfficeSettings }>('PATCH', '/api/settings', input)).settings,
     createTask: async (input: CreateTaskInput) =>
@@ -85,6 +100,12 @@ export const createEndpoints = (request: RequestFn, requestBinary: BinaryRequest
       request('POST', `/api/tasks/${id(taskId)}/instruct`, { prompt }),
     stopTask: async (taskId: string) =>
       (await request<{ task: Task }>('POST', `/api/tasks/${id(taskId)}/stop`)).task,
+    taskChanges: (taskId: string, command?: ChangeAction) =>
+      request<ChangeSummary[]>(
+        command ? 'POST' : 'GET',
+        '/api/tasks/' + id(taskId) + '/changes',
+        command,
+      ),
     retryTask: async (taskId: string) =>
       (await request<{ task: Task }>('POST', `/api/tasks/${id(taskId)}/retry`)).task,
     getTaskLogs: (taskId: string, limit = 200) => getLogs('tasks', taskId, limit),
@@ -97,7 +118,20 @@ export const createEndpoints = (request: RequestFn, requestBinary: BinaryRequest
           { decision },
         )
       ).approval,
-    createSchedule: async (input: CreateScheduleInput) =>
+    listTemplates: async () =>
+      (await request<{ templates: PromptTemplate[] }>('GET', '/api/templates')).templates,
+    saveTemplate: async (input: TemplateInput, key?: string) =>
+      (
+        await request<{ template: PromptTemplate }>(
+          key ? 'PATCH' : 'POST',
+          key ? '/api/templates/' + id(key) : '/api/templates',
+          input,
+        )
+      ).template,
+    deleteTemplate: async (key: string) => {
+      await request('DELETE', '/api/templates/' + id(key));
+    },
+    createSchedule: async (input: CreateScheduleInput | CreateReservationInput) =>
       (await request<{ schedule: TaskSchedule }>('POST', '/api/schedules', input)).schedule,
     updateSchedule: async (scheduleId: string, input: UpdateScheduleInput) =>
       (
@@ -120,6 +154,31 @@ export const createEndpoints = (request: RequestFn, requestBinary: BinaryRequest
     deleteProject: async (projectId: string) => {
       await request<{ ok: true }>('DELETE', `/api/projects/${id(projectId)}`);
     },
+    listProjectWorktrees: async (projectId: string) =>
+      (
+        await request<{ worktrees: ProjectWorktree[] }>(
+          'GET',
+          `/api/projects/${id(projectId)}/worktrees`,
+        )
+      ).worktrees,
+    deleteProjectWorktree: async (projectId: string, target: string) => {
+      await request<{ ok: true }>(
+        'DELETE',
+        `/api/projects/${id(projectId)}/worktrees?target=${id(target)}`,
+      );
+    },
+    openProjectWorktree: async (projectId: string, target: string, app: OpenWorktreeApp) => {
+      await request<{ ok: true }>('POST', `/api/projects/${id(projectId)}/worktrees`, {
+        action: 'open',
+        target,
+        app,
+      });
+    },
+    createProjectWorktreePr: (projectId: string, input: CreateWorktreePrInput) =>
+      request<WorktreePrResult>('POST', `/api/projects/${id(projectId)}/worktrees`, {
+        action: 'pr',
+        ...input,
+      }),
     runDemo: (kind: DemoKind = 'kickoff') =>
       request<{ ok: true; startedTaskIds: string[] }>('POST', '/api/demo/scenario', { kind }),
   };

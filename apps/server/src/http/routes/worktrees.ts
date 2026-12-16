@@ -1,0 +1,92 @@
+import type { OpenWorktreeApp } from '@agents-office-app/domain';
+import { OfficeError } from '../../db/error.ts';
+import {
+  createProjectWorktreePr,
+  deleteProjectWorktree,
+  listProjectWorktrees,
+  openProjectWorktree,
+} from '../../projects/worktrees.ts';
+import { oneOf, readJsonBody, text } from '../parse-body.ts';
+import type { JsonResponse, RouteServices } from './types.ts';
+
+type Services = Pick<RouteServices, 'db' | 'changed' | 'requireOpen'>;
+
+type WorktreeCommand = {
+  action: 'open' | 'pr';
+  target: string;
+  app?: OpenWorktreeApp;
+  title?: string;
+  body?: string;
+  draft?: boolean;
+};
+
+const nonEmptyPath = (value: unknown) =>
+  typeof value === 'string' &&
+  value.trim().length > 0 &&
+  value.length <= 1024 &&
+  !value.includes('\0');
+
+export const projectWorktrees = async (
+  projectId: string,
+  request: Request,
+  url: URL,
+  json: JsonResponse,
+  { db, changed, requireOpen }: Services,
+) => {
+  requireOpen();
+  const project = db.requireProject(projectId);
+  const tasks = db.listProjectTasksForWorktrees(project.id);
+
+  if (request.method === 'GET') {
+    const worktrees = await listProjectWorktrees(project, tasks, db.worktreesInUse);
+    return json({ worktrees });
+  }
+
+  if (request.method === 'DELETE') {
+    const fromQuery = url.searchParams.get('target');
+    const target = fromQuery
+      ? fromQuery
+      : (await readJsonBody<{ target: string }>(request, { target: nonEmptyPath }, ['target']))
+          .target;
+    if (!nonEmptyPath(target)) throw new OfficeError(400, 'Invalid field: target');
+    await deleteProjectWorktree(project, target, tasks, db.worktreesInUse, (discarded) => {
+      db.markWorktreeDiscarded(discarded);
+      changed();
+    });
+    return json({ ok: true });
+  }
+
+  if (request.method === 'POST') {
+    const command = await readJsonBody<WorktreeCommand>(
+      request,
+      {
+        action: oneOf('open', 'pr'),
+        target: nonEmptyPath,
+        app: oneOf('finder', 'editor'),
+        title: (value: unknown) => text(value) && (value as string).length <= 200,
+        body: (value: unknown) => text(value) && (value as string).length <= 20_000,
+        draft: (value: unknown) => typeof value === 'boolean',
+      },
+      ['action', 'target'],
+    );
+    if (command.action === 'open') {
+      if (!command.app) throw new OfficeError(400, 'Missing field: app');
+      await openProjectWorktree(project, command.target, command.app, tasks, db.worktreesInUse);
+      return json({ ok: true });
+    }
+    const result = await createProjectWorktreePr(
+      project,
+      {
+        target: command.target,
+        ...(command.title !== undefined ? { title: command.title } : {}),
+        ...(command.body !== undefined ? { body: command.body } : {}),
+        ...(command.draft !== undefined ? { draft: command.draft } : {}),
+      },
+      tasks,
+      db.worktreesInUse,
+    );
+    return json(result);
+  }
+
+  throw new OfficeError(404, 'Endpoint not found');
+};

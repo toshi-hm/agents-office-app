@@ -18,6 +18,7 @@ import { applyCorsHeaders } from './cors.ts';
 import { createVoiceInstaller } from '../voice/install.ts';
 import { createTranscriber } from '../voice/transcribe.ts';
 import { handleRequest } from './handle-request.ts';
+import { ATTACHMENT_MAX_BYTES } from './routes/save-attachment.ts';
 import { createSseHub } from './sse-hub.ts';
 import { logServerError } from '../log-server-error.ts';
 
@@ -29,6 +30,8 @@ export type OfficeServerOptions = {
   profileRoot?: string;
   /** Where speech recognition is kept. Defaults to `voice/` beside the database. */
   voiceDir?: string;
+  /** Where pasted files are kept. Defaults to `attachments/` beside the database. */
+  attachmentsDir?: string;
   demoStepMs?: number;
   heartbeatMs?: number;
   observer?: Pick<ObserverOptions, 'intervalMs' | 'readProcesses'>;
@@ -90,7 +93,11 @@ export const createOfficeServer = (options: OfficeServerOptions) => {
     options.voiceDir ?? join(dataDir ?? tmpdir(), dataDir ? 'voice' : 'agents-office-voice'),
   );
   const voice = createTranscriber(voiceInstaller);
+  const attachmentsDir =
+    options.attachmentsDir ??
+    join(dataDir ?? tmpdir(), dataDir ? 'attachments' : 'agents-office-attachments');
   const services = {
+    attachmentsDir,
     db,
     runner,
     snapshot,
@@ -109,8 +116,8 @@ export const createOfficeServer = (options: OfficeServerOptions) => {
     server = Bun.serve({
       hostname: '127.0.0.1',
       port: options.port ?? 4318,
-      // Two minutes of speech (16 kHz, 16-bit mono WAV) is 3.7 MiB.
-      maxRequestBodySize: 4 * 1024 * 1024,
+      // Room for an attached file (ATTACHMENT_MAX_BYTES); speech and pictures are far smaller.
+      maxRequestBodySize: ATTACHMENT_MAX_BYTES + 1024 * 1024,
       async fetch(request, instance) {
         const headers = applyCorsHeaders(request);
         try {

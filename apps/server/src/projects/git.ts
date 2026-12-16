@@ -4,7 +4,26 @@ import { basename, isAbsolute, join, relative, sep } from 'node:path';
 import type { ProjectDirectory } from '@agents-office-app/domain';
 import { OfficeError } from '../db/error.ts';
 
-const WORKTREE_ROOT = join(homedir(), '.agents-office', 'worktrees');
+export type TaskWorktree = {
+  top: string;
+  target: string;
+  branch: string;
+  original: string;
+  base: string;
+  mergedCommit?: string;
+  resolved?: 'merge' | 'discard';
+};
+
+export const WORKTREE_ROOT = join(homedir(), '.agents-office', 'worktrees');
+
+/** True when `path` points inside `root` (or equals `root`). */
+export const isInsideDirectory = (root: string, path: string): boolean => {
+  const rel = relative(root, path);
+  return rel !== '..' && !rel.startsWith('..' + sep) && !isAbsolute(rel);
+};
+
+export const isInsideWorktreeRoot = (path: string, root = WORKTREE_ROOT): boolean =>
+  isInsideDirectory(root, path);
 
 const git = (cwd: string, ...args: string[]): string | null => {
   const result = Bun.spawnSync(['git', '-C', cwd, ...args], { stdout: 'pipe', stderr: 'pipe' });
@@ -26,10 +45,14 @@ export const inspectDirectory = (path: string): ProjectDirectory => {
  * removed again; `undo` does the same later. Nothing is removed otherwise: the branch holds the work.
  */
 /** Runs git without holding up the server; a checkout that hangs (a hook, LFS) is stopped. */
-const gitAsync = async (args: readonly string[], timeout = 120_000) => {
-  const child = Bun.spawn(['git', ...args], { stdout: 'ignore', stderr: 'pipe', timeout });
-  const [code, stderr] = await Promise.all([child.exited, new Response(child.stderr).text()]);
-  return { success: code === 0, stderr: stderr.trim() };
+export const gitAsync = async (args: readonly string[], timeout = 120_000, env = process.env) => {
+  const child = Bun.spawn(['git', ...args], { env, stdout: 'pipe', stderr: 'pipe', timeout });
+  const [code, stdout, stderr] = await Promise.all([
+    child.exited,
+    new Response(child.stdout).text(),
+    new Response(child.stderr).text(),
+  ]);
+  return { stdout, success: code === 0, stderr: stderr.trim() };
 };
 
 /** True when `path` leads out of `root` (a name such as `..fixtures` stays inside). */
@@ -40,6 +63,7 @@ const isOutside = (root: string, path: string) => {
 
 export const checkoutWorktrees = async (paths: readonly string[], root = WORKTREE_ROOT) => {
   const label = crypto.randomUUID().slice(0, 8);
+  const worktrees: TaskWorktree[] = [];
   const made = new Map<string, { target: string; branch: string }>();
   const undo = async () => {
     for (const [top, { target, branch }] of made) {
@@ -51,9 +75,9 @@ export const checkoutWorktrees = async (paths: readonly string[], root = WORKTRE
   const checkout = async (path: string) => {
     // git reports the repository with links resolved, so the folder must be resolved too.
     const real = realpathSync(path);
-    const found = git(real, 'rev-parse', '--show-toplevel');
-    if (found === null) throw new OfficeError(400, 'git リポジトリではありません: ' + path);
-    const top = realpathSync(found);
+    const found = await gitAsync(['-C', real, 'rev-parse', '--show-toplevel']);
+    if (!found.success) throw new OfficeError(400, 'git リポジトリではありません: ' + path);
+    const top = realpathSync(found.stdout.trimEnd());
     let entry = made.get(top);
     if (!entry) {
       const name = basename(top) + '-' + label + (made.size ? '-' + (made.size + 1) : '');
@@ -64,6 +88,7 @@ export const checkoutWorktrees = async (paths: readonly string[], root = WORKTRE
       };
       // Recorded first: git may fail after making the worktree (a failing hook), and undo removes it.
       made.set(top, entry);
+      const original = await gitAsync(['-C', top, 'branch', '--show-current']);
       const result = await gitAsync([
         '-C',
         top,
@@ -76,6 +101,10 @@ export const checkoutWorktrees = async (paths: readonly string[], root = WORKTRE
       ]);
       if (!result.success)
         throw new OfficeError(409, 'worktree を作れませんでした（' + path + '）: ' + result.stderr);
+      const base = await gitAsync(['-C', entry.target, 'rev-parse', 'HEAD']);
+      if (!original.success || !base.success)
+        throw new OfficeError(409, '開始コミットを取得できません');
+      worktrees.push({ ...entry, top, original: original.stdout.trim(), base: base.stdout.trim() });
     }
     const inner = join(entry.target, relative(top, real));
     // A link committed in place of the folder could lead out of the worktree.
@@ -94,7 +123,7 @@ export const checkoutWorktrees = async (paths: readonly string[], root = WORKTRE
   try {
     const directories: string[] = [];
     for (const path of paths) directories.push(await checkout(path));
-    return { directories, undo };
+    return { directories, undo, worktrees };
   } catch (error) {
     await undo();
     throw error;

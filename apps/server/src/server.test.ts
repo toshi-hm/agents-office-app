@@ -379,6 +379,35 @@ test('archives and restores a task and keeps additional instructions in the same
   }
 });
 
+test('keeps a pasted file in the attachments folder and answers its path', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'office-attachments-'));
+  const office = setup({ attachmentsDir: dir });
+  try {
+    const auth = { Authorization: 'Bearer ' + office.token };
+    const send = (name: string) =>
+      fetch(`${office.baseUrl}/api/attachments?name=${encodeURIComponent(name)}`, {
+        method: 'POST',
+        headers: auth,
+        body: new Uint8Array([1, 2, 3]),
+      });
+    const saved = await send('../../スクショ.png');
+    expect(saved.status).toBe(200);
+    const { path } = (await saved.json()) as { path: string };
+    expect(path.startsWith(dir + '/')).toBe(true);
+    expect(path.endsWith('/スクショ.png')).toBe(true);
+    expect(new Uint8Array(await Bun.file(path).arrayBuffer())).toEqual(new Uint8Array([1, 2, 3]));
+    // The same name again gets a folder of its own.
+    const again = (await (await send('スクショ.png')).json()) as { path: string };
+    expect(again.path).not.toBe(path);
+    expect(
+      (await fetch(`${office.baseUrl}/api/attachments`, { method: 'POST', body: 'x' })).status,
+    ).toBe(401);
+  } finally {
+    await office.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test('stores, serves and clears an agent face picture', async () => {
   const office = setup();
   try {

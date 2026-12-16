@@ -13,6 +13,7 @@ import { ApprovalCard } from '../molecules/ApprovalCard.tsx';
 import { InspectorTabs, inspectorPanelId, inspectorTabId } from '../molecules/InspectorTabs.tsx';
 import { QuickTaskForm } from '../molecules/QuickTaskForm.tsx';
 import type { VoiceSlot } from '../molecules/voice-slot.ts';
+import { renderAttachments } from './AttachmentBar.tsx';
 import { renderVoice } from './VoiceButton.tsx';
 import { CurrentTaskCard } from './CurrentTaskCard.tsx';
 
@@ -126,6 +127,7 @@ export const AgentInspectorBody = ({
           onAssign={actions.assign}
           onOpenTaskModal={actions.openTaskModal}
           voice={voiceOn('quick')}
+          attachments={renderAttachments}
         />
       </Panel>
       <Panel id="conversation" active={tab === 'conversation'}>

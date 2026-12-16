@@ -1,17 +1,25 @@
 import type {
   Agent,
+  ChangeSummary,
+  ChangeAction,
   ApprovalDecision,
   ApprovalRequest,
   CreateAgentInput,
   CreateProjectInput,
+  CreateReservationInput,
   CreateScheduleInput,
   CreateTaskInput,
+  CreateWorktreePrInput,
   ExecutionLog,
   FileAccessArea,
   IntegrationReport,
   OfficeSettings,
   OfficeSnapshot,
+  OpenWorktreeApp,
   Project,
+  ProjectWorktree,
+  PromptTemplate,
+  TemplateInput,
   Task,
   TaskSchedule,
   UpdateAgentInput,
@@ -19,6 +27,7 @@ import type {
   UpdateScheduleInput,
   UpdateSettingsInput,
   VoiceStatus,
+  WorktreePrResult,
 } from '@agents-office-app/domain';
 
 export type DemoKind = 'kickoff' | 'approval' | 'stop_all';
@@ -43,22 +52,35 @@ export type OfficeRepository = Readonly<{
   cancelVoiceInstall: () => Promise<VoiceStatus>;
   /** The words spoken in a WAV recording. */
   transcribe: (wav: Blob) => Promise<string>;
+  /** Keeps a file that has no path of its own (a pasted picture) and answers where it is. */
+  saveAttachment: (file: Blob, name: string) => Promise<string>;
   updateSettings: (input: UpdateSettingsInput) => Promise<OfficeSettings>;
   createTask: (input: CreateTaskInput) => Promise<Task>;
   archiveTask: (taskId: string, archived: boolean) => Promise<unknown>;
   instructTask: (taskId: string, prompt: string) => Promise<unknown>;
   stopTask: (taskId: string) => Promise<Task>;
+  taskChanges: (taskId: string, command?: ChangeAction) => Promise<ChangeSummary[]>;
   retryTask: (taskId: string) => Promise<Task>;
   getTaskLogs: (taskId: string, limit?: number) => Promise<ExecutionLog[]>;
   getAgentLogs: (agentId: string, limit?: number) => Promise<ExecutionLog[]>;
   decideApproval: (approvalId: string, decision: ApprovalDecision) => Promise<ApprovalRequest>;
-  createSchedule: (input: CreateScheduleInput) => Promise<TaskSchedule>;
+  listTemplates: () => Promise<PromptTemplate[]>;
+  saveTemplate: (input: TemplateInput, id?: string) => Promise<PromptTemplate>;
+  deleteTemplate: (id: string) => Promise<void>;
+  createSchedule: (input: CreateScheduleInput | CreateReservationInput) => Promise<TaskSchedule>;
   updateSchedule: (scheduleId: string, input: UpdateScheduleInput) => Promise<TaskSchedule>;
   deleteSchedule: (scheduleId: string) => Promise<void>;
   runSchedule: (scheduleId: string) => Promise<Task>;
   createProject: (input: CreateProjectInput) => Promise<Project>;
   updateProject: (projectId: string, input: UpdateProjectInput) => Promise<Project>;
   deleteProject: (projectId: string) => Promise<void>;
+  listProjectWorktrees: (projectId: string) => Promise<ProjectWorktree[]>;
+  deleteProjectWorktree: (projectId: string, target: string) => Promise<void>;
+  openProjectWorktree: (projectId: string, target: string, app: OpenWorktreeApp) => Promise<void>;
+  createProjectWorktreePr: (
+    projectId: string,
+    input: CreateWorktreePrInput,
+  ) => Promise<WorktreePrResult>;
   runDemo: (kind?: DemoKind) => Promise<{ ok: true; startedTaskIds: string[] }>;
 }>;
 

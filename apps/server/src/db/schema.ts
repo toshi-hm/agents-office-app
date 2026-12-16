@@ -16,6 +16,10 @@ export const initializeSchema = (sql: Database) => {
       effort TEXT NOT NULL, workspacePath TEXT NOT NULL, avatarColor TEXT NOT NULL,
       statusNote TEXT, createdAt TEXT NOT NULL, updatedAt TEXT NOT NULL, deletedAt TEXT
     );
+    CREATE TABLE IF NOT EXISTS prompt_templates (
+      id TEXT PRIMARY KEY, name TEXT NOT NULL, prompt TEXT NOT NULL,
+      agentId TEXT REFERENCES agents(id) ON DELETE SET NULL
+    );
     CREATE TABLE IF NOT EXISTS tasks (
       id TEXT PRIMARY KEY, title TEXT NOT NULL, prompt TEXT NOT NULL, kind TEXT NOT NULL,
       status TEXT NOT NULL, agentId TEXT NOT NULL REFERENCES agents(id), provider TEXT NOT NULL,
@@ -60,6 +64,9 @@ export const initializeSchema = (sql: Database) => {
       id TEXT PRIMARY KEY, name TEXT NOT NULL, directories TEXT NOT NULL,
       useWorktree INTEGER NOT NULL, createdAt TEXT NOT NULL, updatedAt TEXT NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS task_relays (
+      taskId TEXT PRIMARY KEY REFERENCES tasks(id), steps TEXT NOT NULL, nextTaskId TEXT
+    );
     CREATE INDEX IF NOT EXISTS tasks_queue ON tasks(status, createdAt);
     CREATE INDEX IF NOT EXISTS executions_finished ON executions(finishedAt) WHERE finishedAt IS NOT NULL;
     CREATE INDEX IF NOT EXISTS logs_execution ON execution_logs(executionId);
@@ -77,10 +84,17 @@ export const initializeSchema = (sql: Database) => {
   addColumn(sql, 'executions', 'failureReason', 'TEXT');
   addColumn(sql, 'executions', 'pidCommand', 'TEXT');
   addColumn(sql, 'executions', 'pidStartedAt', 'TEXT');
+  addColumn(sql, 'executions', 'inputTokens', 'INTEGER');
+  addColumn(sql, 'executions', 'outputTokens', 'INTEGER');
+  addColumn(sql, 'executions', 'costUsd', 'REAL');
   addColumn(sql, 'tasks', 'projectId', 'TEXT');
   // JSON list of folders the run may change besides its workspace.
   addColumn(sql, 'tasks', 'directories', "TEXT NOT NULL DEFAULT '[]'");
+  addColumn(sql, 'tasks', 'worktrees', 'TEXT');
   addColumn(sql, 'tasks', 'anywhere', 'INTEGER NOT NULL DEFAULT 0');
+  // A reservation's one-off time, and its run settings as JSON.
+  addColumn(sql, 'schedules', 'runAt', 'TEXT');
+  addColumn(sql, 'schedules', 'settings', 'TEXT');
   detachPresident(sql);
   createTaskCompletions(sql);
   sql.exec(`

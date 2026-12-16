@@ -6,6 +6,7 @@ import type {
   Execution,
   ExternalSession,
   OfficeSnapshot,
+  RelayStep,
   Task,
   TaskMessage,
   Team,
@@ -62,18 +63,44 @@ export const buildOfficeSnapshot = (
     thread.push(message);
     messages.set(taskId, thread);
   }
+  const relays = new Map<string, NonNullable<Task['relay']>>();
+  const relayedFrom = new Map<string, string>();
+  for (const row of sql
+    .query<{ taskId: string; steps: string; nextTaskId: string | null }, []>(
+      'SELECT taskId, steps, nextTaskId FROM task_relays',
+    )
+    .all()) {
+    relays.set(row.taskId, {
+      steps: JSON.parse(row.steps) as RelayStep[],
+      nextTaskId: row.nextTaskId,
+    });
+    if (row.nextTaskId) relayedFrom.set(row.nextTaskId, row.taskId);
+  }
   const tasks = sql
-    .query<Task, []>(`SELECT id, title, prompt, kind, status, agentId, provider, model,
+    .query<Task & { worktrees?: string | null }, []>(
+      `SELECT id, title, prompt, kind, status, agentId, provider, model,
     effort, workspacePath, createdAt, updatedAt, completedAt, resultSummary, errorMessage,
-    parentTaskId, archivedAt, projectId FROM tasks ORDER BY createdAt DESC, rowid DESC`)
+    parentTaskId, archivedAt, projectId, worktrees FROM tasks ORDER BY createdAt DESC, rowid DESC`,
+    )
     .all()
-    .map((task) => {
+    .map(({ worktrees, ...task }) => {
       const thread = messages.get(task.id);
-      return thread ? { ...task, messages: thread } : task;
+      const parsed = worktrees
+        ? (JSON.parse(worktrees) as { target: string }[]).map((tree) => tree.target)
+        : [];
+      const relay = relays.get(task.id);
+      const from = relayedFrom.get(task.id);
+      return {
+        ...task,
+        ...(parsed.length ? { worktreeTargets: parsed } : {}),
+        ...(thread ? { messages: thread } : {}),
+        ...(relay ? { relay } : {}),
+        ...(from ? { relayFromTaskId: from } : {}),
+      };
     });
   const executions = sql
     .query<Execution, []>(`SELECT id, taskId, agentId, slotNo, provider, model, effort, pid,
-    status, workspacePath, startedAt, finishedAt, exitCode, summary, instructionRevision, failureReason
+    status, workspacePath, startedAt, finishedAt, exitCode, summary, instructionRevision, failureReason, inputTokens, outputTokens, costUsd
     FROM executions ORDER BY startedAt DESC, rowid DESC`)
     .all();
   const schedules = readSchedules(sql);

@@ -1,4 +1,5 @@
 import type { ProviderKind, ReasoningEffort } from './agent.ts';
+import type { RelayStep } from './inputs.ts';
 
 export type TaskKind = 'task' | 'consultation' | 'proposal';
 
@@ -34,6 +35,29 @@ export type Task = Readonly<{
   parentTaskId?: string | null;
   /** The project it was asked under; absent or null for none. */
   projectId?: string | null;
+  /** Worktree directories created for this task; absent when the task has no worktrees. */
+  worktreeTargets?: readonly string[];
   archivedAt?: string | null;
+  /** The requests to make after this one succeeds; `nextTaskId` is set once the next is made. */
+  relay?: Readonly<{ steps: readonly RelayStep[]; nextTaskId: string | null }> | null;
+  /** The request whose success made this one. */
+  relayFromTaskId?: string | null;
   messages?: readonly TaskMessage[];
 }>;
+
+export type ChangeSummary = {
+  branch: string;
+  original: string;
+  version: string;
+  files: string[];
+  additions: number;
+  deletions: number;
+  resolved?: 'merge' | 'discard';
+};
+
+export type ChangeAction = {
+  branch: string;
+  version: string;
+  action: 'open' | 'diff' | 'merge' | 'discard';
+  file?: string;
+};

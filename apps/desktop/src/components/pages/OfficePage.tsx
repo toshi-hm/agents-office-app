@@ -1,3 +1,4 @@
+import { TemplateContext } from '../organisms/TemplatePicker.tsx';
 import type { Task } from '@agents-office-app/domain';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useAppUpdate } from '../../application/hooks/useAppUpdate.ts';
@@ -19,13 +20,17 @@ import { useWindowMode } from '../../application/hooks/useWindowMode.ts';
 import { stepAgentId } from '../../domain/agent/group-agents.ts';
 import { getPendingApprovals } from '../../domain/approval/pending-approvals.ts';
 import type { TauriBridge } from '../../domain/ports/desktop-bridge.ts';
+import type { PaletteItem } from '../../domain/shell/command-palette.ts';
 import { runCommand } from '../../domain/shell/commands.ts';
+import type { CommandContext } from '../../domain/shell/commands.ts';
 import { nextTheme } from '../../domain/shell/theme.ts';
 import { createAvatarSource } from '../../infrastructure/avatar/avatar-cache.ts';
 import { focusTaskSearch, isSidebarVisible } from '../../infrastructure/dom/focus-trap.ts';
 import { hasUnsentInput } from '../../infrastructure/dom/unsent-input.ts';
 import { ToastStack } from '../molecules/ToastStack.tsx';
 import { UpdateNotice } from '../molecules/UpdateNotice.tsx';
+import { CommandPalette } from '../organisms/CommandPalette.tsx';
+import { AttachmentContext } from '../organisms/AttachmentBar.tsx';
 import { OfficeDialogs } from '../organisms/OfficeDialogs.tsx';
 import { ShortcutsModal } from '../organisms/ShortcutsModal.tsx';
 import { VoiceContext } from '../organisms/VoiceButton.tsx';
@@ -49,8 +54,11 @@ export const OfficePage = ({ bridge }: { bridge: TauriBridge }) => {
     openAgentModal,
     openSettingsModal,
     openSchedulesModal,
+    openDailyReportModal,
     openProjectsModal,
+    openWorktreesModal,
     openShortcutsModal,
+    openPalette,
     closeModal,
   } = useModal(snapshot);
   const shortcuts = useShortcutBindings();
@@ -73,45 +81,52 @@ export const OfficePage = ({ bridge }: { bridge: TauriBridge }) => {
   const avatarUrls = useAgentAvatars(shownAgents, avatarSource, connection === 'live');
   const refresh = useCallback(() => void store.refresh(), [store]);
 
-  useShortcuts(bridge, shortcuts.bindings, (command) =>
-    runCommand(command, {
-      mode,
-      modalOpen: modal !== null,
-      ready: snapshot !== null,
-      closeModal,
-      clearSelection: () => select(null),
-      refresh,
-      changeMode,
-      openTaskModal: () => openTaskModal(),
-      askPresident: () =>
-        openTaskModal(snapshot?.agents.find((agent) => agent.role === 'president')?.id),
-      openAgentModal: () => openAgentModal(),
-      openSettingsModal,
-      openSchedulesModal,
-      openShortcutsModal,
-      showAgents: () => selection.setTab('agents'),
-      showTasks: () => selection.setTab('tasks'),
-      searchTasks: () => {
-        // A narrow window hides the sidebar, so there is no search box to show.
-        if (!isSidebarVisible()) return;
-        selection.setTab('tasks');
-        focusTaskSearch();
-      },
-      // Without a pending approval there is nothing to show; keep the current selection.
-      showApproval: () => {
-        if (snapshot && getPendingApprovals(snapshot.approvals).length > 0) {
-          selection.showNextApproval();
-        }
-      },
-      selectAgent: (step) => {
-        if (!snapshot) return;
-        const next = stepAgentId(snapshot.teams, snapshot.agents, selectedId, step);
-        if (next) select(next);
-      },
-      togglePin,
-      cycleTheme: () => setPreference(nextTheme(preference)),
-    }),
-  );
+  const commandContext: CommandContext = {
+    mode,
+    modalOpen: modal !== null,
+    ready: snapshot !== null,
+    closeModal,
+    clearSelection: () => select(null),
+    refresh,
+    changeMode,
+    openTaskModal: () => openTaskModal(),
+    askPresident: () =>
+      openTaskModal(snapshot?.agents.find((agent) => agent.role === 'president')?.id),
+    openAgentModal: () => openAgentModal(),
+    openSettingsModal,
+    openSchedulesModal,
+    openDailyReportModal,
+    openShortcutsModal,
+    openPalette,
+    showAgents: () => selection.setTab('agents'),
+    showTasks: () => selection.setTab('tasks'),
+    searchTasks: () => {
+      // A narrow window hides the sidebar, so there is no search box to show.
+      if (!isSidebarVisible()) return;
+      selection.setTab('tasks');
+      focusTaskSearch();
+    },
+    // Without a pending approval there is nothing to show; keep the current selection.
+    showApproval: () => {
+      if (snapshot && getPendingApprovals(snapshot.approvals).length > 0) {
+        selection.showNextApproval();
+      }
+    },
+    selectAgent: (step) => {
+      if (!snapshot) return;
+      const next = stepAgentId(snapshot.teams, snapshot.agents, selectedId, step);
+      if (next) select(next);
+    },
+    togglePin,
+    cycleTheme: () => setPreference(nextTheme(preference)),
+  };
+  useShortcuts(bridge, shortcuts.bindings, (command) => runCommand(command, commandContext));
+  const runPaletteItem = (item: PaletteItem) => {
+    closeModal();
+    if (item.kind === 'command') runCommand(item.id, { ...commandContext, modalOpen: false });
+    else if (item.kind === 'agent') select(item.id);
+    else selection.openTask(item.id);
+  };
   useTraySync(bridge, snapshot, connection);
 
   const context = { api, store, bridge, run, push, select, visitDesk, showTask, navigationMark };
@@ -121,6 +136,7 @@ export const OfficePage = ({ bridge }: { bridge: TauriBridge }) => {
     openTaskModal,
     openAgentModal,
     openSettingsModal,
+    openWorktreesModal,
     openTask: selection.openTask,
   });
   const [voiceSession, setVoiceSession] = useState(0);
@@ -141,6 +157,17 @@ export const OfficePage = ({ bridge }: { bridge: TauriBridge }) => {
     }),
     [api, fail, voiceSession, status, install, cancel],
   );
+  const macFileAccess = snapshot?.settings.macFileAccess ?? false;
+  const attachments = useMemo(
+    () => ({
+      pickFiles: bridge.isNative ? bridge.pickAttachmentFiles : null,
+      save: api.saveAttachment,
+      onDrop: bridge.onFileDrop,
+      onError: fail,
+      macFileAccess,
+    }),
+    [api, bridge, fail, macFileAccess],
+  );
   // Restarting stops running work and drops what is being written. The backend is asked afresh, so
   // only a task started in the moment before it closes can still be caught.
   const canRestart = useCallback(async () => {
@@ -153,7 +180,7 @@ export const OfficePage = ({ bridge }: { bridge: TauriBridge }) => {
   const appUpdate = useAppUpdate(bridge, canRestart, fail);
   const office = { snapshot, connection, error, theme, pinned, actions, speeches, avatarUrls };
 
-  return (
+  const page = (
     // A dialog covers the page's own voice button, so taking it away ends a recording there.
     <VoiceContext value={modal ? null : voice}>
       <div className="app" data-mode={mode} data-native={bridge.isNative}>
@@ -190,17 +217,31 @@ export const OfficePage = ({ bridge }: { bridge: TauriBridge }) => {
             onClose={closeModal}
           />
         )}
-        {mode === 'full' && snapshot && modal && modal.type !== 'shortcuts' && (
-          <VoiceContext value={voice}>
-            <OfficeDialogs
-              {...context}
-              snapshot={snapshot}
-              avatarUrls={avatarUrls}
-              modal={modal}
-              close={closeModal}
-            />
-          </VoiceContext>
+        {mode === 'full' && snapshot && modal?.type === 'palette' && (
+          <CommandPalette
+            agents={snapshot.agents}
+            tasks={snapshot.tasks}
+            bindings={shortcuts.bindings}
+            onRun={runPaletteItem}
+          />
         )}
+        {mode === 'full' &&
+          snapshot &&
+          modal &&
+          modal.type !== 'shortcuts' &&
+          modal.type !== 'palette' && (
+            <VoiceContext value={voice}>
+              <OfficeDialogs
+                {...context}
+                snapshot={snapshot}
+                avatarUrls={avatarUrls}
+                modal={modal}
+                openTask={selection.openTask}
+                openWorktreesModal={openWorktreesModal}
+                close={closeModal}
+              />
+            </VoiceContext>
+          )}
         {appUpdate.update && (
           <UpdateNotice
             {...appUpdate.update}
@@ -212,5 +253,10 @@ export const OfficePage = ({ bridge }: { bridge: TauriBridge }) => {
         <ToastStack toasts={toasts} onSelectAgent={select} onDismiss={dismiss} />
       </div>
     </VoiceContext>
+  );
+  return (
+    <TemplateContext value={{ api, agents: snapshot?.agents ?? [] }}>
+      <AttachmentContext value={attachments}>{page}</AttachmentContext>
+    </TemplateContext>
   );
 };

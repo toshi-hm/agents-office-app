@@ -12,8 +12,17 @@ export const createTaskUseCases = ({
   navigationMark,
 }: ActionContext): Pick<
   OfficeActions,
-  'decide' | 'stopTask' | 'retryTask' | 'assign' | 'archiveTask' | 'instructTask'
+  | 'taskChanges'
+  | 'decide'
+  | 'stopTask'
+  | 'retryTask'
+  | 'sendReservation'
+  | 'cancelReservation'
+  | 'assign'
+  | 'archiveTask'
+  | 'instructTask'
 > => ({
+  taskChanges: api.taskChanges,
   decide: (approvalId, decision) =>
     void run(`approval:${approvalId}`, async () => {
       await api.decideApproval(approvalId, decision);
@@ -35,6 +44,23 @@ export const createTaskUseCases = ({
         agentId: task.agentId,
       });
       if (navigationMark() === mark) showTask(task.agentId, task.id);
+      await store.refresh();
+    }),
+  sendReservation: (scheduleId) =>
+    void run(`reservation:${scheduleId}`, async () => {
+      const task = await api.runSchedule(scheduleId);
+      push({
+        tone: 'success',
+        title: '仕事を依頼しました',
+        body: task.title,
+        agentId: task.agentId,
+      });
+      await store.refresh();
+    }),
+  cancelReservation: (scheduleId) =>
+    void run(`reservation:${scheduleId}`, async () => {
+      await api.deleteSchedule(scheduleId);
+      push({ tone: 'success', title: '予約を取り消しました' });
       await store.refresh();
     }),
   archiveTask: (taskId, archived) =>

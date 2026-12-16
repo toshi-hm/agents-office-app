@@ -1,9 +1,11 @@
 import type {
   Agent,
+  CreateReservationInput,
   CreateTaskInput,
   Project,
   ProviderKind,
   ReasoningEffort,
+  RelayStep,
 } from '@agents-office-app/domain';
 import { getModelForProvider } from '../agent/provider-models.ts';
 
@@ -31,6 +33,10 @@ export type TaskForm = Readonly<{
   workspacePath: string;
   /** Empty for none. */
   projectId: string;
+  /** Local `YYYY-MM-DDTHH:MM` to send it at, as the date field gives it; null sends it now. */
+  runAt: string | null;
+  /** Requests to make, in order, once this one has succeeded. */
+  relay: readonly RelayStep[];
 }>;
 
 export const createTaskForm = (agent: Agent | undefined): TaskForm => ({
@@ -42,6 +48,8 @@ export const createTaskForm = (agent: Agent | undefined): TaskForm => ({
   effort: agent?.effort ?? 'medium',
   workspacePath: agent?.workspacePath ?? '',
   projectId: '',
+  runAt: null,
+  relay: [],
 });
 
 /** Switching the target agent keeps the text but adopts that agent's settings. */
@@ -50,6 +58,8 @@ export const retargetTaskForm = (form: TaskForm, agent: Agent | undefined): Task
   title: form.title,
   prompt: form.prompt,
   projectId: form.projectId,
+  runAt: form.runAt,
+  relay: form.relay,
 });
 
 /** Changing provider selects that provider's default model, or restores the agent's own. */
@@ -86,5 +96,28 @@ export const buildTaskInput = (
     effort: form.effort,
     ...(workspacePath ? { workspacePath } : {}),
     ...(project ? { projectId: project.id } : {}),
+    ...(form.relay.length
+      ? { relay: form.relay.map(({ agentId, prompt }) => ({ agentId, prompt: prompt.trim() })) }
+      : {}),
   };
 };
+
+/** Why the reservation cannot be made yet, or null when it can. */
+export const reservationProblem = (form: TaskForm, now: Date): string | null => {
+  if (form.runAt === null) return null;
+  if (form.projectId) return '予約した依頼ではプロジェクトを選べません';
+  const time = new Date(form.runAt);
+  if (Number.isNaN(time.getTime())) return '送信日時を入力してください';
+  if (time <= now) return '送信日時には、これから先の日時を入力してください';
+  return null;
+};
+
+/** The same request, kept by the server until `runAt`. Projects are not supported here. */
+export const buildReservationInput = (form: TaskForm): CreateReservationInput => ({
+  // Without the project list no projectId is added.
+  ...buildTaskInput(form),
+  runAt: new Date(form.runAt ?? '').toISOString(),
+});
+/** Every lined-up request needs someone and something to do before the form may be sent. */
+export const isRelayComplete = (relay: readonly RelayStep[]): boolean =>
+  relay.every(({ agentId, prompt }) => agentId && prompt.trim());

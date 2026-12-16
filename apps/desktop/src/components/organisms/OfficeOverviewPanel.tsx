@@ -1,3 +1,6 @@
+import { useNow } from '../../application/hooks/useNow.ts';
+import { formatUsage } from '../../domain/shared/format-usage.ts';
+import { TemplatePicker } from './TemplatePicker.tsx';
 import type { OfficeSnapshot } from '@agents-office-app/domain';
 import type { OfficeActions } from '../../application/actions/office-actions.ts';
 import { getPendingApprovals } from '../../domain/approval/pending-approvals.ts';
@@ -6,6 +9,7 @@ import { ApprovalQueue } from '../molecules/ApprovalQueue.tsx';
 import { DemoCard } from '../molecules/DemoCard.tsx';
 import { OfficeStats } from '../molecules/OfficeStats.tsx';
 import { QuickTaskForm } from '../molecules/QuickTaskForm.tsx';
+import { renderAttachments } from './AttachmentBar.tsx';
 import { renderVoice } from './VoiceButton.tsx';
 
 /** Shown in the inspector while no agent is selected. */
@@ -16,6 +20,7 @@ export const OfficeOverviewPanel = ({
   snapshot: OfficeSnapshot;
   actions: OfficeActions;
 }) => {
+  const today = new Date(useNow(true, 60_000)).toDateString();
   const approvals = getPendingApprovals(snapshot.approvals);
   const counts = countByActivity(snapshot);
   const president = snapshot.agents.find((agent) => agent.role === 'president');
@@ -36,6 +41,8 @@ export const OfficeOverviewPanel = ({
           onAssign={actions.assign}
           onOpenTaskModal={actions.openTaskModal}
           voice={renderVoice}
+          templates={(insert) => <TemplatePicker onInsert={insert} />}
+          attachments={renderAttachments}
           title="社長に依頼"
         />
       )}
@@ -45,6 +52,15 @@ export const OfficeOverviewPanel = ({
         pendingApprovals={approvals.length}
         externalSessionsCount={snapshot.health.externalSessionsCount}
       />
+      <p className="empty">
+        今日のトークンと費用
+        <br />
+        {formatUsage(
+          snapshot.executions.filter(
+            (run) => run.finishedAt && new Date(run.finishedAt).toDateString() === today,
+          ),
+        )}
+      </p>
       <ApprovalQueue
         approvals={approvals}
         agents={snapshot.agents}

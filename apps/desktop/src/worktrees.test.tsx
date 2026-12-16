@@ -1,0 +1,286 @@
+import { describe, expect, test } from 'bun:test';
+import { createElement, isValidElement, type ReactNode } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import type { Project, ProjectWorktree } from '@agents-office-app/domain';
+import type { OfficeActions } from './application/actions/office-actions.ts';
+import { WorktreeListItem } from './components/molecules/WorktreeListItem.tsx';
+import { CurrentTaskCard } from './components/organisms/CurrentTaskCard.tsx';
+import { ProjectModal } from './components/organisms/ProjectModal.tsx';
+import {
+  defaultWorktreePrTitle,
+  formatAheadBehind,
+  taskWorktreeTarget,
+} from './domain/project/worktree-format.ts';
+import { createApiClient } from './infrastructure/api/http-client.ts';
+import { agent, task } from './test-fixtures.ts';
+
+const noop = () => {};
+const actions: OfficeActions = {
+  select: noop,
+  openTask: noop,
+  decide: noop,
+  stopTask: noop,
+  archiveTask: noop,
+  retryTask: noop,
+  taskChanges: async () => [],
+  instructTask: async () => true,
+  assign: async () => true,
+  openTaskModal: noop,
+  openAgentModal: noop,
+  openSettingsModal: noop,
+  openWorktreesModal: noop,
+  deleteAgent: noop,
+  openInFinder: noop,
+  openInTerminal: noop,
+  sendReservation: noop,
+  cancelReservation: noop,
+  runDemo: noop,
+  isBusy: () => false,
+};
+
+const sampleWorktree = (patch: Partial<ProjectWorktree> = {}): ProjectWorktree => ({
+  target: '/Users/someone/.agents-office/worktrees/repo-1234abcd',
+  top: '/Users/someone/repo',
+  branch: 'agents-office/repo-1234abcd',
+  original: 'main',
+  createdAt: '2026-12-15T10:00:00.000Z',
+  dirty: false,
+  ahead: 2,
+  behind: 1,
+  github: true,
+  inUse: false,
+  tasks: [
+    {
+      id: 't1',
+      title: '検索バーを改善',
+      status: 'succeeded',
+      createdAt: '2026-12-15T10:00:00.000Z',
+    },
+  ],
+  ...patch,
+});
+
+describe('worktree domain formatters', () => {
+  test('formats ahead/behind divergence and handles missing baseline', () => {
+    expect(formatAheadBehind('main', 2, 1)).toBe('main 比: +2 / -1');
+    expect(formatAheadBehind('main', 0, 0)).toBe('main と差分なし');
+    expect(formatAheadBehind('', 0, 0)).toBe('元ブランチと比較できません');
+    expect(formatAheadBehind('main', null, null)).toBe('元ブランチと比較できません');
+  });
+
+  test('resolves worktree target from task metadata or legacy path', () => {
+    expect(taskWorktreeTarget(task('t1', { projectId: null }))).toBeNull();
+    expect(
+      taskWorktreeTarget(
+        task('t1', { projectId: 'p1', worktreeTargets: ['/Users/a/.agents-office/worktrees/x'] }),
+      ),
+    ).toBe('/Users/a/.agents-office/worktrees/x');
+    expect(
+      taskWorktreeTarget(
+        task('t1', { projectId: 'p1', workspacePath: '/Users/a/.agents-office/worktrees/legacy' }),
+      ),
+    ).toBe('/Users/a/.agents-office/worktrees/legacy');
+    expect(
+      taskWorktreeTarget(task('t1', { projectId: 'p1', workspacePath: '/Users/a/repo' })),
+    ).toBeNull();
+  });
+
+  test('picks linked task title or branch as default PR title', () => {
+    expect(defaultWorktreePrTitle(sampleWorktree())).toBe('検索バーを改善');
+    expect(defaultWorktreePrTitle(sampleWorktree({ tasks: [] }))).toBe(
+      'agents-office/repo-1234abcd',
+    );
+  });
+});
+
+describe('WorktreeListItem component', () => {
+  test('renders branch, linked task, dirty/clean, ahead/behind, and actions', () => {
+    const html = renderToStaticMarkup(
+      createElement(WorktreeListItem, {
+        worktree: sampleWorktree(),
+        highlighted: true,
+        busy: false,
+        onOpen: noop,
+        onCreatePr: async () => true,
+        onDelete: noop,
+        onOpenTask: noop,
+      }),
+    );
+    expect(html).toContain('agents-office/repo-1234abcd');
+    expect(html).toContain('検索バーを改善');
+    expect(html).toContain('未コミットなし');
+    expect(html).toContain('main 比: +2 / -1');
+    expect(html).toContain('Finder');
+    expect(html).toContain('エディタ');
+    expect(html).toContain('PR を作成');
+    expect(html).toContain('削除');
+    expect(html).toContain('data-highlighted="true"');
+  });
+
+  test('disables delete and PR when worktree is in use, and hides PR on non-GitHub repos', () => {
+    const inUseHtml = renderToStaticMarkup(
+      createElement(WorktreeListItem, {
+        worktree: sampleWorktree({ inUse: true, dirty: true }),
+        highlighted: false,
+        busy: false,
+        onOpen: noop,
+        onCreatePr: async () => true,
+        onDelete: noop,
+        onOpenTask: noop,
+      }),
+    );
+    expect(inUseHtml).toContain('使用中');
+    expect(inUseHtml).toContain('未コミットの変更あり');
+    expect(inUseHtml).toContain('進行中の依頼が使用しているため削除できません');
+    expect(inUseHtml).toContain('disabled=""');
+
+    const nonGitHubHtml = renderToStaticMarkup(
+      createElement(WorktreeListItem, {
+        worktree: sampleWorktree({ github: false }),
+        highlighted: false,
+        busy: false,
+        onOpen: noop,
+        onCreatePr: async () => true,
+        onDelete: noop,
+        onOpenTask: noop,
+      }),
+    );
+    expect(nonGitHubHtml).not.toContain('PR を作成');
+  });
+});
+
+describe('worktree navigation links', () => {
+  test('ProjectModal shows worktree manager button only for projects with git folders', () => {
+    const projects: readonly Project[] = [
+      {
+        id: 'p-git',
+        name: 'Gitプロジェクト',
+        directories: [{ path: '/repo', git: true, github: true }],
+        useWorktree: true,
+        createdAt: '2026-12-15T10:00:00.000Z',
+        updatedAt: '2026-12-15T10:00:00.000Z',
+      },
+      {
+        id: 'p-plain',
+        name: '通常フォルダ',
+        directories: [{ path: '/plain', git: false, github: false }],
+        useWorktree: false,
+        createdAt: '2026-12-15T10:00:00.000Z',
+        updatedAt: '2026-12-15T10:00:00.000Z',
+      },
+    ];
+    const html = renderToStaticMarkup(
+      createElement(ProjectModal, {
+        projects,
+        canBrowse: false,
+        onPickDirectory: async () => null,
+        onCreate: async () => {},
+        onUpdate: async () => {},
+        onDelete: async () => {},
+        onOpenWorktrees: noop,
+        onClose: noop,
+      }),
+    );
+    expect(html).toContain('「Gitプロジェクト」の worktree を管理');
+    expect(html).not.toContain('「通常フォルダ」の worktree を管理');
+  });
+
+  test('CurrentTaskCard links to the task worktree in the project worktree manager', () => {
+    const opened: Array<{ projectId: string; focusTarget?: string }> = [];
+    const target = '/Users/someone/.agents-office/worktrees/repo-1234abcd';
+    const current = task('t1', {
+      status: 'succeeded',
+      projectId: 'p1',
+      worktreeTargets: [target],
+    });
+    const props = {
+      task: current,
+      history: [current],
+      allTasks: [current],
+      executions: [],
+      agents: [agent('a1')],
+      queuedCount: 0,
+      logs: [],
+      actions: {
+        ...actions,
+        openWorktreesModal: (projectId: string, focusTarget?: string) => {
+          opened.push({ projectId, focusTarget });
+        },
+      },
+    };
+    const html = renderToStaticMarkup(createElement(CurrentTaskCard, props));
+    expect(html).toContain('worktree を管理');
+
+    const findLink = (node: ReactNode): { onClick: () => void } | undefined => {
+      if (!isValidElement<{ children?: ReactNode; className?: string; onClick?: () => void }>(node))
+        return;
+      if (node.type === 'button' && node.props.className?.includes('task-worktree-link')) {
+        return node.props as { onClick: () => void };
+      }
+      return [node.props.children].flat().map(findLink).find(Boolean);
+    };
+    const button = findLink(CurrentTaskCard(props));
+    expect(button).toBeDefined();
+    button?.onClick();
+    expect(opened).toEqual([{ projectId: 'p1', focusTarget: target }]);
+  });
+});
+
+describe('worktree API client endpoints', () => {
+  test('calls list, delete, open, and pr endpoints on /api/projects/:id/worktrees', async () => {
+    const calls: Array<{ url: string; method: string; body?: string }> = [];
+    const client = createApiClient(
+      async () => ({ baseUrl: 'http://127.0.0.1:4318', token: 'secret' }),
+      async (url, init) => {
+        calls.push({
+          url: String(url),
+          method: init?.method ?? 'GET',
+          ...(typeof init?.body === 'string' ? { body: init.body } : {}),
+        });
+        if (init?.method === 'GET') {
+          return Response.json({ worktrees: [sampleWorktree()] });
+        }
+        if (
+          init?.method === 'POST' &&
+          typeof init.body === 'string' &&
+          init.body.includes('"pr"')
+        ) {
+          return Response.json({
+            url: 'https://github.com/org/repo/pull/1',
+            branch: 'agents-office/repo-1234abcd',
+          });
+        }
+        return Response.json({ ok: true });
+      },
+    );
+
+    const list = await client.listProjectWorktrees('p1');
+    expect(list).toHaveLength(1);
+    await client.openProjectWorktree('p1', '/wt/a', 'editor');
+    const pr = await client.createProjectWorktreePr('p1', {
+      target: '/wt/a',
+      title: 'Fix',
+      draft: true,
+    });
+    expect(pr.url).toBe('https://github.com/org/repo/pull/1');
+    await client.deleteProjectWorktree('p1', '/wt/a');
+
+    expect(calls).toEqual([
+      { url: 'http://127.0.0.1:4318/api/projects/p1/worktrees', method: 'GET' },
+      {
+        url: 'http://127.0.0.1:4318/api/projects/p1/worktrees',
+        method: 'POST',
+        body: JSON.stringify({ action: 'open', target: '/wt/a', app: 'editor' }),
+      },
+      {
+        url: 'http://127.0.0.1:4318/api/projects/p1/worktrees',
+        method: 'POST',
+        body: JSON.stringify({ action: 'pr', target: '/wt/a', title: 'Fix', draft: true }),
+      },
+      {
+        url: 'http://127.0.0.1:4318/api/projects/p1/worktrees?target=%2Fwt%2Fa',
+        method: 'DELETE',
+      },
+    ]);
+  });
+});

@@ -4,11 +4,13 @@ import type { DialogSubmitContext } from '../../application/hooks/useDialogSubmi
 import { getDefaultTargetAgentId } from '../../domain/agent/group-agents.ts';
 import type { TauriBridge } from '../../domain/ports/desktop-bridge.ts';
 import type { ModalState } from '../../domain/shell/ui-state.ts';
+import { DailyReportModal } from './DailyReportModal.tsx';
 import { AgentModal } from './AgentModal.tsx';
 import { ProjectModal } from './ProjectModal.tsx';
 import { ScheduleModal } from './ScheduleModal.tsx';
 import { SettingsModal } from './SettingsModal.tsx';
 import { TaskModal } from './TaskModal.tsx';
+import { WorktreeModal } from './WorktreeModal.tsx';
 
 /** The form dialog that is currently open, wired to the backend. */
 export const OfficeDialogs = ({
@@ -17,17 +19,22 @@ export const OfficeDialogs = ({
   modal,
   bridge,
   visitDesk,
+  openTask,
+  openWorktreesModal,
   ...context
 }: DialogSubmitContext & {
   snapshot: OfficeSnapshot;
   avatarUrls?: Readonly<Record<string, string>> | undefined;
-  /** The shortcuts dialog needs no office data, so the page shows it on its own. */
-  modal: Exclude<NonNullable<ModalState>, { type: 'shortcuts' }>;
+  /** The shortcuts dialog and the palette are shown by the page on their own. */
+  modal: Exclude<NonNullable<ModalState>, { type: 'shortcuts' | 'palette' }>;
   bridge: TauriBridge;
   visitDesk: (agentId: string) => void;
+  openTask: (taskId: string) => void;
+  openWorktreesModal: (projectId: string, focusTarget?: string) => void;
 }) => {
   const {
     submitTask,
+    reserveTask,
     submitAgent,
     submitSettings,
     createSchedule,
@@ -50,14 +57,19 @@ export const OfficeDialogs = ({
         onPickDirectory={pickDirectory}
         onClose={context.close}
         onSubmit={submitTask}
+        onReserve={reserveTask}
         onVisitDesk={visitDesk}
       />
     );
   }
+  if (modal.type === 'daily-report') {
+    return <DailyReportModal snapshot={snapshot} onClose={context.close} />;
+  }
   if (modal.type === 'schedules') {
     return (
       <ScheduleModal
-        schedules={snapshot.schedules ?? []}
+        // Reservations are listed with the work, not with the weekly schedules.
+        schedules={(snapshot.schedules ?? []).filter((schedule) => schedule.runAt === null)}
         agents={snapshot.agents}
         teams={snapshot.teams}
         defaultAgentId={getDefaultTargetAgentId(snapshot.agents, null)}
@@ -78,6 +90,21 @@ export const OfficeDialogs = ({
         onCreate={createProject}
         onUpdate={updateProject}
         onDelete={deleteProject}
+        onOpenWorktrees={(projectId) => openWorktreesModal(projectId)}
+        onClose={context.close}
+      />
+    );
+  }
+  if (modal.type === 'worktrees') {
+    return (
+      <WorktreeModal
+        projects={snapshot.projects ?? []}
+        initialProjectId={modal.projectId}
+        focusTarget={modal.focusTarget}
+        api={context.api}
+        onRefreshSnapshot={() => context.store.refresh()}
+        onOpenTask={openTask}
+        onNotify={(title, body) => context.push({ tone: 'success', title, body })}
         onClose={context.close}
       />
     );

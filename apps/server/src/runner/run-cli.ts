@@ -84,6 +84,8 @@ export const runCliExecution = async (
   ]);
   if (run.stopChild) await run.stopChild;
   delete run.child;
+  const usage = reader.usage();
+  if (usage) db.recordUsage(execution.id, usage);
   if (exit.status === 'rejected') throw exit.reason;
   if (abort.signal.aborted) return { status: 'cancelled', summary: null, exitCode: exit.value };
   if (stdout.status === 'rejected') throw stdout.reason;
@@ -100,13 +102,7 @@ export const runCliExecution = async (
       summary,
       exitCode: exit.value,
       answer: output,
-      // codex prints plain text, of which only its error lines are considered. For the others,
-      // answer text arrives as events, so anything else on stdout is a diagnostic.
-      error: [
-        report?.failed ? report.text : '',
-        diagnostics,
-        execution.provider === 'codex' ? output.slice(-ERROR_LIMIT) : reader.unparsed(),
-      ]
+      error: [report?.failed ? report.text : '', diagnostics, reader.diagnostics()]
         .filter(Boolean)
         .join('\n'),
     };

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { ExecutionLog } from '@agents-office-app/domain';
+import { isReservationWaiting, type ExecutionLog } from '@agents-office-app/domain';
 import { getPendingApprovals } from '../../domain/approval/pending-approvals.ts';
 import type { OfficeState } from '../../domain/office/office-state.ts';
 import type { OfficeStore } from '../../domain/ports/office-repository.ts';
@@ -61,6 +61,10 @@ export const useOfficeSelection = (store: OfficeStore, state: OfficeState) => {
     });
   }, []);
   const [tab, setTab] = useState<SidebarTab>('agents');
+  const waiting = snapshot?.schedules?.some(isReservationWaiting) ?? false;
+  useEffect(() => {
+    if (waiting) setTab('tasks');
+  }, [waiting]);
 
   const selected = snapshot?.agents.find((agent) => agent.id === selectedId) ?? null;
   // Drop a selection that points at an agent which no longer exists.

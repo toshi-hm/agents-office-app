@@ -108,11 +108,20 @@ export const ConversationEntryItem = memo(
         {entry.kind === 'handoff' && (
           <button type="button" className="chat__handoff" onClick={() => onOpenTask(entry.task.id)}>
             <CornerDownRight size={13} aria-hidden="true" />
-            <span>
-              {agents.get(entry.from)?.displayName ?? '社員'} が{' '}
-              <strong>{agents.get(entry.task.agentId)?.displayName ?? '社員'}</strong> に依頼「
-              {entry.task.title}」
-            </span>
+            {entry.relation === 'previous' ? (
+              <span>
+                前の仕事: <strong>{agents.get(entry.task.agentId)?.displayName ?? '社員'}</strong>{' '}
+                の「{entry.task.title}」
+              </span>
+            ) : (
+              <span>
+                {entry.relation === 'next'
+                  ? '次の仕事: '
+                  : `${agents.get(entry.from)?.displayName ?? '社員'} が `}
+                <strong>{agents.get(entry.task.agentId)?.displayName ?? '社員'}</strong> に依頼「
+                {entry.task.title}」
+              </span>
+            )}
             <span className="chat__handoff-status">{TASK_STATUS_LABELS[entry.task.status]}</span>
           </button>
         )}

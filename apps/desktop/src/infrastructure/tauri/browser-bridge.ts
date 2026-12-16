@@ -23,6 +23,8 @@ export const createBrowserBridge = (env: Readonly<Record<string, unknown>>): Bri
   openPathInFinder: async () => false,
   openPathInTerminal: async () => false,
   pickWorkspaceDirectory: async () => null,
+  pickAttachmentFiles: async () => null,
+  onFileDrop: () => () => {},
   openFullDiskAccessSettings: async () => false,
   updateTrayState: async () => {},
   onWindowModeChanged: () => () => {},

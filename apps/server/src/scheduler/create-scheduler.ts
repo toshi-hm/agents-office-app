@@ -1,10 +1,17 @@
-import { isScheduleDue } from '@agents-office-app/domain';
+import { isReservationOverdue, isScheduleDue } from '@agents-office-app/domain';
 import type { CreateTaskInput, Task, TaskSchedule } from '@agents-office-app/domain';
 import type { OfficeDb } from '../db.ts';
 import { logServerError } from '../log-server-error.ts';
 
 export type SchedulerOptions = Readonly<{
-  db: Pick<OfficeDb, 'listSchedules' | 'requireSchedule' | 'markScheduleRun'>;
+  db: Pick<
+    OfficeDb,
+    | 'listSchedules'
+    | 'requireSchedule'
+    | 'markScheduleRun'
+    | 'markScheduleMissed'
+    | 'deleteSchedule'
+  >;
   /** Creates the tasks; `record` must be saved in the same transaction. */
   enqueue: (
     inputs: readonly CreateTaskInput[],
@@ -24,12 +31,25 @@ export const createScheduler = ({
   now = () => new Date(),
   intervalMs = 0,
 }: SchedulerOptions) => {
+  // A reservation whose time came before this start is never sent without asking.
+  const startedAt = now();
   const send = (schedule: TaskSchedule, at: Date, onTime: boolean): Task => {
     try {
       // The run is recorded with the task, so a restart cannot send the same time twice.
+      // A reservation is used up by sending it, so it is removed with the same transaction.
       const [task] = enqueue(
-        [{ title: schedule.title, prompt: schedule.prompt, agentId: schedule.agentId }],
-        ([created]) => db.markScheduleRun(schedule.id, at.toISOString(), created!.id, onTime),
+        [
+          {
+            ...schedule.settings,
+            title: schedule.title,
+            prompt: schedule.prompt,
+            agentId: schedule.agentId,
+          },
+        ],
+        ([created]) =>
+          schedule.runAt !== null
+            ? db.deleteSchedule(schedule.id)
+            : db.markScheduleRun(schedule.id, at.toISOString(), created!.id, onTime),
       );
       return task!;
     } catch (error) {
@@ -42,7 +62,13 @@ export const createScheduler = ({
   const tick = () => {
     const at = now();
     let sent = 0;
+    let missed = 0;
     for (const schedule of db.listSchedules()) {
+      if (isReservationOverdue(schedule, at, startedAt)) {
+        db.markScheduleMissed(schedule.id, at.toISOString());
+        missed++;
+        continue;
+      }
       if (!isScheduleDue(schedule, at)) continue;
       try {
         send(schedule, at, true);
@@ -51,7 +77,7 @@ export const createScheduler = ({
       }
       sent++;
     }
-    if (sent) changed();
+    if (sent || missed) changed();
     return sent;
   };
 

@@ -1,0 +1,496 @@
+import { afterAll, describe, expect, test } from 'bun:test';
+import { existsSync } from 'node:fs';
+import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import type { ProjectWorktree } from '@agents-office-app/domain';
+import { openOfficeDb } from './db/open-db.ts';
+import { createOfficeServer } from './http/create-server.ts';
+import { checkoutWorktrees, gitAsync } from './projects/git.ts';
+import {
+  createProjectWorktreePr,
+  deleteProjectWorktree,
+  listProjectWorktrees,
+  openProjectWorktree,
+  parseWorktreeListPorcelain,
+  pickGitHubRemote,
+} from './projects/worktrees.ts';
+
+const root = await realpath(await mkdtemp(join(tmpdir(), 'worktrees-test-')));
+afterAll(() => rm(root, { recursive: true, force: true }));
+
+const git = async (cwd: string, ...args: string[]) => {
+  const result = await gitAsync(['-C', cwd, ...args]);
+  if (!result.success) throw new Error(result.stderr);
+  return result.stdout;
+};
+
+const initRepo = async (opts: { githubRemote?: boolean } = {}) => {
+  const base = join(root, crypto.randomUUID());
+  const repo = join(base, 'repo');
+  await mkdir(repo, { recursive: true });
+  await git(repo, 'init', '-b', 'main');
+  await git(repo, 'config', 'user.name', 'tester');
+  await git(repo, 'config', 'user.email', 'test@example.com');
+  await writeFile(join(repo, 'README.md'), 'hello\n');
+  await git(repo, 'add', 'README.md');
+  await git(repo, 'commit', '-m', 'init');
+
+  let remoteBare: string | null = null;
+  if (opts.githubRemote) {
+    // Path contains github.com/ so inspectDirectory and pickGitHubRemote treat it as a GitHub remote
+    // while git push operates against a real local bare repository.
+    remoteBare = join(base, 'github.com', 'org', 'repo.git');
+    await mkdir(remoteBare, { recursive: true });
+    await git(remoteBare, 'init', '--bare');
+    await git(repo, 'remote', 'add', 'origin', remoteBare);
+    await git(repo, 'push', '-u', 'origin', 'main');
+  }
+  return { repo, remoteBare, treesDir: join(base, 'trees') };
+};
+
+describe('worktree parsing helpers', () => {
+  test('parses porcelain worktree list blocks', () => {
+    const output = [
+      'worktree /repo/main',
+      'HEAD 1111111',
+      'branch refs/heads/main',
+      '',
+      'worktree /trees/repo-abcd',
+      'HEAD 2222222',
+      'branch refs/heads/agents-office/repo-abcd',
+      '',
+      'worktree /trees/detached',
+      'HEAD 3333333',
+      'detached',
+    ].join('\n');
+    expect(parseWorktreeListPorcelain(output)).toEqual([
+      { target: '/repo/main', branch: 'main' },
+      { target: '/trees/repo-abcd', branch: 'agents-office/repo-abcd' },
+      { target: '/trees/detached', branch: '' },
+    ]);
+  });
+
+  test('prefers origin when picking a GitHub remote', () => {
+    const output = [
+      'upstream\tgit@github.com:org/repo.git (fetch)',
+      'upstream\tgit@github.com:org/repo.git (push)',
+      'origin\thttps://github.com/me/repo.git (fetch)',
+      'origin\thttps://github.com/me/repo.git (push)',
+    ].join('\n');
+    expect(pickGitHubRemote(output)).toBe('origin');
+    expect(pickGitHubRemote('upstream\tgit@github.com:org/repo.git (push)\n')).toBe('upstream');
+    expect(pickGitHubRemote('origin\thttps://gitlab.com/me/repo.git (push)\n')).toBeNull();
+  });
+});
+
+describe('project worktree management', () => {
+  test('lists worktrees with branch, linked tasks, dirty status, ahead/behind, and inUse', async () => {
+    const db = openOfficeDb();
+    try {
+      const { repo, treesDir } = await initRepo({ githubRemote: true });
+      const project = db.createProject({ name: 'demo', directories: [repo], useWorktree: true });
+      const { worktrees } = await checkoutWorktrees([repo], treesDir);
+      const tree = worktrees[0]!;
+
+      const task = db.createTask({
+        title: '機能追加',
+        prompt: 'implement',
+        agentId: 'agent-demo',
+        projectId: project.id,
+        workspacePath: tree.target,
+      });
+      db.saveWorktrees(task.id, [tree]);
+
+      // Initially active (inUse), clean, 0 ahead / 0 behind.
+      let list = await listProjectWorktrees(
+        project,
+        db.listProjectTasksForWorktrees(project.id),
+        db.worktreesInUse,
+      );
+      expect(list).toHaveLength(1);
+      expect(list[0]).toMatchObject({
+        target: await realpath(tree.target),
+        branch: tree.branch,
+        original: 'main',
+        dirty: false,
+        ahead: 0,
+        behind: 0,
+        github: true,
+        inUse: true,
+      });
+      expect(list[0]!.tasks).toHaveLength(1);
+      expect(list[0]!.tasks[0]).toMatchObject({ id: task.id, title: '機能追加', status: 'queued' });
+
+      // Add a commit on the worktree, a commit on main, and an uncommitted file on the worktree.
+      await writeFile(join(tree.target, 'feature.txt'), 'feat\n');
+      await git(tree.target, 'add', 'feature.txt');
+      await git(tree.target, 'commit', '-m', 'add feature');
+      await writeFile(join(tree.target, 'untracked.txt'), 'wip\n');
+
+      await writeFile(join(repo, 'main.txt'), 'main\n');
+      await git(repo, 'add', 'main.txt');
+      await git(repo, 'commit', '-m', 'main change');
+
+      db.finishTask(task.id, 'succeeded', 'done');
+
+      list = await listProjectWorktrees(
+        project,
+        db.listProjectTasksForWorktrees(project.id),
+        db.worktreesInUse,
+      );
+      expect(list[0]).toMatchObject({
+        dirty: true,
+        ahead: 1,
+        behind: 1,
+        inUse: false,
+      });
+    } finally {
+      db.close();
+    }
+  });
+
+  test('discovers pre-#79 worktrees without tasks.worktrees column and links by workspacePath', async () => {
+    const db = openOfficeDb();
+    try {
+      const { repo, treesDir } = await initRepo();
+      const project = db.createProject({ name: 'legacy', directories: [repo], useWorktree: true });
+      const { worktrees } = await checkoutWorktrees([repo], treesDir);
+      const tree = worktrees[0]!;
+
+      const legacyTask = db.createTask({
+        title: '古い依頼',
+        prompt: 'old',
+        agentId: 'agent-demo',
+        projectId: project.id,
+        workspacePath: tree.target,
+      });
+      // Do NOT call db.saveWorktrees(legacyTask.id, ...)
+      const list = await listProjectWorktrees(
+        project,
+        db.listProjectTasksForWorktrees(project.id),
+        db.worktreesInUse,
+      );
+      expect(list).toHaveLength(1);
+      expect(list[0]!.branch).toBe(tree.branch);
+      expect(list[0]!.inUse).toBe(true);
+      expect(list[0]!.tasks.map((t) => t.id)).toEqual([legacyTask.id]);
+    } finally {
+      db.close();
+    }
+  });
+
+  test('blocks deleting in-use worktrees and removes unused worktree + branch', async () => {
+    const db = openOfficeDb();
+    try {
+      const { repo, treesDir } = await initRepo();
+      const project = db.createProject({ name: 'del', directories: [repo], useWorktree: true });
+      const { worktrees } = await checkoutWorktrees([repo], treesDir);
+      const tree = worktrees[0]!;
+      const task = db.createTask({
+        title: '作業中',
+        prompt: 'p',
+        agentId: 'agent-demo',
+        projectId: project.id,
+        workspacePath: tree.target,
+      });
+      db.saveWorktrees(task.id, [tree]);
+
+      // In-use -> 409
+      await expect(
+        deleteProjectWorktree(
+          project,
+          tree.target,
+          db.listProjectTasksForWorktrees(project.id),
+          db.worktreesInUse,
+          db.markWorktreeDiscarded,
+        ),
+      ).rejects.toThrow('進行中の依頼が使用しているため削除できません');
+
+      // Unknown target -> 404
+      await expect(
+        deleteProjectWorktree(
+          project,
+          join(treesDir, 'nonexistent'),
+          db.listProjectTasksForWorktrees(project.id),
+          db.worktreesInUse,
+          db.markWorktreeDiscarded,
+        ),
+      ).rejects.toThrow('worktree が見つかりません');
+
+      // Finish task -> delete succeeds
+      db.finishTask(task.id, 'succeeded', 'ok');
+      await deleteProjectWorktree(
+        project,
+        tree.target,
+        db.listProjectTasksForWorktrees(project.id),
+        db.worktreesInUse,
+        db.markWorktreeDiscarded,
+      );
+
+      expect(existsSync(tree.target)).toBe(false);
+      expect((await git(repo, 'branch', '--list', tree.branch)).trim()).toBe('');
+      expect(db.getWorktrees(task.id)[0]?.resolved).toBe('discard');
+      expect(
+        await listProjectWorktrees(
+          project,
+          db.listProjectTasksForWorktrees(project.id),
+          db.worktreesInUse,
+        ),
+      ).toEqual([]);
+    } finally {
+      db.close();
+    }
+  });
+
+  test('opens worktree in Finder or editor using injected launcher', async () => {
+    const db = openOfficeDb();
+    try {
+      const { repo, treesDir } = await initRepo();
+      const project = db.createProject({ name: 'open', directories: [repo], useWorktree: true });
+      const { worktrees } = await checkoutWorktrees([repo], treesDir);
+      const tree = worktrees[0]!;
+      const task = db.createTask({
+        title: 't',
+        prompt: 'p',
+        agentId: 'agent-demo',
+        projectId: project.id,
+        workspacePath: tree.target,
+      });
+      db.saveWorktrees(task.id, [tree]);
+
+      const opened: Array<{ app: string; target: string }> = [];
+      const launcher = async (app: 'finder' | 'editor', target: string) => {
+        opened.push({ app, target });
+      };
+
+      await openProjectWorktree(
+        project,
+        tree.target,
+        'finder',
+        db.listProjectTasksForWorktrees(project.id),
+        db.worktreesInUse,
+        launcher,
+      );
+      await openProjectWorktree(
+        project,
+        tree.target,
+        'editor',
+        db.listProjectTasksForWorktrees(project.id),
+        db.worktreesInUse,
+        launcher,
+      );
+      expect(opened).toEqual([
+        { app: 'finder', target: await realpath(tree.target) },
+        { app: 'editor', target: await realpath(tree.target) },
+      ]);
+    } finally {
+      db.close();
+    }
+  });
+
+  test('validates PR preconditions and pushes branch + creates PR via gh', async () => {
+    const db = openOfficeDb();
+    try {
+      // Non-GitHub repo -> 409
+      const nonGh = await initRepo({ githubRemote: false });
+      const nonGhProject = db.createProject({
+        name: 'local',
+        directories: [nonGh.repo],
+        useWorktree: true,
+      });
+      const nonGhTrees = (await checkoutWorktrees([nonGh.repo], nonGh.treesDir)).worktrees;
+      const nonGhTask = db.createTask({
+        title: 'local task',
+        prompt: 'p',
+        agentId: 'agent-demo',
+        projectId: nonGhProject.id,
+        workspacePath: nonGhTrees[0]!.target,
+      });
+      db.saveWorktrees(nonGhTask.id, nonGhTrees);
+      db.finishTask(nonGhTask.id, 'succeeded', 'ok');
+
+      await expect(
+        createProjectWorktreePr(
+          nonGhProject,
+          { target: nonGhTrees[0]!.target },
+          db.listProjectTasksForWorktrees(nonGhProject.id),
+          db.worktreesInUse,
+        ),
+      ).rejects.toThrow('GitHub リポジトリではないため');
+
+      // GitHub repo checks
+      const { repo, remoteBare, treesDir } = await initRepo({ githubRemote: true });
+      const project = db.createProject({ name: 'gh', directories: [repo], useWorktree: true });
+      const { worktrees } = await checkoutWorktrees([repo], treesDir);
+      const tree = worktrees[0]!;
+      const task = db.createTask({
+        title: '新機能の実装',
+        prompt: 'p',
+        agentId: 'agent-demo',
+        projectId: project.id,
+        workspacePath: tree.target,
+      });
+      db.saveWorktrees(task.id, [tree]);
+
+      // In use -> 409
+      await expect(
+        createProjectWorktreePr(
+          project,
+          { target: tree.target },
+          db.listProjectTasksForWorktrees(project.id),
+          db.worktreesInUse,
+        ),
+      ).rejects.toThrow('進行中の依頼が使用しているため');
+
+      db.finishTask(task.id, 'succeeded', 'ok');
+
+      // 0 ahead commits -> 409
+      await expect(
+        createProjectWorktreePr(
+          project,
+          { target: tree.target },
+          db.listProjectTasksForWorktrees(project.id),
+          db.worktreesInUse,
+        ),
+      ).rejects.toThrow('先のコミットがない');
+
+      // Dirty worktree -> 409
+      await writeFile(join(tree.target, 'change.txt'), 'v1\n');
+      await expect(
+        createProjectWorktreePr(
+          project,
+          { target: tree.target },
+          db.listProjectTasksForWorktrees(project.id),
+          db.worktreesInUse,
+        ),
+      ).rejects.toThrow('未コミットの変更がある');
+
+      // Commit change -> push & gh pr create succeeds
+      await git(tree.target, 'add', 'change.txt');
+      await git(tree.target, 'commit', '-m', 'add change');
+
+      const ghCalls: Array<{ cwd: string; args: readonly string[] }> = [];
+      const result = await createProjectWorktreePr(
+        project,
+        { target: tree.target, title: 'PR タイトル', body: '本文', draft: true },
+        db.listProjectTasksForWorktrees(project.id),
+        db.worktreesInUse,
+        async (cwd, args) => {
+          ghCalls.push({ cwd, args });
+          return {
+            success: true,
+            stdout: 'https://github.com/org/repo/pull/42\n',
+            stderr: '',
+          };
+        },
+      );
+
+      expect(result).toEqual({
+        url: 'https://github.com/org/repo/pull/42',
+        branch: tree.branch,
+      });
+      // Verify the branch was genuinely pushed to the bare remote
+      const remoteBranch = await git(remoteBare!, 'branch', '--list', tree.branch);
+      expect(remoteBranch.trim()).toBe(tree.branch);
+      expect(ghCalls).toHaveLength(1);
+      expect(ghCalls[0]!.args).toEqual([
+        'pr',
+        'create',
+        '--head',
+        tree.branch,
+        '--base',
+        'main',
+        '--title',
+        'PR タイトル',
+        '--body',
+        '本文',
+        '--draft',
+      ]);
+    } finally {
+      db.close();
+    }
+  });
+
+  test('HTTP API lists/deletes worktrees and guides retry clearly after deletion', async () => {
+    const dbDir = await mkdtemp(join(root, 'http-'));
+    const dbPath = join(dbDir, 'office.sqlite');
+    const { repo, treesDir } = await initRepo();
+    const { worktrees } = await checkoutWorktrees([repo], treesDir);
+    const tree = worktrees[0]!;
+    const manualTrees = (await checkoutWorktrees([repo], treesDir)).worktrees;
+    const manualTree = manualTrees[0]!;
+
+    const db = openOfficeDb(dbPath);
+    const project = db.createProject({ name: 'http-proj', directories: [repo], useWorktree: true });
+    const failedTask = db.createTask({
+      title: '失敗した依頼',
+      prompt: 'p',
+      agentId: 'agent-demo',
+      projectId: project.id,
+      workspacePath: tree.target,
+    });
+    db.saveWorktrees(failedTask.id, [tree]);
+    db.finishTask(failedTask.id, 'failed', 'err');
+
+    const manualTask = db.createTask({
+      title: '手動削除された依頼',
+      prompt: 'p',
+      agentId: 'agent-demo',
+      projectId: project.id,
+      workspacePath: manualTree.target,
+    });
+    db.saveWorktrees(manualTask.id, [manualTree]);
+    db.finishTask(manualTask.id, 'cancelled', null);
+    db.close();
+
+    const server = createOfficeServer({ port: 0, token: 'tok', dbPath });
+    const api = (path: string, method = 'GET', body?: unknown) =>
+      fetch(server.baseUrl + '/api' + path, {
+        method,
+        headers: {
+          Authorization: 'Bearer tok',
+          ...(body ? { 'Content-Type': 'application/json' } : {}),
+        },
+        ...(body ? { body: JSON.stringify(body) } : {}),
+      });
+
+    try {
+      // GET worktrees
+      const listRes = await api(`/projects/${project.id}/worktrees`);
+      expect(listRes.status).toBe(200);
+      const { worktrees: listed } = (await listRes.json()) as { worktrees: ProjectWorktree[] };
+      expect(listed).toHaveLength(2);
+
+      // DELETE worktree via query param
+      const delRes = await api(
+        `/projects/${project.id}/worktrees?target=${encodeURIComponent(tree.target)}`,
+        'DELETE',
+      );
+      expect(delRes.status).toBe(200);
+
+      // Retry after API deletion -> 409 with clear message
+      const retryDeleted = await api(`/tasks/${failedTask.id}/retry`, 'POST');
+      expect(retryDeleted.status).toBe(409);
+      const deletedErr = (await retryDeleted.json()) as { error: string };
+      expect(deletedErr.error).toContain('worktree は削除されています');
+
+      // Manual deletion on disk (simulating user `rm -rf` / `git worktree remove`) -> retry also returns 409
+      await rm(manualTree.target, { recursive: true, force: true });
+      const retryManual = await api(`/tasks/${manualTask.id}/retry`, 'POST');
+      expect(retryManual.status).toBe(409);
+      const manualErr = (await retryManual.json()) as { error: string };
+      expect(manualErr.error).toContain('worktree は削除されています');
+
+      // Instruct after worktree deletion -> 409 with clear message
+      const instructManual = await api(`/tasks/${manualTask.id}/instruct`, 'POST', {
+        prompt: '続きをお願い',
+      });
+      expect(instructManual.status).toBe(409);
+      const instructErr = (await instructManual.json()) as { error: string };
+      expect(instructErr.error).toContain('worktree は削除されています');
+    } finally {
+      await server.close();
+    }
+  });
+});

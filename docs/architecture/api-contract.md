@@ -11,6 +11,8 @@
 - Widget reload (stdout, after the handshake): `{"type":"widget-reload"}` when the data in `widget-feed.json` changed; the Tauri host asks WidgetKit to redraw (shape: `WidgetFeed` in `packages/domain`)
 - CORS: allow `http://localhost:*`, `http://127.0.0.1:*`, `tauri://localhost`, `http://tauri.localhost`
 
+スナップショットの `executions[]` には実行ごとの `inputTokens`、`outputTokens`、`costUsd`（各 `number | null`）を含める。Claude の `result` と Codex の `turn.completed` から入力と出力を記録する。Claude の入力は `usage.input_tokens`、`usage.cache_creation_input_tokens`、`usage.cache_read_input_tokens` の合計。Codex の入力はキャッシュ分を含む `usage.input_tokens` をそのまま使う。出力はともに `usage.output_tokens`。費用は Claude の `total_cost_usd`（米ドル）のみ。既存の実行や未取得の項目は `null` とし、実測値の 0 と区別する。
+
 ### Endpoints
 
 | Method | Path | Auth | Request / Query | Response |
@@ -32,7 +34,8 @@
 | `POST` | `/api/voice` | Yes | - | `200 { voice: VoiceStatus }` (starts or continues the download, about 2.5 GB) |
 | `DELETE` | `/api/voice` | Yes | - | `200 { voice: VoiceStatus }` (stops the download, keeping what arrived) |
 | `POST` | `/api/voice/transcribe` | Yes | WAV bytes (≤ 4 MiB) | `200 { text: string }` (empty when nothing was said) / `502` / `503` if speech recognition is not downloaded or does not start / `504` |
-| `POST` | `/api/tasks` | Yes | `CreateTaskInput` | `201 { task: Task }` |
+| `POST` | `/api/attachments` | Yes | `?name=<file name>`, file bytes (≤ 20 MiB) | `200 { path: string }` (kept in `attachments/` beside the database) / `413` |
+| `POST` | `/api/tasks` | Yes | `CreateTaskInput` (`relay`: up to 5 `{ agentId, prompt }` to request in order after a success) | `201 { task: Task }` |
 | `POST` | `/api/tasks/:id/archive` | Yes | - | `200 { task: Task }` (finished tasks) |
 | `POST` | `/api/tasks/:id/restore` | Yes | - | `200 { task: Task }` |
 | `POST` | `/api/tasks/:id/instruct` | Yes | `{ prompt: string }` | `200 { task: Task }` (same task ID) |
@@ -41,13 +44,20 @@
 | `GET` | `/api/tasks/:id/logs` | Yes | `?limit=200` | `200 { logs: ExecutionLog[] }` |
 | `GET` | `/api/agents/:id/logs` | Yes | `?limit=200` | `200 { logs: ExecutionLog[] }` |
 | `POST` | `/api/approvals/:id/decide` | Yes | `DecideApprovalInput` | `200 { approval: ApprovalRequest }` |
-| `POST` | `/api/schedules` | Yes | `CreateScheduleInput` (`time`: `HH:MM`, `weekdays`: 0 = Sunday … 6) | `201 { schedule: TaskSchedule }` |
+| `GET` | `/api/templates` | Yes | - | `200 { templates: PromptTemplate[] }` |
+| `POST` | `/api/templates` | Yes | `{ name: string, prompt: string, agentId?: string \| null }` | `201 { template: PromptTemplate }` |
+| `PATCH` | `/api/templates/:id` | Yes | Same as POST (omitting agentId clears the default) | `200 { template: PromptTemplate }` |
+| `DELETE` | `/api/templates/:id` | Yes | - | `200 { ok: true }` |
+| `POST` | `/api/schedules` | Yes | `CreateScheduleInput` (`time`: `HH:MM`, `weekdays`: 0 = Sunday … 6) or `CreateReservationInput` | `201 { schedule: TaskSchedule }` |
 | `PATCH` | `/api/schedules/:id` | Yes | `UpdateScheduleInput` | `200 { schedule: TaskSchedule }` |
 | `DELETE` | `/api/schedules/:id` | Yes | - | `200 { ok: true }` |
 | `POST` | `/api/schedules/:id/run` | Yes | - | `201 { task: Task }` (sends the request now) |
 | `POST` | `/api/projects` | Yes | `CreateProjectInput` (absolute folder paths, may be empty) | `201 { project: Project }` / `400` if a folder is missing |
 | `PATCH` | `/api/projects/:id` | Yes | `UpdateProjectInput` | `200 { project: Project }` |
 | `DELETE` | `/api/projects/:id` | Yes | - | `200 { ok: true }` |
+| `GET` | `/api/projects/:id/worktrees` | Yes | - | `200 { worktrees: ProjectWorktree[] }` (git is queried asynchronously) |
+| `POST` | `/api/projects/:id/worktrees` | Yes | `{ action: "open", target, app: "finder" \| "editor" }` or `{ action: "pr", target, title?, body?, draft? }` | `200 { ok: true }` / `200 WorktreePrResult` / `404` / `409` |
+| `DELETE` | `/api/projects/:id/worktrees` | Yes | `?target=<path>` (or JSON `{ target }`) | `200 { ok: true }` / `404` / `409` if in use or busy |
 | `POST` | `/api/demo/scenario` | Yes | `{ kind?: "kickoff" \| "approval" \| "stop_all" }` | `200 { ok: true, startedTaskIds: string[] }` |
 
 Tasks handed over by another task carry `parentTaskId` (clients cannot set it). A task in status
@@ -59,14 +69,25 @@ whether it is in a git repository (`git`) with a GitHub remote (`github`). A tas
 `projectId` works in the project's first folder and passes the others to the CLI with `--add-dir`,
 so changes inside them need no approval. With `useWorktree`, every git folder is replaced by a new
 worktree under `~/.agents-office/worktrees` on branch `agents-office/<repo>-<id>`; it is not removed
-afterwards. A project without folders keeps the agent's workspace and lets agy work outside it.
-Subtasks and retries keep the same folders.
+afterwards and can be inspected, opened in Finder or an editor, pushed to create a GitHub PR, or
+deleted (when unused) via `/api/projects/:id/worktrees`. Tasks with worktrees include `worktreeTargets`
+in snapshots so the UI can jump directly to their worktree. A project without folders keeps the agent's
+workspace and lets agy work outside it. Subtasks and retries keep the same folders.
 
 Retry creates a task with a new ID and copies the original title, prompt, kind, assignee, project and
 workspace path. The original task stays unchanged. Only root tasks in `failed` or `cancelled`
-status can be retried. The endpoint returns `409` for a subtask, any other status or a deleted assignee.
+status can be retried. The endpoint returns `409` for a subtask, any other status, a deleted assignee,
+or a deleted worktree (with a message advising the user to create a new request).
 
-Schedules (`OfficeSnapshot.schedules`) send their request to the agent at the given local time on the
+For a one-time request, post `title`, `prompt` (up to 4,000 characters), `agentId` and a future
+`runAt` (ISO 8601 timestamp). Optional task fields are `kind`, `provider`, `model`, `effort`,
+`workspacePath` and `relay`. Reservations appear in `OfficeSnapshot.schedules` with a UTC `runAt`, empty
+`time` and `weekdays`, and the optional fields in `settings`. Weekly schedules have null `runAt`
+and `settings`. DELETE cancels a reservation and PATCH returns 400. Sending automatically or via
+`/run` removes it in the same transaction that creates the task. If the time passed before startup
+or more than 15 minutes ago, `lastScheduledAt` marks it as waiting for explicit send or cancellation.
+
+Weekly schedules (`OfficeSnapshot.schedules`) send their request to the agent at the given local time on the
 chosen days, checked every 20 seconds while the backend runs. A time missed by more than 15 minutes
 (the Mac was asleep or the app closed) is skipped, and a time that passed before the schedule was
 last saved never counts.
@@ -82,6 +103,7 @@ last saved never counts.
 | `open_path_in_finder` | `{ path: string }` | `void` |
 | `open_path_in_terminal` | `{ path: string }` | `void` |
 | `pick_workspace_directory` | `{ defaultPath?: string }` | `string \| null` |
+| `pick_attachment_files` | `{}` | `string[]`（キャンセルで空） |
 | `update_tray_state` | `{ state: TrayState }` | `void` |
 | `check_for_update` | `{}` | `string \| null`（更新できるバージョン） |
 | `install_update` | `{}` | `void`（ダウンロードして入れ替える。次の起動から新しくなる） |
@@ -104,3 +126,4 @@ last saved never counts.
 - `office:window-hidden`: payload なし（閉じるボタンでウィンドウを隠したとき。録音を止める）
 - `office:update-progress`: payload `number`（更新のダウンロードの進み具合、％）
 - `office:tray-action`: payload `"new-task" | "toggle-mini" | "refresh"`
+- `tauri://drag-drop`: payload `{ paths: string[], position: { x, y } }`（Tauri 標準。Finder からのファイルのドロップ。位置は物理ピクセル）

@@ -1,4 +1,6 @@
+import { existsSync } from 'node:fs';
 import { OfficeError } from '../../db/error.ts';
+import { isInsideWorktreeRoot } from '../../projects/git.ts';
 import type { JsonResponse, RouteServices } from './types.ts';
 
 export const retryTask = (
@@ -20,17 +22,41 @@ export const retryTask = (
     }
     throw error;
   }
-  const [task] = runner.enqueue([
-    // The same folders again, worktrees included, so the retry continues the earlier work.
-    {
-      title,
-      prompt,
-      kind,
-      agentId,
-      workspacePath,
-      projectId,
-      ...db.getTaskScope(id),
+  const scope = db.getTaskScope(id);
+  const trees = db.getWorktrees(id);
+  if (trees.some((tree) => tree.resolved === 'discard' || !existsSync(tree.target))) {
+    throw new OfficeError(
+      409,
+      'この依頼の worktree は削除されています。新しく依頼を作り直してください',
+    );
+  }
+  const missing = [workspacePath, ...scope.directories].find((path) => path && !existsSync(path));
+  if (missing) {
+    throw new OfficeError(
+      409,
+      isInsideWorktreeRoot(missing)
+        ? 'この依頼の worktree は削除されています。新しく依頼を作り直してください'
+        : '作業フォルダが見つからないため、もう一度依頼できません: ' + missing,
+    );
+  }
+  const relay = db.getRelay(id);
+  const [task] = runner.enqueue(
+    [
+      // The same folders again, worktrees included, so the retry continues the earlier work.
+      {
+        title,
+        prompt,
+        kind,
+        agentId,
+        workspacePath,
+        projectId,
+        ...scope,
+        relay: relay && !relay.nextTaskId ? relay.steps : [],
+      },
+    ],
+    ([created]) => {
+      if (trees.length) db.saveWorktrees(created!.id, trees);
     },
-  ]);
+  );
   return json({ task }, 201);
 };

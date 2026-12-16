@@ -1,0 +1,480 @@
+import { existsSync, realpathSync, statSync } from 'node:fs';
+import { stat } from 'node:fs/promises';
+import type {
+  CreateWorktreePrInput,
+  OpenWorktreeApp,
+  Project,
+  ProjectWorktree,
+  WorktreePrResult,
+  WorktreeTaskLink,
+} from '@agents-office-app/domain';
+import { OfficeError } from '../db/error.ts';
+import type { ProjectWorktreeTaskRow } from '../db/tasks.ts';
+import { withWorktreeLock } from '../http/routes/changes.ts';
+import { gitAsync, isInsideDirectory } from './git.ts';
+
+const AGENTS_OFFICE_BRANCH_PREFIX = 'agents-office/';
+const GITHUB_REMOTE_PATTERN = /github\.com[:/]/;
+
+const GUI_EDITOR_APPS = [
+  { bin: 'cursor', app: '/Applications/Cursor.app' },
+  { bin: 'code', app: '/Applications/Visual Studio Code.app' },
+  { bin: 'zed', app: '/Applications/Zed.app' },
+  { bin: 'subl', app: '/Applications/Sublime Text.app' },
+] as const;
+
+export type WorktreeLauncher = (app: OpenWorktreeApp, target: string) => Promise<void>;
+
+export type GhRunner = (
+  cwd: string,
+  args: readonly string[],
+) => Promise<{ success: boolean; stdout: string; stderr: string }>;
+
+const canonicalPath = (path: string): string => {
+  try {
+    return realpathSync(path);
+  } catch {
+    return path;
+  }
+};
+
+export type PorcelainWorktreeEntry = Readonly<{
+  target: string;
+  branch: string;
+}>;
+
+/** Parses `git worktree list --porcelain` stdout into worktree path and branch entries. */
+export const parseWorktreeListPorcelain = (stdout: string): PorcelainWorktreeEntry[] => {
+  const entries: PorcelainWorktreeEntry[] = [];
+  for (const block of stdout.split(/\r?\n\r?\n/)) {
+    let target = '';
+    let branch = '';
+    for (const line of block.split(/\r?\n/)) {
+      if (line.startsWith('worktree ')) target = line.slice('worktree '.length).trim();
+      else if (line.startsWith('branch refs/heads/'))
+        branch = line.slice('branch refs/heads/'.length).trim();
+    }
+    if (target) entries.push({ target, branch });
+  }
+  return entries;
+};
+
+/** Picks the GitHub remote name from `git remote -v` output, preferring `origin`. */
+export const pickGitHubRemote = (stdout: string): string | null => {
+  const remotes = new Map<string, string>();
+  for (const line of stdout.split(/\r?\n/)) {
+    const match = /^(\S+)\s+(\S+)\s+\(push\)$/.exec(line.trim());
+    if (!match) continue;
+    const [, name, url] = match;
+    if (name && url && GITHUB_REMOTE_PATTERN.test(url)) {
+      remotes.set(name, url);
+    }
+  }
+  if (remotes.has('origin')) return 'origin';
+  return remotes.keys().next().value ?? null;
+};
+
+const readAheadBehind = async (
+  target: string,
+  original: string,
+): Promise<{ ahead: number | null; behind: number | null }> => {
+  if (!original) return { ahead: null, behind: null };
+  const result = await gitAsync([
+    '-C',
+    target,
+    'rev-list',
+    '--left-right',
+    '--count',
+    `refs/heads/${original}...HEAD`,
+  ]);
+  if (!result.success) return { ahead: null, behind: null };
+  const [behindRaw, aheadRaw] = result.stdout.trim().split(/\s+/);
+  const behind = Number(behindRaw);
+  const ahead = Number(aheadRaw);
+  if (!Number.isFinite(behind) || !Number.isFinite(ahead)) {
+    return { ahead: null, behind: null };
+  }
+  return { ahead, behind };
+};
+
+const readDirty = async (target: string): Promise<boolean> => {
+  const status = await gitAsync(['-C', target, 'status', '--porcelain']);
+  return status.success && status.stdout.trim().length > 0;
+};
+
+const readCreatedAtFallback = async (target: string): Promise<string> => {
+  try {
+    const info = await stat(target);
+    const time = info.birthtimeMs > 0 ? info.birthtime : info.mtime;
+    return time.toISOString();
+  } catch {
+    return new Date(0).toISOString();
+  }
+};
+
+type WorktreeCandidate = {
+  target: string;
+  top: string;
+  branch: string;
+  original: string;
+  fromDb: boolean;
+  tasks: Map<string, WorktreeTaskLink>;
+};
+
+const toTaskLink = (task: ProjectWorktreeTaskRow): WorktreeTaskLink => ({
+  id: task.id,
+  title: task.title,
+  status: task.status,
+  createdAt: task.createdAt,
+});
+
+const inspectProjectRepos = async (project: Project) => {
+  const repoGithub = new Map<string, boolean>();
+  const tops: string[] = [];
+  for (const dir of project.directories) {
+    if (!dir.git || !existsSync(dir.path)) continue;
+    const found = await gitAsync(['-C', dir.path, 'rev-parse', '--show-toplevel']);
+    if (!found.success) continue;
+    const top = canonicalPath(found.stdout.trim());
+    if (!repoGithub.has(top)) tops.push(top);
+    repoGithub.set(top, (repoGithub.get(top) ?? false) || dir.github);
+  }
+  return { tops, repoGithub };
+};
+
+const collectCandidates = async (
+  project: Project,
+  tasks: readonly ProjectWorktreeTaskRow[],
+): Promise<{
+  candidates: Map<string, WorktreeCandidate>;
+  repoGithub: Map<string, boolean>;
+}> => {
+  const { tops, repoGithub } = await inspectProjectRepos(project);
+  const candidates = new Map<string, WorktreeCandidate>();
+
+  for (const task of tasks) {
+    for (const tree of task.worktrees) {
+      if (tree.resolved === 'discard' || !existsSync(tree.target)) continue;
+      const target = canonicalPath(tree.target);
+      const top = canonicalPath(tree.top);
+      let entry = candidates.get(target);
+      if (!entry) {
+        entry = {
+          target,
+          top,
+          branch: tree.branch,
+          original: tree.original,
+          fromDb: true,
+          tasks: new Map(),
+        };
+        candidates.set(target, entry);
+      }
+      entry.tasks.set(task.id, toTaskLink(task));
+    }
+  }
+
+  for (const top of tops) {
+    const listed = await gitAsync(['-C', top, 'worktree', 'list', '--porcelain']);
+    if (!listed.success) continue;
+    let defaultBranch: string | null = null;
+    for (const parsed of parseWorktreeListPorcelain(listed.stdout)) {
+      if (!parsed.branch.startsWith(AGENTS_OFFICE_BRANCH_PREFIX) || !existsSync(parsed.target)) {
+        continue;
+      }
+      const target = canonicalPath(parsed.target);
+      if (target === top) continue;
+      const existing = candidates.get(target);
+      if (existing) {
+        if (parsed.branch) existing.branch = parsed.branch;
+        continue;
+      }
+      if (defaultBranch === null) {
+        const current = await gitAsync(['-C', top, 'branch', '--show-current']);
+        defaultBranch = current.success ? current.stdout.trim() : '';
+      }
+      const linked = new Map<string, WorktreeTaskLink>();
+      for (const task of tasks) {
+        const paths = [task.workspacePath, ...task.directories];
+        if (paths.some((path) => path && isInsideDirectory(target, canonicalPath(path)))) {
+          linked.set(task.id, toTaskLink(task));
+        }
+      }
+      candidates.set(target, {
+        target,
+        top,
+        branch: parsed.branch,
+        original: defaultBranch,
+        fromDb: false,
+        tasks: linked,
+      });
+    }
+  }
+
+  return { candidates, repoGithub };
+};
+
+/** Lists all active git worktrees belonging to a project, querying git asynchronously. */
+export const listProjectWorktrees = async (
+  project: Project,
+  tasks: readonly ProjectWorktreeTaskRow[],
+  isTargetInUse: (target: string) => boolean,
+): Promise<ProjectWorktree[]> => {
+  const { candidates, repoGithub } = await collectCandidates(project, tasks);
+  const items = await Promise.all(
+    [...candidates.values()].map(async (candidate): Promise<ProjectWorktree> => {
+      const [dirty, divergence, fallbackCreatedAt] = await Promise.all([
+        readDirty(candidate.target),
+        readAheadBehind(candidate.target, candidate.original),
+        candidate.tasks.size > 0 ? Promise.resolve('') : readCreatedAtFallback(candidate.target),
+      ]);
+      const linkedTasks = [...candidate.tasks.values()].sort((a, b) =>
+        b.createdAt.localeCompare(a.createdAt),
+      );
+      const createdAt = linkedTasks.at(-1)?.createdAt ?? fallbackCreatedAt;
+      return {
+        target: candidate.target,
+        top: candidate.top,
+        branch: candidate.branch,
+        original: candidate.original,
+        createdAt,
+        dirty,
+        ahead: divergence.ahead,
+        behind: divergence.behind,
+        github: repoGithub.get(candidate.top) ?? false,
+        inUse: isTargetInUse(candidate.target),
+        tasks: linkedTasks,
+      };
+    }),
+  );
+  return items.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+};
+
+const findProjectWorktree = async (
+  project: Project,
+  target: string,
+  tasks: readonly ProjectWorktreeTaskRow[],
+  isTargetInUse: (target: string) => boolean,
+): Promise<ProjectWorktree> => {
+  const worktrees = await listProjectWorktrees(project, tasks, isTargetInUse);
+  const normalized = canonicalPath(target);
+  const found = worktrees.find((item) => canonicalPath(item.target) === normalized);
+  if (!found) throw new OfficeError(404, 'worktree が見つかりません');
+  return found;
+};
+
+/** Removes a project worktree and its dedicated branch after verifying it is unused. */
+export const deleteProjectWorktree = async (
+  project: Project,
+  target: string,
+  tasks: readonly ProjectWorktreeTaskRow[],
+  isTargetInUse: (target: string) => boolean,
+  onDiscarded: (target: string) => void,
+): Promise<void> => {
+  const found = await findProjectWorktree(project, target, tasks, isTargetInUse);
+  if (found.inUse || isTargetInUse(found.target)) {
+    throw new OfficeError(409, '進行中の依頼が使用しているため削除できません');
+  }
+  await withWorktreeLock(found.target, async () => {
+    if (isTargetInUse(found.target)) {
+      throw new OfficeError(409, '進行中の依頼が使用しているため削除できません');
+    }
+    const realTarget = canonicalPath(found.target);
+    const realTop = canonicalPath(found.top);
+    if (realTarget === realTop) {
+      throw new OfficeError(409, '元のリポジトリ本体は削除できません');
+    }
+    const [targetCommon, topCommon] = await Promise.all([
+      gitAsync(['-C', found.target, 'rev-parse', '--path-format=absolute', '--git-common-dir']),
+      gitAsync(['-C', found.top, 'rev-parse', '--path-format=absolute', '--git-common-dir']),
+    ]);
+    if (
+      !targetCommon.success ||
+      !topCommon.success ||
+      canonicalPath(targetCommon.stdout.trim()) !== canonicalPath(topCommon.stdout.trim())
+    ) {
+      throw new OfficeError(409, '作業ツリーが変更されています');
+    }
+    const removed = await gitAsync([
+      '-C',
+      found.top,
+      'worktree',
+      'remove',
+      '--force',
+      found.target,
+    ]);
+    if (!removed.success) {
+      if (existsSync(found.target)) {
+        throw new OfficeError(409, removed.stderr || 'worktree を削除できませんでした');
+      }
+      await gitAsync(['-C', found.top, 'worktree', 'prune']);
+    }
+    if (found.branch.startsWith(AGENTS_OFFICE_BRANCH_PREFIX)) {
+      const exists = await gitAsync([
+        '-C',
+        found.top,
+        'rev-parse',
+        '--verify',
+        `refs/heads/${found.branch}`,
+      ]);
+      if (exists.success) {
+        const deleted = await gitAsync(['-C', found.top, 'branch', '-D', found.branch]);
+        if (!deleted.success) {
+          throw new OfficeError(409, deleted.stderr || 'ブランチを削除できませんでした');
+        }
+      }
+    }
+    onDiscarded(found.target);
+  });
+};
+
+const runCommand = async (args: readonly string[], cwd?: string, timeout = 15_000) => {
+  const child = Bun.spawn([...args], { cwd, stdout: 'pipe', stderr: 'pipe', timeout });
+  const [code, stdout, stderr] = await Promise.all([
+    child.exited,
+    new Response(child.stdout).text(),
+    new Response(child.stderr).text(),
+  ]);
+  return { success: code === 0, stdout, stderr: stderr.trim() };
+};
+
+const resolveEditorCommand = (target: string): string[] => {
+  const preferred = (process.env.VISUAL || process.env.EDITOR || '').trim().split(/\s+/)[0] ?? '';
+  if (preferred) {
+    const matched = GUI_EDITOR_APPS.find(
+      ({ bin }) => preferred === bin || preferred.endsWith('/' + bin),
+    );
+    if (matched) {
+      if (existsSync(matched.app)) return ['open', '-a', matched.app, '--', target];
+      const executable = Bun.which(matched.bin, { PATH: process.env.PATH });
+      if (executable) return [executable, target];
+    }
+  }
+  for (const candidate of GUI_EDITOR_APPS) {
+    if (existsSync(candidate.app)) return ['open', '-a', candidate.app, '--', target];
+    const executable = Bun.which(candidate.bin, { PATH: process.env.PATH });
+    if (executable) return [executable, target];
+  }
+  return ['open', '-t', '--', target];
+};
+
+export const defaultWorktreeLauncher: WorktreeLauncher = async (app, target) => {
+  const command = app === 'finder' ? ['open', '--', target] : resolveEditorCommand(target);
+  const result = await runCommand(command);
+  if (!result.success) {
+    throw new OfficeError(
+      409,
+      result.stderr ||
+        (app === 'finder' ? 'Finder を開けませんでした' : 'エディタを開けませんでした'),
+    );
+  }
+};
+
+/** Opens a project worktree directory in Finder or an editor. */
+export const openProjectWorktree = async (
+  project: Project,
+  target: string,
+  app: OpenWorktreeApp,
+  tasks: readonly ProjectWorktreeTaskRow[],
+  isTargetInUse: (target: string) => boolean,
+  launcher: WorktreeLauncher = defaultWorktreeLauncher,
+): Promise<void> => {
+  const found = await findProjectWorktree(project, target, tasks, isTargetInUse);
+  if (!existsSync(found.target) || !statSync(found.target).isDirectory()) {
+    throw new OfficeError(409, 'worktree のフォルダが見つかりません');
+  }
+  await launcher(app, found.target);
+};
+
+export const defaultGhRunner: GhRunner = async (cwd, args) => {
+  const executable = Bun.which('gh', { PATH: process.env.PATH });
+  if (!executable) {
+    throw new OfficeError(
+      409,
+      'gh CLI が見つかりません。GitHub CLI をインストールしてログインしてください',
+    );
+  }
+  return runCommand([executable, ...args], cwd, 120_000);
+};
+
+/** Pushes a project worktree branch to GitHub and opens a pull request via `gh`. */
+export const createProjectWorktreePr = async (
+  project: Project,
+  input: CreateWorktreePrInput,
+  tasks: readonly ProjectWorktreeTaskRow[],
+  isTargetInUse: (target: string) => boolean,
+  ghRunner: GhRunner = defaultGhRunner,
+): Promise<WorktreePrResult> => {
+  const found = await findProjectWorktree(project, input.target, tasks, isTargetInUse);
+  if (!found.github) {
+    throw new OfficeError(409, 'GitHub リポジトリではないため PR を作成できません');
+  }
+  if (found.inUse || isTargetInUse(found.target)) {
+    throw new OfficeError(409, '進行中の依頼が使用しているため PR を作成できません');
+  }
+  return withWorktreeLock(found.target, async () => {
+    if (isTargetInUse(found.target)) {
+      throw new OfficeError(409, '進行中の依頼が使用しているため PR を作成できません');
+    }
+    const [dirty, divergence, remotes] = await Promise.all([
+      readDirty(found.target),
+      readAheadBehind(found.target, found.original),
+      gitAsync(['-C', found.target, 'remote', '-v']),
+    ]);
+    if (dirty) {
+      throw new OfficeError(
+        409,
+        '未コミットの変更があるため push できません。先にコミットしてください',
+      );
+    }
+    if (found.original && divergence.ahead === 0) {
+      throw new OfficeError(
+        409,
+        `元ブランチ（${found.original}）より先のコミットがないため PR を作成できません`,
+      );
+    }
+    const remote = remotes.success ? pickGitHubRemote(remotes.stdout) : null;
+    if (!remote) {
+      throw new OfficeError(409, 'GitHub のリモートが見つかりません');
+    }
+    const pushed = await gitAsync(
+      ['-C', found.target, 'push', '-u', remote, `HEAD:refs/heads/${found.branch}`],
+      120_000,
+      { ...process.env, GIT_TERMINAL_PROMPT: '0' },
+    );
+    if (!pushed.success) {
+      throw new OfficeError(409, 'push に失敗しました: ' + (pushed.stderr || 'git push error'));
+    }
+    const title = (input.title?.trim() || found.tasks[0]?.title || found.branch).slice(0, 200);
+    const body =
+      input.body !== undefined
+        ? input.body
+        : found.tasks[0]
+          ? `依頼「${found.tasks[0].title}」の作業ブランチです。`
+          : '';
+    const args = [
+      'pr',
+      'create',
+      '--head',
+      found.branch,
+      ...(found.original ? ['--base', found.original] : []),
+      '--title',
+      title,
+      '--body',
+      body,
+      ...(input.draft ? ['--draft'] : []),
+    ];
+    const created = await ghRunner(found.target, args);
+    if (!created.success) {
+      throw new OfficeError(
+        409,
+        'PR の作成に失敗しました: ' + (created.stderr || created.stdout.trim() || 'gh error'),
+      );
+    }
+    const lines = created.stdout
+      .split(/\r?\n/)
+      .map((line) => line.trim())
+      .filter(Boolean);
+    const url = lines.find((line) => /^https?:\/\//.test(line)) ?? lines.at(-1) ?? '';
+    return { url, branch: found.branch };
+  });
+};

@@ -84,3 +84,19 @@ pub async fn pick_workspace_directory(
     .await
     .map_err(|e| format!("folder picker task failed: {e}"))
 }
+
+/// Files to attach to a request; an empty list when the picker is cancelled.
+#[tauri::command]
+pub async fn pick_attachment_files(app: AppHandle) -> Result<Vec<String>, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        app.dialog()
+            .file()
+            .blocking_pick_files()
+            .unwrap_or_default()
+            .into_iter()
+            .map(|p| p.to_string())
+            .collect()
+    })
+    .await
+    .map_err(|e| format!("file picker task failed: {e}"))
+}
