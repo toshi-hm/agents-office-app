@@ -25,7 +25,7 @@ export const createProject = async (
 ) => {
   const input = await readJsonBody<CreateProjectInput>(request, projectFields, ['name']);
   requireOpen();
-  const project = db.createProject(input);
+  const project = await db.createProject(input);
   changed();
   return json({ project }, 201);
 };
@@ -39,7 +39,7 @@ export const updateProject = async (
   const input = await readJsonBody<UpdateProjectInput>(request, projectFields);
   if (!Object.keys(input).length) throw new OfficeError(400, 'Nothing to change');
   requireOpen();
-  const project = db.updateProject(id, input);
+  const project = await db.updateProject(id, input);
   changed();
   return json({ project });
 };

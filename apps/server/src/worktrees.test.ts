@@ -89,7 +89,11 @@ describe('project worktree management', () => {
     const db = openOfficeDb();
     try {
       const { repo, treesDir } = await initRepo({ githubRemote: true });
-      const project = db.createProject({ name: 'demo', directories: [repo], useWorktree: true });
+      const project = await db.createProject({
+        name: 'demo',
+        directories: [repo],
+        useWorktree: true,
+      });
       const { worktrees } = await checkoutWorktrees([repo], treesDir);
       const tree = worktrees[0]!;
 
@@ -154,7 +158,11 @@ describe('project worktree management', () => {
     const db = openOfficeDb();
     try {
       const { repo, treesDir } = await initRepo();
-      const project = db.createProject({ name: 'legacy', directories: [repo], useWorktree: true });
+      const project = await db.createProject({
+        name: 'legacy',
+        directories: [repo],
+        useWorktree: true,
+      });
       const { worktrees } = await checkoutWorktrees([repo], treesDir);
       const tree = worktrees[0]!;
 
@@ -184,7 +192,11 @@ describe('project worktree management', () => {
     const db = openOfficeDb();
     try {
       const { repo, treesDir } = await initRepo();
-      const project = db.createProject({ name: 'del', directories: [repo], useWorktree: true });
+      const project = await db.createProject({
+        name: 'del',
+        directories: [repo],
+        useWorktree: true,
+      });
       const { worktrees } = await checkoutWorktrees([repo], treesDir);
       const tree = worktrees[0]!;
       const task = db.createTask({
@@ -247,7 +259,11 @@ describe('project worktree management', () => {
     const db = openOfficeDb();
     try {
       const { repo, treesDir } = await initRepo();
-      const project = db.createProject({ name: 'open', directories: [repo], useWorktree: true });
+      const project = await db.createProject({
+        name: 'open',
+        directories: [repo],
+        useWorktree: true,
+      });
       const { worktrees } = await checkoutWorktrees([repo], treesDir);
       const tree = worktrees[0]!;
       const task = db.createTask({
@@ -294,7 +310,7 @@ describe('project worktree management', () => {
     try {
       // Non-GitHub repo -> 409
       const nonGh = await initRepo({ githubRemote: false });
-      const nonGhProject = db.createProject({
+      const nonGhProject = await db.createProject({
         name: 'local',
         directories: [nonGh.repo],
         useWorktree: true,
@@ -321,7 +337,11 @@ describe('project worktree management', () => {
 
       // GitHub repo checks
       const { repo, remoteBare, treesDir } = await initRepo({ githubRemote: true });
-      const project = db.createProject({ name: 'gh', directories: [repo], useWorktree: true });
+      const project = await db.createProject({
+        name: 'gh',
+        directories: [repo],
+        useWorktree: true,
+      });
       const { worktrees } = await checkoutWorktrees([repo], treesDir);
       const tree = worktrees[0]!;
       const task = db.createTask({
@@ -422,7 +442,11 @@ describe('project worktree management', () => {
     const manualTree = manualTrees[0]!;
 
     const db = openOfficeDb(dbPath);
-    const project = db.createProject({ name: 'http-proj', directories: [repo], useWorktree: true });
+    const project = await db.createProject({
+      name: 'http-proj',
+      directories: [repo],
+      useWorktree: true,
+    });
     const failedTask = db.createTask({
       title: '失敗した依頼',
       prompt: 'p',

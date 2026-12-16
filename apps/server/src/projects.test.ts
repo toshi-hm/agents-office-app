@@ -26,15 +26,26 @@ sh(repo, 'git', '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '-m
 const plain = join(root, 'plain');
 mkdirSync(plain);
 
-test('finds git repositories and GitHub remotes, and refuses missing folders', () => {
-  expect(inspectDirectory(join(repo, 'app'))).toEqual({
+test('finds git repositories and GitHub remotes, and refuses missing folders', async () => {
+  expect(await inspectDirectory(join(repo, 'app'))).toEqual({
     path: join(repo, 'app'),
     git: true,
     github: true,
   });
-  expect(inspectDirectory(plain)).toEqual({ path: plain, git: false, github: false });
-  expect(() => inspectDirectory(join(root, 'missing'))).toThrow('フォルダが見つかりません');
-  expect(() => inspectDirectory('relative/path')).toThrow('フォルダが見つかりません');
+  expect(await inspectDirectory(plain)).toEqual({ path: plain, git: false, github: false });
+  await expect(inspectDirectory(join(root, 'missing'))).rejects.toThrow('フォルダが見つかりません');
+  await expect(inspectDirectory('relative/path')).rejects.toThrow('フォルダが見つかりません');
+});
+
+test('looks at a folder without holding up other work (#74)', async () => {
+  let ticked = false;
+  const inspecting = inspectDirectory(join(repo, 'app'));
+  setTimeout(() => {
+    ticked = true;
+  }, 0);
+  // git runs as a child process, so the timer fires before git has answered.
+  await inspecting;
+  expect(ticked).toBe(true);
 });
 
 test('one worktree per repository, on its own branch, holding the same folders', async () => {

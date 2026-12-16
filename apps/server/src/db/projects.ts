@@ -26,8 +26,10 @@ export const readProjects = (sql: Database): Project[] =>
     .map(toProject);
 
 const inspectAll = (paths: readonly string[]) =>
-  [...new Set(paths.map((path) => path.trim().replace(/(.)\/+$/, '$1')).filter(Boolean))].map(
-    inspectDirectory,
+  Promise.all(
+    [...new Set(paths.map((path) => path.trim().replace(/(.)\/+$/, '$1')).filter(Boolean))].map(
+      inspectDirectory,
+    ),
   );
 
 export const createProjectQueries = (sql: Database) => {
@@ -41,7 +43,9 @@ export const createProjectQueries = (sql: Database) => {
     return project;
   };
 
-  const createProject = (input: CreateProjectInput): Project => {
+  /** Async because git looks at each folder; the server keeps answering meanwhile (#74). */
+  const createProject = async (input: CreateProjectInput): Promise<Project> => {
+    const directories = await inspectAll(input.directories ?? []);
     const id = crypto.randomUUID();
     const timestamp = now();
     sql.run(
@@ -50,7 +54,7 @@ export const createProjectQueries = (sql: Database) => {
       [
         id,
         input.name.trim(),
-        JSON.stringify(inspectAll(input.directories ?? [])),
+        JSON.stringify(directories),
         input.useWorktree ? 1 : 0,
         timestamp,
         timestamp,
@@ -60,11 +64,12 @@ export const createProjectQueries = (sql: Database) => {
   };
 
   /** Folders are looked at again on every save, so a repository set up since then is found. */
-  const updateProject = (id: string, input: UpdateProjectInput): Project => {
-    const current = requireProject(id);
-    const directories = inspectAll(
-      input.directories ?? current.directories.map(({ path }) => path),
+  const updateProject = async (id: string, input: UpdateProjectInput): Promise<Project> => {
+    const directories = await inspectAll(
+      input.directories ?? requireProject(id).directories.map(({ path }) => path),
     );
+    // Read again after git: the project may have been changed or deleted meanwhile.
+    const current = requireProject(id);
     sql.run(
       'UPDATE projects SET name = ?, directories = ?, useWorktree = ?, updatedAt = ? WHERE id = ?',
       [
