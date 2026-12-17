@@ -16,6 +16,8 @@ const OPEN_REPOSITORY_ID: &str = "open-repository";
 const OPEN_RELEASES_ID: &str = "open-releases";
 const REPOSITORY_URL: &str = "https://github.com/toshi-hm/agents-office-app";
 const RELEASES_URL: &str = "https://github.com/toshi-hm/agents-office-app/releases";
+/// The tray icon's handler also sees app menu events, so command items get their own ids.
+const COMMAND_ID_PREFIX: &str = "app-menu:";
 
 /// Menu items per command, so the page can show the keys the user chose.
 #[derive(Default)]
@@ -71,7 +73,8 @@ fn command_items(
                 if command.is_empty() {
                     return Ok(Box::new(PredefinedMenuItem::separator(app)?));
                 }
-                let item = MenuItem::with_id(app, command, label, true, None::<&str>)?;
+                let id = format!("{COMMAND_ID_PREFIX}{command}");
+                let item = MenuItem::with_id(app, id, label, true, None::<&str>)?;
                 items.0.insert(command.to_string(), item.clone());
                 Ok(Box::new(item))
             },
@@ -216,15 +219,18 @@ pub fn handle_menu_event(app: &AppHandle, id: &str) {
         QUIT_ID => app.exit(0),
         OPEN_REPOSITORY_ID => open_url(REPOSITORY_URL),
         OPEN_RELEASES_ID => open_url(RELEASES_URL),
-        command
+        id => {
+            let Some(command) = id.strip_prefix(COMMAND_ID_PREFIX) else {
+                return;
+            };
             if app
                 .try_state::<CommandMenuItems>()
-                .is_some_and(|items| items.0.contains_key(command)) =>
-        {
-            focus_main_window(app);
-            let _ = app.emit("office:menu-command", command);
+                .is_some_and(|items| items.0.contains_key(command))
+            {
+                focus_main_window(app);
+                let _ = app.emit("office:menu-command", command);
+            }
         }
-        _ => {}
     }
 }
 

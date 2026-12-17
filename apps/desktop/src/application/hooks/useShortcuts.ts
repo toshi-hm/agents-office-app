@@ -42,7 +42,11 @@ export const useShortcuts = (
       if (!event.repeat) command.current(action);
     };
     window.addEventListener('keydown', handleKey);
-    const stopMenu = bridge.onMenuCommand((action) => command.current(action));
+    const stopMenu = bridge.onMenuCommand((action) => {
+      // As with keys, the native log dialog owns the window. Keys the page leaves alone there
+      // reach the menu, so the same check applies.
+      if (!document.querySelector('dialog[open]')) command.current(action);
+    });
     return () => {
       window.removeEventListener('keydown', handleKey);
       stopMenu();
