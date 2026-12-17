@@ -10,6 +10,7 @@ export type BinaryRequestFn = (
   method: 'GET' | 'POST',
   path: string,
   body?: Blob,
+  signal?: AbortSignal,
 ) => Promise<Response>;
 
 const readErrorDetail = async (response: Response): Promise<string> => {
@@ -64,7 +65,7 @@ export const createTransport = (
     return (await response.json()) as T;
   };
 
-  const requestBinary: BinaryRequestFn = async (method, path, body) => {
+  const requestBinary: BinaryRequestFn = async (method, path, body, signal) => {
     const { baseUrl, token } = await config();
     const headers: Record<string, string> = {};
     if (token) headers['Authorization'] = `Bearer ${token}`;
@@ -75,8 +76,10 @@ export const createTransport = (
         method,
         headers,
         ...(body ? { body } : {}),
+        ...(signal ? { signal } : {}),
       });
-    } catch {
+    } catch (error) {
+      if (signal?.aborted) throw error;
       resetConfig();
       throw new ApiError('バックエンドに接続できません', 0);
     }

@@ -20,7 +20,7 @@ export const useVoiceInput = ({
   onActive,
   onError,
 }: {
-  transcribe: (wav: Blob) => Promise<string>;
+  transcribe: (wav: Blob, signal?: AbortSignal) => Promise<string>;
   onText: (text: string, previous: string) => void;
   onActive?: ((active: boolean) => void) | undefined;
   onError: (error: unknown) => void;
@@ -28,6 +28,8 @@ export const useVoiceInput = ({
   const [state, setState] = useState<VoiceState>('idle');
   const recording = useRef<Recording | null>(null);
   const limit = useRef<ReturnType<typeof setTimeout>>(undefined);
+  /** Ends the live reading still going, which would hold up the final one on the one engine. */
+  const liveReading = useRef<AbortController | null>(null);
   const mounted = useRef(true);
   /** The words this recording has put in the form, which the next reading replaces. */
   const shown = useRef('');
@@ -44,6 +46,7 @@ export const useVoiceInput = ({
     return () => {
       mounted.current = false;
       clearTimeout(limit.current);
+      liveReading.current?.abort();
       // A recording thrown away takes the words it showed back out of the form.
       if (recording.current) takeBack.current?.();
       recording.current?.cancel();
@@ -64,6 +67,7 @@ export const useVoiceInput = ({
     recording.current = null;
     takeBack.current = null;
     clearTimeout(limit.current);
+    liveReading.current?.abort();
     setState('transcribing');
     try {
       const wav = await current.stop();
@@ -86,7 +90,9 @@ export const useVoiceInput = ({
       const began = Date.now();
       const wav = current.peek();
       // A failed reading is skipped; the final one reports what went wrong.
-      const text = wav ? await transcribe(wav).catch(() => '') : '';
+      const reading = new AbortController();
+      liveReading.current = reading;
+      const text = wav ? await transcribe(wav, reading.signal).catch(() => '') : '';
       if (text && live()) show(text);
       await new Promise((resolve) => setTimeout(resolve, began + LIVE_MS - Date.now()));
     }

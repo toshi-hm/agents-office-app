@@ -30,7 +30,21 @@ const launch = async (
   const unix = join(dir, 'llama.sock');
   let process: Subprocess;
   // --sleep-idle-seconds: should this process be killed outright, the orphan frees the model itself.
-  const args = ['-m', model, '--mmproj', projector, '--no-ui', '-np', '1', '-c', '8192'];
+  // -n: on long audio the model can repeat itself until the context is full, which took over a
+  // minute; 1024 tokens is more than two minutes of speech and ends in about ten seconds.
+  const args = [
+    '-m',
+    model,
+    '--mmproj',
+    projector,
+    '--no-ui',
+    '-np',
+    '1',
+    '-c',
+    '8192',
+    '-n',
+    '1024',
+  ];
   args.push('--sleep-idle-seconds', '60', '--host', unix);
   try {
     process = Bun.spawn([executable, ...args], {
