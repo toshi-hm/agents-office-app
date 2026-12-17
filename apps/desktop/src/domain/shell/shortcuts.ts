@@ -286,9 +286,7 @@ export const withShortcut = (title: string, value: KeyCombo | null): string =>
  * nothing. Keys the menu cannot show are null and stay page-only.
  */
 export const menuAccelerator = (value: KeyCombo | null): string | null => {
-  // A key saved before it was reserved would sit next to the same key in the menu.
   if (!value || !worksInTextFields(value) || value.key === '+') return null;
-  if (RESERVED.some((reserved) => sameCombo(reserved, value))) return null;
   const modifiers = [value.ctrl && 'Ctrl', value.alt && 'Alt', value.shift && 'Shift', 'Cmd'];
   return [...modifiers.filter(Boolean), value.key.toUpperCase()].join('+');
 };
@@ -322,7 +320,9 @@ export const parseShortcutBindings = (value: unknown): ShortcutBindings => {
   for (const command of SHORTCUT_COMMANDS) {
     if (!(command in value)) continue;
     const parsed = parseCombo(value[command]);
-    if (parsed !== undefined) result[command] = parsed;
+    // A key saved before it was reserved goes back to none.
+    const reserved = parsed && RESERVED.some((combo) => sameCombo(combo, parsed));
+    if (parsed !== undefined) result[command] = reserved ? null : parsed;
   }
   // Two commands on one key would leave the later one unreachable; drop the later key.
   SHORTCUT_COMMANDS.forEach((command, index) => {

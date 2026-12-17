@@ -416,6 +416,9 @@ describe('keyboard shortcuts', () => {
     expect(Object.keys(diff).sort()).toEqual(['new-task', 'refresh']);
     expect(parseShortcutBindings(JSON.parse(JSON.stringify(diff)))).toEqual(changed);
     expect(parseShortcutBindings('nope')).toEqual(DEFAULT_SHORTCUTS);
+    expect(
+      parseShortcutBindings({ refresh: combo('f', { meta: true, ctrl: true }) }).refresh,
+    ).toBeNull();
     expect(parseShortcutBindings({ refresh: { key: 5 } })).toEqual(DEFAULT_SHORTCUTS);
     // A saved key that collides with an earlier command is dropped rather than shadowed.
     expect(parseShortcutBindings({ refresh: combo('n', { meta: true }) }).refresh).toBeNull();
@@ -437,7 +440,6 @@ describe('keyboard shortcuts', () => {
     expect(menuAccelerator(combo('/'))).toBeNull();
     expect(menuAccelerator(combo('ArrowUp', { meta: true }))).toBeNull();
     expect(menuAccelerator(combo('+', { meta: true }))).toBeNull();
-    expect(menuAccelerator(combo('h', { meta: true, alt: true }))).toBeNull();
     expect(menuAccelerator(null)).toBeNull();
     const defaults = menuAccelerators(DEFAULT_SHORTCUTS);
     expect(defaults['new-task']).toBe('Cmd+N');
