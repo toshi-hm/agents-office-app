@@ -64,7 +64,8 @@ describe('Mac-wide file operations', () => {
     }
   });
 
-  test('report which protected places can be read', async () => {
+  // root reads a folder whatever its mode, so a folder made unreadable cannot be made (#114).
+  test.skipIf(process.getuid?.() === 0)('report which protected places can be read', async () => {
     mkdirSync(join(root, 'Desktop'));
     mkdirSync(join(root, 'Documents'), { mode: 0o000 });
     try {
