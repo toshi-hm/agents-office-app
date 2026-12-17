@@ -213,6 +213,9 @@ const RESERVED: readonly KeyCombo[] = [
   combo('Delete'),
   ...['q', 'w', 'h', 'm', 'c', 'v', 'x', 'z', 'a'].map((key) => combo(key, { meta: true })),
   combo('z', { meta: true, shift: true }),
+  // Hide Others and Full Screen in the app menu.
+  combo('h', { meta: true, alt: true }),
+  combo('f', { meta: true, ctrl: true }),
 ];
 
 export type BindingCheck =
@@ -283,7 +286,9 @@ export const withShortcut = (title: string, value: KeyCombo | null): string =>
  * nothing. Keys the menu cannot show are null and stay page-only.
  */
 export const menuAccelerator = (value: KeyCombo | null): string | null => {
+  // A key saved before it was reserved would sit next to the same key in the menu.
   if (!value || !worksInTextFields(value) || value.key === '+') return null;
+  if (RESERVED.some((reserved) => sameCombo(reserved, value))) return null;
   const modifiers = [value.ctrl && 'Ctrl', value.alt && 'Alt', value.shift && 'Shift', 'Cmd'];
   return [...modifiers.filter(Boolean), value.key.toUpperCase()].join('+');
 };

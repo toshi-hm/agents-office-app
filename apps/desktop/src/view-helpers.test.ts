@@ -393,6 +393,9 @@ describe('keyboard shortcuts', () => {
     expect(
       checkBinding(DEFAULT_SHORTCUTS, 'refresh', combo('Enter', { meta: true, shift: true })),
     ).toEqual({ ok: false, reason: 'reserved' });
+    expect(
+      checkBinding(DEFAULT_SHORTCUTS, 'refresh', combo('f', { meta: true, ctrl: true })),
+    ).toEqual({ ok: false, reason: 'reserved' });
     expect(checkBinding(DEFAULT_SHORTCUTS, 'refresh', combo('n', { meta: true }))).toEqual({
       ok: false,
       reason: 'taken',
@@ -434,6 +437,7 @@ describe('keyboard shortcuts', () => {
     expect(menuAccelerator(combo('/'))).toBeNull();
     expect(menuAccelerator(combo('ArrowUp', { meta: true }))).toBeNull();
     expect(menuAccelerator(combo('+', { meta: true }))).toBeNull();
+    expect(menuAccelerator(combo('h', { meta: true, alt: true }))).toBeNull();
     expect(menuAccelerator(null)).toBeNull();
     const defaults = menuAccelerators(DEFAULT_SHORTCUTS);
     expect(defaults['new-task']).toBe('Cmd+N');
