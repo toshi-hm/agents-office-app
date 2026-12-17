@@ -53,6 +53,13 @@ export const runCliExecution = async (
     );
   }
   run.child = child;
+  // Keep the Mac awake while the CLI works; caffeinate -w exits on its own when the CLI exits.
+  if (process.platform === 'darwin')
+    try {
+      Bun.spawn(['/usr/bin/caffeinate', '-i', '-w', String(child.pid)], {
+        stdio: ['ignore', 'ignore', 'ignore'],
+      });
+    } catch {}
   try {
     db.setExecutionStatus(execution.id, 'active', {
       pid: child.pid,
