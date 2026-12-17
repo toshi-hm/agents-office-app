@@ -53,6 +53,47 @@ export const requireStopped = (installed: string) => {
   }
 };
 
+/** PIDs of app extensions (e.g. widgets) launched from `installed/Contents/PlugIns/`. */
+export const findPluginPids = (psOutput: string, installed: string): number[] => {
+  const prefix = `${installed.replace(/\/+$/, '')}/Contents/PlugIns/`;
+  const pids: number[] = [];
+  for (const line of psOutput.split('\n')) {
+    const match = /^\s*(\d+)\s+(.*)$/.exec(line);
+    if (!match) continue;
+    const [, pidText, command] = match;
+    if (!pidText || !command) continue;
+    const pid = Number(pidText);
+    if (Number.isInteger(pid) && pid > 0 && pid !== process.pid && command.startsWith(prefix)) {
+      pids.push(pid);
+    }
+  }
+  return pids;
+};
+
+/**
+ * Stops lingering app-extension processes (such as WidgetKit's AgentsOfficeWidget) after replacing
+ * the app bundle. Without this, macOS chronod can keep talking to a suspended pre-update process,
+ * whose older CFBundleVersion causes timeline reloads to fail with a bundle version mismatch.
+ */
+const stopPluginProcesses = (installed: string): void => {
+  if (process.platform !== 'darwin') return;
+  try {
+    for (const pid of findPluginPids(read(['ps', '-axo', 'pid=,command=']), installed)) {
+      try {
+        process.kill(pid, 'SIGTERM');
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== 'ESRCH') {
+          const reason = error instanceof Error ? error.message : String(error);
+          console.warn(`古い拡張プロセス（PID ${pid}）を終了できませんでした（${reason}）`);
+        }
+      }
+    }
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error);
+    console.warn(`古い拡張プロセスの確認に失敗しました（${reason}）`);
+  }
+};
+
 /**
  * The new app is copied and checked in a staging folder first, so a failure never leaves a broken
  * app where Finder would show it. The new app then trades places with the old one in one step, and
@@ -98,9 +139,10 @@ export const replaceApp = (
     } catch (error) {
       rethrowAfterUndo(error, () => swapPaths(staged, installed), '元のアプリへの入れ替え');
     }
+    let previousLocation: string;
     try {
       renameSync(staged, previous);
-      return previous;
+      previousLocation = previous;
     } catch (error) {
       // The Trash may be on another volume (EXDEV) or not writable; the old app is not deleted
       // for that, it stays where it is and the caller reports where.
@@ -109,8 +151,10 @@ export const replaceApp = (
       console.warn(
         `以前のアプリをゴミ箱へ移せなかったため、残しておきます（${reason}）: ${staged}`,
       );
-      return staged;
+      previousLocation = staged;
     }
+    stopPluginProcesses(installed);
+    return previousLocation;
   } finally {
     // Only the staging folder this run created, and never while it holds the old app.
     if (!keepStaging) rmSync(staging, { recursive: true, force: true });

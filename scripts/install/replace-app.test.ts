@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { constants } from 'node:os';
-import { errnoName, replaceApp, rethrowAfterUndo } from './replace-app.ts';
+import { errnoName, findPluginPids, replaceApp, rethrowAfterUndo } from './replace-app.ts';
 
 const fakeApp = (path: string, marker: string) => {
   mkdirSync(join(path, 'Contents'), { recursive: true });
@@ -54,6 +54,22 @@ describe('rollback of a failed install (#77)', () => {
   test('names errno values so a non-APFS volume can be told apart', () => {
     expect(errnoName(constants.errno.ENOENT)).toBe('ENOENT');
     expect(errnoName(-12345)).toBe('-12345');
+  });
+});
+
+describe('findPluginPids', () => {
+  test('matches extension processes under installed/Contents/PlugIns/ only', () => {
+    const installed = '/Users/maya/Applications/Agents Office.app';
+    const psOutput = [
+      '  123 /Users/maya/Applications/Agents Office.app/Contents/MacOS/agents-office-app',
+      '34564 /Users/maya/Applications/Agents Office.app/Contents/PlugIns/AgentsOfficeWidget.appex/Contents/MacOS/AgentsOfficeWidget -BSServiceDomains {}',
+      '  456 grep /Users/maya/Applications/Agents Office.app/Contents/PlugIns/AgentsOfficeWidget.appex',
+      '  789 /Applications/Other.app/Contents/PlugIns/OtherWidget.appex/Contents/MacOS/OtherWidget',
+      ` ${process.pid} /Users/maya/Applications/Agents Office.app/Contents/PlugIns/Self.appex/Contents/MacOS/Self`,
+    ].join('\n');
+
+    expect(findPluginPids(psOutput, installed)).toEqual([34564]);
+    expect(findPluginPids(psOutput, `${installed}/`)).toEqual([34564]);
   });
 });
 
