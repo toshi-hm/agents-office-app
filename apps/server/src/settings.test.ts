@@ -42,7 +42,9 @@ test('updates the settings over HTTP with authentication and a length limit', as
   try {
     expect((await patch({ commonPrompt: 'x' }, 'wrong')).status).toBe(401);
     expect((await patch({})).status).toBe(400);
-    expect((await patch({ commonPrompt: 'a'.repeat(20_001) })).status).toBe(400);
+    const tooLong = await patch({ commonPrompt: 'a'.repeat(20_001) });
+    expect(tooLong.status).toBe(400);
+    expect(((await tooLong.json()) as { error: string }).error).toContain('20000');
     const saved = await patch({ commonPrompt: '丁寧に' });
     expect(await saved.json()).toEqual({
       settings: {

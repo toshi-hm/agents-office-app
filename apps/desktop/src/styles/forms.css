@@ -11,6 +11,9 @@ textarea {
   resize: vertical;
   line-height: 1.55;
 }
+textarea[aria-invalid='true'] {
+  border-color: var(--danger);
+}
 ::placeholder {
   color: var(--muted);
   opacity: 0.75;

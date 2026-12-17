@@ -19,6 +19,7 @@ import type { ScheduleForm } from '../../domain/schedule/schedule-form.ts';
 import { WEEKDAY_NAMES, WEEKDAY_ORDER } from '../../domain/schedule/schedule-format.ts';
 import { replaceSpeech } from '../../domain/task/append-speech.ts';
 import { FieldGroup } from '../atoms/FieldGroup.tsx';
+import { PromptLengthHint } from '../atoms/PromptLengthHint.tsx';
 import { TextAreaField } from '../atoms/TextAreaField.tsx';
 import { TextField } from '../atoms/TextField.tsx';
 import { ScheduleListItem } from '../molecules/ScheduleListItem.tsx';
@@ -149,8 +150,8 @@ export const ScheduleModal = ({
             label="依頼内容"
             data-autofocus
             rows={4}
-            maxLength={SCHEDULE_PROMPT_LIMIT}
             value={form.prompt}
+            aria-invalid={form.prompt.length > SCHEDULE_PROMPT_LIMIT || undefined}
             placeholder="例: 未読メールを確認し、返信が必要なものを一覧にしてください"
             onChange={(prompt) => update({ prompt })}
           />
@@ -163,6 +164,7 @@ export const ScheduleModal = ({
             setSpeaking,
           )}
         </div>
+        <PromptLengthHint length={form.prompt.length} limit={SCHEDULE_PROMPT_LIMIT} />
         <TextField
           label="題名(省略すると依頼内容の1行目)"
           value={form.title}

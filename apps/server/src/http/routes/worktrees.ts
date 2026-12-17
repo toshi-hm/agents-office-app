@@ -35,7 +35,7 @@ export const projectWorktrees = async (
 ) => {
   requireOpen();
   const project = db.requireProject(projectId);
-  const tasks = db.listProjectTasksForWorktrees(project.id);
+  const tasks = db.listTasksForWorktrees();
 
   if (request.method === 'GET') {
     const worktrees = await listProjectWorktrees(project, tasks, db.worktreesInUse);

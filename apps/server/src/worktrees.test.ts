@@ -110,11 +110,7 @@ describe('project worktree management', () => {
       db.saveWorktrees(task.id, [tree]);
 
       // Initially active (inUse), clean, 0 ahead / 0 behind.
-      let list = await listProjectWorktrees(
-        project,
-        db.listProjectTasksForWorktrees(project.id),
-        db.worktreesInUse,
-      );
+      let list = await listProjectWorktrees(project, db.listTasksForWorktrees(), db.worktreesInUse);
       expect(list).toHaveLength(1);
       expect(list[0]).toMatchObject({
         target: await realpath(tree.target),
@@ -141,11 +137,7 @@ describe('project worktree management', () => {
 
       db.finishTask(task.id, 'succeeded', 'done');
 
-      list = await listProjectWorktrees(
-        project,
-        db.listProjectTasksForWorktrees(project.id),
-        db.worktreesInUse,
-      );
+      list = await listProjectWorktrees(project, db.listTasksForWorktrees(), db.worktreesInUse);
       expect(list[0]).toMatchObject({
         dirty: true,
         ahead: 1,
@@ -179,11 +171,14 @@ describe('project worktree management', () => {
       // Do NOT call db.saveWorktrees(legacyTask.id, ...)
       const list = await listProjectWorktrees(
         project,
-        db.listProjectTasksForWorktrees(project.id),
+        db.listTasksForWorktrees(),
         db.worktreesInUse,
       );
       expect(list).toHaveLength(1);
       expect(list[0]!.branch).toBe(tree.branch);
+      expect(list[0]!.original).toBe('');
+      expect(list[0]!.ahead).toBeNull();
+      expect(list[0]!.behind).toBeNull();
       expect(list[0]!.inUse).toBe(true);
       expect(list[0]!.tasks.map((t) => t.id)).toEqual([legacyTask.id]);
     } finally {
@@ -216,7 +211,7 @@ describe('project worktree management', () => {
         deleteProjectWorktree(
           project,
           tree.target,
-          db.listProjectTasksForWorktrees(project.id),
+          db.listTasksForWorktrees(),
           db.worktreesInUse,
           db.markWorktreeDiscarded,
         ),
@@ -227,7 +222,7 @@ describe('project worktree management', () => {
         deleteProjectWorktree(
           project,
           join(treesDir, 'nonexistent'),
-          db.listProjectTasksForWorktrees(project.id),
+          db.listTasksForWorktrees(),
           db.worktreesInUse,
           db.markWorktreeDiscarded,
         ),
@@ -240,7 +235,7 @@ describe('project worktree management', () => {
         deleteProjectWorktree(
           project,
           tree.target,
-          db.listProjectTasksForWorktrees(project.id),
+          db.listTasksForWorktrees(),
           db.worktreesInUse,
           db.markWorktreeDiscarded,
         ),
@@ -251,7 +246,7 @@ describe('project worktree management', () => {
       await deleteProjectWorktree(
         project,
         tree.target,
-        db.listProjectTasksForWorktrees(project.id),
+        db.listTasksForWorktrees(),
         db.worktreesInUse,
         db.markWorktreeDiscarded,
         true,
@@ -261,11 +256,7 @@ describe('project worktree management', () => {
       expect((await git(repo, 'branch', '--list', tree.branch)).trim()).toBe('');
       expect(db.getWorktrees(task.id)[0]?.resolved).toBe('discard');
       expect(
-        await listProjectWorktrees(
-          project,
-          db.listProjectTasksForWorktrees(project.id),
-          db.worktreesInUse,
-        ),
+        await listProjectWorktrees(project, db.listTasksForWorktrees(), db.worktreesInUse),
       ).toEqual([]);
     } finally {
       db.close();
@@ -301,7 +292,7 @@ describe('project worktree management', () => {
         project,
         tree.target,
         'finder',
-        db.listProjectTasksForWorktrees(project.id),
+        db.listTasksForWorktrees(),
         db.worktreesInUse,
         launcher,
       );
@@ -309,7 +300,7 @@ describe('project worktree management', () => {
         project,
         tree.target,
         'editor',
-        db.listProjectTasksForWorktrees(project.id),
+        db.listTasksForWorktrees(),
         db.worktreesInUse,
         launcher,
       );
@@ -347,7 +338,7 @@ describe('project worktree management', () => {
         createProjectWorktreePr(
           nonGhProject,
           { target: nonGhTrees[0]!.target },
-          db.listProjectTasksForWorktrees(nonGhProject.id),
+          db.listTasksForWorktrees(),
           db.worktreesInUse,
         ),
       ).rejects.toThrow('GitHub リポジトリではないため');
@@ -375,7 +366,7 @@ describe('project worktree management', () => {
         createProjectWorktreePr(
           project,
           { target: tree.target },
-          db.listProjectTasksForWorktrees(project.id),
+          db.listTasksForWorktrees(),
           db.worktreesInUse,
         ),
       ).rejects.toThrow('進行中の依頼が使用しているため');
@@ -387,7 +378,7 @@ describe('project worktree management', () => {
         createProjectWorktreePr(
           project,
           { target: tree.target },
-          db.listProjectTasksForWorktrees(project.id),
+          db.listTasksForWorktrees(),
           db.worktreesInUse,
         ),
       ).rejects.toThrow('先のコミットがない');
@@ -398,7 +389,7 @@ describe('project worktree management', () => {
         createProjectWorktreePr(
           project,
           { target: tree.target },
-          db.listProjectTasksForWorktrees(project.id),
+          db.listTasksForWorktrees(),
           db.worktreesInUse,
         ),
       ).rejects.toThrow('未コミットの変更がある');
@@ -411,7 +402,7 @@ describe('project worktree management', () => {
       const result = await createProjectWorktreePr(
         project,
         { target: tree.target, title: 'PR タイトル', body: '本文', draft: true },
-        db.listProjectTasksForWorktrees(project.id),
+        db.listTasksForWorktrees(),
         db.worktreesInUse,
         async (cwd, args) => {
           ghCalls.push({ cwd, args });
@@ -583,7 +574,7 @@ describe('project worktree management', () => {
       await deleteProjectWorktree(
         project,
         tree.target,
-        db.listProjectTasksForWorktrees(project.id),
+        db.listTasksForWorktrees(),
         db.worktreesInUse,
         db.markWorktreeDiscarded,
       );
@@ -591,11 +582,7 @@ describe('project worktree management', () => {
       expect(existsSync(tree.target)).toBe(false);
       expect((await git(repo, 'branch', '--list', tree.branch)).trim()).toBe('');
       expect(
-        await listProjectWorktrees(
-          project,
-          db.listProjectTasksForWorktrees(project.id),
-          db.worktreesInUse,
-        ),
+        await listProjectWorktrees(project, db.listTasksForWorktrees(), db.worktreesInUse),
       ).toEqual([]);
 
       expect(db.getWorktrees(taskA.id)[0]?.resolved).toBe('merge');
@@ -667,7 +654,7 @@ describe('project worktree management', () => {
       await deleteProjectWorktree(
         project,
         tree.target,
-        db.listProjectTasksForWorktrees(project.id),
+        db.listTasksForWorktrees(),
         db.worktreesInUse,
         db.markWorktreeDiscarded,
       );
@@ -679,6 +666,371 @@ describe('project worktree management', () => {
       expect(db.getWorktrees(taskB.id)[0]?.resolved).toBe('discard');
     } finally {
       db.close();
+    }
+  });
+
+  test('leaves original empty and omits --base for unrecorded worktrees even when main repo is on feature/x (#102)', async () => {
+    const db = openOfficeDb();
+    try {
+      const { repo, treesDir } = await initRepo({ githubRemote: true });
+      const project = await db.createProject({
+        name: 'unrecorded',
+        directories: [repo],
+        useWorktree: true,
+      });
+
+      // Create an orphan worktree (no task in DB) and a legacy worktree (task without worktrees column).
+      const orphanTree = (await checkoutWorktrees([repo], treesDir)).worktrees[0]!;
+      const legacyTree = (await checkoutWorktrees([repo], treesDir)).worktrees[0]!;
+      const legacyTask = db.createTask({
+        title: 'レガシー依頼',
+        prompt: 'p',
+        agentId: 'agent-demo',
+        projectId: project.id,
+        workspacePath: legacyTree.target,
+      });
+      db.finishTask(legacyTask.id, 'succeeded', 'ok');
+
+      // Switch the main repo to another branch and add a commit there.
+      await git(repo, 'checkout', '-b', 'feature/x');
+      await writeFile(join(repo, 'feat-x.txt'), 'x\n');
+      await git(repo, 'add', 'feat-x.txt');
+      await git(repo, 'commit', '-m', 'feature x commit');
+
+      const list = await listProjectWorktrees(
+        project,
+        db.listTasksForWorktrees(),
+        db.worktreesInUse,
+      );
+      expect(list).toHaveLength(2);
+      const orphanItem = list.find((item) => item.branch === orphanTree.branch)!;
+      const legacyItem = list.find((item) => item.branch === legacyTree.branch)!;
+
+      for (const item of [orphanItem, legacyItem]) {
+        expect(item.original).toBe('');
+        expect(item.ahead).toBeNull();
+        expect(item.behind).toBeNull();
+      }
+      expect(orphanItem.tasks).toEqual([]);
+      expect(legacyItem.tasks.map((t) => t.id)).toEqual([legacyTask.id]);
+
+      // Creating a PR from an unrecorded worktree must NOT pass --base feature/x.
+      await writeFile(join(legacyTree.target, 'work.txt'), 'done\n');
+      await git(legacyTree.target, 'add', 'work.txt');
+      await git(legacyTree.target, 'commit', '-m', 'work');
+
+      const ghCalls: Array<{ cwd: string; args: readonly string[] }> = [];
+      const result = await createProjectWorktreePr(
+        project,
+        { target: legacyTree.target, title: 'レガシー PR' },
+        db.listTasksForWorktrees(),
+        db.worktreesInUse,
+        async (cwd, args) => {
+          ghCalls.push({ cwd, args });
+          return {
+            success: true,
+            stdout: 'https://github.com/org/repo/pull/99\n',
+            stderr: '',
+          };
+        },
+      );
+      expect(result).toEqual({
+        url: 'https://github.com/org/repo/pull/99',
+        branch: legacyTree.branch,
+      });
+      expect(ghCalls).toHaveLength(1);
+      expect(ghCalls[0]!.args).not.toContain('--base');
+      expect(ghCalls[0]!.args).not.toContain('feature/x');
+    } finally {
+      db.close();
+    }
+  });
+
+  test('identifies worktrees of another project sharing a repo and blocks delete/PR from foreign project (#102)', async () => {
+    const db = openOfficeDb();
+    try {
+      const shared = await initRepo({ githubRemote: true });
+      const unrelated = await initRepo({ githubRemote: true });
+
+      const projectA = await db.createProject({
+        name: 'Project A',
+        directories: [shared.repo],
+        useWorktree: true,
+      });
+      const projectB = await db.createProject({
+        name: 'Project B',
+        directories: [shared.repo],
+        useWorktree: true,
+      });
+      const projectC = await db.createProject({
+        name: 'Project C',
+        directories: [unrelated.repo],
+        useWorktree: true,
+      });
+
+      // DB-recorded worktree for Project B on shared repo.
+      const treeB = (await checkoutWorktrees([shared.repo], shared.treesDir)).worktrees[0]!;
+      const taskB = db.createTask({
+        title: 'B の依頼',
+        prompt: 'p',
+        agentId: 'agent-demo',
+        projectId: projectB.id,
+        workspacePath: treeB.target,
+      });
+      db.saveWorktrees(taskB.id, [treeB]);
+      db.finishTask(taskB.id, 'succeeded', 'ok');
+
+      // Legacy (pre-#79) worktree for Project B on shared repo.
+      const legacyTreeB = (await checkoutWorktrees([shared.repo], shared.treesDir)).worktrees[0]!;
+      const legacyTaskB = db.createTask({
+        title: 'B の古い依頼',
+        prompt: 'p',
+        agentId: 'agent-demo',
+        projectId: projectB.id,
+        workspacePath: legacyTreeB.target,
+      });
+      db.finishTask(legacyTaskB.id, 'succeeded', 'ok');
+
+      // Unrelated worktree for Project C on a different repo.
+      const treeC = (await checkoutWorktrees([unrelated.repo], unrelated.treesDir)).worktrees[0]!;
+      const taskC = db.createTask({
+        title: 'C の依頼',
+        prompt: 'p',
+        agentId: 'agent-demo',
+        projectId: projectC.id,
+        workspacePath: treeC.target,
+      });
+      db.saveWorktrees(taskC.id, [treeC]);
+      db.finishTask(taskC.id, 'succeeded', 'ok');
+
+      // Switch shared main repo to feature/x to verify DB-recorded original stays 'main'.
+      await git(shared.repo, 'checkout', '-b', 'feature/x');
+
+      // Project A sees both of Project B's worktrees with otherProject + linked tasks, and NOT Project C's.
+      const listA = await listProjectWorktrees(
+        projectA,
+        db.listTasksForWorktrees(),
+        db.worktreesInUse,
+      );
+      expect(listA).toHaveLength(2);
+      expect(listA.some((item) => item.branch === treeC.branch)).toBe(false);
+
+      const seenTreeB = listA.find((item) => item.branch === treeB.branch)!;
+      expect(seenTreeB.original).toBe('main');
+      expect(seenTreeB.otherProject).toEqual({ id: projectB.id, name: 'Project B' });
+      expect(seenTreeB.tasks.map((t) => t.id)).toEqual([taskB.id]);
+
+      const seenLegacyB = listA.find((item) => item.branch === legacyTreeB.branch)!;
+      expect(seenLegacyB.original).toBe('');
+      expect(seenLegacyB.otherProject).toEqual({ id: projectB.id, name: 'Project B' });
+      expect(seenLegacyB.tasks.map((t) => t.id)).toEqual([legacyTaskB.id]);
+
+      // Delete from Project A is blocked (even with force=true), leaving disk and B's task intact.
+      let discardedCalled = false;
+      for (const target of [treeB.target, legacyTreeB.target]) {
+        await expect(
+          deleteProjectWorktree(
+            projectA,
+            target,
+            db.listTasksForWorktrees(),
+            db.worktreesInUse,
+            () => {
+              discardedCalled = true;
+            },
+            true,
+          ),
+        ).rejects.toThrow('別プロジェクト「Project B」の worktree のため削除できません');
+      }
+      expect(discardedCalled).toBe(false);
+      expect(existsSync(treeB.target)).toBe(true);
+      expect(existsSync(legacyTreeB.target)).toBe(true);
+      expect(db.getWorktrees(taskB.id)[0]?.resolved).toBeUndefined();
+
+      // PR creation from Project A is also blocked.
+      let ghCalled = false;
+      await expect(
+        createProjectWorktreePr(
+          projectA,
+          { target: treeB.target },
+          db.listTasksForWorktrees(),
+          db.worktreesInUse,
+          async () => {
+            ghCalled = true;
+            return { success: true, stdout: '', stderr: '' };
+          },
+        ),
+      ).rejects.toThrow('別プロジェクト「Project B」の worktree のため PR を作成できません');
+      expect(ghCalled).toBe(false);
+
+      // Project B itself sees no otherProject and can delete its own worktrees.
+      const listB = await listProjectWorktrees(
+        projectB,
+        db.listTasksForWorktrees(),
+        db.worktreesInUse,
+      );
+      expect(listB).toHaveLength(2);
+      expect(listB.every((item) => item.otherProject === undefined)).toBe(true);
+
+      await deleteProjectWorktree(
+        projectB,
+        treeB.target,
+        db.listTasksForWorktrees(),
+        db.worktreesInUse,
+        db.markWorktreeDiscarded,
+      );
+      expect(existsSync(treeB.target)).toBe(false);
+      expect(db.getWorktrees(taskB.id)[0]?.resolved).toBe('discard');
+    } finally {
+      db.close();
+    }
+  });
+
+  test('allows cleanup of worktrees whose owning project was deleted (#102)', async () => {
+    const db = openOfficeDb();
+    try {
+      const { repo, treesDir } = await initRepo();
+      const projectA = await db.createProject({
+        name: 'Project A',
+        directories: [repo],
+        useWorktree: true,
+      });
+      const projectB = await db.createProject({
+        name: 'Project B',
+        directories: [repo],
+        useWorktree: true,
+      });
+
+      const treeB = (await checkoutWorktrees([repo], treesDir)).worktrees[0]!;
+      const taskB = db.createTask({
+        title: '削除済み PJ の依頼',
+        prompt: 'p',
+        agentId: 'agent-demo',
+        projectId: projectB.id,
+        workspacePath: treeB.target,
+      });
+      db.saveWorktrees(taskB.id, [treeB]);
+      db.finishTask(taskB.id, 'succeeded', 'ok');
+
+      db.deleteProject(projectB.id);
+
+      const listA = await listProjectWorktrees(
+        projectA,
+        db.listTasksForWorktrees(),
+        db.worktreesInUse,
+      );
+      expect(listA).toHaveLength(1);
+      expect(listA[0]!.otherProject).toEqual({ id: projectB.id, name: null });
+      expect(listA[0]!.original).toBe('main');
+      expect(listA[0]!.tasks.map((t) => t.id)).toEqual([taskB.id]);
+
+      await deleteProjectWorktree(
+        projectA,
+        treeB.target,
+        db.listTasksForWorktrees(),
+        db.worktreesInUse,
+        db.markWorktreeDiscarded,
+      );
+      expect(existsSync(treeB.target)).toBe(false);
+      expect(db.getWorktrees(taskB.id)[0]?.resolved).toBe('discard');
+    } finally {
+      db.close();
+    }
+  });
+
+  test('does not re-link discarded worktree records via workspacePath fallback (#102)', async () => {
+    const db = openOfficeDb();
+    try {
+      const { repo, treesDir } = await initRepo();
+      const project = await db.createProject({
+        name: 'discard-check',
+        directories: [repo],
+        useWorktree: true,
+      });
+      const tree = (await checkoutWorktrees([repo], treesDir)).worktrees[0]!;
+      const task = db.createTask({
+        title: '破棄済み依頼',
+        prompt: 'p',
+        agentId: 'agent-demo',
+        projectId: project.id,
+        workspacePath: tree.target,
+      });
+      db.saveWorktrees(task.id, [{ ...tree, resolved: 'discard' }]);
+      db.finishTask(task.id, 'cancelled', null);
+
+      const list = await listProjectWorktrees(
+        project,
+        db.listTasksForWorktrees(),
+        db.worktreesInUse,
+      );
+      expect(list).toHaveLength(1);
+      expect(list[0]!.original).toBe('');
+      expect(list[0]!.tasks).toEqual([]);
+      expect(list[0]!.otherProject).toBeUndefined();
+    } finally {
+      db.close();
+    }
+  });
+
+  test('HTTP API reports otherProject and blocks cross-project DELETE (#102)', async () => {
+    const dbDir = await mkdtemp(join(root, 'http-cross-'));
+    const dbPath = join(dbDir, 'office.sqlite');
+    const { repo, treesDir } = await initRepo();
+    const treeB = (await checkoutWorktrees([repo], treesDir)).worktrees[0]!;
+
+    const db = openOfficeDb(dbPath);
+    const projectA = await db.createProject({
+      name: 'Project A',
+      directories: [repo],
+      useWorktree: true,
+    });
+    const projectB = await db.createProject({
+      name: 'Project B',
+      directories: [repo],
+      useWorktree: true,
+    });
+    const taskB = db.createTask({
+      title: 'B の作業',
+      prompt: 'p',
+      agentId: 'agent-demo',
+      projectId: projectB.id,
+      workspacePath: treeB.target,
+    });
+    db.saveWorktrees(taskB.id, [treeB]);
+    db.finishTask(taskB.id, 'succeeded', 'ok');
+    db.close();
+
+    const server = createOfficeServer({ port: 0, token: 'tok', dbPath });
+    const api = (path: string, method = 'GET') =>
+      fetch(server.baseUrl + '/api' + path, {
+        method,
+        headers: { Authorization: 'Bearer tok' },
+      });
+
+    try {
+      const listRes = await api(`/projects/${projectA.id}/worktrees`);
+      expect(listRes.status).toBe(200);
+      const { worktrees: listed } = (await listRes.json()) as { worktrees: ProjectWorktree[] };
+      expect(listed).toHaveLength(1);
+      expect(listed[0]!.otherProject).toEqual({ id: projectB.id, name: 'Project B' });
+      expect(listed[0]!.tasks.map((t) => t.id)).toEqual([taskB.id]);
+
+      const delRes = await api(
+        `/projects/${projectA.id}/worktrees?target=${encodeURIComponent(treeB.target)}&force=1`,
+        'DELETE',
+      );
+      expect(delRes.status).toBe(409);
+      const err = (await delRes.json()) as { error: string };
+      expect(err.error).toContain('別プロジェクト「Project B」');
+      expect(existsSync(treeB.target)).toBe(true);
+    } finally {
+      await server.close();
+    }
+
+    const verifyDb = openOfficeDb(dbPath);
+    try {
+      expect(verifyDb.getWorktrees(taskB.id)[0]?.resolved).toBeUndefined();
+    } finally {
+      verifyDb.close();
     }
   });
 });

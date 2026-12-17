@@ -50,7 +50,6 @@ export const retryTask = (
         : '作業フォルダが見つからないため、もう一度依頼できません: ' + missing,
     );
   }
-  const relay = db.getRelay(id);
   const [task] = runner.enqueue(
     [
       // The same folders again, worktrees included, so the retry continues the earlier work.
@@ -66,10 +65,13 @@ export const retryTask = (
         workspacePath,
         projectId,
         ...scope,
-        relay: relay && !relay.nextTaskId ? relay.steps : [],
       },
     ],
     ([created]) => {
+      if (trees.some((tree) => db.worktreesInUse(tree.target, created!.id))) {
+        throw new OfficeError(409, '別の依頼が作業ツリーを使用中です');
+      }
+      db.transferRelay(id, created!.id);
       if (!trees.length) return;
       const mergedTargets = trees
         .filter((tree) => tree.resolved === 'merge')

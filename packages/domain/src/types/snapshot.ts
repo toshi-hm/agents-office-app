@@ -1,5 +1,5 @@
 import type { Agent, AgentActivity, Team } from './agent.ts';
-import type { AgentWorkRecord } from './agent-work.ts';
+import type { AgentWorkRecord, TaskCompletion } from './agent-work.ts';
 import type { ApprovalRequest, Execution, ExternalSession } from './execution.ts';
 import type { Project } from './project.ts';
 import type { TaskSchedule } from './schedule.ts';
@@ -35,4 +35,6 @@ export type OfficeSnapshot = Readonly<{
   agentExternalSessions?: Readonly<Record<string, ExternalSession>>;
   /** Keyed by agent; agents who have finished nothing are absent. Older servers omit it. */
   agentWork?: Readonly<Record<string, AgentWorkRecord>>;
+  /** Every recorded completion of a task, oldest first. Older servers omit it. */
+  taskCompletions?: readonly TaskCompletion[];
 }>;

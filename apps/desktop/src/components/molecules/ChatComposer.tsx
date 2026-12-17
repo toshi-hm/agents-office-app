@@ -1,7 +1,9 @@
 import { useState } from 'react';
+import { INSTRUCTION_PROMPT_LIMIT } from '@agents-office-app/domain';
 import { SendHorizontal } from 'lucide-react';
 import { replaceSpeech } from '../../domain/task/append-speech.ts';
-import { appendAttachments } from '../../domain/task/attachments.ts';
+import { appendAttachments, promptLengthWithAttachments } from '../../domain/task/attachments.ts';
+import { PromptLengthHint } from '../atoms/PromptLengthHint.tsx';
 import type { AttachmentSlot } from './attachment-slot.ts';
 import type { VoiceSlot } from './voice-slot.ts';
 
@@ -12,6 +14,8 @@ export const ChatComposer = ({
   voice,
   attachments,
   workspacePath = '',
+  initialPrompt = '',
+  initialAttachments = [],
 }: {
   busy: boolean;
   onSend: (prompt: string) => Promise<boolean>;
@@ -20,12 +24,18 @@ export const ChatComposer = ({
   attachments?: AttachmentSlot;
   /** Where the request runs, to warn about attached files outside it. */
   workspacePath?: string;
+  /** For tests; starts empty in the app. */
+  initialPrompt?: string;
+  /** For tests; starts empty in the app. */
+  initialAttachments?: readonly string[];
 }) => {
-  const [prompt, setPrompt] = useState('');
+  const [prompt, setPrompt] = useState(initialPrompt);
   const [speaking, setSpeaking] = useState(false);
-  const [attached, setAttached] = useState<readonly string[]>([]);
+  const [attached, setAttached] = useState<readonly string[]>(initialAttachments);
+  const totalLength = promptLengthWithAttachments(prompt, attached);
+  const overLimit = totalLength > INSTRUCTION_PROMPT_LIMIT;
   const send = async () => {
-    if (busy || speaking || !prompt.trim()) return;
+    if (busy || speaking || !prompt.trim() || overLimit) return;
     if (await onSend(appendAttachments(prompt, attached))) {
       setPrompt('');
       setAttached([]);
@@ -42,9 +52,9 @@ export const ChatComposer = ({
       >
         <textarea
           rows={2}
-          maxLength={4000}
           value={prompt}
           aria-label="追加指示"
+          aria-invalid={overLimit || undefined}
           placeholder="追加の指示を送る（⌘Enter で送信）"
           onChange={(event) => setPrompt(event.currentTarget.value)}
           onKeyDown={(event) => {
@@ -66,12 +76,17 @@ export const ChatComposer = ({
           type="submit"
           className="button button--primary chat-composer__send"
           aria-label="送信"
-          disabled={busy || speaking || !prompt.trim()}
+          disabled={busy || speaking || !prompt.trim() || overLimit}
         >
           <SendHorizontal size={15} aria-hidden="true" />
         </button>
       </form>
       {attachments?.(attached, setAttached, [workspacePath])}
+      <PromptLengthHint
+        length={totalLength}
+        limit={INSTRUCTION_PROMPT_LIMIT}
+        hasAttachments={attached.length > 0}
+      />
     </div>
   );
 };

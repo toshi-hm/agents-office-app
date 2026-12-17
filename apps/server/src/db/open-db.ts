@@ -67,7 +67,7 @@ export const openOfficeDb = (path = ':memory:') => {
     ...tasks,
     continueTask,
     ...flow,
-    ...createRelayQueries(sql, tasks, flow.getResult),
+    ...createRelayQueries(sql, tasks, flow.getResult, requireAgent),
     ...createTemplateQueries(sql, requireAgent),
     ...createScheduleQueries(sql, requireAgent),
     ...createProjectQueries(sql),

@@ -1,3 +1,4 @@
+import { SCHEDULE_PROMPT_LIMIT } from '@agents-office-app/domain';
 import type {
   Agent,
   CreateReservationInput,
@@ -8,6 +9,7 @@ import type {
   RelayStep,
 } from '@agents-office-app/domain';
 import { getModelForProvider } from '../agent/provider-models.ts';
+import { promptLengthWithAttachments } from './attachments.ts';
 
 export const TITLE_LIMIT = 40;
 
@@ -103,9 +105,16 @@ export const buildTaskInput = (
 };
 
 /** Why the reservation cannot be made yet, or null when it can. */
-export const reservationProblem = (form: TaskForm, now: Date): string | null => {
+export const reservationProblem = (
+  form: TaskForm,
+  now: Date,
+  attachments: readonly string[] = [],
+): string | null => {
   if (form.runAt === null) return null;
   if (form.projectId) return '予約した依頼ではプロジェクトを選べません';
+  if (promptLengthWithAttachments(form.prompt, attachments) > SCHEDULE_PROMPT_LIMIT) {
+    return `依頼内容は${SCHEDULE_PROMPT_LIMIT}文字までです`;
+  }
   const time = new Date(form.runAt);
   if (Number.isNaN(time.getTime())) return '送信日時を入力してください';
   if (time <= now) return '送信日時には、これから先の日時を入力してください';

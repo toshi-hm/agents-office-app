@@ -8,6 +8,7 @@ export { FieldGroup } from './FieldGroup.tsx';
 export { IconButton } from './IconButton.tsx';
 export { Markdown } from './Markdown.tsx';
 export { PinButton } from './PinButton.tsx';
+export { PromptLengthHint } from './PromptLengthHint.tsx';
 export { ProviderBadge } from './ProviderBadge.tsx';
 export { SelectField } from './SelectField.tsx';
 export { TaskStatusBadge } from './TaskStatusBadge.tsx';

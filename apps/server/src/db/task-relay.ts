@@ -1,6 +1,6 @@
 import type { Database } from 'bun:sqlite';
 import { composeRelayPrompt, shouldStartRelay } from '@agents-office-app/domain';
-import type { RelayStep, Task } from '@agents-office-app/domain';
+import type { Agent, RelayStep, Task } from '@agents-office-app/domain';
 import type { createTaskQueries } from './tasks.ts';
 
 type TaskQueries = ReturnType<typeof createTaskQueries>;
@@ -17,6 +17,7 @@ export const createRelayQueries = (
     saveWorktrees,
   }: Pick<TaskQueries, 'createTask' | 'getTaskScope' | 'getWorktrees' | 'saveWorktrees'>,
   getResult: (taskId: string) => string,
+  requireAgent: (id: string) => Agent,
 ) => {
   const getRelay = (taskId: string): Task['relay'] => {
     const row = sql
@@ -48,7 +49,27 @@ export const createRelayQueries = (
     return next;
   });
 
-  return { getRelay, startRelay };
+  /**
+   * Moves an unstarted relay onto a retry, so reopening the failed request cannot start the next
+   * step a second time. Already-started relays stay with the request that handed them on.
+   */
+  const transferRelay = (fromTaskId: string, toTaskId: string): boolean => {
+    const row = sql
+      .query<Pick<RelayRow, 'steps' | 'nextTaskId'>, [string]>(
+        'SELECT steps, nextTaskId FROM task_relays WHERE taskId = ?',
+      )
+      .get(fromTaskId);
+    if (!row || row.nextTaskId) return false;
+    const steps = JSON.parse(row.steps) as RelayStep[];
+    for (const step of steps) requireAgent(step.agentId);
+    const result = sql.run(
+      'UPDATE task_relays SET taskId = ? WHERE taskId = ? AND nextTaskId IS NULL',
+      [toTaskId, fromTaskId],
+    );
+    return result.changes > 0;
+  };
+
+  return { getRelay, startRelay, transferRelay };
 };
 
 /** Saves what to hand on once the task succeeds. Called from `createTask`. */

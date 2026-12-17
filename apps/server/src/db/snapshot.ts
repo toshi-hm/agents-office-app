@@ -8,6 +8,7 @@ import type {
   OfficeSnapshot,
   RelayStep,
   Task,
+  TaskCompletion,
   TaskMessage,
   Team,
 } from '@agents-office-app/domain';
@@ -107,6 +108,11 @@ export const buildOfficeSnapshot = (
   const approvals = sql
     .query<ApprovalRequest, []>('SELECT * FROM approvals ORDER BY createdAt DESC, rowid DESC')
     .all();
+  const taskCompletions = sql
+    .query<TaskCompletion, []>(
+      'SELECT id, taskId, agentId, status, completedAt FROM task_completions ORDER BY completedAt, id',
+    )
+    .all();
   // lsof reports physical directories, so a workspace set through a symlink is resolved first.
   // Only needed to match external sessions, so the disk is left alone when there are none.
   const resolvedAgents =
@@ -135,6 +141,7 @@ export const buildOfficeSnapshot = (
     agentActivities: agentStates.activities,
     agentExternalSessions: agentStates.externalSessions,
     agentWork: readAgentWork(sql),
+    taskCompletions,
   };
 };
 

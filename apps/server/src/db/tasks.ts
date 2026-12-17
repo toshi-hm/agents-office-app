@@ -2,7 +2,7 @@ import { existsSync, realpathSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import { isInsideDirectory, type TaskWorktree } from '../projects/git.ts';
 import type { Database } from 'bun:sqlite';
-import type { Agent, CreateTaskInput, Task } from '@agents-office-app/domain';
+import type { Agent, CreateTaskInput, Task, TaskCompletionStatus } from '@agents-office-app/domain';
 import { OfficeError, now } from './error.ts';
 import { saveRelay } from './task-relay.ts';
 
@@ -34,6 +34,8 @@ export type ProjectWorktreeTaskRow = Readonly<{
   status: Task['status'];
   createdAt: string;
   completedAt: string | null;
+  projectId: string | null;
+  projectName: string | null;
   workspacePath: string;
   directories: readonly string[];
   worktrees: readonly TaskWorktree[];
@@ -87,14 +89,16 @@ export const createTaskQueries = (sql: Database, requireAgent: (id: string) => A
         .get(id)?.worktrees ?? '[]',
     );
   // Retries use the same set of worktrees. Never discard one while another request uses it.
-  const worktreesInUse = (target: string) => {
+  const worktreesInUse = (target: string, excludeTaskId?: string) => {
     const normalized = canonicalPath(target);
     const active = sql
-      .query<{ workspacePath: string; directories: string; worktrees: string | null }, []>(
-        'SELECT workspacePath, directories, worktrees FROM tasks WHERE completedAt IS NULL',
-      )
+      .query<
+        { id: string; workspacePath: string; directories: string; worktrees: string | null },
+        []
+      >('SELECT id, workspacePath, directories, worktrees FROM tasks WHERE completedAt IS NULL')
       .all();
     return active.some((row) => {
+      if (excludeTaskId && row.id === excludeTaskId) return false;
       const trees = row.worktrees ? (JSON.parse(row.worktrees) as TaskWorktree[]) : [];
       if (trees.some((tree) => canonicalPath(tree.target) === normalized)) return true;
       const dirs = JSON.parse(row.directories || '[]') as string[];
@@ -106,7 +110,7 @@ export const createTaskQueries = (sql: Database, requireAgent: (id: string) => A
   const saveWorktrees = (id: string, trees: TaskWorktree[]) =>
     sql.run('UPDATE tasks SET worktrees = ? WHERE id = ?', [JSON.stringify(trees), id]);
 
-  const listProjectTasksForWorktrees = (projectId: string): ProjectWorktreeTaskRow[] =>
+  const listTasksForWorktrees = (): ProjectWorktreeTaskRow[] =>
     sql
       .query<
         {
@@ -115,22 +119,31 @@ export const createTaskQueries = (sql: Database, requireAgent: (id: string) => A
           status: Task['status'];
           createdAt: string;
           completedAt: string | null;
+          projectId: string | null;
+          projectName: string | null;
           workspacePath: string;
           directories: string;
           worktrees: string | null;
         },
-        [string]
+        []
       >(
-        `SELECT id, title, status, createdAt, completedAt, workspacePath, directories, worktrees
-        FROM tasks WHERE projectId = ? ORDER BY createdAt DESC, rowid DESC`,
+        `SELECT t.id, t.title, t.status, t.createdAt, t.completedAt,
+        t.projectId, p.name AS projectName,
+        t.workspacePath, t.directories, t.worktrees
+        FROM tasks t
+        LEFT JOIN projects p ON p.id = t.projectId
+        WHERE t.projectId IS NOT NULL OR t.worktrees IS NOT NULL
+        ORDER BY t.createdAt DESC, t.rowid DESC`,
       )
-      .all(projectId)
+      .all()
       .map((row) => ({
         id: row.id,
         title: row.title,
         status: row.status,
         createdAt: row.createdAt,
         completedAt: row.completedAt,
+        projectId: row.projectId,
+        projectName: row.projectName,
         workspacePath: row.workspacePath,
         directories: JSON.parse(row.directories || '[]') as string[],
         worktrees: row.worktrees ? (JSON.parse(row.worktrees) as TaskWorktree[]) : [],
@@ -211,10 +224,10 @@ export const createTaskQueries = (sql: Database, requireAgent: (id: string) => A
 
   const finishTask = (
     id: string,
-    status: 'succeeded' | 'failed' | 'cancelled',
+    status: TaskCompletionStatus,
     summary: string | null,
+    timestamp = now(),
   ) => {
-    const timestamp = now();
     sql.run(
       `UPDATE tasks SET status = ?, updatedAt = ?, completedAt = ?, resultSummary = ?, errorMessage = ?
       WHERE id = ?`,
@@ -279,6 +292,8 @@ export const createTaskQueries = (sql: Database, requireAgent: (id: string) => A
       throw new OfficeError(409, 'この仕事には追加指示を送れません');
     requireAgent(task.agentId);
     if (task.completedAt) {
+      if (trees.some((tree) => worktreesInUse(tree.target)))
+        throw new OfficeError(409, '別の依頼が作業ツリーを使用中です');
       const mergedTargets = trees
         .filter((tree) => tree.resolved === 'merge')
         .map((tree) => tree.target);
@@ -320,7 +335,7 @@ export const createTaskQueries = (sql: Database, requireAgent: (id: string) => A
     getWorktrees,
     saveWorktrees,
     worktreesInUse,
-    listProjectTasksForWorktrees,
+    listTasksForWorktrees,
     markWorktreeMerged,
     markWorktreeDiscarded,
     reopenMergedWorktrees,
