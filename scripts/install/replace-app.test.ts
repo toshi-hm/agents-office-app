@@ -1,9 +1,11 @@
+import { Database } from 'bun:sqlite';
 import { describe, expect, test } from 'bun:test';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { constants } from 'node:os';
 import {
+  countActiveWork,
   errnoName,
   findAppPids,
   findPluginPids,
@@ -144,5 +146,20 @@ describe.skipIf(process.platform !== 'darwin')('replaceApp', () => {
     const previous = replaceApp(source, installed, () => {}, join(trash, 'missing'));
     expect(markerOf(installed)).toBe('new');
     expect(markerOf(previous!)).toBe('old');
+  });
+});
+
+describe('countActiveWork', () => {
+  test('counts executions that are still working, and 0 without a database', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'active-work-'));
+    const dbPath = join(dir, 'office.sqlite');
+    expect(countActiveWork(dbPath)).toBe(0);
+    const db = new Database(dbPath);
+    db.run('CREATE TABLE executions (id TEXT, status TEXT)');
+    for (const status of ['active', 'waiting_approval', 'succeeded', 'cancelled']) {
+      db.run('INSERT INTO executions VALUES (?, ?)', [status, status]);
+    }
+    db.close();
+    expect(countActiveWork(dbPath)).toBe(2);
   });
 });
