@@ -26,6 +26,13 @@ export type CommandContext = Readonly<{
   cycleTheme: () => void;
 }>;
 
+/** Commands that change no dialog, so they run even while one is open. */
+export const RUNS_OVER_DIALOGS: ReadonlySet<ShortcutAction> = new Set([
+  'refresh',
+  'cycle-theme',
+  'toggle-pin',
+]);
+
 type Opener = (context: CommandContext) => void;
 
 /** Commands that open a dialog; dialogs live in the full office only. */

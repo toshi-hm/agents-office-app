@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import type { TauriBridge } from '../../domain/ports/desktop-bridge.ts';
+import { RUNS_OVER_DIALOGS } from '../../domain/shell/commands.ts';
 import {
   comboFromEvent,
   matchShortcut,
@@ -45,7 +46,9 @@ export const useShortcuts = (
     const stopMenu = bridge.onMenuCommand((action) => {
       // As with keys, the native log dialog owns the window. Keys the page leaves alone there
       // reach the menu, so the same check applies.
-      if (!document.querySelector('dialog[open]')) command.current(action);
+      if (RUNS_OVER_DIALOGS.has(action) || !document.querySelector('dialog[open]')) {
+        command.current(action);
+      }
     });
     return () => {
       window.removeEventListener('keydown', handleKey);
