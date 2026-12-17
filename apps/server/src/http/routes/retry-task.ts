@@ -72,7 +72,18 @@ export const retryTask = (
         throw new OfficeError(409, '別の依頼が作業ツリーを使用中です');
       }
       db.transferRelay(id, created!.id);
-      if (trees.length) db.saveWorktrees(created!.id, trees);
+      if (!trees.length) return;
+      const mergedTargets = trees
+        .filter((tree) => tree.resolved === 'merge')
+        .map((tree) => tree.target);
+      const copied = trees.map((tree) => {
+        if (tree.resolved !== 'merge') return tree;
+        const copy = { ...tree };
+        delete copy.resolved;
+        return copy;
+      });
+      db.saveWorktrees(created!.id, copied);
+      if (mergedTargets.length) db.reopenMergedWorktrees(mergedTargets);
     },
   );
   return json({ task }, 201);

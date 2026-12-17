@@ -1,11 +1,16 @@
 import { test, expect, afterAll } from 'bun:test';
+import { existsSync } from 'node:fs';
 import { mkdtemp, realpath, rm, writeFile, readFile, mkdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import type { Task } from '@agents-office-app/domain';
 import { checkoutWorktrees, gitAsync } from './projects/git.ts';
 import { reviewChanges } from './projects/changes.ts';
+import { OfficeError } from './db/error.ts';
 import { openOfficeDb } from './db/open-db.ts';
 import { taskChanges } from './http/routes/changes.ts';
+import { retryTask } from './http/routes/retry-task.ts';
+import { createRunner } from './runner.ts';
 
 const root = await realpath(await mkdtemp(join(tmpdir(), 'changes-test-')));
 afterAll(() => rm(root, { recursive: true, force: true }));
@@ -14,7 +19,7 @@ const git = async (cwd: string, ...args: string[]) => {
   if (!result.success) throw new Error(result.stderr);
   return result.stdout;
 };
-const setup = async () => {
+const initRepo = async () => {
   const repo = join(root, crypto.randomUUID());
   await mkdir(repo);
   await git(repo, 'init', '-b', 'main');
@@ -23,8 +28,38 @@ const setup = async () => {
   await writeFile(join(repo, 'a'), 'before\n');
   await git(repo, 'add', 'a');
   await git(repo, 'commit', '-m', 'start');
+  return repo;
+};
+
+const setup = async () => {
+  const repo = await initRepo();
   const { worktrees } = await checkoutWorktrees([repo], join(root, 'trees'));
   return worktrees[0]!;
+};
+
+const postChange = (
+  id: string,
+  body: { action: 'merge' | 'discard'; branch: string; version: string },
+  services: { db: ReturnType<typeof openOfficeDb>; requireOpen: () => void },
+) =>
+  taskChanges(
+    id,
+    new Request('http://localhost', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+    services,
+  );
+
+const expectOfficeError = async (promise: Promise<unknown>, status: number, message: string) => {
+  try {
+    await promise;
+    throw new Error('Expected OfficeError to be thrown');
+  } catch (error) {
+    expect(error).toBeInstanceOf(OfficeError);
+    expect((error as OfficeError).status).toBe(status);
+    expect((error as OfficeError).message).toContain(message);
+  }
 };
 
 test('review includes commits, staged edits and new files without changing the index', async () => {
@@ -106,6 +141,347 @@ test('only a completed request with its own unchanged snapshot can discard a wor
     expect((await get())[0]?.resolved).toBe('discard');
     expect(() => db.addTaskInstruction(id, 'more')).toThrow();
   } finally {
+    db.close();
+  }
+});
+
+test('relay tasks sync merge state and block duplicate merge or discard on sibling', async () => {
+  const db = openOfficeDb();
+  try {
+    const tree = await setup();
+    const project = await db.createProject({
+      name: 'relay-merge',
+      directories: [tree.top],
+      useWorktree: true,
+    });
+    const taskA = db.createTask({
+      title: 'A',
+      prompt: 'implement',
+      agentId: 'agent-demo',
+      projectId: project.id,
+      workspacePath: tree.target,
+      relay: [{ agentId: 'agent-demo', prompt: 'review' }],
+    });
+    db.saveWorktrees(taskA.id, [tree]);
+    await writeFile(join(tree.target, 'a'), 'merged from A\n');
+    const taskB = db.startRelay(db.finishTask(taskA.id, 'succeeded', 'done A'))!;
+    db.finishTask(taskB.id, 'succeeded', 'done B');
+
+    const services = { db, requireOpen: () => {} };
+    const [cardA] = await taskChanges(taskA.id, new Request('http://localhost'), services);
+    const [cardB] = await taskChanges(taskB.id, new Request('http://localhost'), services);
+
+    const [merged] = await postChange(
+      taskA.id,
+      { action: 'merge', branch: cardA!.branch, version: cardA!.version },
+      services,
+    );
+    expect(merged?.resolved).toBe('merge');
+
+    const [afterB] = await taskChanges(taskB.id, new Request('http://localhost'), services);
+    expect(afterB?.resolved).toBe('merge');
+
+    const savedA = db.getWorktrees(taskA.id)[0]!;
+    const savedB = db.getWorktrees(taskB.id)[0]!;
+    expect(savedA.resolved).toBe('merge');
+    expect(savedB.resolved).toBe('merge');
+    expect(savedA.mergedCommit).toBeTruthy();
+    expect(savedB.mergedCommit).toBe(savedA.mergedCommit);
+
+    const commitCountBefore = (await git(tree.top, 'rev-list', '--count', 'main')).trim();
+    await expectOfficeError(
+      postChange(
+        taskB.id,
+        { action: 'merge', branch: cardB!.branch, version: cardB!.version },
+        services,
+      ),
+      409,
+      '操作済みです',
+    );
+    expect((await git(tree.top, 'rev-list', '--count', 'main')).trim()).toBe(commitCountBefore);
+
+    await expectOfficeError(
+      postChange(
+        taskB.id,
+        { action: 'discard', branch: cardB!.branch, version: cardB!.version },
+        services,
+      ),
+      409,
+      '操作済みです',
+    );
+    expect(existsSync(tree.target)).toBe(true);
+    expect(db.getWorktrees(taskA.id)[0]?.resolved).toBe('merge');
+    expect(db.getWorktrees(taskB.id)[0]?.resolved).toBe('merge');
+  } finally {
+    db.close();
+  }
+});
+
+test('relay tasks sync discard state and block subsequent actions on sibling', async () => {
+  const db = openOfficeDb();
+  try {
+    const tree = await setup();
+    const project = await db.createProject({
+      name: 'relay-discard',
+      directories: [tree.top],
+      useWorktree: true,
+    });
+    const taskA = db.createTask({
+      title: 'A',
+      prompt: 'implement',
+      agentId: 'agent-demo',
+      projectId: project.id,
+      workspacePath: tree.target,
+      relay: [{ agentId: 'agent-demo', prompt: 'review' }],
+    });
+    db.saveWorktrees(taskA.id, [tree]);
+    const taskB = db.startRelay(db.finishTask(taskA.id, 'succeeded', 'done A'))!;
+    db.finishTask(taskB.id, 'succeeded', 'done B');
+
+    const services = { db, requireOpen: () => {} };
+    const [cardA] = await taskChanges(taskA.id, new Request('http://localhost'), services);
+    const [cardB] = await taskChanges(taskB.id, new Request('http://localhost'), services);
+
+    const [discarded] = await postChange(
+      taskA.id,
+      { action: 'discard', branch: cardA!.branch, version: cardA!.version },
+      services,
+    );
+    expect(discarded?.resolved).toBe('discard');
+    expect(db.getWorktrees(taskA.id)[0]?.resolved).toBe('discard');
+    expect(db.getWorktrees(taskB.id)[0]?.resolved).toBe('discard');
+    expect(
+      (await taskChanges(taskB.id, new Request('http://localhost'), services))[0]?.resolved,
+    ).toBe('discard');
+
+    await expectOfficeError(
+      postChange(
+        taskB.id,
+        { action: 'discard', branch: cardB!.branch, version: cardB!.version },
+        services,
+      ),
+      409,
+      '操作済みです',
+    );
+    await expectOfficeError(
+      postChange(
+        taskB.id,
+        { action: 'merge', branch: cardB!.branch, version: cardB!.version },
+        services,
+      ),
+      409,
+      '操作済みです',
+    );
+  } finally {
+    db.close();
+  }
+});
+
+test('multi-repo shared worktrees sync merge and discard independently per target', async () => {
+  const db = openOfficeDb();
+  try {
+    const repo1 = await initRepo();
+    const repo2 = await initRepo();
+    const { worktrees } = await checkoutWorktrees([repo1, repo2], join(root, 'trees'));
+    const [tree1, tree2] = worktrees;
+    const project = await db.createProject({
+      name: 'multi-repo',
+      directories: [repo1, repo2],
+      useWorktree: true,
+    });
+    const taskA = db.createTask({
+      title: 'A',
+      prompt: 'multi',
+      agentId: 'agent-demo',
+      projectId: project.id,
+      workspacePath: tree1!.target,
+      directories: [tree2!.target],
+      relay: [{ agentId: 'agent-demo', prompt: 'review' }],
+    });
+    db.saveWorktrees(taskA.id, [tree1!, tree2!]);
+    await writeFile(join(tree1!.target, 'a'), 'repo1 change\n');
+    await writeFile(join(tree2!.target, 'a'), 'repo2 change\n');
+    const taskB = db.startRelay(db.finishTask(taskA.id, 'succeeded', 'done A'))!;
+    db.finishTask(taskB.id, 'succeeded', 'done B');
+
+    const services = { db, requireOpen: () => {} };
+    const cardsA = await taskChanges(taskA.id, new Request('http://localhost'), services);
+    const card1A = cardsA.find((item) => item.branch === tree1!.branch)!;
+
+    await postChange(
+      taskA.id,
+      { action: 'merge', branch: card1A.branch, version: card1A.version },
+      services,
+    );
+
+    const treesAAfterMerge = db.getWorktrees(taskA.id);
+    const treesBAfterMerge = db.getWorktrees(taskB.id);
+    expect(treesAAfterMerge[0]?.resolved).toBe('merge');
+    expect(treesBAfterMerge[0]?.resolved).toBe('merge');
+    expect(treesAAfterMerge[0]?.mergedCommit).toBeTruthy();
+    expect(treesBAfterMerge[0]?.mergedCommit).toBe(treesAAfterMerge[0]?.mergedCommit);
+    expect(treesAAfterMerge[1]?.resolved).toBeUndefined();
+    expect(treesBAfterMerge[1]?.resolved).toBeUndefined();
+
+    const cardsB = await taskChanges(taskB.id, new Request('http://localhost'), services);
+    const card2B = cardsB.find((item) => item.branch === tree2!.branch)!;
+    await postChange(
+      taskB.id,
+      { action: 'discard', branch: card2B.branch, version: card2B.version },
+      services,
+    );
+
+    const treesAAfterDiscard = db.getWorktrees(taskA.id);
+    const treesBAfterDiscard = db.getWorktrees(taskB.id);
+    expect(treesAAfterDiscard[0]?.resolved).toBe('merge');
+    expect(treesBAfterDiscard[0]?.resolved).toBe('merge');
+    expect(treesAAfterDiscard[0]?.mergedCommit).toBe(treesAAfterMerge[0]?.mergedCommit);
+    expect(treesBAfterDiscard[0]?.mergedCommit).toBe(treesAAfterMerge[0]?.mergedCommit);
+    expect(treesAAfterDiscard[1]?.resolved).toBe('discard');
+    expect(treesBAfterDiscard[1]?.resolved).toBe('discard');
+  } finally {
+    db.close();
+  }
+});
+
+test('follow-up instruction on sibling reopens merged worktree for all shared tasks', async () => {
+  const db = openOfficeDb();
+  try {
+    const tree = await setup();
+    const project = await db.createProject({
+      name: 'relay-followup',
+      directories: [tree.top],
+      useWorktree: true,
+    });
+    const taskA = db.createTask({
+      title: 'A',
+      prompt: 'implement',
+      agentId: 'agent-demo',
+      projectId: project.id,
+      workspacePath: tree.target,
+      relay: [{ agentId: 'agent-demo', prompt: 'review' }],
+    });
+    db.saveWorktrees(taskA.id, [tree]);
+    await writeFile(join(tree.target, 'a'), 'first\n');
+    const taskB = db.startRelay(db.finishTask(taskA.id, 'succeeded', 'done A'))!;
+    db.finishTask(taskB.id, 'succeeded', 'done B');
+
+    const services = { db, requireOpen: () => {} };
+    const [cardA] = await taskChanges(taskA.id, new Request('http://localhost'), services);
+    await postChange(
+      taskA.id,
+      { action: 'merge', branch: cardA!.branch, version: cardA!.version },
+      services,
+    );
+    const firstCommit = db.getWorktrees(taskA.id)[0]?.mergedCommit;
+    expect(firstCommit).toBeTruthy();
+
+    db.addTaskInstruction(taskB.id, '追加で修正して');
+    expect(db.getWorktrees(taskA.id)[0]?.resolved).toBeUndefined();
+    expect(db.getWorktrees(taskB.id)[0]?.resolved).toBeUndefined();
+    expect(db.getWorktrees(taskA.id)[0]?.mergedCommit).toBe(firstCommit);
+    expect(db.getWorktrees(taskB.id)[0]?.mergedCommit).toBe(firstCommit);
+
+    await writeFile(join(tree.target, 'a'), 'second\n');
+    db.finishTask(taskB.id, 'succeeded', 'updated B');
+
+    const [nextCardB] = await taskChanges(taskB.id, new Request('http://localhost'), services);
+    expect(nextCardB?.resolved).toBeUndefined();
+    await postChange(
+      taskB.id,
+      { action: 'merge', branch: nextCardB!.branch, version: nextCardB!.version },
+      services,
+    );
+
+    expect(await readFile(join(tree.top, 'a'), 'utf8')).toBe('second\n');
+    const secondCommit = db.getWorktrees(taskB.id)[0]?.mergedCommit;
+    expect(secondCommit).toBeTruthy();
+    expect(secondCommit).not.toBe(firstCommit);
+    expect(db.getWorktrees(taskA.id)[0]?.resolved).toBe('merge');
+    expect(db.getWorktrees(taskB.id)[0]?.resolved).toBe('merge');
+    expect(db.getWorktrees(taskA.id)[0]?.mergedCommit).toBe(secondCommit);
+  } finally {
+    db.close();
+  }
+});
+
+test('retrying a failed relayed task after sibling merge reopens merged state and allows merging new edits', async () => {
+  const db = openOfficeDb();
+  const runner = createRunner(
+    db,
+    () => {},
+    () => {},
+    5,
+  );
+  try {
+    const tree = await setup();
+    const project = await db.createProject({
+      name: 'relay-retry',
+      directories: [tree.top],
+      useWorktree: true,
+    });
+    const taskA = db.createTask({
+      title: 'A',
+      prompt: 'implement',
+      agentId: 'agent-demo',
+      projectId: project.id,
+      workspacePath: tree.target,
+      relay: [{ agentId: 'agent-demo', prompt: 'review' }],
+    });
+    db.saveWorktrees(taskA.id, [tree]);
+    await writeFile(join(tree.target, 'a'), 'from A\n');
+    const taskB = db.startRelay(db.finishTask(taskA.id, 'succeeded', 'done A'))!;
+    db.finishTask(taskB.id, 'failed', 'failed B');
+
+    const services = { db, requireOpen: () => {} };
+    const [cardA] = await taskChanges(taskA.id, new Request('http://localhost'), services);
+    await postChange(
+      taskA.id,
+      { action: 'merge', branch: cardA!.branch, version: cardA!.version },
+      services,
+    );
+    const firstCommit = db.getWorktrees(taskA.id)[0]?.mergedCommit;
+    expect(firstCommit).toBeTruthy();
+    expect(db.getWorktrees(taskB.id)[0]?.resolved).toBe('merge');
+
+    const response = retryTask(taskB.id, (value, status) => Response.json(value, { status }), {
+      db,
+      runner,
+    });
+    expect(response.status).toBe(201);
+    const { task: taskB2 } = (await response.json()) as { task: Task };
+
+    expect(db.getWorktrees(taskB2.id)[0]?.resolved).toBeUndefined();
+    expect(db.getWorktrees(taskB2.id)[0]?.mergedCommit).toBe(firstCommit);
+    expect(db.getWorktrees(taskA.id)[0]?.resolved).toBeUndefined();
+    expect(db.getWorktrees(taskA.id)[0]?.mergedCommit).toBe(firstCommit);
+
+    for (let attempt = 0; attempt < 400; attempt++) {
+      if (db.requireTask(taskB2.id).completedAt !== null) break;
+      await Bun.sleep(5);
+    }
+    expect(db.requireTask(taskB2.id).status).toBe('succeeded');
+
+    await writeFile(join(tree.target, 'a'), 'from B2\n');
+    const [cardB2] = await taskChanges(taskB2.id, new Request('http://localhost'), services);
+    expect(cardB2?.resolved).toBeUndefined();
+    expect(cardB2?.files).toContain('a');
+
+    await postChange(
+      taskB2.id,
+      { action: 'merge', branch: cardB2!.branch, version: cardB2!.version },
+      services,
+    );
+
+    expect(await readFile(join(tree.top, 'a'), 'utf8')).toBe('from B2\n');
+    const secondCommit = db.getWorktrees(taskB2.id)[0]?.mergedCommit;
+    expect(secondCommit).toBeTruthy();
+    expect(secondCommit).not.toBe(firstCommit);
+    expect(db.getWorktrees(taskA.id)[0]?.resolved).toBe('merge');
+    expect(db.getWorktrees(taskA.id)[0]?.mergedCommit).toBe(secondCommit);
+    expect(db.getWorktrees(taskB2.id)[0]?.resolved).toBe('merge');
+  } finally {
+    await runner.close();
     db.close();
   }
 });

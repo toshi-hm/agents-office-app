@@ -1,4 +1,4 @@
-import { existsSync, realpathSync, statSync } from 'node:fs';
+import { existsSync, statSync } from 'node:fs';
 import { stat } from 'node:fs/promises';
 import type {
   CreateWorktreePrInput,
@@ -9,7 +9,7 @@ import type {
   WorktreeTaskLink,
 } from '@agents-office-app/domain';
 import { OfficeError } from '../db/error.ts';
-import type { ProjectWorktreeTaskRow } from '../db/tasks.ts';
+import { canonicalPath, type ProjectWorktreeTaskRow } from '../db/tasks.ts';
 import { withWorktreeLock } from '../http/routes/changes.ts';
 import { gitAsync, isInsideDirectory } from './git.ts';
 
@@ -29,14 +29,6 @@ export type GhRunner = (
   cwd: string,
   args: readonly string[],
 ) => Promise<{ success: boolean; stdout: string; stderr: string }>;
-
-const canonicalPath = (path: string): string => {
-  try {
-    return realpathSync(path);
-  } catch {
-    return path;
-  }
-};
 
 export type PorcelainWorktreeEntry = Readonly<{
   target: string;

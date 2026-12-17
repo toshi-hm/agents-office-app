@@ -1,15 +1,30 @@
 import { existsSync, realpathSync } from 'node:fs';
+import { basename, dirname, join, resolve } from 'node:path';
 import { isInsideDirectory, type TaskWorktree } from '../projects/git.ts';
 import type { Database } from 'bun:sqlite';
 import type { Agent, CreateTaskInput, Task, TaskCompletionStatus } from '@agents-office-app/domain';
 import { OfficeError, now } from './error.ts';
 import { saveRelay } from './task-relay.ts';
 
-const canonicalPath = (path: string): string => {
+export const canonicalPath = (path: string): string => {
+  if (!path) return path;
   try {
     return realpathSync(path);
   } catch {
-    return path;
+    // Walk up to the deepest existing ancestor when the target path has already been removed.
+  }
+  const missing: string[] = [];
+  let current = resolve(path);
+  while (true) {
+    const parent = dirname(current);
+    if (parent === current) return resolve(path);
+    missing.push(basename(current));
+    current = parent;
+    try {
+      return join(realpathSync(current), ...missing.reverse());
+    } catch {
+      // Keep walking up until an existing ancestor can be resolved.
+    }
   }
 };
 
@@ -134,25 +149,53 @@ export const createTaskQueries = (sql: Database, requireAgent: (id: string) => A
         worktrees: row.worktrees ? (JSON.parse(row.worktrees) as TaskWorktree[]) : [],
       }));
 
-  const markWorktreeDiscarded = (target: string) => {
-    const normalized = canonicalPath(target);
-    const rows = sql
-      .query<{ id: string; worktrees: string }, []>(
-        'SELECT id, worktrees FROM tasks WHERE worktrees IS NOT NULL',
-      )
-      .all();
-    for (const row of rows) {
-      const trees = JSON.parse(row.worktrees) as TaskWorktree[];
-      let changed = false;
-      for (const tree of trees) {
-        if (canonicalPath(tree.target) === normalized && tree.resolved !== 'discard') {
-          tree.resolved = 'discard';
-          changed = true;
+  const updateWorktreesByTarget = sql.transaction(
+    (target: string, update: (tree: TaskWorktree) => boolean) => {
+      const normalized = canonicalPath(target);
+      const rows = sql
+        .query<{ id: string; worktrees: string }, []>(
+          'SELECT id, worktrees FROM tasks WHERE worktrees IS NOT NULL',
+        )
+        .all();
+      for (const row of rows) {
+        const trees = JSON.parse(row.worktrees) as TaskWorktree[];
+        let changed = false;
+        for (const tree of trees) {
+          if (canonicalPath(tree.target) === normalized && update(tree)) {
+            changed = true;
+          }
         }
+        if (changed) saveWorktrees(row.id, trees);
       }
-      if (changed) saveWorktrees(row.id, trees);
-    }
+    },
+  );
+
+  const markWorktreeMerged = (target: string, mergedCommit: string) => {
+    updateWorktreesByTarget(target, (tree) => {
+      if (tree.resolved === 'merge' && tree.mergedCommit === mergedCommit) return false;
+      tree.resolved = 'merge';
+      tree.mergedCommit = mergedCommit;
+      return true;
+    });
   };
+
+  const markWorktreeDiscarded = (target: string) => {
+    updateWorktreesByTarget(target, (tree) => {
+      if (tree.resolved) return false;
+      tree.resolved = 'discard';
+      return true;
+    });
+  };
+
+  const reopenMergedWorktrees = sql.transaction((targets: readonly string[]) => {
+    for (const target of targets) {
+      updateWorktreesByTarget(target, (tree) => {
+        if (tree.resolved !== 'merge') return false;
+        delete tree.resolved;
+        return true;
+      });
+    }
+  });
 
   /**
    * Where a request may change files, as fixed when it was asked: folders besides its workspace,
@@ -251,10 +294,10 @@ export const createTaskQueries = (sql: Database, requireAgent: (id: string) => A
     if (task.completedAt) {
       if (trees.some((tree) => worktreesInUse(tree.target)))
         throw new OfficeError(409, '別の依頼が作業ツリーを使用中です');
-      if (trees.some((tree) => tree.resolved === 'merge')) {
-        for (const tree of trees) delete tree.resolved;
-        saveWorktrees(id, trees);
-      }
+      const mergedTargets = trees
+        .filter((tree) => tree.resolved === 'merge')
+        .map((tree) => tree.target);
+      if (mergedTargets.length) reopenMergedWorktrees(mergedTargets);
       addTaskReply(task);
       reopenTask(id);
     }
@@ -293,7 +336,9 @@ export const createTaskQueries = (sql: Database, requireAgent: (id: string) => A
     saveWorktrees,
     worktreesInUse,
     listTasksForWorktrees,
+    markWorktreeMerged,
     markWorktreeDiscarded,
+    reopenMergedWorktrees,
     getTaskScope,
     requireTask,
     listQueued,
