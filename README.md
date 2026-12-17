@@ -1,10 +1,24 @@
 # Agents Office (macOS App)
 
+[![最新のリリース](https://img.shields.io/github/v/release/toshi-hm/agents-office-app?label=version)](https://github.com/toshi-hm/agents-office-app/releases/latest)
+[![License: MIT](https://img.shields.io/github/license/toshi-hm/agents-office-app)](LICENSE)
+
 複数の AI エージェント（**Claude Code / Codex / Antigravity (`agy`) / デモシミュレーション**）を、Mac 上の**小さな 3D バーチャルオフィス**で可視化・管理するネイティブデスクトップアプリです。
 
 `~/work/agents-office`（Web / WSL2 版）をベースに、**Tauri v2 + Bun** で macOS ネイティブアプリとして再設計しました（Node.js 不使用）。
 
 ![通常オフィスモードの画面。左に社員の一覧、中央に 3D のオフィス、右に社長への依頼欄と稼働の集計が並ぶ](docs/images/office-full.jpg)
+
+## インストール
+
+対象は Apple Silicon の Mac（macOS 13 以降）です。
+
+1. [最新のリリース](https://github.com/toshi-hm/agents-office-app/releases/latest)から `Agents-Office-macos-arm64.app.tar.gz` をダウンロードします。
+2. ダウンロードしたファイルを開いて展開し、出てきた `Agents Office.app` を「アプリケーション」フォルダに移します。
+3. アプリを開きます。初めて開くときは macOS に止められます。「システム設定」→「プライバシーとセキュリティ」で「このまま開く」を選びます。公証（Apple の審査）を受けていないためで、この操作は初回だけです。
+4. 社員を動かす CLI（`claude` / `codex` / `agy`）のうち使うものを入れて、サインインしておきます。CLI が無くても「デモで試す」で動きは確認できます。
+
+更新は、新しいバージョンが出るとアプリ内に案内が出ます（起動時と6時間ごとに確認）。案内から更新すれば、上の 3 の操作は要りません。
 
 ---
 
@@ -174,7 +188,7 @@ bun run install:mac
 
 どちらの方法でも、ビルド、署名、GitHub Releases への公開までを行います。公開すると、インストール済みのアプリに更新の案内が出ます（起動時と6時間ごとに確認）。更新の配布物は、このMacのキーチェーンにある「Agents Office Updater Key」で署名し、アプリが検証します。**この鍵を失うと、配布済みのアプリを更新できなくなります**。キーチェーンアクセスで内容を表示し、安全な場所に控えておきます。
 
-公証（Apple Developer Program への加入が必要）には未対応のため、ほかの人の Mac で初めて開くと macOS に止められます。Releases の `.app.tar.gz` を展開して「アプリケーション」に移し、一度開いたあと、「システム設定」→「プライバシーとセキュリティ」の「このまま開く」を選びます。2回目以降とアプリ内の更新では、この操作は要りません。
+公証（Apple Developer Program への加入が必要）には未対応です。ほかの人の Mac で初めて開くときの操作は [インストール](#インストール) を参照してください。
 
 ### 3. Mac アプリバンドル（`.app` / `.dmg`）のビルド
 
@@ -220,3 +234,7 @@ bun run fmt:check
 ```
 
 コードを整形するときは `bun run fmt` を実行します。lint と整形の設定はリポジトリ直下の `vite.config.ts`（Vite+）で管理しています。
+
+## ライセンス
+
+[MIT License](LICENSE) です。3D 素材（`packages/office-scene/assets/*.glb`）は Kenney の CC0 素材で、ライセンスは同じフォルダの `LICENSE-*.txt` にあります。
