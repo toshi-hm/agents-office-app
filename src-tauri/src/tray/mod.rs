@@ -161,14 +161,14 @@ pub fn setup_tray(app: &AppHandle) -> Result<(), tauri::Error> {
             id if is_info_menu_id(id) => focus_main_window(app),
             "toggle-mini" => {
                 focus_main_window(app);
-                let _ = app.emit("office:tray-action", "toggle-mini");
+                let _ = app.emit("office:menu-command", "toggle-mini");
             }
             "new-task" => {
                 focus_main_window(app);
-                let _ = app.emit("office:tray-action", "new-task");
+                let _ = app.emit("office:menu-command", "new-task");
             }
             "refresh" => {
-                let _ = app.emit("office:tray-action", "refresh");
+                let _ = app.emit("office:menu-command", "refresh");
             }
             LAUNCH_AT_LOGIN_ID => toggle_launch_at_login(app),
             "quit" => app.exit(0),

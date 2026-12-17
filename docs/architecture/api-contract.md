@@ -108,6 +108,7 @@ last saved never counts.
 | `check_for_update` | `{}` | `string \| null`（更新できるバージョン） |
 | `install_update` | `{}` | `void`（ダウンロードして入れ替える。次の起動から新しくなる） |
 | `restart_app` | `{}` | `void` |
+| `set_menu_shortcuts` | `{ shortcuts: Record<ShortcutCommand, string \| null> }` | `void`（アプリのメニューに出すキー。`Cmd+Shift+M` の形。出せないキーは表示しない） |
 
 `get_backend_config` は、起動完了を通知した最新のバックエンドの接続情報を返します。再起動待ちなどで接続先がない間は、コマンドがエラーを返します。
 
@@ -125,5 +126,5 @@ last saved never counts.
 - `office:window-mode-changed`: payload `"full" | "mini"`
 - `office:window-hidden`: payload なし（閉じるボタンでウィンドウを隠したとき。録音を止める）
 - `office:update-progress`: payload `number`（更新のダウンロードの進み具合、％）
-- `office:tray-action`: payload `"new-task" | "toggle-mini" | "refresh"`
+- `office:menu-command`: payload `ShortcutCommand`（アプリのメニューかメニューバーのアイコンで選んだ操作。キーボードショートカットと同じように実行する）
 - `tauri://drag-drop`: payload `{ paths: string[], position: { x, y } }`（Tauri 標準。Finder からのファイルのドロップ。位置は物理ピクセル）

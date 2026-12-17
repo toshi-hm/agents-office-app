@@ -6,10 +6,9 @@ import type {
   InvokeFn,
   ListenFn,
 } from '../../domain/ports/desktop-bridge.ts';
-import type { TrayAction } from '../../domain/shell/commands.ts';
+import { SHORTCUT_COMMANDS } from '../../domain/shell/shortcuts.ts';
+import type { ShortcutCommand } from '../../domain/shell/shortcuts.ts';
 import { subscribeToEvent } from './subscribe.ts';
-
-const TRAY_ACTIONS: readonly string[] = ['new-task', 'toggle-mini', 'refresh'];
 
 export const createNativeBridge = (invoke: InvokeFn, listen: ListenFn): BridgeCommands => ({
   getBackendConfig: async () => {
@@ -104,10 +103,17 @@ export const createNativeBridge = (invoke: InvokeFn, listen: ListenFn): BridgeCo
       if (typeof payload === 'number') handler(payload);
     }),
 
-  onTrayAction: (handler) =>
-    subscribeToEvent(listen, 'office:tray-action', (payload) => {
-      if (typeof payload === 'string' && TRAY_ACTIONS.includes(payload)) {
-        handler(payload as TrayAction);
+  setMenuShortcuts: async (shortcuts) => {
+    await invoke('set_menu_shortcuts', { shortcuts });
+  },
+
+  onMenuCommand: (handler) =>
+    subscribeToEvent(listen, 'office:menu-command', (payload) => {
+      if (
+        typeof payload === 'string' &&
+        (SHORTCUT_COMMANDS as readonly string[]).includes(payload)
+      ) {
+        handler(payload as ShortcutCommand);
       }
     }),
 });

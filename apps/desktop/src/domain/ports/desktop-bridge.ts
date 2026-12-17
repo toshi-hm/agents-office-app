@@ -1,6 +1,6 @@
 import type { WindowMode } from '@agents-office-app/domain';
 import type { TrayState } from '../office/tray-state.ts';
-import type { TrayAction } from '../shell/commands.ts';
+import type { ShortcutCommand } from '../shell/shortcuts.ts';
 
 export type BackendConfig = Readonly<{ baseUrl: string; token: string }>;
 
@@ -45,7 +45,10 @@ export type BridgeCommands = {
   restartApp(): Promise<void>;
   /** How much of the update has arrived, in percent. */
   onUpdateProgress(handler: (percent: number) => void): () => void;
-  onTrayAction(handler: (action: TrayAction) => void): () => void;
+  /** A command picked from the app menu or the menu bar icon. */
+  onMenuCommand(handler: (command: ShortcutCommand) => void): () => void;
+  /** The keys to show next to the app menu items; null shows none. */
+  setMenuShortcuts(shortcuts: Readonly<Record<ShortcutCommand, string | null>>): Promise<void>;
 };
 
 export type TauriBridge = BridgeCommands & { isNative: boolean };

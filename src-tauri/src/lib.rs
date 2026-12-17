@@ -1,3 +1,4 @@
+mod app_menu;
 mod backend;
 mod native_ops;
 mod tray;
@@ -14,42 +15,12 @@ use native_ops::{
 };
 use tray::{
     enter_background_mode, focus_main_window, hide_main_window, setup_tray, update_tray_state,
-    TrayRenderCache, HIDE_TO_MENUBAR_ID, LAUNCHED_AT_LOGIN_ARG,
+    TrayRenderCache, LAUNCHED_AT_LOGIN_ARG,
 };
 use updates::{
     check_for_update, install_update, reopen_if_requested, restart_app, RestartRequested,
 };
 use window::{set_always_on_top, set_window_mode, WindowLayoutState};
-
-/// Replaces the default macOS app-menu Quit item (Cmd+Q) with "hide to menu bar" so pressing
-/// Cmd+Q keeps the menu bar icon, backend, and widgets running in the background while still
-/// allowing OS shutdown/logout and explicit menu bar Quit to terminate the app normally.
-#[cfg(target_os = "macos")]
-fn setup_app_menu(app: &tauri::App) -> Result<(), tauri::Error> {
-    let menu = tauri::menu::Menu::default(app.handle())?;
-    if let Some(tauri::menu::MenuItemKind::Submenu(app_submenu)) = menu.items()?.into_iter().next()
-    {
-        let items = app_submenu.items()?;
-        if let Some(last) = items.last() {
-            let _ = app_submenu.remove(last);
-        }
-        let hide_to_menubar = tauri::menu::MenuItem::with_id(
-            app.handle(),
-            HIDE_TO_MENUBAR_ID,
-            "メニューバーに常駐",
-            true,
-            Some("CmdOrCtrl+Q"),
-        )?;
-        app_submenu.append(&hide_to_menubar)?;
-    }
-    app.set_menu(menu)?;
-    Ok(())
-}
-
-#[cfg(not(target_os = "macos"))]
-fn setup_app_menu(_app: &tauri::App) -> Result<(), tauri::Error> {
-    Ok(())
-}
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -73,7 +44,7 @@ pub fn run() {
         .manage(TrayRenderCache::default())
         .setup(|app| {
             let handle = app.handle().clone();
-            setup_app_menu(app)?;
+            app_menu::setup_app_menu(&handle, &Default::default())?;
             setup_tray(&handle)?;
             let backend = ManagedBackend::start(&handle).map_err(std::io::Error::other)?;
             app.manage(backend);
@@ -86,11 +57,7 @@ pub fn run() {
             }
             Ok(())
         })
-        .on_menu_event(|app, event| {
-            if event.id().as_ref() == HIDE_TO_MENUBAR_ID {
-                hide_main_window(app);
-            }
-        })
+        .on_menu_event(|app, event| app_menu::handle_menu_event(app, event.id().as_ref()))
         .on_window_event(|window, event| {
             // Closing the window hides it from the Dock and keeps the app in the menu bar, so the
             // widgets and menu bar stay up to date. Quit from the menu bar to stop completely.
@@ -112,6 +79,7 @@ pub fn run() {
             pick_workspace_directory,
             pick_attachment_files,
             update_tray_state,
+            app_menu::set_menu_shortcuts,
             check_for_update,
             install_update,
             restart_app,

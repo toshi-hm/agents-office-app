@@ -4,6 +4,7 @@ import {
   getBrowserBackendConfig,
   isTauriRuntime,
 } from './infrastructure/tauri/index.ts';
+import { DEFAULT_SHORTCUTS, menuAccelerators } from './domain/shell/shortcuts.ts';
 
 const nativeBridge = () => {
   const calls: [string, unknown][] = [];
@@ -75,6 +76,7 @@ describe('native bridge', () => {
     expect(await bridge.checkForUpdate()).toBe('0.3.0');
     await bridge.installUpdate();
     await bridge.restartApp();
+    await bridge.setMenuShortcuts(menuAccelerators(DEFAULT_SHORTCUTS));
     expect(calls).toEqual([
       ['get_backend_config', {}],
       ['set_window_mode', { mode: 'mini' }],
@@ -90,6 +92,7 @@ describe('native bridge', () => {
       ['check_for_update', {}],
       ['install_update', {}],
       ['restart_app', {}],
+      ['set_menu_shortcuts', { shortcuts: menuAccelerators(DEFAULT_SHORTCUTS) }],
     ]);
   });
 
@@ -97,15 +100,16 @@ describe('native bridge', () => {
     const { bridge, handlers } = nativeBridge();
     const seen: string[] = [];
     bridge.onWindowModeChanged((mode) => seen.push(mode));
-    bridge.onTrayAction((action) => seen.push(action));
+    bridge.onMenuCommand((action) => seen.push(action));
     bridge.onUpdateProgress((percent) => seen.push(String(percent)));
     await Promise.resolve();
     handlers.get('office:window-mode-changed')!({ payload: 'mini' });
     handlers.get('office:window-mode-changed')!({ payload: 'huge' });
-    handlers.get('office:tray-action')!({ payload: 'new-task' });
-    handlers.get('office:tray-action')!({ payload: 'quit' });
+    handlers.get('office:menu-command')!({ payload: 'new-task' });
+    handlers.get('office:menu-command')!({ payload: 'open-settings' });
+    handlers.get('office:menu-command')!({ payload: 'quit' });
     handlers.get('office:update-progress')!({ payload: 40 });
-    expect(seen).toEqual(['mini', 'new-task', '40']);
+    expect(seen).toEqual(['mini', 'new-task', 'open-settings', '40']);
   });
 
   test('reports dropped files in page pixels', async () => {
@@ -125,11 +129,11 @@ describe('native bridge', () => {
   test('unlistens even when disposed before registration resolves', async () => {
     const { bridge, handlers, stopped } = nativeBridge();
     const seen: string[] = [];
-    const dispose = bridge.onTrayAction((action) => seen.push(action));
+    const dispose = bridge.onMenuCommand((action) => seen.push(action));
     dispose();
     await new Promise((resolve) => setTimeout(resolve, 0));
-    handlers.get('office:tray-action')!({ payload: 'refresh' });
-    expect(stopped).toEqual(['office:tray-action']);
+    handlers.get('office:menu-command')!({ payload: 'refresh' });
+    expect(stopped).toEqual(['office:menu-command']);
     expect(seen).toEqual([]);
   });
 });
@@ -171,6 +175,7 @@ describe('browser fallback', () => {
     bridge.onFileDrop(() => {})();
     await bridge.updateTrayState({ status: 'loading' });
     await bridge.sendNativeNotification('a', 'b');
-    bridge.onTrayAction(() => {})();
+    bridge.onMenuCommand(() => {})();
+    await bridge.setMenuShortcuts(menuAccelerators(DEFAULT_SHORTCUTS));
   });
 });
