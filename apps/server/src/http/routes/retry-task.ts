@@ -8,8 +8,19 @@ export const retryTask = (
   json: JsonResponse,
   { db, runner }: Pick<RouteServices, 'db' | 'runner'>,
 ) => {
-  const { title, prompt, kind, agentId, workspacePath, status, parentTaskId, projectId } =
-    db.requireTask(id);
+  const {
+    title,
+    prompt,
+    kind,
+    agentId,
+    provider,
+    model,
+    effort,
+    workspacePath,
+    status,
+    parentTaskId,
+    projectId,
+  } = db.requireTask(id);
   if (parentTaskId) throw new OfficeError(409, '社員どうしの依頼はもう一度依頼できません');
   if (status !== 'failed' && status !== 'cancelled') {
     throw new OfficeError(409, '失敗または停止した仕事だけをもう一度依頼できます');
@@ -48,6 +59,10 @@ export const retryTask = (
         prompt,
         kind,
         agentId,
+        // The CLI, model and effort chosen for this request, not the agent's current defaults.
+        provider,
+        model,
+        effort,
         workspacePath,
         projectId,
         ...scope,
