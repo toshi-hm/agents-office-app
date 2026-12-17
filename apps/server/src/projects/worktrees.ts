@@ -117,8 +117,7 @@ type WorktreeCandidate = {
   top: string;
   branch: string;
   original: string;
-  fromDb: boolean;
-  tasks: Map<string, WorktreeTaskLink>;
+  tasks: Map<string, ProjectWorktreeTaskRow>;
 };
 
 const toTaskLink = (task: ProjectWorktreeTaskRow): WorktreeTaskLink => ({
@@ -127,6 +126,19 @@ const toTaskLink = (task: ProjectWorktreeTaskRow): WorktreeTaskLink => ({
   status: task.status,
   createdAt: task.createdAt,
 });
+
+const resolveOtherProject = (
+  projectId: string,
+  tasks: readonly ProjectWorktreeTaskRow[],
+): ProjectWorktree['otherProject'] => {
+  if (tasks.some((task) => task.projectId === projectId)) return undefined;
+  const foreign = tasks.filter(
+    (task): task is ProjectWorktreeTaskRow & { projectId: string } =>
+      Boolean(task.projectId) && task.projectId !== projectId,
+  );
+  const picked = foreign.find((task) => task.projectName !== null) ?? foreign[0];
+  return picked ? { id: picked.projectId, name: picked.projectName } : undefined;
+};
 
 const inspectProjectRepos = async (project: Project) => {
   const repoGithub = new Map<string, boolean>();
@@ -150,33 +162,43 @@ const collectCandidates = async (
   repoGithub: Map<string, boolean>;
 }> => {
   const { tops, repoGithub } = await inspectProjectRepos(project);
-  const candidates = new Map<string, WorktreeCandidate>();
+  const dbByTarget = new Map<string, WorktreeCandidate>();
 
   for (const task of tasks) {
     for (const tree of task.worktrees) {
       if (tree.resolved === 'discard' || !existsSync(tree.target)) continue;
       const target = canonicalPath(tree.target);
       const top = canonicalPath(tree.top);
-      let entry = candidates.get(target);
+      let entry = dbByTarget.get(target);
       if (!entry) {
         entry = {
           target,
           top,
           branch: tree.branch,
           original: tree.original,
-          fromDb: true,
           tasks: new Map(),
         };
-        candidates.set(target, entry);
+        dbByTarget.set(target, entry);
+      } else if (!entry.original && tree.original) {
+        entry.original = tree.original;
       }
-      entry.tasks.set(task.id, toTaskLink(task));
+      entry.tasks.set(task.id, task);
+    }
+  }
+
+  const candidates = new Map<string, WorktreeCandidate>();
+  for (const [target, entry] of dbByTarget) {
+    if ([...entry.tasks.values()].some((task) => task.projectId === project.id)) {
+      candidates.set(target, {
+        ...entry,
+        tasks: new Map(entry.tasks),
+      });
     }
   }
 
   for (const top of tops) {
     const listed = await gitAsync(['-C', top, 'worktree', 'list', '--porcelain']);
     if (!listed.success) continue;
-    let defaultBranch: string | null = null;
     for (const parsed of parseWorktreeListPorcelain(listed.stdout)) {
       if (!parsed.branch.startsWith(AGENTS_OFFICE_BRANCH_PREFIX) || !existsSync(parsed.target)) {
         continue;
@@ -186,25 +208,42 @@ const collectCandidates = async (
       const existing = candidates.get(target);
       if (existing) {
         if (parsed.branch) existing.branch = parsed.branch;
+        const dbEntry = dbByTarget.get(target);
+        if (dbEntry) {
+          for (const [taskId, task] of dbEntry.tasks) {
+            existing.tasks.set(taskId, task);
+          }
+        }
         continue;
       }
-      if (defaultBranch === null) {
-        const current = await gitAsync(['-C', top, 'branch', '--show-current']);
-        defaultBranch = current.success ? current.stdout.trim() : '';
+      const fromOtherDb = dbByTarget.get(target);
+      if (fromOtherDb) {
+        candidates.set(target, {
+          ...fromOtherDb,
+          branch: parsed.branch || fromOtherDb.branch,
+          tasks: new Map(fromOtherDb.tasks),
+        });
+        continue;
       }
-      const linked = new Map<string, WorktreeTaskLink>();
+      const linked = new Map<string, ProjectWorktreeTaskRow>();
       for (const task of tasks) {
+        if (
+          task.worktrees.some(
+            (tree) => tree.resolved === 'discard' && canonicalPath(tree.target) === target,
+          )
+        ) {
+          continue;
+        }
         const paths = [task.workspacePath, ...task.directories];
         if (paths.some((path) => path && isInsideDirectory(target, canonicalPath(path)))) {
-          linked.set(task.id, toTaskLink(task));
+          linked.set(task.id, task);
         }
       }
       candidates.set(target, {
         target,
         top,
         branch: parsed.branch,
-        original: defaultBranch,
-        fromDb: false,
+        original: '',
         tasks: linked,
       });
     }
@@ -227,9 +266,11 @@ export const listProjectWorktrees = async (
         readAheadBehind(candidate.target, candidate.original),
         candidate.tasks.size > 0 ? Promise.resolve('') : readCreatedAtFallback(candidate.target),
       ]);
-      const linkedTasks = [...candidate.tasks.values()].sort((a, b) =>
+      const linkedTaskRows = [...candidate.tasks.values()].sort((a, b) =>
         b.createdAt.localeCompare(a.createdAt),
       );
+      const linkedTasks = linkedTaskRows.map(toTaskLink);
+      const otherProject = resolveOtherProject(project.id, linkedTaskRows);
       const createdAt = linkedTasks.at(-1)?.createdAt ?? fallbackCreatedAt;
       return {
         target: candidate.target,
@@ -243,6 +284,7 @@ export const listProjectWorktrees = async (
         github: repoGithub.get(candidate.top) ?? false,
         inUse: isTargetInUse(candidate.target),
         tasks: linkedTasks,
+        ...(otherProject ? { otherProject } : {}),
       };
     }),
   );
@@ -276,6 +318,12 @@ export const deleteProjectWorktree = async (
   force = false,
 ): Promise<void> => {
   const found = await findProjectWorktree(project, target, tasks, isTargetInUse);
+  if (found.otherProject && found.otherProject.name !== null) {
+    throw new OfficeError(
+      409,
+      `別プロジェクト「${found.otherProject.name}」の worktree のため削除できません。該当プロジェクトから操作してください`,
+    );
+  }
   if (found.inUse || isTargetInUse(found.target)) {
     throw new OfficeError(409, '進行中の依頼が使用しているため削除できません');
   }
@@ -416,6 +464,12 @@ export const createProjectWorktreePr = async (
   ghRunner: GhRunner = defaultGhRunner,
 ): Promise<WorktreePrResult> => {
   const found = await findProjectWorktree(project, input.target, tasks, isTargetInUse);
+  if (found.otherProject && found.otherProject.name !== null) {
+    throw new OfficeError(
+      409,
+      `別プロジェクト「${found.otherProject.name}」の worktree のため PR を作成できません。該当プロジェクトから操作してください`,
+    );
+  }
   if (!found.github) {
     throw new OfficeError(409, 'GitHub リポジトリではないため PR を作成できません');
   }

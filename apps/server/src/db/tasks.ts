@@ -19,6 +19,8 @@ export type ProjectWorktreeTaskRow = Readonly<{
   status: Task['status'];
   createdAt: string;
   completedAt: string | null;
+  projectId: string | null;
+  projectName: string | null;
   workspacePath: string;
   directories: readonly string[];
   worktrees: readonly TaskWorktree[];
@@ -93,7 +95,7 @@ export const createTaskQueries = (sql: Database, requireAgent: (id: string) => A
   const saveWorktrees = (id: string, trees: TaskWorktree[]) =>
     sql.run('UPDATE tasks SET worktrees = ? WHERE id = ?', [JSON.stringify(trees), id]);
 
-  const listProjectTasksForWorktrees = (projectId: string): ProjectWorktreeTaskRow[] =>
+  const listTasksForWorktrees = (): ProjectWorktreeTaskRow[] =>
     sql
       .query<
         {
@@ -102,22 +104,31 @@ export const createTaskQueries = (sql: Database, requireAgent: (id: string) => A
           status: Task['status'];
           createdAt: string;
           completedAt: string | null;
+          projectId: string | null;
+          projectName: string | null;
           workspacePath: string;
           directories: string;
           worktrees: string | null;
         },
-        [string]
+        []
       >(
-        `SELECT id, title, status, createdAt, completedAt, workspacePath, directories, worktrees
-        FROM tasks WHERE projectId = ? ORDER BY createdAt DESC, rowid DESC`,
+        `SELECT t.id, t.title, t.status, t.createdAt, t.completedAt,
+        t.projectId, p.name AS projectName,
+        t.workspacePath, t.directories, t.worktrees
+        FROM tasks t
+        LEFT JOIN projects p ON p.id = t.projectId
+        WHERE t.projectId IS NOT NULL OR t.worktrees IS NOT NULL
+        ORDER BY t.createdAt DESC, t.rowid DESC`,
       )
-      .all(projectId)
+      .all()
       .map((row) => ({
         id: row.id,
         title: row.title,
         status: row.status,
         createdAt: row.createdAt,
         completedAt: row.completedAt,
+        projectId: row.projectId,
+        projectName: row.projectName,
         workspacePath: row.workspacePath,
         directories: JSON.parse(row.directories || '[]') as string[],
         worktrees: row.worktrees ? (JSON.parse(row.worktrees) as TaskWorktree[]) : [],
@@ -281,7 +292,7 @@ export const createTaskQueries = (sql: Database, requireAgent: (id: string) => A
     getWorktrees,
     saveWorktrees,
     worktreesInUse,
-    listProjectTasksForWorktrees,
+    listTasksForWorktrees,
     markWorktreeDiscarded,
     getTaskScope,
     requireTask,

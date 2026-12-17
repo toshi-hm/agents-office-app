@@ -27,6 +27,9 @@ const formatCreatedAt = (iso: string): string => {
 };
 
 const prDisabledReason = (worktree: ProjectWorktree): string | null => {
+  if (worktree.otherProject?.name) {
+    return `別プロジェクト「${worktree.otherProject.name}」の worktree のため PR を作成できません`;
+  }
   if (!worktree.github) return 'GitHub リポジトリではないため PR を作成できません';
   if (worktree.inUse) return '進行中の依頼が使用しているため PR を作成できません';
   if (worktree.dirty) return '未コミットの変更があるため、先にコミットしてください';
@@ -42,6 +45,7 @@ export const WorktreeListItem = ({
   highlighted,
   busy,
   prUrl,
+  defaultPrOpen = false,
   onOpen,
   onCreatePr,
   onDelete,
@@ -51,17 +55,24 @@ export const WorktreeListItem = ({
   highlighted: boolean;
   busy: boolean;
   prUrl?: string | undefined;
+  defaultPrOpen?: boolean;
   onOpen: (app: OpenWorktreeApp) => void;
   onCreatePr: (input: Omit<CreateWorktreePrInput, 'target'>) => Promise<boolean>;
   onDelete: () => void;
   onOpenTask: (taskId: string) => void;
 }) => {
-  const [prOpen, setPrOpen] = useState(false);
+  const [prOpen, setPrOpen] = useState(defaultPrOpen);
   const [title, setTitle] = useState(() => defaultWorktreePrTitle(worktree));
   const [body, setBody] = useState('');
   const [draft, setDraft] = useState(false);
   const prBlockReason = prDisabledReason(worktree);
   const deleteLoss = worktreeDeleteLoss(worktree);
+  const otherProjectName = worktree.otherProject?.name ?? null;
+  const deleteBlockReason = otherProjectName
+    ? `別プロジェクト「${otherProjectName}」の worktree のため削除できません`
+    : worktree.inUse
+      ? '進行中の依頼が使用しているため削除できません'
+      : null;
 
   const togglePrForm = () => {
     if (!prOpen) {
@@ -90,6 +101,16 @@ export const WorktreeListItem = ({
       <div className="worktree-item__head">
         <div className="worktree-item__title-group">
           <code className="worktree-item__branch">{worktree.branch}</code>
+          {worktree.otherProject && (
+            <span
+              className="chip"
+              data-activity={worktree.otherProject.name ? 'external' : undefined}
+            >
+              {worktree.otherProject.name
+                ? `別プロジェクト: ${worktree.otherProject.name}`
+                : '削除済みプロジェクト'}
+            </span>
+          )}
           {worktree.inUse && (
             <span className="chip" data-status="running">
               使用中
@@ -152,13 +173,12 @@ export const WorktreeListItem = ({
           confirmLabel={
             deleteLoss ? `${deleteLoss}も失われます。削除する` : 'worktree とブランチを削除'
           }
-          disabled={busy || worktree.inUse}
+          disabled={busy || Boolean(deleteBlockReason)}
           title={
-            worktree.inUse
-              ? '進行中の依頼が使用しているため削除できません'
-              : deleteLoss
-                ? `worktree と専用ブランチを削除します（${deleteLoss}も失われます）`
-                : 'worktree と専用ブランチを削除します'
+            deleteBlockReason ??
+            (deleteLoss
+              ? `worktree と専用ブランチを削除します（${deleteLoss}も失われます）`
+              : 'worktree と専用ブランチを削除します')
           }
           onConfirm={onDelete}
         >
@@ -169,6 +189,9 @@ export const WorktreeListItem = ({
 
       {prOpen && (
         <div className="worktree-pr-form">
+          {!worktree.original && (
+            <p className="field-hint">ベースブランチは GitHub の既定ブランチになります</p>
+          )}
           <div className="field">
             <label htmlFor={`pr-title-${worktree.branch}`}>PR タイトル</label>
             <input

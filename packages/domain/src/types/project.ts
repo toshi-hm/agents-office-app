@@ -46,7 +46,7 @@ export type ProjectWorktree = Readonly<{
   top: string;
   /** Branch checked out in this worktree (e.g. agents-office/repo-1234abcd). */
   branch: string;
-  /** Original branch when created (empty if detached). */
+  /** Original branch when created (empty if detached or unknown). */
   original: string;
   /** ISO timestamp when this worktree was created. */
   createdAt: string;
@@ -62,6 +62,11 @@ export type ProjectWorktree = Readonly<{
   inUse: boolean;
   /** Linked requests using this worktree, newest first. */
   tasks: readonly WorktreeTaskLink[];
+  /**
+   * Set when this worktree belongs to another project sharing the same repository.
+   * `name` is `null` if that project has since been deleted.
+   */
+  otherProject?: Readonly<{ id: string; name: string | null }>;
 }>;
 
 export type OpenWorktreeApp = 'finder' | 'editor';
