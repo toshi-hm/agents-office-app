@@ -85,13 +85,20 @@ export const findOpenDatabase = (lsofOutput: string): string | null =>
  */
 export const requireIdle = (installed: string) => {
   const ps = read(['ps', '-axo', 'pid=,command=']);
-  if (findAppPids(ps, installed).length === 0) return;
+  const apps = findAppPids(ps, installed);
+  if (apps.length === 0) return;
+  // Each copy may keep its own data, and only one database is checked below.
+  if (apps.length > 1) {
+    throw new Error(
+      'Agents Office が複数起動しています。すべて終了してから実行してください（アプリは終了していません）。',
+    );
+  }
   const servers = findPidsUnder(ps, `${installed.replace(/\/+$/, '')}/Contents/Resources/`);
   const lsof = servers.length
     ? Bun.spawnSync(['/usr/sbin/lsof', '-a', '-p', servers.join(','), '-Fn']).stdout.toString()
     : '';
   const database = findOpenDatabase(lsof);
-  if (!database) {
+  if (!database || !existsSync(database)) {
     throw new Error(
       '作業中の依頼があるか確かめられませんでした。Agents Office を終了してから実行してください。',
     );
