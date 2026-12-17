@@ -5,7 +5,7 @@
 
 複数の AI エージェント（**Claude Code / Codex / Antigravity (`agy`) / デモシミュレーション**）を、Mac 上の**小さな 3D バーチャルオフィス**で可視化・管理するネイティブデスクトップアプリです。
 
-`~/work/agents-office`（Web / WSL2 版）をベースに、**Tauri v2 + Bun** で macOS ネイティブアプリとして再設計しました（Node.js 不使用）。
+**Tauri v2 + Bun** で作っています（Node.js 不使用）。
 
 ![通常オフィスモードの画面。左に社員の一覧、中央に 3D のオフィス、右に社長への依頼欄と稼働の集計が並ぶ](docs/images/office-full.jpg)
 
