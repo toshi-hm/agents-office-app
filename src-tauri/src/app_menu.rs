@@ -236,8 +236,13 @@ pub fn handle_menu_event(app: &AppHandle, id: &str) {
     }
 }
 
-fn open_url(url: &str) {
-    let _ = std::process::Command::new("open").arg(url).spawn();
+fn open_url(url: &'static str) {
+    // Waits on a worker thread so the finished `open` does not stay behind as a zombie.
+    tauri::async_runtime::spawn_blocking(move || {
+        let _ = std::process::Command::new("/usr/bin/open")
+            .arg(url)
+            .status();
+    });
 }
 
 /// Shows the keys the user chose next to the menu items.
