@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { OfficeActions } from './application/actions/office-actions.ts';
+import { ChatComposer } from './components/molecules/ChatComposer.tsx';
 import { AttachmentBar, AttachmentContext } from './components/organisms/AttachmentBar.tsx';
 import { AgentInspector } from './components/organisms/AgentInspector.tsx';
 import { SettingsModal } from './components/organisms/SettingsModal.tsx';
@@ -380,6 +381,103 @@ describe('desktop screens', () => {
       expect(html).toContain(label);
     expect(html).toContain('Antigravity');
     expect(html).toContain('フォルダ選択はデスクトップアプリで利用できます');
+    // Non-reserving form does not show the 4000-character limit hint.
+    expect(html).not.toContain('残り 4000 文字');
+  });
+
+  test('task dialog shows prompt length limit including attachments when reserving', () => {
+    const reservingHtml = renderToStaticMarkup(
+      createElement(
+        AttachmentContext,
+        { value: host },
+        createElement(TaskModal, {
+          snapshot: busy,
+          agentId: 'p1',
+          onReserve: async () => {},
+          canBrowse: false,
+          onPickDirectory: async () => null,
+          onSubmit: async () => {},
+          onClose: noop,
+          initialForm: { runAt: '', prompt: '確認して' },
+        }),
+      ),
+    );
+    expect(reservingHtml).toContain('残り 3996 文字');
+
+    const overHtml = renderToStaticMarkup(
+      createElement(
+        AttachmentContext,
+        { value: host },
+        createElement(TaskModal, {
+          snapshot: busy,
+          agentId: 'p1',
+          onReserve: async () => {},
+          canBrowse: false,
+          onPickDirectory: async () => null,
+          onSubmit: async () => {},
+          onClose: noop,
+          initialForm: { runAt: '2099-01-01T10:00', prompt: 'あ'.repeat(3950) },
+          initialAttachments: [
+            '/Users/demo/project/src/first-file.ts',
+            '/Users/demo/project/src/second-file.ts',
+          ],
+        }),
+      ),
+    );
+    expect(overHtml).toContain('文字超過');
+    expect(overHtml).toContain('4000文字まで');
+    expect(overHtml).toContain('添付ファイルのパスを含む');
+    expect(overHtml).toContain('role="alert"');
+    expect(overHtml).toContain('aria-invalid="true"');
+    expect(overHtml).toContain('依頼内容は4000文字までです');
+    expect(overHtml).toContain('disabled="">予約する<kbd>');
+  });
+
+  test('chat composer counts attachment paths and blocks submission over 4000 chars', () => {
+    const empty = renderToStaticMarkup(
+      createElement(ChatComposer, {
+        busy: false,
+        onSend: async () => true,
+        voice: () => null,
+      }),
+    );
+    expect(empty).not.toContain('maxLength="4000"');
+    expect(empty).not.toContain('maxlength="4000"');
+    expect(empty).toContain('残り 4000 文字');
+
+    const withAttachment = renderToStaticMarkup(
+      createElement(ChatComposer, {
+        busy: false,
+        onSend: async () => true,
+        voice: () => null,
+        initialPrompt: '見てください',
+        initialAttachments: ['/work/a.ts'],
+      }),
+    );
+    const used = '見てください\n\n添付ファイル:\n- /work/a.ts'.length;
+    expect(withAttachment).toContain(`残り ${4000 - used} 文字（添付ファイルのパスを含む）`);
+    expect(withAttachment).not.toContain('disabled=""');
+    expect(withAttachment).not.toContain('aria-invalid="true"');
+
+    const over = renderToStaticMarkup(
+      createElement(ChatComposer, {
+        busy: false,
+        onSend: async () => true,
+        voice: () => null,
+        initialPrompt: 'あ'.repeat(3950),
+        initialAttachments: [
+          '/Users/demo/project/src/first-file.ts',
+          '/Users/demo/project/src/second-file.ts',
+        ],
+      }),
+    );
+    expect(over).toContain('文字超過');
+    expect(over).toContain('4000文字まで');
+    expect(over).toContain('添付ファイルのパスを含む');
+    expect(over).toContain('field-hint--error');
+    expect(over).toContain('role="alert"');
+    expect(over).toContain('aria-invalid="true"');
+    expect(over).toContain('disabled=""');
   });
 });
 

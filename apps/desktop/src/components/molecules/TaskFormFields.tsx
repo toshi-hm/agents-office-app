@@ -4,6 +4,7 @@ import { describeDirectory } from '../../domain/project/project-format.ts';
 import { replaceSpeech } from '../../domain/task/append-speech.ts';
 import { TITLE_LIMIT, changeTaskProvider, deriveTaskTitle } from '../../domain/task/task-form.ts';
 import type { TaskForm } from '../../domain/task/task-form.ts';
+import { PromptLengthHint } from '../atoms/PromptLengthHint.tsx';
 import { TextAreaField } from '../atoms/TextAreaField.tsx';
 import { TextField } from '../atoms/TextField.tsx';
 import { WorkspaceField } from '../atoms/WorkspaceField.tsx';
@@ -22,6 +23,9 @@ export const TaskFormFields = ({
   templates,
   voice,
   attachments,
+  promptLimit,
+  promptLength,
+  hasAttachments = false,
 }: {
   form: TaskForm;
   agent: Agent | undefined;
@@ -33,9 +37,16 @@ export const TaskFormFields = ({
   voice: VoiceSlot;
   /** Shown under the request text. */
   attachments?: ReactNode;
+  /** Shown when a length limit applies (for reservations). */
+  promptLimit?: number;
+  /** Length including attached paths when `promptLimit` is set. */
+  promptLength?: number;
+  hasAttachments?: boolean;
 }) => {
   const patch = (next: Partial<TaskForm>) => onUpdate((current) => ({ ...current, ...next }));
   const project = projects.find(({ id }) => id === form.projectId);
+  const effectiveLength = promptLength ?? form.prompt.length;
+  const overLimit = promptLimit !== undefined && effectiveLength > promptLimit;
   return (
     <>
       <div className="voice-field">
@@ -44,6 +55,7 @@ export const TaskFormFields = ({
           data-autofocus
           rows={5}
           value={form.prompt}
+          aria-invalid={overLimit || undefined}
           placeholder="例: READMEを読んで、改善点を3つ提案してください。"
           onChange={(prompt) => patch({ prompt })}
         />
@@ -56,6 +68,13 @@ export const TaskFormFields = ({
       </div>
       {templates}
       {attachments}
+      {promptLimit !== undefined && (
+        <PromptLengthHint
+          length={effectiveLength}
+          limit={promptLimit}
+          hasAttachments={hasAttachments}
+        />
+      )}
       <TextField
         label="件名（省略可）"
         value={form.title}

@@ -254,12 +254,27 @@ test('schedules are managed over HTTP and can be run at once', async () => {
     ]) {
       expect((await api('/schedules', 'POST', invalid)).status).toBe(400);
     }
+    const longTitle = await api('/schedules', 'POST', { ...input, title: 'あ'.repeat(201) });
+    expect(longTitle.status).toBe(400);
+    expect(((await longTitle.json()) as { error: string }).error).toContain('200');
+    const longSchedulePrompt = await api('/schedules', 'POST', {
+      ...input,
+      prompt: 'あ'.repeat(4001),
+    });
+    expect(longSchedulePrompt.status).toBe(400);
+    expect(((await longSchedulePrompt.json()) as { error: string }).error).toContain('4000');
     expect((await api('/schedules', 'POST', { ...input, agentId: 'missing' })).status).toBe(404);
 
     const once = { ...reservation, runAt: new Date(Date.now() + 60000).toISOString() };
     expect(
       (await api('/schedules', 'POST', { ...once, runAt: new Date(0).toISOString() })).status,
     ).toBe(400);
+    const longReservation = await api('/schedules', 'POST', {
+      ...once,
+      prompt: 'あ'.repeat(4001),
+    });
+    expect(longReservation.status).toBe(400);
+    expect(((await longReservation.json()) as { error: string }).error).toContain('4000');
     expect((await api('/schedules', 'POST', once)).status).toBe(201);
     const [pending] = (await snapshot()).schedules ?? [];
     expect(pending?.runAt).toBe(once.runAt);
@@ -279,6 +294,16 @@ test('schedules are managed over HTTP and can be run at once', async () => {
 
     const paused = await api('/schedules/' + schedule.id, 'PATCH', { enabled: false });
     expect(((await paused.json()) as { schedule: TaskSchedule }).schedule.enabled).toBe(false);
+    const longPatchPrompt = await api('/schedules/' + schedule.id, 'PATCH', {
+      prompt: 'あ'.repeat(4001),
+    });
+    expect(longPatchPrompt.status).toBe(400);
+    expect(((await longPatchPrompt.json()) as { error: string }).error).toContain('4000');
+    const longPatchTitle = await api('/schedules/' + schedule.id, 'PATCH', {
+      title: 'あ'.repeat(201),
+    });
+    expect(longPatchTitle.status).toBe(400);
+    expect(((await longPatchTitle.json()) as { error: string }).error).toContain('200');
     expect((await api('/schedules/' + schedule.id, 'PATCH', {})).status).toBe(400);
     expect((await api('/schedules/missing', 'PATCH', { enabled: true })).status).toBe(404);
 

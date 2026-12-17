@@ -377,6 +377,21 @@ test('archives and restores a task and keeps additional instructions in the same
       kind: 'instruction',
       text: '完了後の追加指示',
     });
+
+    // Prompt length limit (4000 chars including attachment paths).
+    const overPrompt =
+      'あ'.repeat(3950) +
+      '\n\n添付ファイル:\n- /Users/demo/project/file-one.ts\n- /Users/demo/project/file-two.ts';
+    expect(overPrompt.length).toBeGreaterThan(4000);
+    const rejected = await office.api(path + '/instruct', 'POST', { prompt: overPrompt });
+    expect(rejected.status).toBe(400);
+    const rejectedBody = (await rejected.json()) as { error: string };
+    expect(rejectedBody.error).toContain('4000');
+    expect(rejectedBody.error).toContain('文字まで');
+
+    const exact = await office.api(path + '/instruct', 'POST', { prompt: 'あ'.repeat(4000) });
+    expect(exact.status).toBe(200);
+    await office.waitFor((snapshot) => readTask(snapshot)?.status === 'succeeded');
   } finally {
     await office.close();
   }

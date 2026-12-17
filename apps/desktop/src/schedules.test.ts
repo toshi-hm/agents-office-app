@@ -151,5 +151,7 @@ describe('schedule dialog', () => {
     );
     expect(html).toContain('まだ定期依頼はありません');
     expect(html).toContain('追加する');
+    expect(html).toContain('残り 4000 文字');
+    expect(html).not.toContain('maxlength="4000"');
   });
 });

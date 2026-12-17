@@ -37,6 +37,7 @@ import {
   createTaskForm,
   deriveTaskTitle,
   isRelayComplete,
+  reservationProblem,
   retargetTaskForm,
 } from './domain/task/task-form.ts';
 import { TEAMS, agent, approval, log, snapshot, task } from './test-fixtures.ts';
@@ -208,6 +209,33 @@ describe('task form', () => {
     });
     // A project deleted meanwhile is dropped.
     expect(buildTaskInput({ ...form, projectId: 'gone' }, projects).projectId).toBeUndefined();
+  });
+
+  test('checks reservation prompt length including attachments before date validation', () => {
+    const now = new Date('2026-12-17T10:00:00');
+    const future = '2026-12-17T12:00';
+    const base = createTaskForm(claude);
+    // Non-reserved requests have no 4000-char limit.
+    expect(reservationProblem({ ...base, prompt: 'あ'.repeat(5000), runAt: null }, now)).toBeNull();
+    // Reserved with empty or future runAt explains the 4000-char limit immediately.
+    expect(reservationProblem({ ...base, prompt: 'あ'.repeat(5000), runAt: '' }, now)).toBe(
+      '依頼内容は4000文字までです',
+    );
+    expect(reservationProblem({ ...base, prompt: 'あ'.repeat(5000), runAt: future }, now)).toBe(
+      '依頼内容は4000文字までです',
+    );
+    // 3950 chars + 2 attachment paths pushes total over 4000.
+    const attachments = [
+      '/Users/demo/project/src/first-file.ts',
+      '/Users/demo/project/src/second-file.ts',
+    ];
+    expect(
+      reservationProblem({ ...base, prompt: 'あ'.repeat(3950), runAt: future }, now, attachments),
+    ).toBe('依頼内容は4000文字までです');
+    // Exact 4000 chars passes.
+    expect(
+      reservationProblem({ ...base, prompt: 'あ'.repeat(4000), runAt: future }, now),
+    ).toBeNull();
   });
 });
 

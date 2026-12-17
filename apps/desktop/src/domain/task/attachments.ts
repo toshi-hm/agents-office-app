@@ -7,6 +7,10 @@ export const appendAttachments = (prompt: string, paths: readonly string[]): str
     ? prompt
     : `${prompt.trimEnd()}\n\n${ATTACHMENTS_HEADING}\n${paths.map((path) => `- ${path}`).join('\n')}`;
 
+/** Length in UTF-16 code units once attached paths are appended, matching the server limit. */
+export const promptLengthWithAttachments = (prompt: string, paths: readonly string[]): number =>
+  appendAttachments(prompt, paths).length;
+
 /** Adds new paths after the current ones, each path once. */
 export const mergeAttachments = (
   current: readonly string[],

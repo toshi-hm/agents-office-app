@@ -4,6 +4,7 @@ import {
   attachmentName,
   hasOutsideAttachment,
   mergeAttachments,
+  promptLengthWithAttachments,
 } from './domain/task/attachments.ts';
 
 describe('appendAttachments', () => {
@@ -15,6 +16,20 @@ describe('appendAttachments', () => {
     expect(appendAttachments('これを見て\n', ['/Users/a/x.png', '/tmp/b c.txt'])).toBe(
       'これを見て\n\n添付ファイル:\n- /Users/a/x.png\n- /tmp/b c.txt',
     );
+  });
+});
+
+describe('promptLengthWithAttachments', () => {
+  test('counts UTF-16 code units matching appendAttachments', () => {
+    expect(promptLengthWithAttachments('直して', [])).toBe(3);
+    expect(promptLengthWithAttachments('直して  \n', [])).toBe(6);
+    const paths = ['/Users/a/x.png', '/tmp/b c.txt'];
+    expect(promptLengthWithAttachments('これを見て  \n', paths)).toBe(
+      appendAttachments('これを見て  \n', paths).length,
+    );
+    // Surrogate-pair emoji count as 2 UTF-16 code units, matching server length checks.
+    expect(promptLengthWithAttachments('🌱', [])).toBe(2);
+    expect(promptLengthWithAttachments('🌱', ['/a'])).toBe('🌱\n\n添付ファイル:\n- /a'.length);
   });
 });
 
