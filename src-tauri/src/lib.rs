@@ -44,7 +44,7 @@ pub fn run() {
         .manage(TrayRenderCache::default())
         .setup(|app| {
             let handle = app.handle().clone();
-            app_menu::setup_app_menu(&handle)?;
+            app_menu::setup_app_menu(&handle, &Default::default())?;
             setup_tray(&handle)?;
             let backend = ManagedBackend::start(&handle).map_err(std::io::Error::other)?;
             app.manage(backend);

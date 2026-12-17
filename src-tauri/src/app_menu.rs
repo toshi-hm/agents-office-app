@@ -7,7 +7,7 @@ use tauri::menu::{
     AboutMetadata, IsMenuItem, Menu, MenuItem, PredefinedMenuItem, Submenu, HELP_SUBMENU_ID,
     WINDOW_SUBMENU_ID,
 };
-use tauri::{AppHandle, Emitter, Manager, State, Wry};
+use tauri::{AppHandle, Emitter, Wry};
 
 use crate::tray::{focus_main_window, hide_main_window, HIDE_TO_MENUBAR_ID};
 
@@ -19,9 +19,8 @@ const RELEASES_URL: &str = "https://github.com/toshi-hm/agents-office-app/releas
 /// The tray icon's handler also sees app menu events, so command items get their own ids.
 const COMMAND_ID_PREFIX: &str = "app-menu:";
 
-/// Menu items per command, so the page can show the keys the user chose.
-#[derive(Default)]
-pub struct CommandMenuItems(HashMap<String, MenuItem<Wry>>);
+/// The keys the page chose per command, in Tauri's accelerator form such as `Cmd+Shift+M`.
+type Shortcuts = HashMap<String, Option<String>>;
 
 /// One menu entry: an app command, or a separator when the command is empty.
 type Entry = (&'static str, &'static str);
@@ -64,7 +63,7 @@ const GO_COMMANDS: &[Entry] = &[
 fn command_items(
     app: &AppHandle,
     entries: &[Entry],
-    items: &mut CommandMenuItems,
+    shortcuts: &Shortcuts,
 ) -> tauri::Result<Vec<Box<dyn IsMenuItem<Wry>>>> {
     entries
         .iter()
@@ -75,7 +74,10 @@ fn command_items(
                 }
                 let id = format!("{COMMAND_ID_PREFIX}{command}");
                 let item = MenuItem::with_id(app, id, label, true, None::<&str>)?;
-                items.0.insert(command.to_string(), item.clone());
+                // A key the menu cannot show stays page-only.
+                if let Some(accelerator) = shortcuts.get(command).cloned().flatten() {
+                    let _ = item.set_accelerator(Some(accelerator));
+                }
                 Ok(Box::new(item))
             },
         )
@@ -95,8 +97,8 @@ fn boxed<T: IsMenuItem<Wry> + 'static>(item: T) -> Box<dyn IsMenuItem<Wry>> {
     Box::new(item)
 }
 
-pub fn setup_app_menu(app: &AppHandle) -> tauri::Result<()> {
-    let mut items = CommandMenuItems::default();
+/// Builds the whole menu again when the keys change: muda cannot take a key off an item.
+pub fn setup_app_menu(app: &AppHandle, shortcuts: &Shortcuts) -> tauri::Result<()> {
     let info = app.package_info();
     let name = info.name.clone();
     let about = AboutMetadata {
@@ -114,7 +116,7 @@ pub fn setup_app_menu(app: &AppHandle) -> tauri::Result<()> {
         )?),
         boxed(PredefinedMenuItem::separator(app)?),
     ];
-    app_entries.extend(command_items(app, APP_COMMANDS, &mut items)?);
+    app_entries.extend(command_items(app, APP_COMMANDS, shortcuts)?);
     app_entries.extend([
         boxed(PredefinedMenuItem::separator(app)?),
         boxed(PredefinedMenuItem::services(app, Some("サービス"))?),
@@ -153,7 +155,7 @@ pub fn setup_app_menu(app: &AppHandle) -> tauri::Result<()> {
         boxed(PredefinedMenuItem::select_all(app, Some("すべてを選択"))?),
     ];
 
-    let mut view = command_items(app, VIEW_COMMANDS, &mut items)?;
+    let mut view = command_items(app, VIEW_COMMANDS, shortcuts)?;
     view.extend([
         boxed(PredefinedMenuItem::separator(app)?),
         boxed(PredefinedMenuItem::fullscreen(
@@ -199,17 +201,16 @@ pub fn setup_app_menu(app: &AppHandle) -> tauri::Result<()> {
             &submenu(
                 app,
                 "依頼",
-                command_items(app, REQUEST_COMMANDS, &mut items)?,
+                command_items(app, REQUEST_COMMANDS, shortcuts)?,
             )?,
             &submenu(app, "編集", edit)?,
             &submenu(app, "表示", view)?,
-            &submenu(app, "移動", command_items(app, GO_COMMANDS, &mut items)?)?,
+            &submenu(app, "移動", command_items(app, GO_COMMANDS, shortcuts)?)?,
             &window,
             &help,
         ],
     )?;
     app.set_menu(menu)?;
-    app.manage(items);
     Ok(())
 }
 
@@ -223,10 +224,11 @@ pub fn handle_menu_event(app: &AppHandle, id: &str) {
             let Some(command) = id.strip_prefix(COMMAND_ID_PREFIX) else {
                 return;
             };
-            if app
-                .try_state::<CommandMenuItems>()
-                .is_some_and(|items| items.0.contains_key(command))
-            {
+            let known = [APP_COMMANDS, REQUEST_COMMANDS, VIEW_COMMANDS, GO_COMMANDS]
+                .concat()
+                .iter()
+                .any(|&(known, _)| !known.is_empty() && known == command);
+            if known {
                 focus_main_window(app);
                 let _ = app.emit("office:menu-command", command);
             }
@@ -238,17 +240,8 @@ fn open_url(url: &str) {
     let _ = std::process::Command::new("open").arg(url).spawn();
 }
 
-/// Shows the keys the user chose next to the menu items. A key the menu cannot show is left off;
-/// the page still handles it.
+/// Shows the keys the user chose next to the menu items.
 #[tauri::command]
-pub fn set_menu_shortcuts(
-    items: State<'_, CommandMenuItems>,
-    shortcuts: HashMap<String, Option<String>>,
-) {
-    for (command, item) in &items.0 {
-        let accelerator = shortcuts.get(command).cloned().flatten();
-        if item.set_accelerator(accelerator.as_deref()).is_err() {
-            let _ = item.set_accelerator(None::<&str>);
-        }
-    }
+pub fn set_menu_shortcuts(app: AppHandle, shortcuts: Shortcuts) -> Result<(), String> {
+    setup_app_menu(&app, &shortcuts).map_err(|error| error.to_string())
 }
