@@ -72,14 +72,16 @@ export const createTaskQueries = (sql: Database, requireAgent: (id: string) => A
         .get(id)?.worktrees ?? '[]',
     );
   // Retries use the same set of worktrees. Never discard one while another request uses it.
-  const worktreesInUse = (target: string) => {
+  const worktreesInUse = (target: string, excludeTaskId?: string) => {
     const normalized = canonicalPath(target);
     const active = sql
-      .query<{ workspacePath: string; directories: string; worktrees: string | null }, []>(
-        'SELECT workspacePath, directories, worktrees FROM tasks WHERE completedAt IS NULL',
-      )
+      .query<
+        { id: string; workspacePath: string; directories: string; worktrees: string | null },
+        []
+      >('SELECT id, workspacePath, directories, worktrees FROM tasks WHERE completedAt IS NULL')
       .all();
     return active.some((row) => {
+      if (excludeTaskId && row.id === excludeTaskId) return false;
       const trees = row.worktrees ? (JSON.parse(row.worktrees) as TaskWorktree[]) : [];
       if (trees.some((tree) => canonicalPath(tree.target) === normalized)) return true;
       const dirs = JSON.parse(row.directories || '[]') as string[];
@@ -236,6 +238,8 @@ export const createTaskQueries = (sql: Database, requireAgent: (id: string) => A
       throw new OfficeError(409, 'この仕事には追加指示を送れません');
     requireAgent(task.agentId);
     if (task.completedAt) {
+      if (trees.some((tree) => worktreesInUse(tree.target)))
+        throw new OfficeError(409, '別の依頼が作業ツリーを使用中です');
       if (trees.some((tree) => tree.resolved === 'merge')) {
         for (const tree of trees) delete tree.resolved;
         saveWorktrees(id, trees);
