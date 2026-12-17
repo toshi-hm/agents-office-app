@@ -1,5 +1,6 @@
 import { OfficeError } from '../db/error.ts';
 import { checkFileAccess } from '../system/file-access.ts';
+import { attachmentsInWorktrees } from '../projects/attachments.ts';
 import { readJsonBody } from './parse-body.ts';
 import { isAuthorized } from './auth.ts';
 import { clearAgentAvatar, getAgentAvatar, setAgentAvatar } from './routes/agent-avatar.ts';
@@ -145,7 +146,9 @@ export const handleRequest = async (
       );
       services.requireOpen();
       checkReviewIdle(id, services.db);
-      return json({ task: services.runner.instruct(id, prompt.trim()) });
+      // Files attached from the original checkout are read and edited in the worktree instead (#101).
+      const text = attachmentsInWorktrees(prompt.trim(), services.db.getWorktrees(id));
+      return json({ task: services.runner.instruct(id, text) });
     }
   }
   if (collection === 'tasks' && action === 'stop' && method === 'POST')
