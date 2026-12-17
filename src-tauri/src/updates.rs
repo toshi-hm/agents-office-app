@@ -124,14 +124,14 @@ mod tests {
 
     #[test]
     fn find_plugin_pids_matches_only_bundle_plugins() {
-        let bundle = "/Users/maya/Applications/Agents Office.app";
+        let bundle = "/Users/someone/Applications/Agents Office.app";
         let self_pid = std::process::id();
         let ps = format!(
-            "  123 /Users/maya/Applications/Agents Office.app/Contents/MacOS/agents-office-app\n\
-             34564 /Users/maya/Applications/Agents Office.app/Contents/PlugIns/AgentsOfficeWidget.appex/Contents/MacOS/AgentsOfficeWidget -BSServiceDomains {{}}\n\
-               456 grep /Users/maya/Applications/Agents Office.app/Contents/PlugIns/AgentsOfficeWidget.appex\n\
+            "  123 /Users/someone/Applications/Agents Office.app/Contents/MacOS/agents-office-app\n\
+             34564 /Users/someone/Applications/Agents Office.app/Contents/PlugIns/AgentsOfficeWidget.appex/Contents/MacOS/AgentsOfficeWidget -BSServiceDomains {{}}\n\
+               456 grep /Users/someone/Applications/Agents Office.app/Contents/PlugIns/AgentsOfficeWidget.appex\n\
                789 /Applications/Other.app/Contents/PlugIns/OtherWidget.appex/Contents/MacOS/OtherWidget\n\
-             {self_pid} /Users/maya/Applications/Agents Office.app/Contents/PlugIns/Self.appex/Contents/MacOS/Self\n"
+             {self_pid} /Users/someone/Applications/Agents Office.app/Contents/PlugIns/Self.appex/Contents/MacOS/Self\n"
         );
         assert_eq!(find_plugin_pids(&ps, bundle), vec![34564]);
         assert_eq!(find_plugin_pids(&ps, &format!("{bundle}/")), vec![34564]);

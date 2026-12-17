@@ -24,7 +24,7 @@
 
 ---
 
-## `~/work/agents-office`（Web / WSL 版）からの主な変更点
+## 元の Web / WSL 版からの主な変更点
 
 1. **OS 依存の刷新（Linux systemd/cgroup → macOS ネイティブプロセス管理）**
    - 元リポジトリは Windows + WSL2 前提で `systemd-run` / `systemctl --user` / `/proc` に依存していた。

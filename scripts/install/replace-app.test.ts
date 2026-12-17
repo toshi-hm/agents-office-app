@@ -68,13 +68,13 @@ describe('rollback of a failed install (#77)', () => {
 
 describe('findPluginPids', () => {
   test('matches extension processes under installed/Contents/PlugIns/ only', () => {
-    const installed = '/Users/maya/Applications/Agents Office.app';
+    const installed = '/Users/someone/Applications/Agents Office.app';
     const psOutput = [
-      '  123 /Users/maya/Applications/Agents Office.app/Contents/MacOS/agents-office-app',
-      '34564 /Users/maya/Applications/Agents Office.app/Contents/PlugIns/AgentsOfficeWidget.appex/Contents/MacOS/AgentsOfficeWidget -BSServiceDomains {}',
-      '  456 grep /Users/maya/Applications/Agents Office.app/Contents/PlugIns/AgentsOfficeWidget.appex',
+      '  123 /Users/someone/Applications/Agents Office.app/Contents/MacOS/agents-office-app',
+      '34564 /Users/someone/Applications/Agents Office.app/Contents/PlugIns/AgentsOfficeWidget.appex/Contents/MacOS/AgentsOfficeWidget -BSServiceDomains {}',
+      '  456 grep /Users/someone/Applications/Agents Office.app/Contents/PlugIns/AgentsOfficeWidget.appex',
       '  789 /Applications/Other.app/Contents/PlugIns/OtherWidget.appex/Contents/MacOS/OtherWidget',
-      ` ${process.pid} /Users/maya/Applications/Agents Office.app/Contents/PlugIns/Self.appex/Contents/MacOS/Self`,
+      ` ${process.pid} /Users/someone/Applications/Agents Office.app/Contents/PlugIns/Self.appex/Contents/MacOS/Self`,
     ].join('\n');
 
     expect(findPluginPids(psOutput, installed)).toEqual([34564]);
@@ -84,12 +84,12 @@ describe('findPluginPids', () => {
 
 describe('findAppPids', () => {
   test('matches the app under installed/Contents/MacOS/, not its server or widgets', () => {
-    const installed = '/Users/maya/Applications/Agents Office.app';
+    const installed = '/Users/someone/Applications/Agents Office.app';
     const psOutput = [
-      '  123 /Users/maya/Applications/Agents Office.app/Contents/MacOS/agents-office-app --launched-at-login',
-      '  124 /Users/maya/Applications/Agents Office.app/Contents/Resources/_up_/node_modules/bun run index.js',
-      '34564 /Users/maya/Applications/Agents Office.app/Contents/PlugIns/AgentsOfficeWidget.appex/Contents/MacOS/AgentsOfficeWidget',
-      '  200 /Users/maya/work/agents-office-app/src-tauri/target/release/bundle/macos/Agents Office.app/Contents/MacOS/agents-office-app',
+      '  123 /Users/someone/Applications/Agents Office.app/Contents/MacOS/agents-office-app --launched-at-login',
+      '  124 /Users/someone/Applications/Agents Office.app/Contents/Resources/_up_/node_modules/bun run index.js',
+      '34564 /Users/someone/Applications/Agents Office.app/Contents/PlugIns/AgentsOfficeWidget.appex/Contents/MacOS/AgentsOfficeWidget',
+      '  200 /Users/someone/work/agents-office-app/src-tauri/target/release/bundle/macos/Agents Office.app/Contents/MacOS/agents-office-app',
     ].join('\n');
 
     expect(findAppPids(psOutput, installed)).toEqual([123]);
