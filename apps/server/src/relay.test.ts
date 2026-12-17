@@ -3,9 +3,17 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { composeRelayPrompt, shouldStartRelay, type Task } from '@agents-office-app/domain';
-import { openOfficeDb, type OfficeDb } from './db.ts';
+import { openOfficeDb, OfficeError, type OfficeDb } from './db.ts';
 import { retryTask } from './http/routes/retry-task.ts';
 import { createRunner } from './runner.ts';
+
+const retry = async (db: OfficeDb, runner: ReturnType<typeof createRunner>, id: string) => {
+  const response = retryTask(id, (value, status) => Response.json(value, { status }), {
+    db,
+    runner,
+  });
+  return ((await response.json()) as { task: Task }).task;
+};
 
 const waitUntil = async (predicate: () => boolean) => {
   for (let attempt = 0; attempt < 400; attempt++) {
@@ -168,7 +176,7 @@ test('refuses a relay to someone who does not exist', () => {
   }
 });
 
-test('a retry of a failed request keeps what was lined up after it', async () => {
+test('a retry of a failed request moves the pending relay off the original task', async () => {
   const db = openOfficeDb();
   const runner = createRunner(
     db,
@@ -184,17 +192,268 @@ test('a retry of a failed request keeps what was lined up after it', async () =>
       relay: [{ agentId: 'agent-demo', prompt: '書いてください' }],
     });
     db.finishTask(task.id, 'failed', 'だめでした');
-    const response = retryTask(task.id, (value, status) => Response.json(value, { status }), {
-      db,
-      runner,
-    });
-    const { task: retried } = (await response.json()) as { task: Task };
+    const retried = await retry(db, runner, task.id);
+    expect(db.getRelay(task.id)).toBeNull();
     expect(db.getRelay(retried.id)?.steps).toEqual([
+      { agentId: 'agent-demo', prompt: '書いてください' },
+    ]);
+    const tasks = db.snapshot().tasks;
+    expect(tasks.find((item) => item.id === task.id)?.relay).toBeUndefined();
+    expect(tasks.find((item) => item.id === retried.id)?.relayFromTaskId).toBeUndefined();
+  } finally {
+    await runner.close();
+    db.close();
+  }
+});
+
+test('reopening a failed task after retrying it starts the relay only once (#111)', async () => {
+  const db = openOfficeDb();
+  const runner = createRunner(
+    db,
+    () => {},
+    () => {},
+    0,
+  );
+  try {
+    const original = db.createTask({
+      agentId: 'agent-demo',
+      title: '調べる',
+      prompt: '調べてください',
+      relay: [{ agentId: 'agent-demo', prompt: '書いてください' }],
+    });
+    db.finishTask(original.id, 'failed', 'だめでした');
+    const retried = await retry(db, runner, original.id);
+    runner.instruct(original.id, 'やり直して');
+    await waitUntil(
+      () =>
+        finished(db)() &&
+        db.snapshot().tasks.find((task) => task.id === original.id)?.status === 'succeeded' &&
+        db.snapshot().tasks.find((task) => task.id === retried.id)?.status === 'succeeded',
+    );
+    const tasks = db.snapshot().tasks;
+    expect(tasks).toHaveLength(3);
+    const relayed = tasks.filter((task) => task.relayFromTaskId);
+    expect(relayed).toHaveLength(1);
+    expect(relayed[0]?.relayFromTaskId).toBe(retried.id);
+    expect(relayed[0]?.status).toBe('succeeded');
+    expect(db.getRelay(original.id)).toBeNull();
+    expect(db.getRelay(retried.id)?.nextTaskId).toBe(relayed[0]!.id);
+  } finally {
+    await runner.close();
+    db.close();
+  }
+});
+
+test('a second retry of the same failed task does not duplicate the relay', async () => {
+  const db = openOfficeDb();
+  const runner = createRunner(
+    db,
+    () => {},
+    () => {},
+    60_000,
+  );
+  try {
+    const original = db.createTask({
+      agentId: 'agent-demo',
+      title: '調べる',
+      prompt: '調べてください',
+      relay: [{ agentId: 'agent-demo', prompt: '書いてください' }],
+    });
+    db.finishTask(original.id, 'failed', 'だめでした');
+    const firstRetry = await retry(db, runner, original.id);
+    const secondRetry = await retry(db, runner, original.id);
+    expect(db.getRelay(original.id)).toBeNull();
+    expect(db.getRelay(firstRetry.id)?.steps).toEqual([
+      { agentId: 'agent-demo', prompt: '書いてください' },
+    ]);
+    expect(db.getRelay(secondRetry.id)).toBeNull();
+  } finally {
+    await runner.close();
+    db.close();
+  }
+});
+
+test('chained retries carry the pending relay forward to the newest attempt', async () => {
+  const db = openOfficeDb();
+  const runner = createRunner(
+    db,
+    () => {},
+    () => {},
+    60_000,
+  );
+  try {
+    const first = db.createTask({
+      agentId: 'agent-demo',
+      title: '調べる',
+      prompt: '調べてください',
+      relay: [{ agentId: 'agent-demo', prompt: '書いてください' }],
+    });
+    db.finishTask(first.id, 'failed', 'だめでした');
+    const second = await retry(db, runner, first.id);
+    await runner.stop(second.id);
+    await waitUntil(finished(db));
+    const third = await retry(db, runner, second.id);
+    expect(db.getRelay(first.id)).toBeNull();
+    expect(db.getRelay(second.id)).toBeNull();
+    expect(db.getRelay(third.id)?.steps).toEqual([
       { agentId: 'agent-demo', prompt: '書いてください' },
     ]);
   } finally {
     await runner.close();
     db.close();
+  }
+});
+
+test('retrying a task whose relay already started keeps its history and gives the retry no relay', async () => {
+  const db = openOfficeDb();
+  const runner = createRunner(
+    db,
+    () => {},
+    () => {},
+    60_000,
+  );
+  try {
+    const first = db.createTask({
+      agentId: 'agent-demo',
+      title: '調べる',
+      prompt: '調べてください',
+      relay: [{ agentId: 'agent-demo', prompt: '書いてください' }],
+    });
+    const next = db.startRelay(db.finishTask(first.id, 'succeeded', '結果'))!;
+    db.finishTask(next.id, 'succeeded', '完了');
+    db.addTaskInstruction(first.id, 'もう一度確認して');
+    db.finishTask(first.id, 'failed', '失敗');
+    const retried = await retry(db, runner, first.id);
+    expect(db.getRelay(first.id)?.nextTaskId).toBe(next.id);
+    expect(db.getRelay(retried.id)).toBeNull();
+  } finally {
+    await runner.close();
+    db.close();
+  }
+});
+
+test('retrying rolls back cleanly when a pending relay target agent was deleted', async () => {
+  const db = openOfficeDb();
+  const runner = createRunner(
+    db,
+    () => {},
+    () => {},
+    60_000,
+  );
+  try {
+    const target = db.createAgent({
+      displayName: '離脱した社員',
+      role: 'employee',
+      provider: 'demo',
+      teamId: 'team-dev',
+    });
+    const original = db.createTask({
+      agentId: 'agent-demo',
+      title: '調べる',
+      prompt: '調べてください',
+      relay: [{ agentId: target.id, prompt: '書いてください' }],
+    });
+    db.finishTask(original.id, 'failed', 'だめでした');
+    db.deleteAgent(target.id);
+    expect(() =>
+      retryTask(original.id, (value, status) => Response.json(value, { status }), { db, runner }),
+    ).toThrow('Agent not found');
+    expect(db.snapshot().tasks).toHaveLength(1);
+    expect(db.getRelay(original.id)?.steps).toEqual([
+      { agentId: target.id, prompt: '書いてください' },
+    ]);
+  } finally {
+    await runner.close();
+    db.close();
+  }
+});
+
+test('reopening a failed task without retrying still triggers its relay on success', async () => {
+  const db = openOfficeDb();
+  const runner = createRunner(
+    db,
+    () => {},
+    () => {},
+    0,
+  );
+  try {
+    const original = db.createTask({
+      agentId: 'agent-demo',
+      title: '調べる',
+      prompt: '調べてください',
+      relay: [{ agentId: 'agent-demo', prompt: '書いてください' }],
+    });
+    db.finishTask(original.id, 'failed', 'だめでした');
+    runner.instruct(original.id, 'やり直して');
+    await waitUntil(() => db.snapshot().tasks.length === 2 && finished(db)());
+    const tasks = db.snapshot().tasks;
+    const relayed = tasks.find((task) => task.relayFromTaskId === original.id);
+    expect(relayed?.status).toBe('succeeded');
+    expect(db.getRelay(original.id)?.nextTaskId).toBe(relayed!.id);
+  } finally {
+    await runner.close();
+    db.close();
+  }
+});
+
+test('blocks retrying or reopening a completed task while another active task uses the same worktree', async () => {
+  const worktreeDir = mkdtempSync(join(tmpdir(), 'agents-office-relay-tree-'));
+  const db = openOfficeDb();
+  const runner = createRunner(
+    db,
+    () => {},
+    () => {},
+    60_000,
+  );
+  try {
+    const tree = {
+      top: '/repo',
+      target: worktreeDir,
+      branch: 'topic',
+      original: 'main',
+      base: 'abc',
+    };
+    const original = db.createTask({
+      agentId: 'agent-demo',
+      title: '実装',
+      prompt: '実装してください',
+      projectId: 'project',
+      workspacePath: tree.target,
+      relay: [{ agentId: 'agent-demo', prompt: '確認してください' }],
+    });
+    db.saveWorktrees(original.id, [tree]);
+    db.finishTask(original.id, 'failed', 'だめでした');
+
+    const retried = await retry(db, runner, original.id);
+    expect(db.worktreesInUse(tree.target)).toBe(true);
+
+    // Follow-up instruction to original while retry is active is rejected with 409.
+    let instructError: unknown;
+    try {
+      db.addTaskInstruction(original.id, 'やり直して');
+    } catch (error) {
+      instructError = error;
+    }
+    expect(instructError).toBeInstanceOf(OfficeError);
+    expect((instructError as OfficeError).status).toBe(409);
+
+    // Retrying original again while first retry is active is also rejected with 409 and leaves DB unchanged.
+    let retryError: unknown;
+    try {
+      retryTask(original.id, (value, status) => Response.json(value, { status }), { db, runner });
+    } catch (error) {
+      retryError = error;
+    }
+    expect(retryError).toBeInstanceOf(OfficeError);
+    expect((retryError as OfficeError).status).toBe(409);
+    expect(db.snapshot().tasks).toHaveLength(2);
+    expect(db.getRelay(retried.id)?.steps).toEqual([
+      { agentId: 'agent-demo', prompt: '確認してください' },
+    ]);
+  } finally {
+    await runner.close();
+    db.close();
+    rmSync(worktreeDir, { recursive: true, force: true });
   }
 });
 
