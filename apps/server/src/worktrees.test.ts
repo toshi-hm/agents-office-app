@@ -1,11 +1,14 @@
 import { afterAll, describe, expect, test } from 'bun:test';
 import { existsSync } from 'node:fs';
-import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, realpath, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { ProjectWorktree } from '@agents-office-app/domain';
+import { OfficeError } from './db/error.ts';
 import { openOfficeDb } from './db/open-db.ts';
+import { canonicalPath } from './db/tasks.ts';
 import { createOfficeServer } from './http/create-server.ts';
+import { taskChanges } from './http/routes/changes.ts';
 import { checkoutWorktrees, gitAsync } from './projects/git.ts';
 import {
   createProjectWorktreePr,
@@ -529,6 +532,153 @@ describe('project worktree management', () => {
       expect(instructErr.error).toContain('worktree は削除されています');
     } finally {
       await server.close();
+    }
+  });
+
+  test('deleting a merged worktree via project panel preserves merge state on shared tasks', async () => {
+    const db = openOfficeDb();
+    try {
+      const { repo, treesDir } = await initRepo();
+      const project = await db.createProject({
+        name: 'merged-cleanup',
+        directories: [repo],
+        useWorktree: true,
+      });
+      const { worktrees } = await checkoutWorktrees([repo], treesDir);
+      const tree = worktrees[0]!;
+      const taskA = db.createTask({
+        title: 'A',
+        prompt: 'implement',
+        agentId: 'agent-demo',
+        projectId: project.id,
+        workspacePath: tree.target,
+        relay: [{ agentId: 'agent-demo', prompt: 'review' }],
+      });
+      db.saveWorktrees(taskA.id, [tree]);
+      await writeFile(join(tree.target, 'feature.txt'), 'done\n');
+      await git(tree.target, 'add', 'feature.txt');
+      await git(tree.target, 'commit', '-m', 'add feature');
+
+      const taskB = db.startRelay(db.finishTask(taskA.id, 'succeeded', 'done A'))!;
+      db.finishTask(taskB.id, 'succeeded', 'done B');
+
+      const services = { db, requireOpen: () => {} };
+      const [cardA] = await taskChanges(taskA.id, new Request('http://localhost'), services);
+      await taskChanges(
+        taskA.id,
+        new Request('http://localhost', {
+          method: 'POST',
+          body: JSON.stringify({
+            action: 'merge',
+            branch: cardA!.branch,
+            version: cardA!.version,
+          }),
+        }),
+        services,
+      );
+
+      const mergedCommit = db.getWorktrees(taskA.id)[0]?.mergedCommit;
+      expect(mergedCommit).toBeTruthy();
+
+      await deleteProjectWorktree(
+        project,
+        tree.target,
+        db.listProjectTasksForWorktrees(project.id),
+        db.worktreesInUse,
+        db.markWorktreeDiscarded,
+      );
+
+      expect(existsSync(tree.target)).toBe(false);
+      expect((await git(repo, 'branch', '--list', tree.branch)).trim()).toBe('');
+      expect(
+        await listProjectWorktrees(
+          project,
+          db.listProjectTasksForWorktrees(project.id),
+          db.worktreesInUse,
+        ),
+      ).toEqual([]);
+
+      expect(db.getWorktrees(taskA.id)[0]?.resolved).toBe('merge');
+      expect(db.getWorktrees(taskB.id)[0]?.resolved).toBe('merge');
+      expect(db.getWorktrees(taskA.id)[0]?.mergedCommit).toBe(mergedCommit);
+      expect(db.getWorktrees(taskB.id)[0]?.mergedCommit).toBe(mergedCommit);
+
+      expect(
+        (await taskChanges(taskA.id, new Request('http://localhost'), services))[0]?.resolved,
+      ).toBe('merge');
+      expect(
+        (await taskChanges(taskB.id, new Request('http://localhost'), services))[0]?.resolved,
+      ).toBe('merge');
+
+      for (const taskId of [taskA.id, taskB.id]) {
+        try {
+          db.addTaskInstruction(taskId, '続き');
+          throw new Error('Expected OfficeError');
+        } catch (error) {
+          expect(error).toBeInstanceOf(OfficeError);
+          expect((error as OfficeError).status).toBe(409);
+          expect((error as OfficeError).message).toContain('worktree は削除されています');
+        }
+      }
+    } finally {
+      db.close();
+    }
+  });
+
+  test('canonicalPath matches symlinked worktree root even after directory removal', async () => {
+    const db = openOfficeDb();
+    try {
+      const { repo } = await initRepo();
+      const base = join(root, crypto.randomUUID());
+      const realTreesDir = join(base, 'real-trees');
+      const linkTreesDir = join(base, 'link-trees');
+      await mkdir(realTreesDir, { recursive: true });
+      await symlink(realTreesDir, linkTreesDir);
+
+      const project = await db.createProject({
+        name: 'symlink-trees',
+        directories: [repo],
+        useWorktree: true,
+      });
+      const { worktrees } = await checkoutWorktrees([repo], linkTreesDir);
+      const tree = worktrees[0]!;
+      const realTarget = await realpath(tree.target);
+      expect(tree.target).not.toBe(realTarget);
+
+      const taskA = db.createTask({
+        title: 'A',
+        prompt: 'p',
+        agentId: 'agent-demo',
+        projectId: project.id,
+        workspacePath: tree.target,
+      });
+      const taskB = db.createTask({
+        title: 'B',
+        prompt: 'p',
+        agentId: 'agent-demo',
+        projectId: project.id,
+        workspacePath: realTarget,
+      });
+      db.saveWorktrees(taskA.id, [tree]);
+      db.saveWorktrees(taskB.id, [{ ...tree, target: realTarget }]);
+      db.finishTask(taskA.id, 'succeeded', 'ok');
+      db.finishTask(taskB.id, 'succeeded', 'ok');
+
+      await deleteProjectWorktree(
+        project,
+        tree.target,
+        db.listProjectTasksForWorktrees(project.id),
+        db.worktreesInUse,
+        db.markWorktreeDiscarded,
+      );
+
+      expect(existsSync(tree.target)).toBe(false);
+      expect(canonicalPath(tree.target)).toBe(realTarget);
+      expect(canonicalPath(realTarget)).toBe(realTarget);
+      expect(db.getWorktrees(taskA.id)[0]?.resolved).toBe('discard');
+      expect(db.getWorktrees(taskB.id)[0]?.resolved).toBe('discard');
+    } finally {
+      db.close();
     }
   });
 });
