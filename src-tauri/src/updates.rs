@@ -39,8 +39,61 @@ pub async fn install_update(app: AppHandle) -> Result<(), String> {
             || {},
         )
         .await
-        .map_err(|e| format!("アップデートできませんでした: {e}"))
+        .map_err(|e| format!("アップデートできませんでした: {e}"))?;
+    stop_widget_extensions();
+    Ok(())
 }
+
+/// Extracts PIDs of extension processes launched from `<bundle>/Contents/PlugIns/`.
+#[cfg(any(target_os = "macos", test))]
+fn find_plugin_pids(ps_output: &str, bundle: &str) -> Vec<u32> {
+    let prefix = format!("{}/Contents/PlugIns/", bundle.trim_end_matches('/'));
+    let self_pid = std::process::id();
+    ps_output
+        .lines()
+        .filter_map(|line| {
+            let trimmed = line.trim_start();
+            let split = trimmed.find(char::is_whitespace)?;
+            let pid = trimmed[..split].parse::<u32>().ok()?;
+            let command = trimmed[split..].trim_start();
+            if pid > 0 && pid != self_pid && command.starts_with(&prefix) {
+                Some(pid)
+            } else {
+                None
+            }
+        })
+        .collect()
+}
+
+/// Terminates lingering app-extension processes (e.g. WidgetKit) so macOS chronod launches
+/// the updated extension bundle instead of rejecting timelines with a bundle version mismatch.
+#[cfg(target_os = "macos")]
+fn stop_widget_extensions() {
+    let Ok(executable) = std::env::current_exe() else {
+        return;
+    };
+    let Some(bundle) = executable.ancestors().nth(3).and_then(|p| p.to_str()) else {
+        return;
+    };
+    let Ok(output) = Command::new("/bin/ps")
+        .args(["-axo", "pid=,command="])
+        .output()
+    else {
+        return;
+    };
+    if !output.status.success() {
+        return;
+    }
+    let ps_output = String::from_utf8_lossy(&output.stdout);
+    for pid in find_plugin_pids(&ps_output, bundle) {
+        let _ = Command::new("/bin/kill")
+            .args(["-TERM", &pid.to_string()])
+            .status();
+    }
+}
+
+#[cfg(not(target_os = "macos"))]
+fn stop_widget_extensions() {}
 
 #[derive(Default)]
 pub struct RestartRequested(AtomicBool);
@@ -62,5 +115,25 @@ pub fn reopen_if_requested(app: &AppHandle) {
         if let Some(bundle) = executable.ancestors().nth(3) {
             let _ = Command::new("/usr/bin/open").arg("-n").arg(bundle).status();
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::find_plugin_pids;
+
+    #[test]
+    fn find_plugin_pids_matches_only_bundle_plugins() {
+        let bundle = "/Users/maya/Applications/Agents Office.app";
+        let self_pid = std::process::id();
+        let ps = format!(
+            "  123 /Users/maya/Applications/Agents Office.app/Contents/MacOS/agents-office-app\n\
+             34564 /Users/maya/Applications/Agents Office.app/Contents/PlugIns/AgentsOfficeWidget.appex/Contents/MacOS/AgentsOfficeWidget -BSServiceDomains {{}}\n\
+               456 grep /Users/maya/Applications/Agents Office.app/Contents/PlugIns/AgentsOfficeWidget.appex\n\
+               789 /Applications/Other.app/Contents/PlugIns/OtherWidget.appex/Contents/MacOS/OtherWidget\n\
+             {self_pid} /Users/maya/Applications/Agents Office.app/Contents/PlugIns/Self.appex/Contents/MacOS/Self\n"
+        );
+        assert_eq!(find_plugin_pids(&ps, bundle), vec![34564]);
+        assert_eq!(find_plugin_pids(&ps, &format!("{bundle}/")), vec![34564]);
     }
 }
