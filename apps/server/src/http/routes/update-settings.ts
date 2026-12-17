@@ -14,7 +14,13 @@ export const updateSettings = async (
   { db, changed, requireOpen }: Pick<RouteServices, 'db' | 'changed' | 'requireOpen'>,
 ) => {
   const input = await readJsonBody<UpdateSettingsInput>(request, {
-    commonPrompt: (value) => text(value) && (value as string).length <= COMMON_PROMPT_LIMIT,
+    commonPrompt: (value) => {
+      if (!text(value)) return false;
+      if (value.length > COMMON_PROMPT_LIMIT) {
+        return `共通の事前プロンプトは${COMMON_PROMPT_LIMIT}文字までです`;
+      }
+      return true;
+    },
     macFileAccess: (value) => typeof value === 'boolean',
     logRetentionDays: isLogRetentionDays,
     integrations: (value) =>

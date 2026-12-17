@@ -1,6 +1,8 @@
 import type { ProviderKind, ReasoningEffort } from './agent.ts';
 import type { RelayStep } from './inputs.ts';
 
+export const INSTRUCTION_PROMPT_LIMIT = 4000;
+
 export type TaskKind = 'task' | 'consultation' | 'proposal';
 
 export type TaskStatus =

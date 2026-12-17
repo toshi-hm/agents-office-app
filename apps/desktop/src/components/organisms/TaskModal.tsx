@@ -1,5 +1,6 @@
 import { TemplatePicker } from './TemplatePicker.tsx';
 import { useEffect, useState } from 'react';
+import { SCHEDULE_PROMPT_LIMIT } from '@agents-office-app/domain';
 import type {
   CreateReservationInput,
   CreateTaskInput,
@@ -7,7 +8,7 @@ import type {
 } from '@agents-office-app/domain';
 import { useDialogForm } from '../../application/hooks/useDialogForm.ts';
 import { useNow } from '../../application/hooks/useNow.ts';
-import { appendAttachments } from '../../domain/task/attachments.ts';
+import { appendAttachments, promptLengthWithAttachments } from '../../domain/task/attachments.ts';
 import {
   buildReservationInput,
   buildTaskInput,
@@ -16,6 +17,7 @@ import {
   reservationProblem,
   retargetTaskForm,
 } from '../../domain/task/task-form.ts';
+import type { TaskForm } from '../../domain/task/task-form.ts';
 import { RelayStepsField } from '../molecules/RelayStepsField.tsx';
 import { TaskReservationField } from '../molecules/TaskReservationField.tsx';
 import { TaskAssigneeField } from '../molecules/TaskAssigneeField.tsx';
@@ -33,6 +35,8 @@ export const TaskModal = ({
   onReserve,
   onVisitDesk,
   onClose,
+  initialForm,
+  initialAttachments = [],
 }: {
   snapshot: OfficeSnapshot;
   agentId: string;
@@ -42,18 +46,22 @@ export const TaskModal = ({
   onSubmit: (input: CreateTaskInput) => Promise<void>;
   onReserve: (input: CreateReservationInput) => Promise<void>;
   onClose: () => void;
+  /** For tests; starts as a fresh form in the app. */
+  initialForm?: Partial<TaskForm>;
+  /** For tests; starts empty in the app. */
+  initialAttachments?: readonly string[];
 }) => {
   const find = (id: string) => snapshot.agents.find((agent) => agent.id === id);
   // Captured once: snapshot refreshes must never overwrite what is being typed.
-  const [form, setForm] = useState(() => createTaskForm(find(agentId)));
+  const [form, setForm] = useState(() => ({ ...createTaskForm(find(agentId)), ...initialForm }));
   const { busy, error, submit, browse } = useDialogForm(onPickDirectory);
   const [speaking, setSpeaking] = useState(false);
-  const [attachments, setAttachments] = useState<readonly string[]>([]);
+  const [attachments, setAttachments] = useState<readonly string[]>(initialAttachments);
   const project = snapshot.projects?.find(({ id }) => id === form.projectId);
   const agent = find(form.agentId);
   const targetId = agent?.id;
   const reserving = form.runAt !== null;
-  const problem = reservationProblem(form, new Date(useNow(reserving, 15_000)));
+  const problem = reservationProblem(form, new Date(useNow(reserving, 15_000)), attachments);
   useEffect(() => {
     if (targetId) onVisitDesk?.(targetId);
   }, [targetId, onVisitDesk]);
@@ -119,6 +127,9 @@ export const TaskModal = ({
             }
           />
         }
+        promptLimit={reserving ? SCHEDULE_PROMPT_LIMIT : undefined}
+        promptLength={reserving ? promptLengthWithAttachments(form.prompt, attachments) : undefined}
+        hasAttachments={attachments.length > 0}
         onUpdate={setForm}
         onBrowse={() =>
           browse(form.workspacePath, (workspacePath) =>

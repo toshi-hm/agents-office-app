@@ -1,3 +1,4 @@
+import { INSTRUCTION_PROMPT_LIMIT } from '@agents-office-app/domain';
 import { OfficeError } from '../db/error.ts';
 import { checkFileAccess } from '../system/file-access.ts';
 import { attachmentsInWorktrees } from '../projects/attachments.ts';
@@ -136,11 +137,15 @@ export const handleRequest = async (
       const { prompt } = await readJsonBody<{ prompt: string }>(
         request,
         {
-          prompt: (value) =>
-            typeof value === 'string' &&
-            !value.includes('\0') &&
-            value.trim().length > 0 &&
-            value.length <= 4000,
+          prompt: (value) => {
+            if (typeof value !== 'string' || value.includes('\0') || value.trim().length === 0) {
+              return false;
+            }
+            if (value.length > INSTRUCTION_PROMPT_LIMIT) {
+              return `追加指示は${INSTRUCTION_PROMPT_LIMIT}文字までです（添付ファイルのパスを含みます）`;
+            }
+            return true;
+          },
         },
         ['prompt'],
       );

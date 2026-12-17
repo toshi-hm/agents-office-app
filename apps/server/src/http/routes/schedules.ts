@@ -10,15 +10,19 @@ import type { JsonResponse, RouteServices } from './types.ts';
 
 type Services = Pick<RouteServices, 'db' | 'changed' | 'requireOpen' | 'scheduler'>;
 
-const filled = (limit: number) => (value: unknown) =>
-  typeof value === 'string' &&
-  value.trim().length > 0 &&
-  value.length <= limit &&
-  !value.includes('\0');
+const filled =
+  (limit: number, overLimitMessage?: string) =>
+  (value: unknown): boolean | string => {
+    if (typeof value !== 'string' || value.trim().length === 0 || value.includes('\0')) {
+      return false;
+    }
+    if (value.length > limit) return overLimitMessage ?? false;
+    return true;
+  };
 
 const scheduleFields = {
-  title: filled(200),
-  prompt: filled(SCHEDULE_PROMPT_LIMIT),
+  title: filled(200, '題名は200文字までです'),
+  prompt: filled(SCHEDULE_PROMPT_LIMIT, `依頼内容は${SCHEDULE_PROMPT_LIMIT}文字までです`),
   agentId: filled(200),
   time: isScheduleTime,
   weekdays: isWeekdayList,
@@ -28,7 +32,10 @@ const scheduleFields = {
 const { projectId: _project, ...reservationTaskFields } = taskFields;
 const reservationFields = {
   ...reservationTaskFields,
-  prompt: filled(SCHEDULE_PROMPT_LIMIT),
+  prompt: filled(
+    SCHEDULE_PROMPT_LIMIT,
+    `依頼内容は${SCHEDULE_PROMPT_LIMIT}文字までです（添付ファイルのパスを含みます）`,
+  ),
   // Only a time still to come: one already past would be sent without the user seeing it wait.
   runAt: (value: unknown) => typeof value === 'string' && Date.parse(value) > Date.now(),
 };

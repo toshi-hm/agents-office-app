@@ -2,13 +2,14 @@ import { OfficeError } from '../db/error.ts';
 
 type Body = Record<string, unknown>;
 const MAX_RELAY_STEPS = 5;
-type Rule = (value: unknown) => boolean;
-const nonEmpty: Rule = (value) =>
+type Rule = (value: unknown) => boolean | string;
+const nonEmpty = (value: unknown): boolean =>
   typeof value === 'string' && value.trim().length > 0 && !value.includes('\0');
-export const text: Rule = (value) => typeof value === 'string' && !value.includes('\0');
+export const text = (value: unknown): value is string =>
+  typeof value === 'string' && !value.includes('\0');
 export const oneOf =
-  (...values: string[]): Rule =>
-  (value) =>
+  (...values: string[]) =>
+  (value: unknown): boolean =>
     typeof value === 'string' && values.includes(value);
 const settings = {
   provider: oneOf('claude', 'codex', 'agy', 'demo'),
@@ -68,9 +69,12 @@ export const validateBody = <T>(input: Body, fields: Record<string, Rule>, requi
     if (!Object.hasOwn(input, name)) throw new OfficeError(400, 'Missing field: ' + name);
   }
   for (const [name, value] of Object.entries(input)) {
-    if (!Object.hasOwn(fields, name) || !fields[name]!(value)) {
+    if (!Object.hasOwn(fields, name)) {
       throw new OfficeError(400, 'Invalid field: ' + name);
     }
+    const result = fields[name]!(value);
+    if (typeof result === 'string') throw new OfficeError(400, result);
+    if (!result) throw new OfficeError(400, 'Invalid field: ' + name);
   }
   return input as T;
 };
