@@ -71,7 +71,7 @@ export const createExecutionQueries = (
         [status, timestamp, summary, exitCode, execution.id],
       );
       const approvals = expireApprovals(sql, execution.id, timestamp);
-      return { task: finishTask(execution.taskId, status, summary), approvals };
+      return { task: finishTask(execution.taskId, status, summary, timestamp), approvals };
     },
   );
 

@@ -1,7 +1,7 @@
 import { existsSync, realpathSync } from 'node:fs';
 import { isInsideDirectory, type TaskWorktree } from '../projects/git.ts';
 import type { Database } from 'bun:sqlite';
-import type { Agent, CreateTaskInput, Task } from '@agents-office-app/domain';
+import type { Agent, CreateTaskInput, Task, TaskCompletionStatus } from '@agents-office-app/domain';
 import { OfficeError, now } from './error.ts';
 import { saveRelay } from './task-relay.ts';
 
@@ -168,10 +168,10 @@ export const createTaskQueries = (sql: Database, requireAgent: (id: string) => A
 
   const finishTask = (
     id: string,
-    status: 'succeeded' | 'failed' | 'cancelled',
+    status: TaskCompletionStatus,
     summary: string | null,
+    timestamp = now(),
   ) => {
-    const timestamp = now();
     sql.run(
       `UPDATE tasks SET status = ?, updatedAt = ?, completedAt = ?, resultSummary = ?, errorMessage = ?
       WHERE id = ?`,
