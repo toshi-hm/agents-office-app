@@ -1,8 +1,6 @@
 /** The built app: where it is, and how it is signed. Shared by local installs and releases. */
 import { existsSync, readdirSync } from 'node:fs';
-import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { identifier } from '../../src-tauri/tauri.conf.json';
 import { CERTIFICATE_NAME, pickIdentity } from './signing.ts';
 
 export const APP = 'Agents Office.app';
@@ -13,11 +11,6 @@ const root = resolve(import.meta.dir, '../..');
 // The build is told to write here, whatever this Mac's Cargo settings say.
 export const targetDirectory = join(root, 'src-tauri/target');
 export const built = join(targetDirectory, 'release/bundle/macos', APP);
-/** The installed app's database, where the app keeps it (Tauri's app data folder). */
-export const appDatabase = join(
-  process.env.AGENTS_OFFICE_DATA_DIR || join(homedir(), 'Library/Application Support', identifier),
-  'office.sqlite',
-);
 
 export const run = (command: string[], env: Record<string, string> = {}) => {
   const { exitCode } = Bun.spawnSync(command, {

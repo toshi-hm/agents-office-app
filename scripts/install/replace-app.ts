@@ -72,10 +72,31 @@ export const countActiveWork = (dbPath: string): number => {
   }
 };
 
-/** Quitting the app cancels the requests it is running, so an update waits until they end. */
-export const requireIdle = (installed: string, dbPath: string) => {
-  if (appPids(installed).length === 0) return;
-  const active = countActiveWork(dbPath);
+/** The database the running app's server has open, from `lsof -Fn` output; null if none. */
+export const findOpenDatabase = (lsofOutput: string): string | null =>
+  lsofOutput
+    .split('\n')
+    .find((line) => line.startsWith('n') && line.endsWith('/office.sqlite'))
+    ?.slice(1) ?? null;
+
+/**
+ * Quitting the app cancels the requests it is running, so an update waits until they end. The
+ * database is the one the running server has open, wherever AGENTS_OFFICE_DATA_DIR put it.
+ */
+export const requireIdle = (installed: string) => {
+  const ps = read(['ps', '-axo', 'pid=,command=']);
+  if (findAppPids(ps, installed).length === 0) return;
+  const servers = findPidsUnder(ps, `${installed.replace(/\/+$/, '')}/Contents/Resources/`);
+  const lsof = servers.length
+    ? Bun.spawnSync(['/usr/sbin/lsof', '-a', '-p', servers.join(','), '-Fn']).stdout.toString()
+    : '';
+  const database = findOpenDatabase(lsof);
+  if (!database) {
+    throw new Error(
+      '作業中の依頼があるか確かめられませんでした。Agents Office を終了してから実行してください。',
+    );
+  }
+  const active = countActiveWork(database);
   if (active > 0) {
     throw new Error(
       `作業中の依頼が ${active} 件あります。終わってから実行してください（アプリは終了していません）。`,
@@ -112,11 +133,11 @@ export const findAppPids = (psOutput: string, installed: string): number[] =>
  * hides it in the menu bar, so an update would otherwise always ask to quit it first.
  * SIGTERM takes the app's normal exit: its server stops and the widgets are told to reload.
  */
-export const stopRunningApp = (installed: string, dbPath: string): boolean => {
+export const stopRunningApp = (installed: string): boolean => {
   const pids = appPids(installed);
   if (pids.length === 0) return false;
   // shortcut: a request that starts between this check and the exit is cancelled; it is milliseconds.
-  requireIdle(installed, dbPath);
+  requireIdle(installed);
   console.log('Agents Office を終了します。配置のあとで起動し直します。');
   for (const pid of pids) {
     try {
@@ -135,10 +156,10 @@ export const stopRunningApp = (installed: string, dbPath: string): boolean => {
  * Runs `install` with the app stopped, and starts the app again afterwards if it was quit,
  * even when the install fails (then the old app, which stays in place, starts).
  */
-export const installWhileStopped = <T>(installed: string, dbPath: string, install: () => T): T => {
+export const installWhileStopped = <T>(installed: string, install: () => T): T => {
   let quit = false;
   try {
-    quit = stopRunningApp(installed, dbPath);
+    quit = stopRunningApp(installed);
     return install();
   } finally {
     if (quit) {

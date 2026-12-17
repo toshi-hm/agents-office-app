@@ -8,6 +8,7 @@ import {
   countActiveWork,
   errnoName,
   findAppPids,
+  findOpenDatabase,
   findPluginPids,
   replaceApp,
   rethrowAfterUndo,
@@ -161,5 +162,18 @@ describe('countActiveWork', () => {
     }
     db.close();
     expect(countActiveWork(dbPath)).toBe(2);
+  });
+});
+
+describe('findOpenDatabase', () => {
+  test('picks office.sqlite, not its -wal or -shm, from lsof -Fn output', () => {
+    const lsof = [
+      'p124',
+      'n/data/office.sqlite-shm',
+      'n/data/office.sqlite',
+      'n/data/office.sqlite-wal',
+    ];
+    expect(findOpenDatabase(lsof.join('\n'))).toBe('/data/office.sqlite');
+    expect(findOpenDatabase('p124\nn/dev/null')).toBeNull();
   });
 });

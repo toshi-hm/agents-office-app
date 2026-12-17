@@ -13,7 +13,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { identifier } from '../../src-tauri/tauri.conf.json';
-import { APP, appDatabase, ARCHIVE, REPOSITORY, run } from './app-bundle.ts';
+import { APP, ARCHIVE, REPOSITORY, run } from './app-bundle.ts';
 import { installWhileStopped, replaceApp, requireIdle } from './replace-app.ts';
 
 const installed = join(homedir(), 'Applications', APP);
@@ -28,7 +28,7 @@ const leafCertificate = (app: string, folder: string): string | null => {
 };
 
 const main = () => {
-  requireIdle(installed, appDatabase);
+  requireIdle(installed);
   const work = mkdtempSync(join(tmpdir(), 'agents-office-update-'));
   try {
     const certificate =
@@ -64,9 +64,7 @@ const main = () => {
     console.log('署名を確認します（証明書とアプリID）。');
     check(downloaded);
 
-    const previous = installWhileStopped(installed, appDatabase, () =>
-      replaceApp(downloaded, installed, check),
-    );
+    const previous = installWhileStopped(installed, () => replaceApp(downloaded, installed, check));
     console.log(`配置しました: ${installed}`);
     if (previous) console.log(`以前のアプリ: ${previous}`);
   } finally {
