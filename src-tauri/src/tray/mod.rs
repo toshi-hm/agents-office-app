@@ -14,15 +14,37 @@ pub use model::{TrayRenderCache, TrayState};
 
 /** Passed by the login item so the app starts in the menu bar without opening its window. */
 pub const LAUNCHED_AT_LOGIN_ARG: &str = "--launched-at-login";
+pub const HIDE_TO_MENUBAR_ID: &str = "hide-to-menubar";
 const LAUNCH_AT_LOGIN_ID: &str = "launch-at-login";
 
 pub fn focus_main_window(app: &AppHandle) {
+    #[cfg(target_os = "macos")]
+    let _ = app.set_activation_policy(tauri::ActivationPolicy::Regular);
     if let Some(win) = app.get_webview_window("main") {
         let _ = win.show();
         let _ = win.unminimize();
         let _ = win.set_focus();
     }
 }
+
+/// Hides the main window and removes the app from the Dock / Cmd+Tab on macOS so the menu bar
+/// icon, backend server, and widgets keep running in the background.
+pub fn hide_main_window(app: &AppHandle) {
+    if let Some(win) = app.get_webview_window("main") {
+        let _ = win.hide();
+        let _ = win.emit("office:window-hidden", ());
+    }
+    #[cfg(target_os = "macos")]
+    let _ = app.set_activation_policy(tauri::ActivationPolicy::Accessory);
+}
+
+#[cfg(target_os = "macos")]
+pub fn enter_background_mode(app: &AppHandle) {
+    let _ = app.set_activation_policy(tauri::ActivationPolicy::Accessory);
+}
+
+#[cfg(not(target_os = "macos"))]
+pub fn enter_background_mode(_app: &AppHandle) {}
 
 fn build_menu(app: &AppHandle, entries: &[TrayMenuEntry]) -> Result<Menu<Wry>, tauri::Error> {
     let menu = Menu::new(app)?;
@@ -39,7 +61,7 @@ fn build_menu(app: &AppHandle, entries: &[TrayMenuEntry]) -> Result<Menu<Wry>, t
                     let login = CheckMenuItem::with_id(
                         app,
                         LAUNCH_AT_LOGIN_ID,
-                        "ログイン時に起動",
+                        "ログイン時に裏で起動",
                         true,
                         on,
                         None::<&str>,
