@@ -78,9 +78,9 @@ export const createEndpoints = (request: RequestFn, requestBinary: BinaryRequest
     getVoice: () => voice('GET'),
     installVoice: () => voice('POST'),
     cancelVoiceInstall: () => voice('DELETE'),
-    transcribe: async (wav: Blob) =>
+    transcribe: async (wav: Blob, signal?: AbortSignal) =>
       (
-        (await (await requestBinary('POST', '/api/voice/transcribe', wav)).json()) as {
+        (await (await requestBinary('POST', '/api/voice/transcribe', wav, signal)).json()) as {
           text: string;
         }
       ).text,

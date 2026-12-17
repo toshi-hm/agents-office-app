@@ -75,3 +75,8 @@
   color: var(--muted);
   font-size: 12px;
 }
+/* A turning loader shows the voice button is still working, not stuck. */
+[data-voice='starting'] svg,
+[data-voice='transcribing'] svg {
+  animation: spin 0.9s linear infinite;
+}

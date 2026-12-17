@@ -8,7 +8,7 @@ import { VoiceSetupCard } from '../molecules/VoiceSetupCard.tsx';
 import type { VoiceSlot } from '../molecules/voice-slot.ts';
 
 type Voice = Readonly<{
-  transcribe: (wav: Blob) => Promise<string>;
+  transcribe: (wav: Blob, signal?: AbortSignal) => Promise<string>;
   onError: (error: unknown) => void;
   /** A new number drops whatever is being recorded. */
   session: number;
