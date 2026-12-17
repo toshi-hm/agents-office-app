@@ -138,6 +138,9 @@ test('retry creates a fresh request only for a failed or cancelled root task wit
       agentId: 'agent-demo',
       kind: 'consultation',
       workspacePath: directory,
+      // Not the agent's defaults: the retry must keep what the request chose.
+      model: 'retry-model',
+      effort: 'xhigh',
     } as const;
     const failed = db.finishTask(db.createTask(input).id, 'failed', 'Original error');
     const cancelled = db.finishTask(db.createTask(input).id, 'cancelled', null);
