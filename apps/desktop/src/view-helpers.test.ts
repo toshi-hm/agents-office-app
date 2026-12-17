@@ -23,6 +23,8 @@ import {
   formatCombo,
   isSubmitKey,
   matchShortcut,
+  menuAccelerator,
+  menuAccelerators,
   parseShortcutBindings,
   worksInTextFields,
 } from './domain/shell/shortcuts.ts';
@@ -420,6 +422,23 @@ describe('keyboard shortcuts', () => {
     expect(formatCombo(combo('m', { meta: true, shift: true }))).toBe('⇧⌘M');
     expect(formatCombo(combo('ArrowUp', { alt: true }))).toBe('⌥↑');
     expect(formatCombo(null)).toBe('');
+  });
+
+  test('shows only Cmd with a character key in the menu bar', () => {
+    expect(menuAccelerator(combo('m', { meta: true, shift: true }))).toBe('Shift+Cmd+M');
+    expect(menuAccelerator(combo(',', { meta: true }))).toBe('Cmd+,');
+    expect(menuAccelerator(combo('k', { meta: true, ctrl: true, alt: true }))).toBe(
+      'Ctrl+Alt+Cmd+K',
+    );
+    // Keys the page skips in text fields, or that the menu cannot name, stay page-only.
+    expect(menuAccelerator(combo('/'))).toBeNull();
+    expect(menuAccelerator(combo('ArrowUp', { meta: true }))).toBeNull();
+    expect(menuAccelerator(combo('+', { meta: true }))).toBeNull();
+    expect(menuAccelerator(null)).toBeNull();
+    const defaults = menuAccelerators(DEFAULT_SHORTCUTS);
+    expect(defaults['new-task']).toBe('Cmd+N');
+    expect(defaults['ask-president']).toBeNull();
+    expect(defaults['open-daily-report']).toBeNull();
   });
 });
 

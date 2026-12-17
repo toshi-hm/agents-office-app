@@ -1,15 +1,19 @@
 import { useEffect, useRef } from 'react';
 import type { TauriBridge } from '../../domain/ports/desktop-bridge.ts';
-import type { TrayAction } from '../../domain/shell/commands.ts';
-import { comboFromEvent, matchShortcut, worksInTextFields } from '../../domain/shell/shortcuts.ts';
+import {
+  comboFromEvent,
+  matchShortcut,
+  menuAccelerators,
+  worksInTextFields,
+} from '../../domain/shell/shortcuts.ts';
 import type { ShortcutAction, ShortcutBindings } from '../../domain/shell/shortcuts.ts';
 import { isEditable, isTextField } from '../../infrastructure/dom/focus-trap.ts';
 
-/** Routes keyboard shortcuts and tray menu items to one command handler. */
+/** Routes keyboard shortcuts and menu items to one command handler. */
 export const useShortcuts = (
   bridge: TauriBridge,
   bindings: ShortcutBindings,
-  onCommand: (command: ShortcutAction | TrayAction) => void,
+  onCommand: (command: ShortcutAction) => void,
 ): void => {
   // Listeners are registered once and always call the latest handler and keys.
   const command = useRef(onCommand);
@@ -38,10 +42,17 @@ export const useShortcuts = (
       if (!event.repeat) command.current(action);
     };
     window.addEventListener('keydown', handleKey);
-    const stopTray = bridge.onTrayAction((action) => command.current(action));
+    const stopMenu = bridge.onMenuCommand((action) => command.current(action));
     return () => {
       window.removeEventListener('keydown', handleKey);
-      stopTray();
+      stopMenu();
     };
   }, [bridge]);
+
+  const accelerators = JSON.stringify(menuAccelerators(bindings));
+  useEffect(() => {
+    bridge.setMenuShortcuts(JSON.parse(accelerators)).catch((error: unknown) => {
+      console.error('[menu]', error);
+    });
+  }, [bridge, accelerators]);
 };

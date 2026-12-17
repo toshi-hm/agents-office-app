@@ -1,5 +1,5 @@
 export { runCommand } from './commands.ts';
-export type { CommandContext, TrayAction } from './commands.ts';
+export type { CommandContext } from './commands.ts';
 export {
   DEFAULT_SHORTCUTS,
   SHORTCUT_COMMANDS,

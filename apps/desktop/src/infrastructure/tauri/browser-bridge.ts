@@ -33,5 +33,6 @@ export const createBrowserBridge = (env: Readonly<Record<string, unknown>>): Bri
   installUpdate: async () => {},
   restartApp: async () => {},
   onUpdateProgress: () => () => {},
-  onTrayAction: () => () => {},
+  onMenuCommand: () => () => {},
+  setMenuShortcuts: async () => {},
 });

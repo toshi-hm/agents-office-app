@@ -277,6 +277,24 @@ export const formatCombo = (value: KeyCombo | null): string => {
 export const withShortcut = (title: string, value: KeyCombo | null): string =>
   value ? `${title} (${formatCombo(value)})` : title;
 
+/**
+ * The key shown in the menu bar, in Tauri's accelerator form such as `Cmd+Shift+M`. Only Cmd with
+ * a character key: the page already runs those in text fields, so the menu acting on them changes
+ * nothing. Keys the menu cannot show are null and stay page-only.
+ */
+export const menuAccelerator = (value: KeyCombo | null): string | null => {
+  if (!value || !worksInTextFields(value) || value.key === '+') return null;
+  const modifiers = [value.ctrl && 'Ctrl', value.alt && 'Alt', value.shift && 'Shift', 'Cmd'];
+  return [...modifiers.filter(Boolean), value.key.toUpperCase()].join('+');
+};
+
+export const menuAccelerators = (
+  bindings: ShortcutBindings,
+): Readonly<Record<ShortcutCommand, string | null>> =>
+  Object.fromEntries(
+    SHORTCUT_COMMANDS.map((command) => [command, menuAccelerator(bindings[command])]),
+  ) as Record<ShortcutCommand, string | null>;
+
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
