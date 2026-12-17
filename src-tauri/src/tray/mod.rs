@@ -1,5 +1,5 @@
-mod format;
-mod model;
+pub(crate) mod format;
+pub(crate) mod model;
 
 use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::TrayIconBuilder;
@@ -15,7 +15,7 @@ pub use model::{TrayRenderCache, TrayState};
 /** Passed by the login item so the app starts in the menu bar without opening its window. */
 pub const LAUNCHED_AT_LOGIN_ARG: &str = "--launched-at-login";
 pub const HIDE_TO_MENUBAR_ID: &str = "hide-to-menubar";
-const LAUNCH_AT_LOGIN_ID: &str = "launch-at-login";
+pub(crate) const LAUNCH_AT_LOGIN_ID: &str = "launch-at-login";
 
 pub fn focus_main_window(app: &AppHandle) {
     #[cfg(target_os = "macos")]
@@ -148,6 +148,29 @@ fn toggle_launch_at_login(app: &AppHandle) {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum TrayMenuAction {
+    FocusMainWindow,
+    ToggleMini,
+    NewTask,
+    Refresh,
+    ToggleLaunchAtLogin,
+    Quit,
+}
+
+pub(crate) fn resolve_tray_menu_action(id: &str) -> Option<TrayMenuAction> {
+    match id {
+        "show" => Some(TrayMenuAction::FocusMainWindow),
+        id if is_info_menu_id(id) => Some(TrayMenuAction::FocusMainWindow),
+        "toggle-mini" => Some(TrayMenuAction::ToggleMini),
+        "new-task" => Some(TrayMenuAction::NewTask),
+        "refresh" => Some(TrayMenuAction::Refresh),
+        LAUNCH_AT_LOGIN_ID => Some(TrayMenuAction::ToggleLaunchAtLogin),
+        "quit" => Some(TrayMenuAction::Quit),
+        _ => None,
+    }
+}
+
 pub fn setup_tray(app: &AppHandle) -> Result<(), tauri::Error> {
     let initial = render_tray(&TrayState::Loading);
     let menu = build_menu(app, &initial.entries)?;
@@ -156,24 +179,25 @@ pub fn setup_tray(app: &AppHandle) -> Result<(), tauri::Error> {
         .menu(&menu)
         .tooltip(&initial.tooltip)
         .show_menu_on_left_click(true)
-        .on_menu_event(|app, event| match event.id().as_ref() {
-            "show" => focus_main_window(app),
-            id if is_info_menu_id(id) => focus_main_window(app),
-            "toggle-mini" => {
-                focus_main_window(app);
-                let _ = app.emit("office:menu-command", "toggle-mini");
-            }
-            "new-task" => {
-                focus_main_window(app);
-                let _ = app.emit("office:menu-command", "new-task");
-            }
-            "refresh" => {
-                let _ = app.emit("office:menu-command", "refresh");
-            }
-            LAUNCH_AT_LOGIN_ID => toggle_launch_at_login(app),
-            "quit" => app.exit(0),
-            _ => {}
-        });
+        .on_menu_event(
+            |app, event| match resolve_tray_menu_action(event.id().as_ref()) {
+                Some(TrayMenuAction::FocusMainWindow) => focus_main_window(app),
+                Some(TrayMenuAction::ToggleMini) => {
+                    focus_main_window(app);
+                    let _ = app.emit("office:menu-command", "toggle-mini");
+                }
+                Some(TrayMenuAction::NewTask) => {
+                    focus_main_window(app);
+                    let _ = app.emit("office:menu-command", "new-task");
+                }
+                Some(TrayMenuAction::Refresh) => {
+                    let _ = app.emit("office:menu-command", "refresh");
+                }
+                Some(TrayMenuAction::ToggleLaunchAtLogin) => toggle_launch_at_login(app),
+                Some(TrayMenuAction::Quit) => app.exit(0),
+                None => {}
+            },
+        );
 
     if let Some(icon) = app.default_window_icon().cloned() {
         builder = builder.icon(icon).icon_as_template(false);
