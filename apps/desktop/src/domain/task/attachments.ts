@@ -1,10 +1,11 @@
 /** Files handed to a CLI by path: the request names them, their contents are not copied. */
+import { ATTACHMENTS_HEADING } from '@agents-office-app/domain';
 
 /** The request with a list of attached files at the end. No files leaves it as it is. */
 export const appendAttachments = (prompt: string, paths: readonly string[]): string =>
   paths.length === 0
     ? prompt
-    : `${prompt.trimEnd()}\n\n添付ファイル:\n${paths.map((path) => `- ${path}`).join('\n')}`;
+    : `${prompt.trimEnd()}\n\n${ATTACHMENTS_HEADING}\n${paths.map((path) => `- ${path}`).join('\n')}`;
 
 /** Adds new paths after the current ones, each path once. */
 export const mergeAttachments = (

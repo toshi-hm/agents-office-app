@@ -1,4 +1,5 @@
 import type { CreateTaskInput } from '@agents-office-app/domain';
+import { attachmentsInWorktrees } from '../../projects/attachments.ts';
 import { checkoutWorktrees, inspectDirectory } from '../../projects/git.ts';
 import { readJsonBody, taskFields } from '../parse-body.ts';
 import type { JsonResponse, RouteServices } from './types.ts';
@@ -24,10 +25,12 @@ export const withProject = async (input: CreateTaskInput, db: RouteServices['db'
     : { directories: [], worktrees: [], undo: async () => {} };
   const swapped = new Map(paths.map((path, index) => [path, checkout.directories[index]!]));
   const [workspacePath, ...rest] = project.directories.map(({ path }) => swapped.get(path) ?? path);
+  // Files attached from the original checkout are read and edited in the worktree instead (#101).
+  const prompt = attachmentsInWorktrees(input.prompt, checkout.worktrees);
   return {
     input: workspacePath
-      ? { ...input, workspacePath, directories: rest }
-      : { ...input, anywhere: true },
+      ? { ...input, prompt, workspacePath, directories: rest }
+      : { ...input, prompt, anywhere: true },
     worktrees: checkout.worktrees,
     undo: checkout.undo,
   };
