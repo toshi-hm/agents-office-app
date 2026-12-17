@@ -198,6 +198,83 @@ describe('WorktreeListItem component', () => {
     );
     expect(nonGitHubHtml).not.toContain('PR を作成');
   });
+
+  test('keeps PR enabled and shows default-base hint when original branch is unknown (#102)', () => {
+    const unknownBaseHtml = renderToStaticMarkup(
+      createElement(WorktreeListItem, {
+        worktree: sampleWorktree({ original: '', ahead: null, behind: null }),
+        highlighted: false,
+        busy: false,
+        defaultPrOpen: true,
+        onOpen: noop,
+        onCreatePr: async () => true,
+        onDelete: noop,
+        onOpenTask: noop,
+      }),
+    );
+    expect(unknownBaseHtml).toContain('元ブランチと比較できません');
+    expect(unknownBaseHtml).toContain('ベースブランチは GitHub の既定ブランチになります');
+    expect(unknownBaseHtml).toContain('title="ブランチを push して GitHub の PR を作成します"');
+    expect(unknownBaseHtml).not.toMatch(
+      /disabled=""[^>]*title="ブランチを push して GitHub の PR を作成します"/,
+    );
+
+    const knownBaseHtml = renderToStaticMarkup(
+      createElement(WorktreeListItem, {
+        worktree: sampleWorktree({ original: 'main', ahead: 1, behind: 0 }),
+        highlighted: false,
+        busy: false,
+        defaultPrOpen: true,
+        onOpen: noop,
+        onCreatePr: async () => true,
+        onDelete: noop,
+        onOpenTask: noop,
+      }),
+    );
+    expect(knownBaseHtml).not.toContain('ベースブランチは GitHub の既定ブランチになります');
+  });
+
+  test('marks active and deleted other-project worktrees and blocks delete/PR for active ones (#102)', () => {
+    const activeOtherHtml = renderToStaticMarkup(
+      createElement(WorktreeListItem, {
+        worktree: sampleWorktree({ otherProject: { id: 'p2', name: 'Project B' } }),
+        highlighted: false,
+        busy: false,
+        onOpen: noop,
+        onCreatePr: async () => true,
+        onDelete: noop,
+        onOpenTask: noop,
+      }),
+    );
+    expect(activeOtherHtml).toContain('別プロジェクト: Project B');
+    expect(activeOtherHtml).toContain(
+      'title="別プロジェクト「Project B」の worktree のため PR を作成できません"',
+    );
+    expect(activeOtherHtml).toContain(
+      'title="別プロジェクト「Project B」の worktree のため削除できません"',
+    );
+    expect(activeOtherHtml).toMatch(
+      /disabled=""[^>]*title="別プロジェクト「Project B」の worktree のため PR を作成できません"/,
+    );
+    expect(activeOtherHtml).toMatch(
+      /disabled=""[^>]*title="別プロジェクト「Project B」の worktree のため削除できません"/,
+    );
+
+    const deletedOtherHtml = renderToStaticMarkup(
+      createElement(WorktreeListItem, {
+        worktree: sampleWorktree({ otherProject: { id: 'p2', name: null } }),
+        highlighted: false,
+        busy: false,
+        onOpen: noop,
+        onCreatePr: async () => true,
+        onDelete: noop,
+        onOpenTask: noop,
+      }),
+    );
+    expect(deletedOtherHtml).toContain('削除済みプロジェクト');
+    expect(deletedOtherHtml).toContain('title="ブランチを push して GitHub の PR を作成します"');
+    expect(deletedOtherHtml).not.toContain('disabled=""');
+  });
 });
 
 describe('worktree navigation links', () => {
