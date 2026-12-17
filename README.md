@@ -158,7 +158,7 @@ Tauri アプリの起動時に `AGENTS_OFFICE_DATA_DIR` を指定すると、Bun
 bun run install:mac
 ```
 
-ビルドして固定の証明書で署名し、`~/Applications` に配置します。ウィジェットも一緒に入ります。入れない場合は `bun run install:mac --no-widgets` を使います。証明書の作り方は [Mac 全体のファイル操作](docs/architecture/mac-file-access.md#macos-の権限) を参照してください。
+ビルドして固定の証明書で署名し、`~/Applications` に配置します。ウィジェットも一緒に入ります。入れない場合は `bun run install:mac --no-widgets` を使います。アプリを起動したまま（メニューバーに常駐したままでも）実行できます。ビルドの間はアプリを動かしたままにし、置き換える直前に終了して、置き換えた後に起動し直します。証明書の作り方は [Mac 全体のファイル操作](docs/architecture/mac-file-access.md#macos-の権限) を参照してください。
 
 ### 配布と更新
 

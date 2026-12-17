@@ -1,9 +1,18 @@
+import { Database } from 'bun:sqlite';
 import { describe, expect, test } from 'bun:test';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { constants } from 'node:os';
-import { errnoName, findPluginPids, replaceApp, rethrowAfterUndo } from './replace-app.ts';
+import {
+  countActiveWork,
+  errnoName,
+  findAppPids,
+  findOpenDatabase,
+  findPluginPids,
+  replaceApp,
+  rethrowAfterUndo,
+} from './replace-app.ts';
 
 const fakeApp = (path: string, marker: string) => {
   mkdirSync(join(path, 'Contents'), { recursive: true });
@@ -73,6 +82,20 @@ describe('findPluginPids', () => {
   });
 });
 
+describe('findAppPids', () => {
+  test('matches the app under installed/Contents/MacOS/, not its server or widgets', () => {
+    const installed = '/Users/maya/Applications/Agents Office.app';
+    const psOutput = [
+      '  123 /Users/maya/Applications/Agents Office.app/Contents/MacOS/agents-office-app --launched-at-login',
+      '  124 /Users/maya/Applications/Agents Office.app/Contents/Resources/_up_/node_modules/bun run index.js',
+      '34564 /Users/maya/Applications/Agents Office.app/Contents/PlugIns/AgentsOfficeWidget.appex/Contents/MacOS/AgentsOfficeWidget',
+      '  200 /Users/maya/work/agents-office-app/src-tauri/target/release/bundle/macos/Agents Office.app/Contents/MacOS/agents-office-app',
+    ].join('\n');
+
+    expect(findAppPids(psOutput, installed)).toEqual([123]);
+  });
+});
+
 // ditto and codesign exist only on macOS; the macOS build job runs these.
 describe.skipIf(process.platform !== 'darwin')('replaceApp', () => {
   test('installs the new app and moves the old one to the trash', () => {
@@ -124,5 +147,33 @@ describe.skipIf(process.platform !== 'darwin')('replaceApp', () => {
     const previous = replaceApp(source, installed, () => {}, join(trash, 'missing'));
     expect(markerOf(installed)).toBe('new');
     expect(markerOf(previous!)).toBe('old');
+  });
+});
+
+describe('countActiveWork', () => {
+  test('counts executions that are still working, and 0 without a database', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'active-work-'));
+    const dbPath = join(dir, 'office.sqlite');
+    expect(countActiveWork(dbPath)).toBe(0);
+    const db = new Database(dbPath);
+    db.run('CREATE TABLE executions (id TEXT, status TEXT)');
+    for (const status of ['active', 'waiting_approval', 'succeeded', 'cancelled']) {
+      db.run('INSERT INTO executions VALUES (?, ?)', [status, status]);
+    }
+    db.close();
+    expect(countActiveWork(dbPath)).toBe(2);
+  });
+});
+
+describe('findOpenDatabase', () => {
+  test('picks office.sqlite, not its -wal or -shm, from lsof -Fn output', () => {
+    const lsof = [
+      'p124',
+      'n/data/office.sqlite-shm',
+      'n/data/office.sqlite',
+      'n/data/office.sqlite-wal',
+    ];
+    expect(findOpenDatabase(lsof.join('\n'))).toBe('/data/office.sqlite');
+    expect(findOpenDatabase('p124\nn/dev/null')).toBeNull();
   });
 });

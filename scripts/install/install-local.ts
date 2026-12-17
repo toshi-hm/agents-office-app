@@ -12,13 +12,13 @@ import { existsSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { APP, built, findIdentity, run, signApp, targetDirectory } from './app-bundle.ts';
-import { replaceApp, requireStopped } from './replace-app.ts';
+import { installWhileStopped, replaceApp, requireIdle } from './replace-app.ts';
 
 const installed = join(homedir(), 'Applications', APP);
 
 const replaceInstalled = () => {
-  const previous = replaceApp(built, installed, (app) =>
-    run(['codesign', '--verify', '--deep', '--strict', app]),
+  const previous = installWhileStopped(installed, () =>
+    replaceApp(built, installed, (app) => run(['codesign', '--verify', '--deep', '--strict', app])),
   );
   console.log(`配置しました: ${installed}`);
   if (previous) console.log(`以前のアプリ: ${previous}`);
@@ -28,8 +28,8 @@ const replaceInstalled = () => {
 const withWidgets = !process.argv.includes('--no-widgets');
 
 const main = () => {
-  // Checked before the build, so nobody waits for it only to be told to quit the app.
-  requireStopped(installed);
+  // Checked before the build too, so nobody waits for it only to be told to wait for the work.
+  requireIdle(installed);
   const identity = process.argv.includes('--adhoc') ? '-' : findIdentity();
   if (!process.argv.includes('--skip-build')) {
     const build = withWidgets
