@@ -214,25 +214,41 @@ pub fn setup_app_menu(app: &AppHandle, shortcuts: &Shortcuts) -> tauri::Result<(
     Ok(())
 }
 
-pub fn handle_menu_event(app: &AppHandle, id: &str) {
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum AppMenuAction<'a> {
+    HideToMenubar,
+    Quit,
+    OpenUrl(&'static str),
+    Command(&'a str),
+}
+
+pub(crate) fn resolve_app_menu_action(id: &str) -> Option<AppMenuAction<'_>> {
     match id {
-        HIDE_TO_MENUBAR_ID => hide_main_window(app),
-        QUIT_ID => app.exit(0),
-        OPEN_REPOSITORY_ID => open_url(REPOSITORY_URL),
-        OPEN_RELEASES_ID => open_url(RELEASES_URL),
+        HIDE_TO_MENUBAR_ID => Some(AppMenuAction::HideToMenubar),
+        QUIT_ID => Some(AppMenuAction::Quit),
+        OPEN_REPOSITORY_ID => Some(AppMenuAction::OpenUrl(REPOSITORY_URL)),
+        OPEN_RELEASES_ID => Some(AppMenuAction::OpenUrl(RELEASES_URL)),
         id => {
-            let Some(command) = id.strip_prefix(COMMAND_ID_PREFIX) else {
-                return;
-            };
+            let command = id.strip_prefix(COMMAND_ID_PREFIX)?;
             let known = [APP_COMMANDS, REQUEST_COMMANDS, VIEW_COMMANDS, GO_COMMANDS]
                 .concat()
                 .iter()
                 .any(|&(known, _)| !known.is_empty() && known == command);
-            if known {
-                focus_main_window(app);
-                let _ = app.emit("office:menu-command", command);
-            }
+            known.then_some(AppMenuAction::Command(command))
         }
+    }
+}
+
+pub fn handle_menu_event(app: &AppHandle, id: &str) {
+    match resolve_app_menu_action(id) {
+        Some(AppMenuAction::HideToMenubar) => hide_main_window(app),
+        Some(AppMenuAction::Quit) => app.exit(0),
+        Some(AppMenuAction::OpenUrl(url)) => open_url(url),
+        Some(AppMenuAction::Command(command)) => {
+            focus_main_window(app);
+            let _ = app.emit("office:menu-command", command);
+        }
+        None => {}
     }
 }
 
@@ -249,4 +265,150 @@ fn open_url(url: &'static str) {
 #[tauri::command]
 pub fn set_menu_shortcuts(app: AppHandle, shortcuts: Shortcuts) -> Result<(), String> {
     setup_app_menu(&app, &shortcuts).map_err(|error| error.to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::tray::format::render_tray;
+    use crate::tray::model::{TrayAgentItem, TrayMenuEntry, TrayState, TraySummary, TrayTaskItem};
+    use crate::tray::{resolve_tray_menu_action, TrayMenuAction, LAUNCH_AT_LOGIN_ID};
+
+    #[test]
+    fn app_menu_ids_resolve_cleanly_and_never_trigger_tray_handler() {
+        assert_eq!(
+            resolve_app_menu_action(HIDE_TO_MENUBAR_ID),
+            Some(AppMenuAction::HideToMenubar)
+        );
+        assert_eq!(resolve_app_menu_action(QUIT_ID), Some(AppMenuAction::Quit));
+        assert_eq!(
+            resolve_app_menu_action(OPEN_REPOSITORY_ID),
+            Some(AppMenuAction::OpenUrl(REPOSITORY_URL))
+        );
+        assert_eq!(
+            resolve_app_menu_action(OPEN_RELEASES_ID),
+            Some(AppMenuAction::OpenUrl(RELEASES_URL))
+        );
+
+        let mut all_ids = vec![
+            HIDE_TO_MENUBAR_ID.to_string(),
+            QUIT_ID.to_string(),
+            OPEN_REPOSITORY_ID.to_string(),
+            OPEN_RELEASES_ID.to_string(),
+        ];
+        for &(command, _) in [APP_COMMANDS, REQUEST_COMMANDS, VIEW_COMMANDS, GO_COMMANDS]
+            .concat()
+            .iter()
+        {
+            if command.is_empty() {
+                continue;
+            }
+            let id = format!("{COMMAND_ID_PREFIX}{command}");
+            assert_eq!(
+                resolve_app_menu_action(&id),
+                Some(AppMenuAction::Command(command)),
+                "app menu command id {id} should resolve"
+            );
+            all_ids.push(id);
+        }
+
+        for id in &all_ids {
+            assert_eq!(
+                resolve_tray_menu_action(id),
+                None,
+                "app menu id {id} must not be handled by the tray menu listener"
+            );
+        }
+
+        assert_eq!(resolve_app_menu_action("app-menu:unknown"), None);
+        assert_eq!(resolve_app_menu_action(""), None);
+    }
+
+    #[test]
+    fn tray_menu_ids_resolve_cleanly_and_never_trigger_app_menu_handler() {
+        let ready = TrayState::Ready {
+            summary: TraySummary {
+                slots_used: 1,
+                slots_total: 4,
+                running_count: 1,
+                pending_approvals: 0,
+                error_count: 0,
+                running_tasks: 1,
+                queued_tasks: 0,
+                waiting_approval_tasks: 0,
+            },
+            active_tasks: vec![TrayTaskItem {
+                agent_name: "社長".to_string(),
+                title: "確認".to_string(),
+                status_label: "実行中".to_string(),
+            }],
+            hidden_active_task_count: 1,
+            agents: vec![TrayAgentItem {
+                display_name: "社長".to_string(),
+                activity_label: "実行中".to_string(),
+            }],
+        };
+
+        let states = [
+            TrayState::Loading,
+            TrayState::Reconnecting,
+            TrayState::Offline,
+            ready,
+        ];
+        for state in &states {
+            for entry in render_tray(state).entries {
+                let TrayMenuEntry::Item { id, enabled, .. } = entry else {
+                    continue;
+                };
+                assert_eq!(
+                    resolve_app_menu_action(&id),
+                    None,
+                    "tray menu id {id} must not be handled by the app menu listener"
+                );
+                if enabled {
+                    assert!(
+                        resolve_tray_menu_action(&id).is_some(),
+                        "enabled tray menu id {id} should have a tray action"
+                    );
+                } else {
+                    assert_eq!(
+                        resolve_tray_menu_action(&id),
+                        None,
+                        "disabled tray header id {id} should not resolve to an action"
+                    );
+                }
+            }
+        }
+
+        assert_eq!(
+            resolve_tray_menu_action("show"),
+            Some(TrayMenuAction::FocusMainWindow)
+        );
+        assert_eq!(
+            resolve_tray_menu_action("toggle-mini"),
+            Some(TrayMenuAction::ToggleMini)
+        );
+        assert_eq!(
+            resolve_tray_menu_action("new-task"),
+            Some(TrayMenuAction::NewTask)
+        );
+        assert_eq!(
+            resolve_tray_menu_action("refresh"),
+            Some(TrayMenuAction::Refresh)
+        );
+        assert_eq!(
+            resolve_tray_menu_action(LAUNCH_AT_LOGIN_ID),
+            Some(TrayMenuAction::ToggleLaunchAtLogin)
+        );
+        assert_eq!(resolve_tray_menu_action("quit"), Some(TrayMenuAction::Quit));
+        assert_eq!(resolve_app_menu_action(LAUNCH_AT_LOGIN_ID), None);
+    }
+
+    #[test]
+    fn info_plist_declares_japanese_localization() {
+        let plist = include_str!("../Info.plist");
+        assert!(plist.contains("<key>CFBundleDevelopmentRegion</key>"));
+        assert!(plist.contains("<key>CFBundleLocalizations</key>"));
+        assert!(plist.contains("<string>ja</string>"));
+    }
 }
