@@ -5,7 +5,10 @@ import { join } from 'node:path';
 import type { OfficeSseEvent, Task } from '@agents-office-app/domain';
 import { openOfficeDb, type OfficeDb } from './db.ts';
 import { createProfileStore, type ProfileStore } from './profiles/profile-store.ts';
-import { createAgentWithProfile } from './runner/orchestration/office-actions.ts';
+import {
+  applyOfficeActions,
+  createAgentWithProfile,
+} from './runner/orchestration/office-actions.ts';
 import { buildTaskPrompt, PROMPT_BYTE_LIMIT } from './runner/orchestration/prompt.ts';
 import { createRunner } from './runner.ts';
 
@@ -382,5 +385,76 @@ describe('orchestration', () => {
     await Bun.sleep(50);
     expect(db.requireTask(root.id).status).toBe('cancelled');
     expect(db.snapshot().health.slotsUsed).toBe(0);
+  });
+});
+
+describe('office team actions', () => {
+  const team = (id: string) => db.snapshot().teams.find((t) => t.id === id);
+
+  test('creates a department that a later create_agent in the same block can join', () => {
+    const last = Math.max(...db.snapshot().teams.map((t) => t.sortOrder));
+    const { applied, errors } = applyOfficeActions(db, profiles, [
+      { type: 'create_team', id: 'team-design', name: 'デザイン部' },
+      {
+        type: 'create_agent',
+        displayName: 'デザイナー',
+        role: 'employee',
+        teamId: 'team-design',
+        provider: 'claude',
+      },
+    ]);
+    expect(errors).toEqual([]);
+    expect(applied).toHaveLength(2);
+    expect(team('team-design')).toEqual({
+      id: 'team-design',
+      name: 'デザイン部',
+      kind: 'department',
+      color: '#64748b',
+      sortOrder: last + 1,
+    });
+    expect(db.snapshot().agents.find((a) => a.displayName === 'デザイナー')?.teamId).toBe(
+      'team-design',
+    );
+  });
+
+  test('refuses a malformed or taken id, an empty name and a bad color', () => {
+    const before = db.snapshot().teams;
+    const { applied, errors } = applyOfficeActions(db, profiles, [
+      { type: 'create_team', id: 'design', name: 'x' },
+      { type: 'create_team', id: 'team-Design', name: 'x' },
+      { type: 'create_team', id: 'team-dev', name: '第二開発部' },
+      { type: 'create_team', id: 'team-a', name: ' ' },
+      { type: 'create_team', id: 'team-b', name: 'x'.repeat(101) },
+      { type: 'create_team', id: 'team-c', name: 'x', color: 'red' },
+    ]);
+    expect(applied).toEqual([]);
+    expect(errors).toHaveLength(6);
+    expect(errors[2]).toContain('すでにあります');
+    expect(db.snapshot().teams).toEqual(before);
+  });
+
+  test('renames a department and its agents follow, but never an unknown one', () => {
+    const { errors } = applyOfficeActions(db, profiles, [
+      { type: 'update_team', teamId: 'team-note', name: '記事部', color: '#123abc' },
+      { type: 'update_team', teamId: 'team-missing', name: 'x' },
+      { type: 'update_team', teamId: 'team-dev', name: '' },
+    ]);
+    expect(errors).toHaveLength(2);
+    expect(errors[0]).toContain('team-missing');
+    expect(team('team-note')).toMatchObject({
+      name: '記事部',
+      color: '#123abc',
+      kind: 'department',
+    });
+    expect(team('team-dev')?.name).toBe('開発部');
+    expect(db.requireAgent('agent-note-lead').teamName).toBe('記事部');
+  });
+
+  test('explains both actions to the president', () => {
+    const task = db.createTask({ agentId: 'agent-president', title: 't', prompt: '組織を変えて' });
+    const prompt = buildTaskPrompt(db, profiles, task);
+    expect(prompt).toContain('"type":"create_team"');
+    expect(prompt).toContain('"type":"update_team"');
+    db.finishTask(task.id, 'cancelled', null);
   });
 });

@@ -15,6 +15,21 @@ const text = (value: unknown, name: string, limit = CONTENT_LIMIT): string => {
   return value;
 };
 
+const TEAM_ID = /^team-[a-z0-9-]+$/;
+/** Same #rrggbb form as the seeded departments. */
+const DEFAULT_TEAM_COLOR = '#64748b';
+
+const teamName = (value: unknown): string => {
+  const name = text(value, 'name', 100);
+  if (!name.trim()) throw new Error('name が必要です');
+  return name;
+};
+
+const teamColor = (value: unknown): string => {
+  if (!agentFields.avatarColor(value)) throw new Error('color が不正です');
+  return value as string;
+};
+
 /** The same rules as the HTTP API, plus a model that exists for the provider. */
 const agentInput = (fields: Record<string, unknown>): Record<string, unknown> => {
   for (const [name, value] of Object.entries(fields)) {
@@ -77,6 +92,33 @@ export const applyOfficeActions = (
       requireKnownModel({ provider: input.provider, model: input.model ?? '' });
       const agent = createAgentWithProfile(db, profiles, input);
       return `社員を追加: ${agent.displayName}（id: ${agent.id}）`;
+    }
+    if (type === 'create_team') {
+      const id = text(rest.id, 'id', 100);
+      if (!TEAM_ID.test(id)) throw new Error('id は team- で始まる英小文字・数字・ハイフンです');
+      if (db.sql.query('SELECT 1 FROM teams WHERE id = ?').get(id))
+        throw new Error(`部署 ${id} はすでにあります`);
+      const name = teamName(rest.name);
+      const color = rest.color === undefined ? DEFAULT_TEAM_COLOR : teamColor(rest.color);
+      db.sql.run(
+        `INSERT INTO teams (id, name, kind, color, sortOrder)
+         VALUES (?, ?, 'department', ?, (SELECT COALESCE(MAX(sortOrder), -1) + 1 FROM teams))`,
+        [id, name, color],
+      );
+      return `部署を追加: ${name}（id: ${id}）`;
+    }
+    if (type === 'update_team') {
+      const id = text(rest.teamId, 'teamId', 100);
+      const team = db.sql
+        .query<{ name: string; color: string }, [string]>(
+          'SELECT name, color FROM teams WHERE id = ?',
+        )
+        .get(id);
+      if (!team) throw new Error(`部署 ${id} がありません`);
+      const name = rest.name === undefined ? team.name : teamName(rest.name);
+      const color = rest.color === undefined ? team.color : teamColor(rest.color);
+      db.sql.run('UPDATE teams SET name = ?, color = ? WHERE id = ?', [name, color, id]);
+      return `部署を更新: ${name}（id: ${id}）`;
     }
     if (type === 'set_common_prompt') {
       db.updateSettings({ commonPrompt: text(rest.text, 'text', COMMON_PROMPT_LIMIT) });
