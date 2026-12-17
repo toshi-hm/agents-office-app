@@ -53,9 +53,8 @@ export const requireStopped = (installed: string) => {
   }
 };
 
-/** PIDs of app extensions (e.g. widgets) launched from `installed/Contents/PlugIns/`. */
-export const findPluginPids = (psOutput: string, installed: string): number[] => {
-  const prefix = `${installed.replace(/\/+$/, '')}/Contents/PlugIns/`;
+/** PIDs of processes whose command starts with `prefix`, other than this one. */
+const findPidsUnder = (psOutput: string, prefix: string): number[] => {
   const pids: number[] = [];
   for (const line of psOutput.split('\n')) {
     const match = /^\s*(\d+)\s+(.*)$/.exec(line);
@@ -68,6 +67,54 @@ export const findPluginPids = (psOutput: string, installed: string): number[] =>
     }
   }
   return pids;
+};
+
+/** PIDs of app extensions (e.g. widgets) launched from `installed/Contents/PlugIns/`. */
+export const findPluginPids = (psOutput: string, installed: string): number[] =>
+  findPidsUnder(psOutput, `${installed.replace(/\/+$/, '')}/Contents/PlugIns/`);
+
+/** PIDs of the app itself, launched from `installed/Contents/MacOS/`. */
+export const findAppPids = (psOutput: string, installed: string): number[] =>
+  findPidsUnder(psOutput, `${installed.replace(/\/+$/, '')}/Contents/MacOS/`);
+
+/**
+ * Quits the installed app if it is running, and says whether it was. Closing its window only
+ * hides it in the menu bar, so an update would otherwise always ask to quit it first.
+ * SIGTERM takes the app's normal exit: its server stops and the widgets are told to reload.
+ */
+export const stopRunningApp = (installed: string): boolean => {
+  const pids = findAppPids(read(['ps', '-axo', 'pid=,command=']), installed);
+  if (pids.length === 0) return false;
+  console.log('Agents Office を終了します。配置のあとで起動し直します。');
+  for (const pid of pids) {
+    try {
+      process.kill(pid, 'SIGTERM');
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'ESRCH') throw error;
+    }
+  }
+  const deadline = Date.now() + 20_000;
+  while (
+    Date.now() < deadline &&
+    findAppPids(read(['ps', '-axo', 'pid=,command=']), installed).length > 0
+  ) {
+    Bun.sleepSync(200);
+  }
+  requireStopped(installed);
+  return true;
+};
+
+/**
+ * Runs `install` with the app stopped, and starts the app again afterwards if it was running,
+ * even when the install fails (then the old app, which stays in place, starts).
+ */
+export const installWhileStopped = <T>(installed: string, install: () => T): T => {
+  const wasRunning = stopRunningApp(installed);
+  try {
+    return install();
+  } finally {
+    if (wasRunning) run(['open', installed]);
+  }
 };
 
 /**

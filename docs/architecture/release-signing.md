@@ -22,10 +22,11 @@ bun run update:mac          # 最新のリリース
 bun run update:mac v0.2.2   # 版を指定
 ```
 
-1. Agents Office が起動中なら止まる。
-2. 今のアプリの証明書を読み取り、`gh release download` で Release のアプリを取得する。
-3. Release のアプリが同じ証明書で署名され、アプリID が `jp.toshihm.agents-office` であることを `codesign` で確かめる。違えば置き換えない。
+1. 今のアプリの証明書を読み取り、`gh release download` で Release のアプリを取得する。
+2. Release のアプリが同じ証明書で署名され、アプリID が `jp.toshihm.agents-office` であることを `codesign` で確かめる。違えば置き換えない。
+3. Agents Office が起動中なら（メニューバーに常駐しているだけのときも）終了する。
 4. 今のアプリをゴミ箱に移してから置き換え、置き換えた後にもう一度確かめる。失敗したら元のアプリを戻す。
+5. 3 で終了していたら、アプリを起動し直す。置き換えに失敗したときは、元のアプリを起動する。
 
 キーチェーンの鍵は使いません。今のアプリが ad-hoc 署名のときや、アプリが無いときは、照合する証明書の SHA-1 を `AGENTS_OFFICE_CERT_SHA1` で指定します。
 

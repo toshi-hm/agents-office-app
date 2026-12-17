@@ -3,7 +3,13 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { constants } from 'node:os';
-import { errnoName, findPluginPids, replaceApp, rethrowAfterUndo } from './replace-app.ts';
+import {
+  errnoName,
+  findAppPids,
+  findPluginPids,
+  replaceApp,
+  rethrowAfterUndo,
+} from './replace-app.ts';
 
 const fakeApp = (path: string, marker: string) => {
   mkdirSync(join(path, 'Contents'), { recursive: true });
@@ -70,6 +76,20 @@ describe('findPluginPids', () => {
 
     expect(findPluginPids(psOutput, installed)).toEqual([34564]);
     expect(findPluginPids(psOutput, `${installed}/`)).toEqual([34564]);
+  });
+});
+
+describe('findAppPids', () => {
+  test('matches the app under installed/Contents/MacOS/, not its server or widgets', () => {
+    const installed = '/Users/maya/Applications/Agents Office.app';
+    const psOutput = [
+      '  123 /Users/maya/Applications/Agents Office.app/Contents/MacOS/agents-office-app --launched-at-login',
+      '  124 /Users/maya/Applications/Agents Office.app/Contents/Resources/_up_/node_modules/bun run index.js',
+      '34564 /Users/maya/Applications/Agents Office.app/Contents/PlugIns/AgentsOfficeWidget.appex/Contents/MacOS/AgentsOfficeWidget',
+      '  200 /Users/maya/work/agents-office-app/src-tauri/target/release/bundle/macos/Agents Office.app/Contents/MacOS/agents-office-app',
+    ].join('\n');
+
+    expect(findAppPids(psOutput, installed)).toEqual([123]);
   });
 });
 
