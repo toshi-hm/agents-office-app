@@ -59,7 +59,7 @@
 | `DELETE` | `/api/projects/:id` | Yes | - | `200 { ok: true }` |
 | `GET` | `/api/projects/:id/worktrees` | Yes | - | `200 { worktrees: ProjectWorktree[] }` (git is queried asynchronously) |
 | `POST` | `/api/projects/:id/worktrees` | Yes | `{ action: "open", target, app: "finder" \| "editor" }` or `{ action: "pr", target, title?, body?, draft? }` | `200 { ok: true }` / `200 WorktreePrResult` / `404` / `409` |
-| `DELETE` | `/api/projects/:id/worktrees` | Yes | `?target=<path>` (or JSON `{ target }`), `&force=1` | `200 { ok: true }` / `404` / `409` if in use or busy, or without `force=1` when the worktree has uncommitted changes or unmerged commits. `force=1` deletes them for good |
+| `DELETE` | `/api/projects/:id/worktrees` | Yes | `?target=<path>` (or JSON `{ target }`), `&force=1` | `200 { ok: true }` / `404` / `409` if in use or busy, or without `force=1` when the worktree has uncommitted changes or unmerged commits, or, for a worktree whose original branch is unknown, commits that no other branch, remote or tag contains. `force=1` deletes them for good |
 | `POST` | `/api/demo/scenario` | Yes | `{ kind?: "kickoff" \| "approval" \| "stop_all" }` | `200 { ok: true, startedTaskIds: string[] }` |
 
 Tasks handed over by another task carry `parentTaskId` (clients cannot set it). A task in status
