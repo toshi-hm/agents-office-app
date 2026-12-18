@@ -297,6 +297,34 @@ const findProjectWorktree = async (
 };
 
 /**
+ * Counts commits on `branch` that no other local branch, remote-tracking branch or tag contains —
+ * the commits `branch -D` would lose. Returns null when git cannot tell, which callers treat as
+ * unsafe (#133).
+ */
+export const countUnreachableCommits = async (
+  top: string,
+  branch: string,
+): Promise<number | null> => {
+  const ref = `refs/heads/${branch}`;
+  const result = await gitAsync([
+    '-C',
+    top,
+    'rev-list',
+    '--count',
+    ref,
+    '--not',
+    // `--exclude` patterns for `--branches` must not start with refs/heads/.
+    `--exclude=${branch}`,
+    '--branches',
+    '--remotes',
+    '--tags',
+  ]);
+  if (!result.success) return null;
+  const count = Number.parseInt(result.stdout.trim(), 10);
+  return Number.isNaN(count) ? null : count;
+};
+
+/**
  * Removes a project worktree and its dedicated branch after verifying it is unused. A worktree with
  * uncommitted changes or commits not on its original branch is removed only with `force`, because
  * `worktree remove --force` and `branch -D` lose that work for good (#100).
@@ -319,7 +347,13 @@ export const deleteProjectWorktree = async (
   if (found.inUse || isTargetInUse(found.target)) {
     throw new OfficeError(409, '進行中の依頼が使用しているため削除できません');
   }
-  if (!force && (found.dirty || (found.ahead ?? 0) > 0)) {
+  // #133: when the original branch is unknown, `ahead` is null. That is not "nothing to lose":
+  // check whether the branch holds commits no other branch, remote or tag contains.
+  const unknownBaseLoss =
+    found.ahead === null && found.branch.startsWith(AGENTS_OFFICE_BRANCH_PREFIX)
+      ? await countUnreachableCommits(found.top, found.branch)
+      : 0;
+  if (!force && (found.dirty || (found.ahead ?? 0) > 0 || unknownBaseLoss !== 0)) {
     throw new OfficeError(
       409,
       'この worktree には未コミットの変更か未マージのコミットがあります。失われてもよいことを確認してから削除してください',

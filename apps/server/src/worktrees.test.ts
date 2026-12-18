@@ -186,6 +186,75 @@ describe('project worktree management', () => {
     }
   });
 
+  test('does not drop commits of a worktree whose original branch is unknown without force (#133)', async () => {
+    const db = openOfficeDb();
+    try {
+      const { repo, treesDir } = await initRepo();
+      const project = await db.createProject({
+        name: 'unknown-base',
+        directories: [repo],
+        useWorktree: true,
+      });
+      const { worktrees } = await checkoutWorktrees([repo], treesDir);
+      const tree = worktrees[0]!;
+      // No task / saveWorktrees -> the original branch is unknown, so ahead is null.
+      const remove = (force = false) =>
+        deleteProjectWorktree(
+          project,
+          tree.target,
+          db.listTasksForWorktrees(),
+          db.worktreesInUse,
+          db.markWorktreeDiscarded,
+          force,
+        );
+
+      await writeFile(join(tree.target, 'only-here.txt'), 'unpushed work');
+      await git(tree.target, 'add', 'only-here.txt');
+      await git(tree.target, 'commit', '-m', 'only on the worktree branch');
+      const [listed] = await listProjectWorktrees(
+        project,
+        db.listTasksForWorktrees(),
+        db.worktreesInUse,
+      );
+      expect(listed!.ahead).toBeNull();
+
+      await expect(remove()).rejects.toThrow('未コミットの変更か未マージのコミットがあります');
+      expect(existsSync(tree.target)).toBe(true);
+      expect((await git(repo, 'branch', '--list', tree.branch)).trim()).not.toBe('');
+
+      await remove(true);
+      expect(existsSync(tree.target)).toBe(false);
+      expect((await git(repo, 'branch', '--list', tree.branch)).trim()).toBe('');
+    } finally {
+      db.close();
+    }
+  });
+
+  test('deletes a worktree with an unknown original branch when every commit is on another branch (#133)', async () => {
+    const db = openOfficeDb();
+    try {
+      const { repo, treesDir } = await initRepo();
+      const project = await db.createProject({
+        name: 'unknown-base-clean',
+        directories: [repo],
+        useWorktree: true,
+      });
+      const { worktrees } = await checkoutWorktrees([repo], treesDir);
+      const tree = worktrees[0]!;
+
+      await deleteProjectWorktree(
+        project,
+        tree.target,
+        db.listTasksForWorktrees(),
+        db.worktreesInUse,
+        db.markWorktreeDiscarded,
+      );
+      expect(existsSync(tree.target)).toBe(false);
+    } finally {
+      db.close();
+    }
+  });
+
   test('blocks deleting in-use worktrees and removes unused worktree + branch', async () => {
     const db = openOfficeDb();
     try {

@@ -37,7 +37,13 @@ export const defaultWorktreePrTitle = (worktree: ProjectWorktree): string =>
 export const worktreeDeleteLoss = (
   worktree: Pick<ProjectWorktree, 'dirty' | 'ahead'>,
 ): string | null => {
-  const unmerged = worktree.ahead !== null && worktree.ahead > 0 ? worktree.ahead : 0;
+  // #133: without an original branch to compare with, commits on the branch may exist only there.
+  if (worktree.ahead === null) {
+    return worktree.dirty
+      ? '未コミットの変更と、元ブランチと比較できないコミット'
+      : '元ブランチと比較できないコミット';
+  }
+  const unmerged = worktree.ahead > 0 ? worktree.ahead : 0;
   if (worktree.dirty && unmerged) return `未コミットの変更と未マージの ${unmerged} コミット`;
   if (worktree.dirty) return '未コミットの変更';
   if (unmerged) return `未マージの ${unmerged} コミット`;
