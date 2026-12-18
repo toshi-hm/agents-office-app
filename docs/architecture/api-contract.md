@@ -17,7 +17,7 @@
 
 | Method | Path | Auth | Request / Query | Response |
 | --- | --- | --- | --- | --- |
-| `GET` | `/api/health` | No | - | `200 { ok: true, version: "0.1.0", pid: number }` |
+| `GET` | `/api/health` | No | - | `200 { ok: true, version: string, pid: number }` (`version` is the root `package.json` version) |
 | `GET` | `/api/snapshot` | Yes | - | `200 OfficeSnapshot` |
 | `GET` | `/api/events` | Yes (Header or `?token=`) | - | `200 text/event-stream` (`OfficeSseEvent` JSON) |
 | `POST` | `/api/agents` | Yes | `CreateAgentInput` | `201 { agent: Agent }` |
@@ -42,6 +42,8 @@
 | `POST` | `/api/tasks/:id/stop` | Yes | - | `200 { task: Task }` |
 | `POST` | `/api/tasks/:id/retry` | Yes | - | `201 { task: Task }` / `404` if the original is missing / `409` if ineligible |
 | `GET` | `/api/tasks/:id/logs` | Yes | `?limit=200` | `200 { logs: ExecutionLog[] }` |
+| `GET` | `/api/tasks/:id/changes` | Yes | - | `200 ChangeSummary[]` (one per worktree) / `409` unless the task succeeded |
+| `POST` | `/api/tasks/:id/changes` | Yes | `ChangeAction` `{ action: "open" \| "diff" \| "merge" \| "discard", branch, version, file? }` | `200 ChangeSummary[]` (the acted-on worktree) / `404` if the worktree is missing / `409` unless the task succeeded, while another task uses the worktree, or while another change is in progress |
 | `GET` | `/api/agents/:id/logs` | Yes | `?limit=200` | `200 { logs: ExecutionLog[] }` |
 | `POST` | `/api/approvals/:id/decide` | Yes | `DecideApprovalInput` | `200 { approval: ApprovalRequest }` |
 | `GET` | `/api/templates` | Yes | - | `200 { templates: PromptTemplate[] }` |
@@ -57,7 +59,7 @@
 | `DELETE` | `/api/projects/:id` | Yes | - | `200 { ok: true }` |
 | `GET` | `/api/projects/:id/worktrees` | Yes | - | `200 { worktrees: ProjectWorktree[] }` (git is queried asynchronously) |
 | `POST` | `/api/projects/:id/worktrees` | Yes | `{ action: "open", target, app: "finder" \| "editor" }` or `{ action: "pr", target, title?, body?, draft? }` | `200 { ok: true }` / `200 WorktreePrResult` / `404` / `409` |
-| `DELETE` | `/api/projects/:id/worktrees` | Yes | `?target=<path>` (or JSON `{ target }`) | `200 { ok: true }` / `404` / `409` if in use or busy |
+| `DELETE` | `/api/projects/:id/worktrees` | Yes | `?target=<path>` (or JSON `{ target }`), `&force=1` | `200 { ok: true }` / `404` / `409` if in use or busy, or without `force=1` when the worktree has uncommitted changes or unmerged commits. `force=1` deletes them for good |
 | `POST` | `/api/demo/scenario` | Yes | `{ kind?: "kickoff" \| "approval" \| "stop_all" }` | `200 { ok: true, startedTaskIds: string[] }` |
 
 Tasks handed over by another task carry `parentTaskId` (clients cannot set it). A task in status

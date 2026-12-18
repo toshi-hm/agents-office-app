@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { version as appVersion } from '../../../package.json';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -57,7 +58,7 @@ test('health, authentication, CORS, agent CRUD, and request validation', async (
   const office = setup();
   try {
     const health = await fetch(office.baseUrl + '/api/health');
-    expect(await health.json()).toEqual({ ok: true, version: '0.1.0', pid: process.pid });
+    expect(await health.json()).toEqual({ ok: true, version: appVersion, pid: process.pid });
     for (const path of ['/snapshot', '/snapshot?token=' + office.token, '/events']) {
       const unauthenticated = await fetch(office.baseUrl + '/api' + path);
       expect(unauthenticated.status).toBe(401);
