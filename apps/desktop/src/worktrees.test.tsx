@@ -97,7 +97,12 @@ describe('worktree domain formatters', () => {
 describe('worktree deletion warnings (#100)', () => {
   test('names the work a deletion would lose', () => {
     expect(worktreeDeleteLoss({ dirty: false, ahead: 0 })).toBeNull();
-    expect(worktreeDeleteLoss({ dirty: false, ahead: null })).toBeNull();
+    expect(worktreeDeleteLoss({ dirty: false, ahead: null })).toBe(
+      '元ブランチと比較できないコミット',
+    );
+    expect(worktreeDeleteLoss({ dirty: true, ahead: null })).toBe(
+      '未コミットの変更と、元ブランチと比較できないコミット',
+    );
     expect(worktreeDeleteLoss({ dirty: true, ahead: 0 })).toBe('未コミットの変更');
     expect(worktreeDeleteLoss({ dirty: false, ahead: 2 })).toBe('未マージの 2 コミット');
     expect(worktreeDeleteLoss({ dirty: true, ahead: 3 })).toBe(
