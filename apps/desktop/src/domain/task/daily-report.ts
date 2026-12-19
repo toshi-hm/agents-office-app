@@ -16,7 +16,6 @@ type TimedExecution = Readonly<{
   run: Execution;
   startedMs: number;
   finishedMs: number;
-  finishedDate: string;
 }>;
 
 const isCompletionStatus = (status: Task['status']): status is TaskCompletionStatus =>
@@ -98,7 +97,6 @@ export const buildDailyReport = (
       run,
       startedMs: Date.parse(run.startedAt),
       finishedMs,
-      finishedDate: localDateKey(new Date(finishedMs)),
     });
     finishedRunsByTask.set(run.taskId, list);
   }
@@ -124,10 +122,9 @@ export const buildDailyReport = (
     const task = tasksById.get(completion.taskId);
     if (!task) continue;
     const matchedRuns = (finishedRunsByTask.get(completion.taskId) ?? []).filter(
-      (entry) =>
-        entry.finishedDate === date &&
-        entry.finishedMs > prevCompletedMs &&
-        entry.finishedMs <= completedMs,
+      // Every run since the previous completion belongs to this one, even when it
+      // finished on an earlier day (e.g. a delegated run before midnight) (#143).
+      (entry) => entry.finishedMs > prevCompletedMs && entry.finishedMs <= completedMs,
     );
     const executionsForEntry = matchedRuns.map((entry) => entry.run);
     const summary = pickSummary(completion, task, matchedRuns);
