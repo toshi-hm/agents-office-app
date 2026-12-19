@@ -332,7 +332,50 @@ test('retrying a task whose relay already started keeps its history and gives th
   }
 });
 
-test('retrying rolls back cleanly when a pending relay target agent was deleted', async () => {
+test('retrying skips relay steps whose agent was deleted and keeps the rest (#135)', async () => {
+  const db = openOfficeDb();
+  const runner = createRunner(
+    db,
+    () => {},
+    () => {},
+    60_000,
+  );
+  try {
+    const target = db.createAgent({
+      displayName: '離脱した社員',
+      role: 'employee',
+      provider: 'demo',
+      teamId: 'team-dev',
+    });
+    const original = db.createTask({
+      agentId: 'agent-demo',
+      title: '調べる',
+      prompt: '調べてください',
+      relay: [
+        { agentId: target.id, prompt: '書いてください' },
+        { agentId: 'agent-demo', prompt: '見直してください' },
+      ],
+    });
+    db.finishTask(original.id, 'failed', 'だめでした');
+    db.deleteAgent(target.id);
+    const response = retryTask(original.id, (value, status) => Response.json(value, { status }), {
+      db,
+      runner,
+    });
+    expect(response.status).toBe(201);
+    const { task: retried } = (await response.json()) as { task: Task };
+    expect(db.getRelay(original.id)).toBeNull();
+    expect(db.getRelay(retried.id)).toEqual({
+      steps: [{ agentId: 'agent-demo', prompt: '見直してください' }],
+      nextTaskId: null,
+    });
+  } finally {
+    await runner.close();
+    db.close();
+  }
+});
+
+test('retrying drops the relay when every step agent was deleted (#135)', async () => {
   const db = openOfficeDb();
   const runner = createRunner(
     db,
@@ -355,13 +398,14 @@ test('retrying rolls back cleanly when a pending relay target agent was deleted'
     });
     db.finishTask(original.id, 'failed', 'だめでした');
     db.deleteAgent(target.id);
-    expect(() =>
-      retryTask(original.id, (value, status) => Response.json(value, { status }), { db, runner }),
-    ).toThrow('Agent not found');
-    expect(db.snapshot().tasks).toHaveLength(1);
-    expect(db.getRelay(original.id)?.steps).toEqual([
-      { agentId: target.id, prompt: '書いてください' },
-    ]);
+    const response = retryTask(original.id, (value, status) => Response.json(value, { status }), {
+      db,
+      runner,
+    });
+    expect(response.status).toBe(201);
+    const { task: retried } = (await response.json()) as { task: Task };
+    expect(db.getRelay(original.id)).toBeNull();
+    expect(db.getRelay(retried.id)).toBeNull();
   } finally {
     await runner.close();
     db.close();

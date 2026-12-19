@@ -1,6 +1,7 @@
 import type { Database } from 'bun:sqlite';
 import { composeRelayPrompt, shouldStartRelay } from '@agents-office-app/domain';
 import type { Agent, RelayStep, Task } from '@agents-office-app/domain';
+import { OfficeError } from './error.ts';
 import type { createTaskQueries } from './tasks.ts';
 
 type TaskQueries = ReturnType<typeof createTaskQueries>;
@@ -51,7 +52,8 @@ export const createRelayQueries = (
 
   /**
    * Moves an unstarted relay onto a retry, so reopening the failed request cannot start the next
-   * step a second time. Already-started relays stay with the request that handed them on.
+   * step a second time. Already-started relays stay with the request that handed them on. Steps
+   * for agents deleted since are dropped; with none left the relay is removed.
    */
   const transferRelay = (fromTaskId: string, toTaskId: string): boolean => {
     const row = sql
@@ -60,13 +62,29 @@ export const createRelayQueries = (
       )
       .get(fromTaskId);
     if (!row || row.nextTaskId) return false;
-    const steps = JSON.parse(row.steps) as RelayStep[];
-    for (const step of steps) requireAgent(step.agentId);
+    // Steps whose agent was deleted since are skipped, so the request can still be retried (#135).
+    const steps = (JSON.parse(row.steps) as RelayStep[]).filter((step) =>
+      agentExists(step.agentId),
+    );
+    if (!steps.length) {
+      sql.run('DELETE FROM task_relays WHERE taskId = ? AND nextTaskId IS NULL', [fromTaskId]);
+      return false;
+    }
     const result = sql.run(
-      'UPDATE task_relays SET taskId = ? WHERE taskId = ? AND nextTaskId IS NULL',
-      [toTaskId, fromTaskId],
+      'UPDATE task_relays SET taskId = ?, steps = ? WHERE taskId = ? AND nextTaskId IS NULL',
+      [toTaskId, JSON.stringify(steps), fromTaskId],
     );
     return result.changes > 0;
+  };
+
+  const agentExists = (id: string) => {
+    try {
+      requireAgent(id);
+      return true;
+    } catch (error) {
+      if (error instanceof OfficeError && error.status === 404) return false;
+      throw error;
+    }
   };
 
   return { getRelay, startRelay, transferRelay };
