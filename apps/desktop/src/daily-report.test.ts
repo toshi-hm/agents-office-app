@@ -291,6 +291,41 @@ test('counts a midnight-spanning execution on the completion day with its full r
   expect(tueText).toContain('深夜完了');
 });
 
+test('counts a delegated run that finished before midnight toward the next-day completion (#143)', () => {
+  const monStart = at(23 * 3600 + 30 * 60);
+  const monDelegated = at(23 * 3600 + 40 * 60);
+  const tueStart = at(10 * 60, nextDay);
+  const tueDone = at(20 * 60, nextDay);
+  const data = snapshot({
+    tasks: [task('t1', { status: 'succeeded', createdAt: monStart, completedAt: tueDone })],
+    executions: [
+      execution('e1', 't1', {
+        startedAt: monStart,
+        finishedAt: monDelegated,
+        status: 'succeeded',
+        summary: '振り分け',
+        inputTokens: 10,
+        outputTokens: 5,
+        costUsd: 0.01,
+      }),
+      execution('e2', 't1', {
+        startedAt: tueStart,
+        finishedAt: tueDone,
+        summary: 'まとめ完了',
+        inputTokens: 30,
+        outputTokens: 15,
+        costUsd: 0.03,
+      }),
+    ],
+    taskCompletions: [completion(1, 't1', tueDone)],
+  });
+  expect(buildDailyReport(data, day).groups).toEqual([]);
+  const tueText = dailyReportMarkdown(buildDailyReport(data, nextDay));
+  expect(tueText).toContain('- 【完了】仕事t1（所要 20分0秒）');
+  expect(tueText).toContain('入力 40 / 出力 20 / 費用 $0.04');
+  expect(tueText).toContain('まとめ完了');
+});
+
 test('omits duration when a reopened task is cancelled while queued on day 2', () => {
   const monStart = at(10 * 3600);
   const monDone = at(10 * 3600 + 60);
