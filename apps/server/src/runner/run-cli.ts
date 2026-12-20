@@ -50,6 +50,7 @@ export const runCliExecution = async (
         ': ' +
         (error instanceof Error ? error.message : String(error)) +
         (isAgy ? agyHint : ' Check the CLI installation and workspace path.'),
+      { cause: error },
     );
   }
   run.child = child;
@@ -59,7 +60,9 @@ export const runCliExecution = async (
       Bun.spawn(['/usr/bin/caffeinate', '-i', '-w', String(child.pid)], {
         stdio: ['ignore', 'ignore', 'ignore'],
       });
-    } catch {}
+    } catch {
+      // caffeinate is best-effort; ignore if unavailable.
+    }
   try {
     db.setExecutionStatus(execution.id, 'active', {
       pid: child.pid,

@@ -234,7 +234,7 @@ bun run lint
 bun run fmt:check
 ```
 
-コードを整形するときは `bun run fmt` を実行します。lint と整形の設定はリポジトリ直下の `vite.config.ts`（Vite+）で管理しています。
+コードを整形するときは `bun run fmt`（または `bun fmt`）を実行します。lint と整形の設定はリポジトリ直下の `bunfig.toml` で管理しています。
 
 ## ライセンス
 

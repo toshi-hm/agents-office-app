@@ -310,7 +310,7 @@ describe('orchestration', () => {
       .split('## 外部サービス連携')[1]!
       .split('\n## ')[0]!;
     // The service's own rules follow its line.
-    expect(withNote).toMatch(/- note: .*\n  - note\.com はブラウザ操作のツール/);
+    expect(withNote).toMatch(/- note: .*\n {2}- note\.com はブラウザ操作のツール/);
     expect(withNote).toContain('パスワードを入力せずに');
     db.updateSettings({ integrations: ['gmail', 'notion'] });
     expect(prompt).toMatch(/agent-yt-analyst .*使える外部サービス: Notion/);

@@ -98,7 +98,7 @@ describe('classifyChanges', () => {
       tauriCheck: false,
     };
     expect(classifyChanges(['packages/domain/src/types/agent.ts'])).toEqual(expectedJsAll);
-    expect(classifyChanges(['vite.config.ts'])).toEqual(expectedJsAll);
+    expect(classifyChanges(['bunfig.toml'])).toEqual(expectedJsAll);
   });
 
   test('src-tauri-only changes only run macOS tauri check', () => {

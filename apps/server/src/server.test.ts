@@ -23,12 +23,14 @@ const setup = (options: Partial<OfficeServerOptions> = {}) => {
     observer: { readProcesses: async () => '' },
     ...options,
   });
-  const api = (path: string, method = 'GET', data?: unknown) =>
-    fetch(office.baseUrl + '/api' + path, {
+  const api = (path: string, method = 'GET', data?: unknown) => {
+    const init: RequestInit = {
       method,
       headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
-      body: data === undefined ? undefined : JSON.stringify(data),
-    });
+    };
+    if (data !== undefined) init.body = JSON.stringify(data);
+    return fetch(office.baseUrl + '/api' + path, init);
+  };
   const snapshot = async (): Promise<OfficeSnapshot> => (await api('/snapshot')).json();
 
   const waitFor = async <T>(predicate: (state: OfficeSnapshot) => T | undefined | false) => {

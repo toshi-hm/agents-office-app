@@ -40,7 +40,7 @@ const JS_ROOT_FILES = new Set([
   'tsconfig.json',
   'tsconfig.base.json',
   'tsconfig.typecheck.json',
-  'vite.config.ts',
+  'bunfig.toml',
 ]);
 
 const FUNCTION_CHECKED_SOURCE =

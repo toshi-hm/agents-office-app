@@ -230,12 +230,14 @@ test('schedules are managed over HTTP and can be run at once', async () => {
     observer: { readProcesses: async () => '' },
     schedules: { intervalMs: 0 },
   });
-  const api = (path: string, method = 'GET', data?: unknown) =>
-    fetch(office.baseUrl + '/api' + path, {
+  const api = (path: string, method = 'GET', data?: unknown) => {
+    const init: RequestInit = {
       method,
       headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
-      body: data === undefined ? undefined : JSON.stringify(data),
-    });
+    };
+    if (data !== undefined) init.body = JSON.stringify(data);
+    return fetch(office.baseUrl + '/api' + path, init);
+  };
   const snapshot = async (): Promise<OfficeSnapshot> => (await api('/snapshot')).json();
   try {
     const input = {

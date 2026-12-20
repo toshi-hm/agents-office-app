@@ -42,6 +42,7 @@ export const refreshCodexServers = async (
       'codex の MCP サーバーを確認できないため、実行を止めました（codex mcp list --json: ' +
         (error instanceof Error ? error.message : String(error)) +
         '）',
+      { cause: error },
     );
   }
   const fresh = matchIntegrations(
