@@ -375,6 +375,75 @@ test('retrying skips relay steps whose agent was deleted and keeps the rest (#13
   }
 });
 
+test('starting the next step skips later steps whose agent was deleted (#148)', () => {
+  const db = openOfficeDb();
+  try {
+    const writer = db.createAgent({
+      displayName: '書く社員',
+      role: 'employee',
+      provider: 'demo',
+      teamId: 'team-dev',
+    });
+    const reviewer = db.createAgent({
+      displayName: '退職した社員',
+      role: 'employee',
+      provider: 'demo',
+      teamId: 'team-dev',
+    });
+    const original = db.createTask({
+      agentId: 'agent-demo',
+      title: '調べる',
+      prompt: '調べてください',
+      relay: [
+        { agentId: writer.id, prompt: '書いてください' },
+        { agentId: reviewer.id, prompt: 'レビューしてください' },
+        { agentId: 'agent-demo', prompt: '見直してください' },
+      ],
+    });
+    db.deleteAgent(reviewer.id);
+    const finished = db.finishTask(original.id, 'succeeded', '調べました');
+
+    const next = db.startRelay(finished!);
+    expect(next?.agentId).toBe(writer.id);
+    expect(db.getRelay(original.id)?.nextTaskId).toBe(next!.id);
+    expect(db.getRelay(next!.id)).toEqual({
+      steps: [{ agentId: 'agent-demo', prompt: '見直してください' }],
+      nextTaskId: null,
+    });
+  } finally {
+    db.close();
+  }
+});
+
+test('starting the next step leaves no relay when every later agent was deleted (#148)', () => {
+  const db = openOfficeDb();
+  try {
+    const reviewer = db.createAgent({
+      displayName: '退職した社員',
+      role: 'employee',
+      provider: 'demo',
+      teamId: 'team-dev',
+    });
+    const original = db.createTask({
+      agentId: 'agent-demo',
+      title: '調べる',
+      prompt: '調べてください',
+      relay: [
+        { agentId: 'agent-demo', prompt: '書いてください' },
+        { agentId: reviewer.id, prompt: 'レビューしてください' },
+      ],
+    });
+    db.deleteAgent(reviewer.id);
+    const finished = db.finishTask(original.id, 'succeeded', '調べました');
+
+    const next = db.startRelay(finished!);
+    expect(next?.agentId).toBe('agent-demo');
+    expect(db.getRelay(next!.id)).toBeNull();
+  } finally {
+    db.close();
+  }
+});
+
 test('retrying drops the relay when every step agent was deleted (#135)', async () => {
   const db = openOfficeDb();
   const runner = createRunner(

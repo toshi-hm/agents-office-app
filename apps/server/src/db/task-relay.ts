@@ -34,7 +34,10 @@ export const createRelayQueries = (
   const startRelay = sql.transaction((task: Task): Task | null => {
     const relay = getRelay(task.id);
     if (!relay || !shouldStartRelay({ status: task.status, relay })) return null;
-    const [step, ...rest] = relay.steps;
+    const [step, ...remaining] = relay.steps;
+    // Later steps whose agent was deleted since are skipped, so a deleted agent further down the
+    // line does not stop the next (still present) one from starting (#148, same as #135).
+    const rest = remaining.filter((later) => agentExists(later.agentId));
     const next = createTask({
       agentId: step!.agentId,
       title: step!.prompt.trim().split('\n')[0]!.slice(0, 40),
