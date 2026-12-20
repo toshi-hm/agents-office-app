@@ -5,11 +5,10 @@ import { OfficeError } from './error.ts';
 export const createTemplateQueries = (sql: Database, requireAgent: (id: string) => unknown) => {
   const listTemplates = () =>
     sql
-      .query<
-        PromptTemplate,
-        []
-      >(`SELECT t.id,t.name,t.prompt,a.id AS agentId FROM prompt_templates t
-LEFT JOIN agents a ON a.id=t.agentId AND a.deletedAt IS NULL ORDER BY t.name,t.rowid`)
+      .query<PromptTemplate, []>(
+        `SELECT t.id,t.name,t.prompt,a.id AS agentId FROM prompt_templates t
+LEFT JOIN agents a ON a.id=t.agentId AND a.deletedAt IS NULL ORDER BY t.name,t.rowid`,
+      )
       .all();
   const saveTemplate = (input: TemplateInput, id?: string) => {
     const { name, prompt, agentId = null } = input;
