@@ -80,12 +80,13 @@ test.each(['restart', 'identity mismatch', 'stop'] as const)(
         if (server.exitCode !== null) throw new Error('Server exited before it was ready');
       });
       const api = async <T>(path: string, method = 'GET', data?: object): Promise<T> => {
-        const response = await fetch(baseUrl + '/api/' + path, {
+        const init: RequestInit = {
           method,
           headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
-          body: data && JSON.stringify(data),
           signal: AbortSignal.timeout(5_000),
-        });
+        };
+        if (data) init.body = JSON.stringify(data);
+        const response = await fetch(baseUrl + '/api/' + path, init);
         expect(response.ok).toBe(true);
         return (await response.json()) as T;
       };

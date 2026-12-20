@@ -31,7 +31,8 @@ export const createLogQueries = (
   // A single statement is a transaction. Limit the number of rows even for one large run.
   const pruneLogBatch = (before: string) =>
     sql
-      .query<never, [string]>(`
+      .query<never, [string]>(
+        `
       DELETE FROM execution_logs WHERE id IN (
         SELECT logs.id FROM executions AS run
         JOIN tasks AS task ON task.id = run.taskId
@@ -39,7 +40,8 @@ export const createLogQueries = (
         WHERE run.finishedAt < ? AND task.status IN ('succeeded', 'failed', 'cancelled')
         LIMIT 1000
       )
-    `)
+    `,
+      )
       .run(before).changes === 1000;
 
   return { appendLog, listLogs, pruneLogBatch };

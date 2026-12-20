@@ -43,6 +43,7 @@ export const rethrowAfterUndo = (error: unknown, undo: () => void, undoing: stri
   } catch (undoError) {
     const reason = (value: unknown) => (value instanceof Error ? value.message : String(value));
     throw new Error(`${reason(error)}\n${undoing}にも失敗しました: ${reason(undoError)}`, {
+      // eslint-disable-next-line preserve-caught-error -- keep the primary error as cause
       cause: error,
     });
   }

@@ -7,12 +7,7 @@ export type TeamKind = 'executive' | 'department';
 export type ReasoningEffort = 'low' | 'medium' | 'high' | 'xhigh';
 
 export type AgentActivity =
-  | 'idle'
-  | 'starting'
-  | 'working'
-  | 'waiting_approval'
-  | 'error'
-  | 'external';
+  'idle' | 'starting' | 'working' | 'waiting_approval' | 'error' | 'external';
 
 export type WindowMode = 'full' | 'mini';
 

@@ -112,11 +112,12 @@ test('projects are saved, and requests under them work in their folders', async 
     observer: { readProcesses: async () => '' },
   });
   const api = async <T>(path: string, method = 'GET', data?: unknown) => {
-    const response = await fetch(office.baseUrl + '/api' + path, {
+    const init: RequestInit = {
       method,
       headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
-      body: data === undefined ? undefined : JSON.stringify(data),
-    });
+    };
+    if (data !== undefined) init.body = JSON.stringify(data);
+    const response = await fetch(office.baseUrl + '/api' + path, init);
     return { status: response.status, body: (await response.json()) as T };
   };
   try {

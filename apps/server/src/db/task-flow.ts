@@ -13,9 +13,11 @@ export const createTaskFlowQueries = (sql: Database) => ({
   /** Waiting tasks whose subtasks have all ended. */
   listReadyToResume: () =>
     sql
-      .query<Task, []>(`SELECT * FROM tasks AS parent WHERE status = 'delegated' AND NOT EXISTS (
+      .query<Task, []>(
+        `SELECT * FROM tasks AS parent WHERE status = 'delegated' AND NOT EXISTS (
       SELECT 1 FROM tasks AS child WHERE child.parentTaskId = parent.id
-      AND child.status IN ('queued', 'running', 'waiting_approval', 'delegated'))`)
+      AND child.status IN ('queued', 'running', 'waiting_approval', 'delegated'))`,
+      )
       .all(),
   listDelegated: () => sql.query<Task, []>("SELECT * FROM tasks WHERE status = 'delegated'").all(),
   getRounds: (taskId: string) =>
@@ -48,11 +50,10 @@ export const createTaskFlowQueries = (sql: Database) => ({
   },
   listContext: (taskId: string) =>
     sql
-      .query<
-        { heading: string; text: string },
-        [string]
-      >(`SELECT CASE kind WHEN 'instruction' THEN '利用者からの追加指示:'
-      WHEN 'reply' THEN '前回の返答:' ELSE '' END AS heading, text FROM task_context WHERE taskId = ? ORDER BY id`)
+      .query<{ heading: string; text: string }, [string]>(
+        `SELECT CASE kind WHEN 'instruction' THEN '利用者からの追加指示:'
+      WHEN 'reply' THEN '前回の返答:' ELSE '' END AS heading, text FROM task_context WHERE taskId = ? ORDER BY id`,
+      )
       .all(taskId)
       .map(({ heading, text }) => (heading ? `${heading}\n${text}` : text)),
   getLatestInstruction: (taskId: string) =>

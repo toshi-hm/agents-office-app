@@ -116,7 +116,7 @@ export const createTranscriber = (voice: VoiceInstaller, idleMs = IDLE_MS) => {
         current
           .then(stop)
           .catch((error: unknown) => logServerError('Voice engine cleanup failed', error)),
-      ]).then();
+      ]).then(() => {});
     return unloading;
   };
 
