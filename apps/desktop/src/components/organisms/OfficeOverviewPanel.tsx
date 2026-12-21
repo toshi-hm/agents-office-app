@@ -39,6 +39,8 @@ export const OfficeOverviewPanel = ({
           onAssign={actions.assign}
           onOpenTaskModal={actions.openTaskModal}
           voice={renderVoice}
+          agents={snapshot.agents}
+          teams={snapshot.teams}
           templates={(insert) => <TemplatePicker onInsert={insert} />}
           attachments={renderAttachments}
           title="社長に依頼"

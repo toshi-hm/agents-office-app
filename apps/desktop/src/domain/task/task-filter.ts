@@ -13,6 +13,11 @@ export const isTaskActive = (status: TaskStatus): boolean =>
 export const canRetryTask = (task: Task): boolean =>
   !task.parentTaskId && (task.status === 'failed' || task.status === 'cancelled');
 
+export const canResumeTask = (task: Task): boolean =>
+  !task.parentTaskId &&
+  !task.archivedAt &&
+  (task.status === 'failed' || task.status === 'cancelled');
+
 /** The task the inspector shows: live work first, otherwise the most recently touched one. */
 export const getCurrentTask = (tasks: readonly Task[], agentId: string): Task | null => {
   const mine = tasks.filter((task) => task.agentId === agentId && !task.archivedAt);

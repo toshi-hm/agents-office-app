@@ -62,6 +62,25 @@ export const createTaskFlowQueries = (sql: Database) => ({
         "SELECT text FROM task_context WHERE taskId = ? AND kind = 'instruction' ORDER BY id DESC LIMIT 1",
       )
       .get(taskId)?.text ?? '',
+  listRecentInstructions: (taskId: string, limit: number) =>
+    limit <= 0
+      ? []
+      : sql
+          .query<{ text: string }, [string, number]>(
+            `SELECT text FROM (
+              SELECT id, text FROM task_context
+              WHERE taskId = ? AND kind = 'instruction'
+              ORDER BY id DESC LIMIT ?
+            ) ORDER BY id ASC`,
+          )
+          .all(taskId, limit)
+          .map((row) => row.text),
+  getLatestOrchestrationNote: (taskId: string) =>
+    sql
+      .query<{ text: string }, [string]>(
+        'SELECT text FROM task_context WHERE taskId = ? AND kind IS NULL ORDER BY id DESC LIMIT 1',
+      )
+      .get(taskId)?.text ?? '',
   markUnavailable: (executionId: string) => {
     sql.run("UPDATE executions SET failureReason = 'unavailable' WHERE id = ?", [executionId]);
   },

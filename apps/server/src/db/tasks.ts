@@ -1,6 +1,6 @@
 import { existsSync, realpathSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
-import { isInsideDirectory, type TaskWorktree } from '../projects/git.ts';
+import { isInsideDirectory, isInsideWorktreeRoot, type TaskWorktree } from '../projects/git.ts';
 import type { Database } from 'bun:sqlite';
 import type { Agent, CreateTaskInput, Task, TaskCompletionStatus } from '@agents-office-app/domain';
 import { OfficeError, now } from './error.ts';
@@ -312,6 +312,52 @@ export const createTaskQueries = (sql: Database, requireAgent: (id: string) => A
     return requireTask(id);
   });
 
+  const resumeTask = sql.transaction((id: string) => {
+    const task = requireTask(id);
+    if (task.parentTaskId) throw new OfficeError(409, '社員どうしの依頼は再開できません');
+    if (task.archivedAt) throw new OfficeError(409, 'アーカイブした仕事は再開できません');
+    if (task.status !== 'failed' && task.status !== 'cancelled') {
+      throw new OfficeError(409, '失敗または停止した仕事だけを再開できます');
+    }
+    try {
+      requireAgent(task.agentId);
+    } catch (error) {
+      if (error instanceof OfficeError && error.status === 404) {
+        throw new OfficeError(409, '担当の社員が削除されているため、再開できません');
+      }
+      throw error;
+    }
+    const scope = getTaskScope(id);
+    const trees = getWorktrees(id);
+    if (trees.some((tree) => tree.resolved === 'discard' || !existsSync(tree.target))) {
+      throw new OfficeError(
+        409,
+        'この依頼の worktree は削除されています。新しく依頼を作り直してください',
+      );
+    }
+    const missing = [task.workspacePath, ...scope.directories].find(
+      (path) => path && !existsSync(path),
+    );
+    if (missing) {
+      throw new OfficeError(
+        409,
+        isInsideWorktreeRoot(missing)
+          ? 'この依頼の worktree は削除されています。新しく依頼を作り直してください'
+          : '作業フォルダが見つからないため、再開できません: ' + missing,
+      );
+    }
+    if (trees.some((tree) => worktreesInUse(tree.target, id))) {
+      throw new OfficeError(409, '別の依頼が作業ツリーを使用中です');
+    }
+    const mergedTargets = trees
+      .filter((tree) => tree.resolved === 'merge')
+      .map((tree) => tree.target);
+    if (mergedTargets.length) reopenMergedWorktrees(mergedTargets);
+    addTaskReply(task);
+    reopenTask(id);
+    return requireTask(id);
+  });
+
   /**
    * Forgets the last ending of a request that goes straight on, because an instruction arrived
    * while it ran. An ending the user already saw stays recorded.
@@ -349,6 +395,7 @@ export const createTaskQueries = (sql: Database, requireAgent: (id: string) => A
     finishTask,
     setTaskArchived,
     addTaskInstruction,
+    resumeTask,
     addTaskReply,
     getInstructionRevision,
     reopenTask,

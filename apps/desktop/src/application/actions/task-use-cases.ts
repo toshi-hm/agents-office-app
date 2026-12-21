@@ -16,6 +16,7 @@ export const createTaskUseCases = ({
   | 'decide'
   | 'stopTask'
   | 'retryTask'
+  | 'resumeTask'
   | 'sendReservation'
   | 'cancelReservation'
   | 'assign'
@@ -46,6 +47,17 @@ export const createTaskUseCases = ({
       if (navigationMark() === mark) showTask(task.agentId, task.id);
       await store.refresh();
     }),
+  resumeTask: (taskId) =>
+    void run(`resume:${taskId}`, async () => {
+      const task = await api.resumeTask(taskId);
+      push({
+        tone: 'success',
+        title: '仕事を続きから再開しました',
+        body: task.title,
+        agentId: task.agentId,
+      });
+      await store.refresh();
+    }),
   sendReservation: (scheduleId) =>
     void run(`reservation:${scheduleId}`, async () => {
       const task = await api.runSchedule(scheduleId);
@@ -74,7 +86,7 @@ export const createTaskUseCases = ({
       await store.refresh();
       push({ tone: 'success', title: '追加指示を送りました' });
     }),
-  assign: (agentId, prompt, projectId) =>
+  assign: (agentId, prompt, projectId, relay) =>
     run(`assign:${agentId}`, async () => {
       visitDesk(agentId);
       const mark = navigationMark();
@@ -87,6 +99,9 @@ export const createTaskUseCases = ({
         agentId,
         kind: 'task',
         ...(projectId ? { projectId } : {}),
+        ...(relay?.length
+          ? { relay: relay.map(({ agentId, prompt }) => ({ agentId, prompt: prompt.trim() })) }
+          : {}),
       });
       push({ tone: 'success', title: '仕事を依頼しました', body: title, agentId });
       // A follow-up instruction should go to the request just sent, not to older work, unless the

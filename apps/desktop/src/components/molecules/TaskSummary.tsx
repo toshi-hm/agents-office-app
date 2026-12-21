@@ -1,6 +1,6 @@
 import { Square } from 'lucide-react';
 import type { Task } from '@agents-office-app/domain';
-import { canRetryTask, isTaskActive } from '../../domain/task/task-filter.ts';
+import { canResumeTask, canRetryTask, isTaskActive } from '../../domain/task/task-filter.ts';
 import { ProviderBadge } from '../atoms/ProviderBadge.tsx';
 import { TaskStatusBadge } from '../atoms/TaskStatusBadge.tsx';
 
@@ -11,6 +11,8 @@ export const TaskSummary = ({
   onStop,
   retryBusy,
   onRetry,
+  resumeBusy,
+  onResume,
 }: {
   task: Task;
   queuedCount: number;
@@ -18,6 +20,8 @@ export const TaskSummary = ({
   onStop: (taskId: string) => void;
   retryBusy: boolean;
   onRetry: (taskId: string) => void;
+  resumeBusy: boolean;
+  onResume: (taskId: string) => void;
 }) => (
   <div className="current-task">
     <div>
@@ -28,26 +32,38 @@ export const TaskSummary = ({
         {queuedCount > 0 && task.status !== 'queued' && `ほか順番待ち ${queuedCount}`}
       </p>
     </div>
-    {isTaskActive(task.status) && (
-      <button
-        type="button"
-        className="button button--danger-quiet"
-        disabled={stopBusy}
-        onClick={() => onStop(task.id)}
-      >
-        <Square size={12} aria-hidden="true" />
-        停止
-      </button>
-    )}
-    {canRetryTask(task) && (
-      <button
-        type="button"
-        className="button"
-        disabled={retryBusy}
-        onClick={() => onRetry(task.id)}
-      >
-        もう一度依頼
-      </button>
-    )}
+    <div className="current-task__actions">
+      {isTaskActive(task.status) && (
+        <button
+          type="button"
+          className="button button--danger-quiet"
+          disabled={stopBusy}
+          onClick={() => onStop(task.id)}
+        >
+          <Square size={12} aria-hidden="true" />
+          停止
+        </button>
+      )}
+      {canResumeTask(task) && (
+        <button
+          type="button"
+          className="button button--primary"
+          disabled={resumeBusy}
+          onClick={() => onResume(task.id)}
+        >
+          続きから再開
+        </button>
+      )}
+      {canRetryTask(task) && (
+        <button
+          type="button"
+          className="button"
+          disabled={retryBusy}
+          onClick={() => onRetry(task.id)}
+        >
+          もう一度依頼
+        </button>
+      )}
+    </div>
   </div>
 );

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import { Send } from 'lucide-react';
-import type { Agent, Project } from '@agents-office-app/domain';
+import type { Agent, Project, RelayStep, Team } from '@agents-office-app/domain';
 import {
   requestSubmitLabel,
   resolveProjectSelection,
@@ -9,8 +9,10 @@ import {
 import { isSubmitKey } from '../../domain/shell/shortcuts.ts';
 import { replaceSpeech } from '../../domain/task/append-speech.ts';
 import { appendAttachments } from '../../domain/task/attachments.ts';
+import { applyTemplateToQuickTask, isRelayComplete } from '../../domain/task/task-form.ts';
 import type { AttachmentSlot } from './attachment-slot.ts';
 import { ProjectSelectField } from './ProjectSelectField.tsx';
+import { RelayStepsField } from './RelayStepsField.tsx';
 import type { VoiceSlot } from './voice-slot.ts';
 
 /** One text box that hands the agent a task with its default settings. */
@@ -23,20 +25,38 @@ export const QuickTaskForm = ({
   voice,
   templates,
   attachments,
+  agents,
+  teams,
   title = 'かんたん依頼',
 }: {
   agent: Agent;
   projects?: readonly Project[];
   busy: boolean;
-  onAssign: (agentId: string, prompt: string, projectId?: string) => Promise<boolean>;
+  onAssign: (
+    agentId: string,
+    prompt: string,
+    projectId?: string,
+    relay?: readonly RelayStep[],
+  ) => Promise<boolean>;
   onOpenTaskModal: (agentId: string) => void;
   voice: VoiceSlot;
-  templates?: (insert: (text: string) => void) => ReactNode;
+  templates?: (
+    insert: (text: string, agentId: string | null, relay: readonly RelayStep[]) => void,
+  ) => ReactNode;
   /** The attach button; none where the form takes no files. */
   attachments?: AttachmentSlot;
+  /** With teams, relay steps inserted from a template are shown and sent; without them, no relay UI. */
+  agents?: readonly Agent[];
+  teams?: readonly Team[];
   title?: string;
 }) => {
-  const [prompt, setPrompt] = useState('');
+  const [draft, setDraft] = useState<{ prompt: string; relay: readonly RelayStep[] }>({
+    prompt: '',
+    relay: [],
+  });
+  const { prompt, relay } = draft;
+  const setPrompt = (prompt: string) => setDraft((current) => ({ ...current, prompt }));
+  const setRelay = (relay: readonly RelayStep[]) => setDraft((current) => ({ ...current, relay }));
   const [speaking, setSpeaking] = useState(false);
   // Kept after sending: the next request usually belongs to the same project.
   const [projectId, setProjectId] = useState('');
@@ -44,9 +64,16 @@ export const QuickTaskForm = ({
   const { project, value: selectedProjectId } = resolveProjectSelection(projects, projectId);
   const submit = async (event?: FormEvent) => {
     event?.preventDefault();
-    if (!prompt.trim() || busy || speaking) return;
-    if (await onAssign(agent.id, appendAttachments(prompt, attached), project?.id)) {
-      setPrompt('');
+    if (!prompt.trim() || busy || speaking || !isRelayComplete(relay)) return;
+    if (
+      await onAssign(
+        agent.id,
+        appendAttachments(prompt, attached),
+        project?.id,
+        relay.length ? relay : undefined,
+      )
+    ) {
+      setDraft({ prompt: '', relay: [] });
       setAttached([]);
     }
   };
@@ -65,7 +92,14 @@ export const QuickTaskForm = ({
           void submit();
         }}
       />
-      {templates?.((text) => setPrompt((current) => (current ? current + '\n' + text : text)))}
+      {templates?.((text, _agentId, insertedRelay) => {
+        // The form stays bound to its agent, so a template's default assignee does not apply here;
+        // its body and relay do.
+        setDraft((current) => applyTemplateToQuickTask(current, text, insertedRelay, agents));
+      })}
+      {agents && teams && relay.length > 0 && (
+        <RelayStepsField teams={teams} agents={agents} steps={relay} onChange={setRelay} />
+      )}
       {attachments?.(
         attached,
         setAttached,
@@ -80,13 +114,17 @@ export const QuickTaskForm = ({
         </button>
         <div className="button-row">
           {voice(
-            (text, previous) => setPrompt((current) => replaceSpeech(current, previous, text)),
+            (text, previous) =>
+              setDraft((current) => ({
+                ...current,
+                prompt: replaceSpeech(current.prompt, previous, text),
+              })),
             setSpeaking,
           )}
           <button
             type="submit"
             className="button button--primary"
-            disabled={!prompt.trim() || busy || speaking}
+            disabled={!prompt.trim() || busy || speaking || !isRelayComplete(relay)}
             aria-busy={busy || undefined}
           >
             <Send size={13} aria-hidden="true" />

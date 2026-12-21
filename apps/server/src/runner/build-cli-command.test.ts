@@ -109,3 +109,75 @@ describe('external services', () => {
     expect(args.at(-1)).toBe('prompt');
   });
 });
+
+describe('session resume', () => {
+  test('passes --resume or resume subcommand for claude, codex, and agy', () => {
+    expect(
+      buildCliCommand(
+        { provider: 'claude', model: 'claude-sonnet-5-5', effort: 'medium' } as Execution,
+        'continue please',
+        { resumeSessionId: 'sess-claude-1' },
+      ),
+    ).toEqual([
+      'claude',
+      '-p',
+      '--output-format',
+      'stream-json',
+      '--verbose',
+      '--model',
+      'claude-sonnet-5-5',
+      '--permission-mode',
+      'auto',
+      '--allowedTools=WebSearch,WebFetch',
+      '--effort',
+      'medium',
+      '--resume',
+      'sess-claude-1',
+      '--',
+      'continue please',
+    ]);
+
+    expect(
+      buildCliCommand(
+        { provider: 'codex', model: 'gpt-6.1-terra', effort: 'high' } as Execution,
+        'continue please',
+        { resumeSessionId: 'thread-codex-1' },
+      ),
+    ).toEqual([
+      'codex',
+      'exec',
+      '--json',
+      '--approve-for-me',
+      '--skip-git-repo-check',
+      '-m',
+      'gpt-6.1-terra',
+      '-c',
+      'model_reasoning_effort="high"',
+      '-c',
+      'web_search="live"',
+      'resume',
+      '--',
+      'thread-codex-1',
+      'continue please',
+    ]);
+
+    expect(
+      buildCliCommand(
+        { provider: 'agy', model: 'gemini-4-neon', effort: 'medium' } as Execution,
+        'continue please',
+        { resumeSessionId: 'conv-agy-1' },
+      ),
+    ).toEqual([
+      'agy',
+      '--output-format',
+      'stream-json',
+      '--model',
+      'gemini-4-neon',
+      '--effort',
+      'medium',
+      '--resume',
+      'conv-agy-1',
+      '--print=continue please',
+    ]);
+  });
+});

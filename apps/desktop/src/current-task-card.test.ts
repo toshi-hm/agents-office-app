@@ -14,6 +14,7 @@ const actions: OfficeActions = {
   stopTask: noop,
   archiveTask: noop,
   retryTask: noop,
+  resumeTask: noop,
   taskChanges: async () => [],
   sendReservation: () => {},
   cancelReservation: () => {},
@@ -103,6 +104,73 @@ describe('current task card', () => {
     };
     expect(renderToStaticMarkup(createElement(CurrentTaskCard, busy))).toContain(
       'disabled="">もう一度依頼',
+    );
+  });
+
+  test('offers resume only for non-archived failed and cancelled root requests', () => {
+    const render = (current: ReturnType<typeof task>) =>
+      renderToStaticMarkup(
+        createElement(CurrentTaskCard, {
+          task: current,
+          history: [current],
+          allTasks: [current],
+          executions: [],
+          agents: [agent('a1')],
+          queuedCount: 0,
+          logs: [],
+          actions,
+        }),
+      );
+    for (const status of ['failed', 'cancelled'] as const) {
+      expect(render(task('t1', { status }))).toContain('続きから再開</button>');
+      expect(render(task('t1', { status, parentTaskId: 'parent' }))).not.toContain('続きから再開');
+      expect(render(task('t1', { status, archivedAt: '2026-11-26T11:00:00.000Z' }))).not.toContain(
+        '続きから再開',
+      );
+    }
+    for (const status of [
+      'queued',
+      'running',
+      'waiting_approval',
+      'delegated',
+      'succeeded',
+    ] as const) {
+      expect(render(task('t1', { status }))).not.toContain('続きから再開');
+    }
+  });
+
+  test('resume uses the displayed task ID and is disabled while submitting', () => {
+    const resumed: string[] = [];
+    const current = task('t1', { status: 'cancelled' });
+    const props = {
+      task: current,
+      history: [current],
+      allTasks: [current],
+      executions: [],
+      agents: [agent('a1')],
+      queuedCount: 0,
+      logs: [],
+      actions: { ...actions, resumeTask: (id: string) => resumed.push(id) },
+    };
+    const findButton = (node: ReactNode): { onClick: () => void } | undefined => {
+      if (!isValidElement<{ children?: ReactNode; onClick: () => void }>(node)) return;
+      if (node.type === 'button' && node.props.children === '続きから再開') return node.props;
+      const child =
+        isValidElement<Parameters<typeof TaskSummary>[0]>(node) && node.type === TaskSummary
+          ? TaskSummary(node.props)
+          : node.props.children;
+      return [child].flat().map(findButton).find(Boolean);
+    };
+    const button = findButton(CurrentTaskCard(props));
+    expect(button).toBeDefined();
+    button?.onClick();
+    expect(resumed).toEqual(['t1']);
+    const busy = {
+      ...props,
+      actions: { ...props.actions, isBusy: (key: string) => key === 'resume:t1' },
+    };
+    expect(renderToStaticMarkup(createElement(CurrentTaskCard, busy))).toContain(
+      'disabled="">続きから再開',
     );
   });
 

@@ -87,6 +87,7 @@ export const initializeSchema = (sql: Database) => {
   addColumn(sql, 'executions', 'inputTokens', 'INTEGER');
   addColumn(sql, 'executions', 'outputTokens', 'INTEGER');
   addColumn(sql, 'executions', 'costUsd', 'REAL');
+  addColumn(sql, 'executions', 'sessionId', 'TEXT');
   addColumn(sql, 'tasks', 'projectId', 'TEXT');
   // JSON list of folders the run may change besides its workspace.
   addColumn(sql, 'tasks', 'directories', "TEXT NOT NULL DEFAULT '[]'");
@@ -95,6 +96,8 @@ export const initializeSchema = (sql: Database) => {
   // A reservation's one-off time, and its run settings as JSON.
   addColumn(sql, 'schedules', 'runAt', 'TEXT');
   addColumn(sql, 'schedules', 'settings', 'TEXT');
+  // Relay steps saved with a prompt template, as a JSON array of `{ agentId, prompt }`.
+  addColumn(sql, 'prompt_templates', 'relay', 'TEXT');
   detachPresident(sql);
   createTaskCompletions(sql);
   sql.exec(`
