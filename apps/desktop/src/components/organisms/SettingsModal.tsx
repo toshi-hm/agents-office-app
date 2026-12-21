@@ -43,12 +43,12 @@ export const SettingsModal = ({
   const [opened] = useState(settings);
   const [dailyLimit, setDailyLimit] = useState(String(opened.costLimits?.dailyUsd ?? ''));
   const [monthlyLimit, setMonthlyLimit] = useState(String(opened.costLimits?.monthlyUsd ?? ''));
+  const activeAgentIds = new Set(agents.map((agent) => agent.id));
   const [agentLimits, setAgentLimits] = useState<Record<string, string>>(() =>
     Object.fromEntries(
-      Object.entries(opened.costLimits?.agentDailyUsd ?? {}).map(([id, value]) => [
-        id,
-        String(value),
-      ]),
+      Object.entries(opened.costLimits?.agentDailyUsd ?? {})
+        .filter(([id]) => activeAgentIds.has(id))
+        .map(([id, value]) => [id, String(value)]),
     ),
   );
   const parseLimit = (value: string) =>
@@ -58,6 +58,7 @@ export const SettingsModal = ({
     monthlyUsd: parseLimit(monthlyLimit),
     agentDailyUsd: Object.fromEntries(
       Object.entries(agentLimits).flatMap(([id, value]) => {
+        if (!activeAgentIds.has(id)) return [];
         const limit = parseLimit(value);
         return limit === null ? [] : [[id, limit]];
       }),

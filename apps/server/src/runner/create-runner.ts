@@ -17,6 +17,9 @@ import { runDemoExecution } from './run-demo.ts';
 import { stopTask } from './stop-task.ts';
 import type { ExecutionResult, Run, RunContext } from './types.ts';
 
+const localDayKey = (at: Date): string =>
+  `${at.getFullYear()}-${String(at.getMonth() + 1).padStart(2, '0')}-${String(at.getDate()).padStart(2, '0')}`;
+
 export const createRunner = (
   db: OfficeDb,
   publish: (event: OfficeSseEvent) => void,
@@ -239,10 +242,15 @@ export const createRunner = (
   };
 
   db.recover();
+  let lastDayKey = localDayKey(new Date());
   // A new local day/month or a raised limit releases waiting work without another request.
   const budgetTimer = setInterval(() => {
     dispatch();
-    changed();
+    const currentDayKey = localDayKey(new Date());
+    if (currentDayKey !== lastDayKey) {
+      lastDayKey = currentDayKey;
+      changed();
+    }
   }, 20_000);
   return {
     dispatch,

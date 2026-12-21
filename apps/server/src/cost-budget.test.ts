@@ -195,4 +195,119 @@ describe('cost budget', () => {
       db.close();
     }
   });
+
+  test('ignores per-agent limits for deleted agents', () => {
+    const db = openOfficeDb();
+    try {
+      const at = new Date(2026, 4, 10, 12, 0, 0);
+      recordExecution(db, 'agent-demo', 5, at);
+      db.updateSettings({
+        costLimits: {
+          dailyUsd: null,
+          monthlyUsd: null,
+          agentDailyUsd: { 'agent-demo': 3 },
+        },
+      });
+      expect(db.getCostBudget(at).blockedAgents['agent-demo']).toContain(
+        '社員の 1 日の費用上限 $3',
+      );
+
+      db.deleteAgent('agent-demo');
+      expect(db.getCostBudget(at).blockedAgents['agent-demo']).toBeUndefined();
+      expect(db.getCostBudget(at).blockedAgents).toEqual({});
+    } finally {
+      db.close();
+    }
+  });
+
+  test('rounds floating-point sums so 0.1 * 8 triggers a 0.8 limit', () => {
+    const db = openOfficeDb();
+    try {
+      const at = new Date(2026, 4, 10, 12, 0, 0);
+      for (let i = 0; i < 8; i++) {
+        recordExecution(db, 'agent-demo', 0.1, at);
+      }
+      db.updateSettings({
+        costLimits: {
+          dailyUsd: 0.8,
+          monthlyUsd: 0.8,
+          agentDailyUsd: { 'agent-demo': 0.8 },
+        },
+      });
+
+      const budget = db.getCostBudget(at);
+      expect(budget.todayUsage.costUsd).toBe(0.8);
+      expect(budget.monthlyCostUsd).toBe(0.8);
+      expect(budget.officeReason).toContain('1 日の費用上限 $0.8');
+      expect(budget.blockedAgents['agent-demo']).toContain('社員の 1 日の費用上限 $0.8');
+    } finally {
+      db.close();
+    }
+  });
+
+  test('computes todayPartial only from finished executions with mixed known and unknown metrics', () => {
+    const db = openOfficeDb();
+    try {
+      const at = new Date(2026, 4, 10, 12, 0, 0);
+      const iso = at.toISOString();
+      const insertExec = (opts: {
+        finished: boolean;
+        inputTokens: number | null;
+        outputTokens: number | null;
+        costUsd: number | null;
+      }) => {
+        const task = db.createTask({ agentId: 'agent-demo', title: 'partial-test', prompt: 'run' });
+        db.sql.run(
+          `INSERT INTO executions
+            (id, taskId, agentId, provider, model, effort, status, workspacePath, startedAt, finishedAt, inputTokens, outputTokens, costUsd)
+           VALUES (?, ?, 'agent-demo', 'claude', 'sonnet', 'medium', ?, '/tmp', ?, ?, ?, ?, ?)`,
+          [
+            crypto.randomUUID(),
+            task.id,
+            opts.finished ? 'succeeded' : 'running',
+            iso,
+            opts.finished ? iso : null,
+            opts.inputTokens,
+            opts.outputTokens,
+            opts.costUsd,
+          ],
+        );
+      };
+
+      // All-unknown finished execution alone is not partial.
+      insertExec({ finished: true, inputTokens: null, outputTokens: null, costUsd: null });
+      expect(db.getCostBudget(at).todayPartial).toBe(false);
+
+      // Adding an unfinished (running) execution with unknown metrics does not make it partial.
+      insertExec({ finished: false, inputTokens: null, outputTokens: null, costUsd: null });
+      expect(db.getCostBudget(at).todayPartial).toBe(false);
+
+      // Adding a finished execution with known metrics creates mixed known/unknown -> partial.
+      insertExec({ finished: true, inputTokens: 100, outputTokens: 50, costUsd: 0.5 });
+      expect(db.getCostBudget(at).todayPartial).toBe(true);
+    } finally {
+      db.close();
+    }
+  });
+
+  test('todayPartial is false when finished execution has known metrics and another execution is still running', () => {
+    const db = openOfficeDb();
+    try {
+      const at = new Date(2026, 4, 10, 12, 0, 0);
+      const iso = at.toISOString();
+      recordExecution(db, 'agent-demo', 1.0, at);
+
+      const runningTask = db.createTask({ agentId: 'agent-demo', title: 'running', prompt: 'run' });
+      db.sql.run(
+        `INSERT INTO executions
+          (id, taskId, agentId, provider, model, effort, status, workspacePath, startedAt, finishedAt, inputTokens, outputTokens, costUsd)
+         VALUES (?, ?, 'agent-demo', 'claude', 'sonnet', 'medium', 'running', '/tmp', ?, NULL, NULL, NULL, NULL)`,
+        [crypto.randomUUID(), runningTask.id, iso],
+      );
+
+      expect(db.getCostBudget(at).todayPartial).toBe(false);
+    } finally {
+      db.close();
+    }
+  });
 });
