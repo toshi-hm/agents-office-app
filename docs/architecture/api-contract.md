@@ -84,6 +84,13 @@ Later edits, missing merge objects, or a failed comparison remain unsafe to dele
 PR creation still requires commits ahead of the original branch; an already merged snapshot is not
 reported as an uncommitted-change blocker.
 
+When `ahead` is `null` (the original branch is unknown or missing), `ProjectWorktree` includes
+`unreachable: number | null` — the number of commits on the worktree's dedicated branch that no
+other local branch, remote-tracking branch, or tag contains (`0` when the branch is not an
+`agents-office/` branch, `null` if git cannot determine it). When `unreachable` is `0` and `dirty`
+is `false`, the UI omits the loss warning and deletes without `force=1`; when `unreachable` is
+greater than `0` or `null`, deletion warns and requires `force=1`.
+
 Retry creates a task with a new ID and copies the original title, prompt, kind, assignee, project and
 workspace path. The original task stays unchanged. Only root tasks in `failed` or `cancelled`
 status can be retried. The endpoint returns `409` for a subtask, any other status, a deleted assignee,

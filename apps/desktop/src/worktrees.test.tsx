@@ -97,6 +97,22 @@ describe('worktree domain formatters', () => {
 describe('worktree deletion warnings (#100)', () => {
   test('names the work a deletion would lose', () => {
     expect(worktreeDeleteLoss({ dirty: false, ahead: 0 })).toBeNull();
+    expect(worktreeDeleteLoss({ dirty: false, ahead: null, unreachable: 0 })).toBeNull();
+    expect(worktreeDeleteLoss({ dirty: true, ahead: null, unreachable: 0 })).toBe(
+      '未コミットの変更',
+    );
+    expect(worktreeDeleteLoss({ dirty: false, ahead: null, unreachable: 2 })).toBe(
+      'このブランチだけの 2 コミット',
+    );
+    expect(worktreeDeleteLoss({ dirty: true, ahead: null, unreachable: 2 })).toBe(
+      '未コミットの変更と、このブランチだけの 2 コミット',
+    );
+    expect(worktreeDeleteLoss({ dirty: false, ahead: null, unreachable: null })).toBe(
+      '元ブランチと比較できないコミット',
+    );
+    expect(worktreeDeleteLoss({ dirty: true, ahead: null, unreachable: null })).toBe(
+      '未コミットの変更と、元ブランチと比較できないコミット',
+    );
     expect(worktreeDeleteLoss({ dirty: false, ahead: null })).toBe(
       '元ブランチと比較できないコミット',
     );
@@ -138,6 +154,38 @@ describe('worktree deletion warnings (#100)', () => {
     expect(edited).toContain('未コミットの変更あり');
     expect(edited).toContain('未コミットの変更も失われます');
     expect(edited).not.toContain('マージ済み');
+
+    const unknownBaseSafe = render({
+      original: '',
+      dirty: false,
+      ahead: null,
+      behind: null,
+      unreachable: 0,
+    });
+    expect(unknownBaseSafe).toContain('title="worktree と専用ブランチを削除します"');
+    expect(unknownBaseSafe).not.toContain('失われます');
+
+    const unknownBaseUnpushed = render({
+      original: '',
+      dirty: false,
+      ahead: null,
+      behind: null,
+      unreachable: 2,
+    });
+    expect(unknownBaseUnpushed).toContain(
+      'worktree と専用ブランチを削除します（このブランチだけの 2 コミットも失われます）',
+    );
+
+    const unknownBaseIndeterminate = render({
+      original: '',
+      dirty: false,
+      ahead: null,
+      behind: null,
+      unreachable: null,
+    });
+    expect(unknownBaseIndeterminate).toContain(
+      'worktree と専用ブランチを削除します（元ブランチと比較できないコミットも失われます）',
+    );
   });
 
   test('the API client asks to force only when told to', async () => {

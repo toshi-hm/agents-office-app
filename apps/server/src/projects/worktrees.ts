@@ -274,6 +274,12 @@ export const listProjectWorktrees = async (
         readAheadBehind(candidate.target, candidate.original),
         candidate.tasks.size > 0 ? Promise.resolve('') : readCreatedAtFallback(candidate.target),
       ]);
+      const unreachable =
+        divergence.ahead === null
+          ? candidate.branch.startsWith(AGENTS_OFFICE_BRANCH_PREFIX)
+            ? await countUnreachableCommits(candidate.top, candidate.branch)
+            : 0
+          : undefined;
       const linkedTaskRows = [...candidate.tasks.values()].sort((a, b) =>
         b.createdAt.localeCompare(a.createdAt),
       );
@@ -291,6 +297,7 @@ export const listProjectWorktrees = async (
         dirty,
         ahead: divergence.ahead,
         behind: divergence.behind,
+        ...(unreachable !== undefined ? { unreachable } : {}),
         github: repoGithub.get(candidate.top) ?? false,
         inUse: isTargetInUse(candidate.target),
         tasks: linkedTasks,
@@ -365,12 +372,9 @@ export const deleteProjectWorktree = async (
   if (found.inUse || isTargetInUse(found.target)) {
     throw new OfficeError(409, '進行中の依頼が使用しているため削除できません');
   }
-  // #133: when the original branch is unknown, `ahead` is null. That is not "nothing to lose":
-  // check whether the branch holds commits no other branch, remote or tag contains.
-  const unknownBaseLoss =
-    found.ahead === null && found.branch.startsWith(AGENTS_OFFICE_BRANCH_PREFIX)
-      ? await countUnreachableCommits(found.top, found.branch)
-      : 0;
+  // #133, #150: when the original branch is unknown, `ahead` is null and `unreachable` holds the
+  // count of commits no other branch, remote, or tag contains (or null when git could not tell).
+  const unknownBaseLoss = found.ahead === null ? (found.unreachable ?? null) : 0;
   if (!force && (found.dirty || (found.ahead ?? 0) > 0 || unknownBaseLoss !== 0)) {
     throw new OfficeError(
       409,
