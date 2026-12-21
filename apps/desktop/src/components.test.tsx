@@ -1,8 +1,11 @@
 import { describe, expect, test } from 'bun:test';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { PLAN_APPROVAL_TOOL, serializeDelegationPlan } from '@agents-office-app/domain';
 import type { OfficeActions } from './application/actions/office-actions.ts';
+import { ApprovalCard } from './components/molecules/ApprovalCard.tsx';
 import { ChatComposer } from './components/molecules/ChatComposer.tsx';
+import { MiniPopoverActions } from './components/molecules/MiniPopoverActions.tsx';
 import { AttachmentBar, AttachmentContext } from './components/organisms/AttachmentBar.tsx';
 import { AgentInspector } from './components/organisms/AgentInspector.tsx';
 import { SettingsModal } from './components/organisms/SettingsModal.tsx';
@@ -589,6 +592,7 @@ describe('settings dialog', () => {
           integrations: ['gmail'],
           logRetentionDays: 30,
           autoDeleteMergedWorktree: false,
+          planApproval: false,
         },
         canOpenSystemSettings: false,
         onCheckFileAccess: async () => [],
@@ -614,6 +618,102 @@ describe('settings dialog', () => {
     expect(html).toMatch(/<input[^>]+inputMode="numeric"[^>]+value="30"/i);
     expect(html).toContain('0 日にすると自動削除を停止します');
     expect(html).toContain('codex mcp add notion --url https://mcp.notion.com/mcp');
+    expect(html).toContain('計画承認モードを有効にする');
     expect(html.match(/type="checkbox" checked=""/g)?.length).toBe(1);
+    expect(html).not.toContain('Git のバージョンが古い');
+  });
+
+  test('shows guidance in settings when git is older than required or missing (#106)', () => {
+    const baseProps = {
+      settings: {
+        commonPrompt: '',
+        macFileAccess: false,
+        integrations: [] as const,
+        logRetentionDays: 30,
+        planApproval: false,
+        autoDeleteMergedWorktree: false,
+      },
+      canOpenSystemSettings: false,
+      onCheckFileAccess: async () => [],
+      onOpenSystemSettings: async () => undefined,
+      onLoadIntegrations: async () => null,
+      onCheckIntegrations: async () => ({ checkedAt: '', services: [], errors: [] }),
+      onSubmit: async () => {},
+      onClose: noop,
+    };
+
+    const supportedHtml = renderToStaticMarkup(
+      createElement(SettingsModal, {
+        ...baseProps,
+        git: { version: '2.39.5', requiredVersion: '2.38.0', supported: true },
+      }),
+    );
+    expect(supportedHtml).not.toContain('Git のバージョンが古い');
+    expect(supportedHtml).not.toContain('Git が見つからない');
+
+    const outdatedHtml = renderToStaticMarkup(
+      createElement(SettingsModal, {
+        ...baseProps,
+        git: { version: '2.31.1', requiredVersion: '2.38.0', supported: false },
+      }),
+    );
+    expect(outdatedHtml).toContain('role="alert"');
+    expect(outdatedHtml).toContain('現在: 2.31.1');
+    expect(outdatedHtml).toContain('推奨: 2.38.0 以上');
+    expect(outdatedHtml).toContain('brew install git');
+
+    const missingHtml = renderToStaticMarkup(
+      createElement(SettingsModal, {
+        ...baseProps,
+        git: { version: null, requiredVersion: '2.38.0', supported: false },
+      }),
+    );
+    expect(missingHtml).toContain('role="alert"');
+    expect(missingHtml).toContain('Git が見つからない');
+    expect(missingHtml).toContain('推奨: 2.38.0 以上');
+  });
+});
+
+describe('delegation plan approval UI', () => {
+  test('renders editable rows in ApprovalCard for delegation.plan approvals', () => {
+    const html = renderToStaticMarkup(
+      createElement(ApprovalCard, {
+        approval: approval('ap-plan', {
+          agentId: 'p1',
+          toolName: PLAN_APPROVAL_TOOL,
+          summary: '割り当て計画 1件',
+          detail: serializeDelegationPlan([
+            { to: 'a1', title: '仕様確認', instructions: 'API 仕様を確認する' },
+          ]),
+        }),
+        agents: busy.agents,
+        busy: false,
+        onDecide: noop,
+      }),
+    );
+    expect(html).toContain('割り当て計画 1件');
+    expect(html).toContain('aria-label="担当社員"');
+    expect(html).toContain('仕様確認');
+    expect(html).toContain('API 仕様を確認する');
+    expect(html).toContain('aria-label="この割り当てを削除"');
+  });
+
+  test('opens full office review from MiniPopoverActions for delegation.plan approvals', () => {
+    const html = renderToStaticMarkup(
+      createElement(MiniPopoverActions, {
+        approval: approval('ap-plan', {
+          toolName: PLAN_APPROVAL_TOOL,
+          summary: '割り当て計画 1件',
+        }),
+        activeTask: null,
+        approvalBusy: false,
+        stopBusy: false,
+        onDecide: noop,
+        onStopTask: noop,
+        onExpand: noop,
+      }),
+    );
+    expect(html).toContain('内容を確認');
+    expect(html).not.toContain('許可');
   });
 });

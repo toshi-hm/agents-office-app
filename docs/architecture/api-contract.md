@@ -14,6 +14,8 @@
 スナップショットの `executions[]` には実行ごとの `inputTokens`、`outputTokens`、`costUsd`（各 `number | null`）と、CLI のセッション識別子 `sessionId`（`string | null`）を含める。Claude の `result` と Codex の `turn.completed` から入力と出力を記録する。Claude の入力は `usage.input_tokens`、`usage.cache_creation_input_tokens`、`usage.cache_read_input_tokens` の合計。Codex の入力はキャッシュ分を含む `usage.input_tokens` をそのまま使う。出力はともに `usage.output_tokens`。費用は Claude の `total_cost_usd`（米ドル）のみ。`sessionId` は Claude の `session_id`、Codex の `thread.started.thread_id`、Antigravity の `conversation_id` / `session_id` を受信時点で保存する。既存の実行や未取得の項目は `null` とし、実測値の 0 と区別する。 スナップショットの `costBudget` にはサーバーの現地時刻基準で集計した当日合計（`todayUsage`、`todayPartial`）、当月既知費用（`monthlyCostUsd`）、および `settings.costLimits`（1 日・月・社員別上限）を超えたときの一時停止理由（`officeReason`、`blockedAgents`）を含める。
 
 
+スナップショットの `git`（`GitVersionStatus`、古いサーバーでは省略）には、サーバー起動時に `git --version` で確認した結果 `{ version: string | null, requiredVersion: string, supported: boolean }` を含める。`supported` が `false` の場合、設定画面に更新またはインストールの案内を表示する。
+
 ### Endpoints
 
 `scripts/ci/docs-drift.test.ts` compares this table with the `HTTP_ROUTES` dispatch table in
@@ -38,7 +40,7 @@ CLI 自身の出力や未知の診断文は翻訳せず、調査用のログに�
 | `GET` | `/api/agents/:id/avatar` | Yes | - | `200` image bytes / `404` if none |
 | `POST` | `/api/agents/:id/avatar` | Yes | PNG, JPEG or WebP bytes (≤ 512 KiB) | `200 { agent: Agent }` / `413` / `415` |
 | `DELETE` | `/api/agents/:id/avatar` | Yes | - | `200 { agent: Agent }` |
-| `PATCH` | `/api/settings` | Yes | `UpdateSettingsInput` (`commonPrompt` up to 20,000 characters, `macFileAccess`, `integrations`, `logRetentionDays`, `costLimits`, `autoDeleteMergedWorktree`) | `200 { settings: OfficeSettings }` |
+| `PATCH` | `/api/settings` | Yes | `UpdateSettingsInput` (`commonPrompt` up to 20,000 characters, `macFileAccess`, `integrations`, `logRetentionDays`, `planApproval`, `costLimits`, `autoDeleteMergedWorktree`) | `200 { settings: OfficeSettings }` |
 | `GET` | `/api/integrations` | Yes | - | `200 { report: IntegrationReport \| null }` (the last check; `null` before the first) |
 | `POST` | `/api/integrations/check` | Yes | - | `200 { report: IntegrationReport }` (asks each CLI for its MCP servers; up to a minute) |
 | `GET` | `/api/system/file-access` | Yes | - | `200 { areas: FileAccessArea[] }` (macOS may ask the user first) |
@@ -58,7 +60,7 @@ CLI 自身の出力や未知の診断文は翻訳せず、調査用のログに�
 | `GET` | `/api/tasks/:id/changes` | Yes | - | `200 ChangeSummary[]` (one per worktree; merged worktrees include `canCleanup` only when the tree still matches the merged commit with no unmerged commits) / `409` unless the task succeeded |
 | `POST` | `/api/tasks/:id/changes` | Yes | `ChangeAction` `{ action: "open" \| "diff" \| "merge" \| "discard" \| "cleanup", branch, version, file? }` | `200 ChangeSummary[]` (the acted-on worktree; `cleanup` removes a merged worktree and its `agents-office/*` branch after re-verifying it matches the merged commit) / `404` if the worktree is missing / `409` unless the task succeeded, while another task uses the worktree, or while another change is in progress |
 | `GET` | `/api/agents/:id/logs` | Yes | `?limit=200` | `200 { logs: ExecutionLog[] }` |
-| `POST` | `/api/approvals/:id/decide` | Yes | `DecideApprovalInput` | `200 { approval: ApprovalRequest }` |
+| `POST` | `/api/approvals/:id/decide` | Yes | `DecideApprovalInput` (`decision`, and optional `delegations` when allowing `delegation.plan`) | `200 { approval: ApprovalRequest }` |
 | `GET` | `/api/templates` | Yes | - | `200 { templates: PromptTemplate[] }` (each template includes `relay: RelayStep[]`; steps whose agent was deleted are omitted) |
 | `POST` | `/api/templates` | Yes | `{ name: string, prompt: string, agentId?: string \| null, relay?: RelayStep[] }` (`relay`: up to 5 `{ agentId, prompt }` steps; `{{...}}` placeholders are allowed in step prompts) | `201 { template: PromptTemplate }` |
 | `PATCH` | `/api/templates/:id` | Yes | Same as POST (omitting `agentId` clears the default; omitting `relay` clears relay steps) | `200 { template: PromptTemplate }` |

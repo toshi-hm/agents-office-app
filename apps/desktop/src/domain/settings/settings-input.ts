@@ -42,6 +42,7 @@ export const buildSettingsInput = (
   ...(form.autoDeleteMergedWorktree !== opened.autoDeleteMergedWorktree
     ? { autoDeleteMergedWorktree: form.autoDeleteMergedWorktree }
     : {}),
+  ...(form.planApproval !== opened.planApproval ? { planApproval: form.planApproval } : {}),
   ...(sameMembers(form.integrations, opened.integrations)
     ? {}
     : { integrations: form.integrations }),

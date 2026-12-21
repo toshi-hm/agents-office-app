@@ -13,16 +13,18 @@ test('stores the common prompt and puts it in front of a task', () => {
       integrations: [],
       logRetentionDays: 30,
       autoDeleteMergedWorktree: false,
+      planApproval: false,
     });
     db.updateSettings({ commonPrompt: '  日本語で答える  ' });
     db.updateSettings({ commonPrompt: 'main に直接コミットしない' });
-    db.updateSettings({ macFileAccess: true });
+    db.updateSettings({ macFileAccess: true, planApproval: true });
     expect(db.snapshot().settings).toEqual({
       commonPrompt: 'main に直接コミットしない',
       macFileAccess: true,
       integrations: [],
       logRetentionDays: 30,
       autoDeleteMergedWorktree: false,
+      planApproval: true,
     });
     expect(composePrompt('', db.getSettings().commonPrompt, '直して')).toBe(
       '【共通の指示】\nmain に直接コミットしない\n\n【依頼内容】\n直して',
@@ -55,10 +57,12 @@ test('updates the settings over HTTP with authentication and a length limit', as
         integrations: [],
         logRetentionDays: 30,
         autoDeleteMergedWorktree: false,
+        planApproval: false,
       },
     });
     expect((await patch({ macFileAccess: 'yes' })).status).toBe(400);
-    const switched = await patch({ macFileAccess: true });
+    expect((await patch({ planApproval: 'yes' })).status).toBe(400);
+    const switched = await patch({ macFileAccess: true, planApproval: true });
     expect(await switched.json()).toEqual({
       settings: {
         commonPrompt: '丁寧に',
@@ -66,6 +70,7 @@ test('updates the settings over HTTP with authentication and a length limit', as
         integrations: [],
         logRetentionDays: 30,
         autoDeleteMergedWorktree: false,
+        planApproval: true,
       },
     });
     expect((await patch({ autoDeleteMergedWorktree: 'yes' })).status).toBe(400);
@@ -84,6 +89,7 @@ test('updates the settings over HTTP with authentication and a length limit', as
       integrations: [],
       logRetentionDays: 0,
       autoDeleteMergedWorktree: true,
+      planApproval: true,
     });
     const services = await patch({ integrations: ['notion', 'gmail', 'notion'] });
     const settings = (await services.json()).settings;

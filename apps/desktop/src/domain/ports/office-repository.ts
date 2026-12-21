@@ -4,6 +4,7 @@ import type {
   ChangeAction,
   ApprovalDecision,
   ApprovalRequest,
+  DelegationPlanItem,
   CreateAgentInput,
   CreateProjectInput,
   CreateReservationInput,
@@ -65,7 +66,11 @@ export type OfficeRepository = Readonly<{
   resumeTask: (taskId: string) => Promise<Task>;
   getTaskLogs: (taskId: string, limit?: number) => Promise<ExecutionLog[]>;
   getAgentLogs: (agentId: string, limit?: number) => Promise<ExecutionLog[]>;
-  decideApproval: (approvalId: string, decision: ApprovalDecision) => Promise<ApprovalRequest>;
+  decideApproval: (
+    approvalId: string,
+    decision: ApprovalDecision,
+    delegations?: readonly DelegationPlanItem[],
+  ) => Promise<ApprovalRequest>;
   listTemplates: () => Promise<PromptTemplate[]>;
   saveTemplate: (input: TemplateInput, id?: string) => Promise<PromptTemplate>;
   deleteTemplate: (id: string) => Promise<void>;

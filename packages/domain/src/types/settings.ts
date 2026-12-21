@@ -45,6 +45,11 @@ export type OfficeSettings = Readonly<{
   integrations: readonly IntegrationId[];
   /** Max age in days since an execution finished. Zero disables deletion. */
   logRetentionDays: number;
+  /**
+   * Ask the user to review and edit a president or department head's delegation plan before
+   * creating subtasks. Only the user changes it; no agent action can.
+   */
+  planApproval: boolean;
   /** USD, null/absent means unlimited. Older servers omit this setting. */
   costLimits?: CostLimits;
   /** Removes a worktree and its dedicated branch right after merging when it matches the merged commit without loss. */

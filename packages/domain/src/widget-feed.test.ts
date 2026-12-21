@@ -45,6 +45,7 @@ const snapshot = (tasks: readonly Task[]): OfficeSnapshot => ({
     integrations: [],
     logRetentionDays: 30,
     autoDeleteMergedWorktree: false,
+    planApproval: false,
   },
   health: {
     operatingState: 'normal',

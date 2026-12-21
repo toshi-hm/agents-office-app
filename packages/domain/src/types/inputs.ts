@@ -1,5 +1,5 @@
 import type { AgentRole, ProviderKind, ReasoningEffort } from './agent.ts';
-import type { ApprovalDecision } from './execution.ts';
+import type { ApprovalDecision, DelegationPlanItem } from './execution.ts';
 import type { TaskKind } from './task.ts';
 
 export type CreateAgentInput = Readonly<{
@@ -52,4 +52,6 @@ export type CreateTaskInput = Readonly<{
 
 export type DecideApprovalInput = Readonly<{
   decision: ApprovalDecision;
+  /** Edited delegation list when approving a `delegation.plan` request. */
+  delegations?: readonly DelegationPlanItem[];
 }>;

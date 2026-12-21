@@ -1,10 +1,16 @@
 import type {
   ApprovalDecision,
+  DelegationPlanItem,
   Execution,
   LogStream,
   OfficeSseEvent,
 } from '@agents-office-app/domain';
 import type { OfficeDb } from '../db/open-db.ts';
+
+export type ApprovalResolution = Readonly<{
+  decision: ApprovalDecision;
+  delegations?: readonly DelegationPlanItem[];
+}>;
 
 export type Child = ReturnType<typeof Bun.spawn<'ignore', 'pipe', 'pipe'>>;
 export type Run = {
@@ -13,7 +19,7 @@ export type Run = {
   child?: Child;
   stopChild?: Promise<void>;
   done: Promise<void>;
-  resolveApproval?: (decision: ApprovalDecision) => void;
+  resolveApproval?: (resolution: ApprovalResolution) => void;
 };
 
 export type RunContext = {

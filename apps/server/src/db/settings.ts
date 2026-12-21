@@ -38,6 +38,7 @@ export const readSettings = (sql: Database): OfficeSettings => {
       ? logRetentionDays
       : DEFAULT_LOG_RETENTION_DAYS,
     autoDeleteMergedWorktree: values.get('autoDeleteMergedWorktree') === 'true',
+    planApproval: values.get('planApproval') === 'true',
   };
 };
 
@@ -48,6 +49,7 @@ export const createSettingsQueries = (sql: Database) => ({
     macFileAccess,
     integrations,
     logRetentionDays,
+    planApproval,
     costLimits,
     autoDeleteMergedWorktree,
   }: UpdateSettingsInput): OfficeSettings => {
@@ -61,6 +63,7 @@ export const createSettingsQueries = (sql: Database) => ({
       if (commonPrompt !== undefined) set('commonPrompt', commonPrompt.trim());
       if (macFileAccess !== undefined) set('macFileAccess', String(macFileAccess));
       if (logRetentionDays !== undefined) set('logRetentionDays', String(logRetentionDays));
+      if (planApproval !== undefined) set('planApproval', String(planApproval));
       if (costLimits !== undefined) set('costLimits', JSON.stringify(costLimits));
       if (autoDeleteMergedWorktree !== undefined) {
         set('autoDeleteMergedWorktree', String(autoDeleteMergedWorktree));

@@ -44,6 +44,16 @@ export type Execution = ExecutionUsage &
 /** `toolName` of a request to change agents or settings. Its detail must be read before allowing. */
 export const OFFICE_APPROVAL_TOOL = 'office.update';
 
+/** `toolName` of a delegation plan waiting for user review before subtasks are created. */
+export const PLAN_APPROVAL_TOOL = 'delegation.plan';
+
+/** One subtask proposed in a delegation plan. */
+export type DelegationPlanItem = Readonly<{
+  to: string;
+  title: string;
+  instructions: string;
+}>;
+
 export type ApprovalRequest = Readonly<{
   id: string;
   executionId: string;

@@ -8,6 +8,7 @@ const baseSettings = (overrides: Partial<OfficeSettings> = {}): OfficeSettings =
   integrations: [],
   logRetentionDays: 30,
   autoDeleteMergedWorktree: false,
+  planApproval: false,
   ...overrides,
 });
 
