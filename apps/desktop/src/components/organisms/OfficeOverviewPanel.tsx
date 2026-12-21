@@ -56,7 +56,7 @@ export const OfficeOverviewPanel = ({
         {formatUsage(snapshot.costBudget ? [snapshot.costBudget.todayUsage] : [])}
         {snapshot.costBudget?.todayPartial && '（一部不明）'}
         <br />
-        今月の既知の費用 ${snapshot.costBudget?.monthlyCostUsd ?? 0}
+        今月の既知の費用 ${Number((snapshot.costBudget?.monthlyCostUsd ?? 0).toPrecision(8))}
       </p>
       <ApprovalQueue
         approvals={approvals}
