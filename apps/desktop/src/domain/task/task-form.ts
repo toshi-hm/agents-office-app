@@ -119,3 +119,22 @@ export const buildReservationInput = (form: TaskForm): CreateReservationInput =>
 /** Every lined-up request needs someone and something to do before the form may be sent. */
 export const isRelayComplete = (relay: readonly RelayStep[]): boolean =>
   relay.every(({ agentId, prompt }) => agentId && prompt.trim());
+
+/** Inserts a template's text, optional default assignee, and relay steps (dropping deleted agents). */
+export const applyTemplateToTaskForm = (
+  form: TaskForm,
+  agents: readonly Agent[],
+  text: string,
+  agentId: string | null,
+  relay: readonly RelayStep[] = [],
+): TaskForm => {
+  const find = (id: string) => agents.find((agent) => agent.id === id);
+  const target = agentId ? find(agentId) : undefined;
+  const base = target && target.id !== form.agentId ? retargetTaskForm(form, target) : form;
+  const nextRelay = relay.filter((step) => Boolean(find(step.agentId)));
+  return {
+    ...base,
+    prompt: base.prompt ? base.prompt + '\n' + text : text,
+    ...(nextRelay.length ? { relay: nextRelay } : {}),
+  };
+};

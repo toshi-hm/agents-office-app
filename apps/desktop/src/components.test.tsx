@@ -8,10 +8,17 @@ import { AgentInspector } from './components/organisms/AgentInspector.tsx';
 import { SettingsModal } from './components/organisms/SettingsModal.tsx';
 import { Sidebar } from './components/organisms/Sidebar.tsx';
 import { TaskModal } from './components/organisms/TaskModal.tsx';
+import { TemplateContext } from './components/organisms/TemplatePicker.tsx';
 import { TitleBar } from './components/organisms/TitleBar.tsx';
 import { ShortcutsModal } from './components/organisms/ShortcutsModal.tsx';
 import { MiniOfficePage } from './components/pages/MiniOfficePage.tsx';
 import { DEFAULT_SHORTCUTS } from './domain/shell/shortcuts.ts';
+import {
+  applyTemplateToTaskForm,
+  buildReservationInput,
+  buildTaskInput,
+  createTaskForm,
+} from './domain/task/task-form.ts';
 import { approval, log, snapshot, task } from './test-fixtures.ts';
 
 const noop = () => {};
@@ -431,6 +438,96 @@ describe('desktop screens', () => {
     expect(overHtml).toContain('aria-invalid="true"');
     expect(overHtml).toContain('依頼内容は4000文字までです');
     expect(overHtml).toContain('disabled="">予約する<kbd>');
+  });
+
+  test('task dialog offers saving the relay as a template when relay steps exist', () => {
+    const templateCtx = {
+      api: {
+        listTemplates: async () => [],
+        saveTemplate: async (input: {
+          name: string;
+          prompt: string;
+          agentId?: string | null;
+          relay?: readonly { agentId: string; prompt: string }[];
+        }) => ({
+          id: 'tpl-1',
+          name: input.name,
+          prompt: input.prompt,
+          agentId: input.agentId ?? null,
+          relay: input.relay ?? [],
+        }),
+        deleteTemplate: async () => {},
+      },
+      agents: busy.agents,
+      teams: busy.teams,
+    };
+    const withoutSteps = renderToStaticMarkup(
+      createElement(
+        TemplateContext,
+        { value: templateCtx },
+        createElement(TaskModal, {
+          snapshot: busy,
+          agentId: 'p1',
+          onReserve: async () => {},
+          canBrowse: false,
+          onPickDirectory: async () => null,
+          onSubmit: async () => {},
+          onClose: noop,
+          initialForm: { prompt: '調査して', relay: [] },
+        }),
+      ),
+    );
+    expect(withoutSteps).not.toContain('リレーごと保存');
+
+    const withSteps = renderToStaticMarkup(
+      createElement(
+        TemplateContext,
+        { value: templateCtx },
+        createElement(TaskModal, {
+          snapshot: busy,
+          agentId: 'p1',
+          onReserve: async () => {},
+          canBrowse: false,
+          onPickDirectory: async () => null,
+          onSubmit: async () => {},
+          onClose: noop,
+          initialForm: {
+            prompt: '調査して',
+            relay: [{ agentId: 'a1', prompt: '記事を書いて' }],
+          },
+        }),
+      ),
+    );
+    expect(withSteps).toContain('リレーごと保存');
+  });
+
+  test('applying a workflow template populates relay for tasks and reservations and skips deleted agents', () => {
+    const base = createTaskForm(busy.agents[0]);
+    const applied = applyTemplateToTaskForm(base, busy.agents, 'テーマを調査', 'p1', [
+      { agentId: 'deleted-agent', prompt: '削除済み社員の工程' },
+      { agentId: 'a1', prompt: '結果を執筆' },
+    ]);
+    expect(applied.agentId).toBe('p1');
+    expect(applied.prompt).toBe('テーマを調査');
+    expect(applied.relay).toEqual([{ agentId: 'a1', prompt: '結果を執筆' }]);
+    expect(buildTaskInput(applied).relay).toEqual([{ agentId: 'a1', prompt: '結果を執筆' }]);
+
+    const reserved = applyTemplateToTaskForm(
+      { ...base, runAt: '2099-01-01T10:00' },
+      busy.agents,
+      '定例調査',
+      null,
+      [{ agentId: 'a1', prompt: 'まとめ作成' }],
+    );
+    expect(reserved.runAt).toBe('2099-01-01T10:00');
+    expect(buildReservationInput(reserved).relay).toEqual([
+      { agentId: 'a1', prompt: 'まとめ作成' },
+    ]);
+
+    // Inserting a plain template without relay preserves existing relay steps.
+    const kept = applyTemplateToTaskForm(applied, busy.agents, '補足事項', null, []);
+    expect(kept.relay).toEqual([{ agentId: 'a1', prompt: '結果を執筆' }]);
+    expect(kept.prompt).toBe('テーマを調査\n補足事項');
   });
 
   test('chat composer counts attachment paths and blocks submission over 4000 chars', () => {
