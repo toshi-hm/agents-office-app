@@ -2,6 +2,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { OfficeError, now, openOfficeDb } from '../db.ts';
 import { startLogRetention } from '../db/log-retention.ts';
+import { startAttachmentRetention } from '../attachment-retention.ts';
 import { createProcessObserver, type ObserverOptions } from '../observer.ts';
 import {
   createIntegrationChecker,
@@ -144,6 +145,7 @@ export const createOfficeServer = (options: OfficeServerOptions) => {
   }
   if (options.widgetFeed) widgets = createWidgetFeedWriter({ ...options.widgetFeed, snapshot });
   const stopLogRetention = startLogRetention(db);
+  const stopAttachmentRetention = startAttachmentRetention(db, attachmentsDir);
   runner.dispatch();
   widgets?.schedule();
 
@@ -167,6 +169,7 @@ export const createOfficeServer = (options: OfficeServerOptions) => {
         const stopped = server.stop(true);
         try {
           await Promise.all([
+            stopAttachmentRetention(),
             observer.close(),
             runner.close(),
             voice.close(),
