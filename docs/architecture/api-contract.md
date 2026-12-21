@@ -13,6 +13,8 @@
 
 スナップショットの `executions[]` には実行ごとの `inputTokens`、`outputTokens`、`costUsd`（各 `number | null`）を含める。Claude の `result` と Codex の `turn.completed` から入力と出力を記録する。Claude の入力は `usage.input_tokens`、`usage.cache_creation_input_tokens`、`usage.cache_read_input_tokens` の合計。Codex の入力はキャッシュ分を含む `usage.input_tokens` をそのまま使う。出力はともに `usage.output_tokens`。費用は Claude の `total_cost_usd`（米ドル）のみ。既存の実行や未取得の項目は `null` とし、実測値の 0 と区別する。
 
+スナップショットの `git`（`GitVersionStatus`、古いサーバーでは省略）には、サーバー起動時に `git --version` で確認した結果 `{ version: string | null, requiredVersion: string, supported: boolean }` を含める。`supported` が `false` の場合、設定画面に更新またはインストールの案内を表示する。
+
 ### Endpoints
 
 | Method | Path | Auth | Request / Query | Response |

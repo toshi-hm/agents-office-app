@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join, sep } from 'node:path';
 import type { ChangeAction, ChangeSummary } from '@agents-office-app/domain';
 import { OfficeError } from '../db/error.ts';
-import { gitAsync, type TaskWorktree } from './git.ts';
+import { detectGitVersion, gitAsync, type TaskWorktree } from './git.ts';
 
 const run = async (cwd: string, args: string[], index?: string) => {
   const result = await gitAsync(
@@ -34,9 +34,15 @@ const openText = async (path: string) => {
   if (code !== 0) throw new OfficeError(409, message || 'エディタを開けませんでした');
 };
 
+export type ReviewChangesOptions = Readonly<{
+  /** Override whether to pre-check conflicts with `git merge-tree --write-tree` (git >= 2.38). */
+  useMergeTreeCheck?: boolean;
+}>;
+
 export const reviewChanges = async (
   tree: TaskWorktree,
   command?: ChangeAction,
+  options?: ReviewChangesOptions,
 ): Promise<ChangeSummary> => {
   const { top, target, branch, original, base, resolved } = tree;
   const summary: ChangeSummary = {
@@ -110,14 +116,34 @@ export const reviewChanges = async (
       !parents.length && hash === (await git('rev-parse', 'HEAD^{tree}'))
         ? head
         : await git('commit-tree', hash, '-p', head, ...parents, '-m', 'Apply ' + branch);
-    // Check conflicts before touching the original working directory.
-    const check = await gitAsync(['-C', top, 'merge-tree', '--write-tree', 'HEAD', commit]);
-    if (!check.success)
-      throw new OfficeError(
-        409,
-        check.stderr || '変更が競合しています。元のブランチは変更していません',
-      );
-    await source('merge', '--no-edit', '--no-overwrite-ignore', commit);
+    const canUseMergeTree = options?.useMergeTreeCheck ?? (await detectGitVersion()).supported;
+    if (canUseMergeTree) {
+      // Check conflicts before touching the original working directory (git >= 2.38).
+      const check = await gitAsync(['-C', top, 'merge-tree', '--write-tree', 'HEAD', commit]);
+      if (!check.success)
+        throw new OfficeError(
+          409,
+          check.stderr || '変更が競合しています。元のブランチは変更していません',
+        );
+      await source('merge', '--no-edit', '--no-overwrite-ignore', commit);
+    } else {
+      // Fallback for git < 2.38 (e.g. git 2.31): abort immediately on conflict to keep `top` clean.
+      const merged = await gitAsync([
+        '-C',
+        top,
+        'merge',
+        '--no-edit',
+        '--no-overwrite-ignore',
+        commit,
+      ]);
+      if (!merged.success) {
+        await gitAsync(['-C', top, 'merge', '--abort']);
+        throw new OfficeError(
+          409,
+          merged.stderr || '変更が競合しています。元のブランチは変更していません',
+        );
+      }
+    }
     tree.mergedCommit = commit;
     summary.resolved = 'merge';
   }

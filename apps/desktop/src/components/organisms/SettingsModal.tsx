@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { COMMON_PROMPT_LIMIT, isLogRetentionDays } from '@agents-office-app/domain';
 import type {
   FileAccessArea,
+  GitVersionStatus,
   IntegrationId,
   IntegrationReport,
   OfficeSettings,
@@ -10,6 +11,7 @@ import type {
 import { useDialogForm } from '../../application/hooks/useDialogForm.ts';
 import { useFileAccessCheck } from '../../application/hooks/useFileAccessCheck.ts';
 import { useIntegrationCheck } from '../../application/hooks/useIntegrationCheck.ts';
+import { getGitVersionWarning } from '../../domain/settings/git-warning.ts';
 import { buildSettingsInput } from '../../domain/settings/settings-input.ts';
 import { TextAreaField } from '../atoms/TextAreaField.tsx';
 import { TextField } from '../atoms/TextField.tsx';
@@ -19,6 +21,7 @@ import { ModalDialog } from './ModalDialog.tsx';
 
 export const SettingsModal = ({
   settings,
+  git,
   canOpenSystemSettings,
   onCheckFileAccess,
   onOpenSystemSettings,
@@ -28,6 +31,7 @@ export const SettingsModal = ({
   onClose,
 }: {
   settings: OfficeSettings;
+  git?: GitVersionStatus;
   canOpenSystemSettings: boolean;
   onCheckFileAccess: () => Promise<readonly FileAccessArea[]>;
   onOpenSystemSettings: () => Promise<unknown>;
@@ -47,6 +51,7 @@ export const SettingsModal = ({
   const { busy, error, submit } = useDialogForm(async () => null);
   const fileAccess = useFileAccessCheck(onCheckFileAccess, onOpenSystemSettings);
   const integrationCheck = useIntegrationCheck(onLoadIntegrations, onCheckIntegrations);
+  const gitWarning = getGitVersionWarning(git);
 
   return (
     <ModalDialog
@@ -68,6 +73,11 @@ export const SettingsModal = ({
       }
       onClose={onClose}
     >
+      {gitWarning && (
+        <p className="notice notice--error" role="alert">
+          {gitWarning}
+        </p>
+      )}
       <TextAreaField
         label="共通の事前プロンプト"
         data-autofocus

@@ -1,7 +1,11 @@
 import { existsSync, realpathSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, isAbsolute, join, relative, sep } from 'node:path';
-import type { ProjectDirectory } from '@agents-office-app/domain';
+import {
+  evaluateGitVersion,
+  type GitVersionStatus,
+  type ProjectDirectory,
+} from '@agents-office-app/domain';
 import { OfficeError } from '../db/error.ts';
 
 export type TaskWorktree = {
@@ -57,6 +61,16 @@ export const gitAsync = async (args: readonly string[], timeout = 120_000, env =
     new Response(child.stderr).text(),
   ]);
   return { stdout, success: code === 0, stderr: stderr.trim() };
+};
+
+/** Checks the installed git version via `git --version`. Never throws. */
+export const detectGitVersion = async (): Promise<GitVersionStatus> => {
+  try {
+    const result = await gitAsync(['--version'], 5_000);
+    return evaluateGitVersion(result.success ? result.stdout : null);
+  } catch {
+    return evaluateGitVersion(null);
+  }
 };
 
 /** True when `path` leads out of `root` (a name such as `..fixtures` stays inside). */

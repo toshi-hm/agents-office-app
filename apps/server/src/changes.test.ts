@@ -104,6 +104,31 @@ test('conflict leaves the original checkout clean', async () => {
   expect(await git(tree.top, 'status', '--porcelain')).toBe('');
 });
 
+test('git < 2.38 fallback merges cleanly and aborts conflicts without dirtying original checkout', async () => {
+  const cleanTree = await setup();
+  await writeFile(join(cleanTree.target, 'a'), 'fallback edit\n');
+  const cleanCard = await reviewChanges(cleanTree);
+  const merged = await reviewChanges(
+    cleanTree,
+    { ...cleanCard, action: 'merge' },
+    { useMergeTreeCheck: false },
+  );
+  expect(merged.resolved).toBe('merge');
+  expect(await readFile(join(cleanTree.top, 'a'), 'utf8')).toBe('fallback edit\n');
+
+  const conflictTree = await setup();
+  await writeFile(join(conflictTree.target, 'a'), 'one\n');
+  await writeFile(join(conflictTree.top, 'a'), 'two\n');
+  await git(conflictTree.top, 'commit', '-am', 'other');
+  const conflictCard = await reviewChanges(conflictTree);
+  await expectOfficeError(
+    reviewChanges(conflictTree, { ...conflictCard, action: 'merge' }, { useMergeTreeCheck: false }),
+    409,
+    '変更が競合しています',
+  );
+  expect(await git(conflictTree.top, 'status', '--porcelain')).toBe('');
+});
+
 test('only a completed request with its own unchanged snapshot can discard a worktree', async () => {
   const db = openOfficeDb();
   try {

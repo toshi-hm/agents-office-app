@@ -111,17 +111,62 @@ jobs:
       - run: bun test packages/domain
 
   test-server:
-    name: Unit tests (Bun server)
+    name: Unit tests (Bun server, git ${{ matrix.git_version }})
     needs: changes
     if: needs.changes.outputs.test_server == 'true'
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - git_version: '2.31'
+            git_tag: '2.31.1'
+            test_target: 'apps/server/src/worktrees.test.ts apps/server/src/changes.test.ts apps/server/src/relay.test.ts'
+          - git_version: '2.38'
+            git_tag: '2.38.1'
+            test_target: 'apps/server/src/worktrees.test.ts apps/server/src/changes.test.ts apps/server/src/relay.test.ts'
+          - git_version: 'latest'
+            git_tag: ''
+            test_target: 'apps/server'
     steps:
       - uses: actions/checkout@v7
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version-file: package.json
+      - name: Cache git ${{ matrix.git_tag }}
+        if: matrix.git_tag != ''
+        id: cache-git
+        uses: actions/cache@v4
+        with:
+          path: ~/.local/git-${{ matrix.git_tag }}
+          key: git-build-${{ runner.os }}-${{ runner.arch }}-${{ matrix.git_tag }}
+      - name: Build and install git ${{ matrix.git_tag }}
+        if: matrix.git_tag != '' && steps.cache-git.outputs.cache-hit != 'true'
+        env:
+          GIT_TAG: ${{ matrix.git_tag }}
+        run: |
+          set -euo pipefail
+          GIT_PREFIX="$HOME/.local/git-${GIT_TAG}"
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends zlib1g-dev
+          curl -fsSL "https://mirrors.edge.kernel.org/pub/software/scm/git/git-${GIT_TAG}.tar.gz" -o /tmp/git.tar.gz
+          tar -xzf /tmp/git.tar.gz -C /tmp
+          make -C "/tmp/git-${GIT_TAG}" -j"$(nproc)" \
+            prefix="$GIT_PREFIX" \
+            NO_OPENSSL=1 NO_CURL=1 NO_EXPAT=1 NO_GETTEXT=1 NO_TCLTK=1 NO_PERL=1 NO_PYTHON=1 \
+            install
+          rm -rf /tmp/git.tar.gz "/tmp/git-${GIT_TAG}"
+      - name: Activate git ${{ matrix.git_tag }}
+        if: matrix.git_tag != ''
+        run: echo "$HOME/.local/git-${{ matrix.git_tag }}/bin" >> "$GITHUB_PATH"
+      - name: Verify git version
+        run: |
+          git --version
+          if [ -n "${{ matrix.git_tag }}" ]; then
+            git --version | grep -F "git version ${{ matrix.git_tag }}"
+          fi
       - run: bun install --frozen-lockfile
-      - run: bun test apps/server
+      - run: bun test ${{ matrix.test_target }}
 
   test-ui:
     name: Unit tests (3D scene & desktop UI)
