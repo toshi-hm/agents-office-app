@@ -101,6 +101,7 @@ test('health, authentication, CORS, agent CRUD, and request validation', async (
       body: '{',
     });
     expect(invalidJson.status).toBe(400);
+    expect(await invalidJson.json()).toEqual({ error: 'JSON の形式が正しくありません' });
 
     const created = await office.api('/agents', 'POST', input);
     expect(created.status).toBe(201);
@@ -269,7 +270,11 @@ test('approval scenario supports allow, deny and stopping a pending approval', a
       expect(request.status).toBe('pending');
       const path = '/approvals/' + request.id + '/decide';
       expect((await office.api(path, 'POST', { decision: 'bad' })).status).toBe(400);
-      expect((await office.api('/agents/' + request.agentId, 'DELETE')).status).toBe(409);
+      const busyAgent = await office.api('/agents/' + request.agentId, 'DELETE');
+      expect(busyAgent.status).toBe(409);
+      expect(await busyAgent.json()).toEqual({
+        error: '未完了の仕事があるため、この社員を削除できません',
+      });
       const response = await office.api(path, 'POST', { decision });
       expect(response.status).toBe(200);
       const { approval } = (await response.json()) as { approval: ApprovalRequest };

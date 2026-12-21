@@ -42,7 +42,7 @@ export const handleRequest = async (
 
   if (!isAuthorized(request, url, token)) {
     headers.set('WWW-Authenticate', 'Bearer');
-    return json({ error: 'Unauthorized' }, 401);
+    return json({ error: '認証に失敗しました' }, 401);
   }
   services.requireOpen();
 
@@ -95,13 +95,13 @@ export const handleRequest = async (
     /^\/api\/(agents|tasks|approvals|schedules|projects|templates)\/([^/]+)(?:\/([^/]+))?$/.exec(
       path,
     );
-  if (!route) throw new OfficeError(404, 'Endpoint not found');
+  if (!route) throw new OfficeError(404, '接続先が見つかりません');
   const [, collection, encodedId, action] = route;
   let id: string;
   try {
     id = decodeURIComponent(encodedId!);
   } catch {
-    throw new OfficeError(400, 'Invalid resource ID');
+    throw new OfficeError(400, '対象の ID が正しくありません');
   }
   if (collection === 'agents' && !action && method === 'PATCH')
     return updateAgent(id, request, json, services);
@@ -185,5 +185,5 @@ export const handleRequest = async (
   if (collection === 'approvals' && action === 'decide' && method === 'POST') {
     return decideApproval(id, request, json, services);
   }
-  throw new OfficeError(404, 'Endpoint not found');
+  throw new OfficeError(404, '接続先が見つかりません');
 };

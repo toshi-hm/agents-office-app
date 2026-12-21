@@ -43,6 +43,31 @@ const completion = (
   ...patch,
 });
 
+test('localizes saved failures from executions and task fallbacks in Markdown', () => {
+  const errors = [
+    'server_restarted',
+    'Could not start claude in /tmp/work: Executable not found on PATH. Check the CLI installation and workspace path.',
+    'agy exited with code 17. Check that agy is installed, signed in, and supports --print in this workspace.',
+  ];
+  for (const error of errors) {
+    for (const hasExecution of [false, true]) {
+      const report = buildDailyReport(
+        snapshot({
+          agents: [agent('a1')],
+          tasks: [task('t1', { status: 'failed', completedAt: at(60), errorMessage: error })],
+          executions: hasExecution
+            ? [execution('e1', 't1', { status: 'failed', summary: error })]
+            : [],
+        }),
+        day,
+      );
+      const text = dailyReportMarkdown(report);
+      expect(text).not.toContain(error);
+      expect(text).toContain(error === 'server_restarted' ? 'もう一度依頼' : 'CLI');
+    }
+  }
+});
+
 test('groups terminal tasks by employee and local completion date, with current approvals separate', () => {
   const report = buildDailyReport(
     snapshot({

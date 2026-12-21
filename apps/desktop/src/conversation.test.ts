@@ -109,6 +109,31 @@ describe('buildConversation', () => {
     expect(failed.at(-1)).toMatchObject({ kind: 'notice', tone: 'error', text: '失敗しました' });
   });
 
+  test('explains a restart and how to retry without exposing its internal code', () => {
+    const entries = buildConversation({
+      task: task('t1', { status: 'failed', errorMessage: 'server_restarted' }),
+      executions: [],
+      logs: [],
+      subtasks: [],
+    });
+    expect(entries.at(-1)).toMatchObject({
+      kind: 'notice',
+      tone: 'error',
+      text: 'バックエンドが再起動したため、作業が中断されました。「もう一度依頼」からやり直してください。',
+    });
+    expect(JSON.stringify(entries)).not.toContain('server_restarted');
+  });
+
+  test('localizes an old generated success summary when logs are gone', () => {
+    const entries = buildConversation({
+      task: task('t1', { status: 'succeeded', resultSummary: 'Completed successfully.' }),
+      executions: [],
+      logs: [],
+      subtasks: [],
+    });
+    expect(entries.at(-1)).toMatchObject({ kind: 'message', text: '作業が完了しました。' });
+  });
+
   test('links a relay to the request before it and the one after it', () => {
     const relay = { steps: [{ agentId: 'a3', prompt: '書く' }], nextTaskId: null };
     const show = (status: 'queued' | 'failed' | 'cancelled') =>

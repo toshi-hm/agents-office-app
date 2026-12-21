@@ -8,7 +8,7 @@ export const buildDemoScenarioTasks = (
   agents: readonly Agent[],
 ) => {
   const demo = agents.find((agent) => agent.provider === 'demo') ?? agents[0];
-  if (!demo) throw new OfficeError(409, 'Create an agent before launching a demo');
+  if (!demo) throw new OfficeError(409, 'デモを始める前に社員を作成してください');
   return kind === 'approval'
     ? [
         {

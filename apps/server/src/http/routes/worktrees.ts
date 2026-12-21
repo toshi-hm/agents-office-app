@@ -48,7 +48,7 @@ export const projectWorktrees = async (
       ? fromQuery
       : (await readJsonBody<{ target: string }>(request, { target: nonEmptyPath }, ['target']))
           .target;
-    if (!nonEmptyPath(target)) throw new OfficeError(400, 'Invalid field: target');
+    if (!nonEmptyPath(target)) throw new OfficeError(400, '対象のパスが正しくありません');
     // `force=1` is sent once the person has been told what the deletion loses (#100).
     const force = url.searchParams.get('force') === '1';
     await deleteProjectWorktree(
@@ -79,7 +79,7 @@ export const projectWorktrees = async (
       ['action', 'target'],
     );
     if (command.action === 'open') {
-      if (!command.app) throw new OfficeError(400, 'Missing field: app');
+      if (!command.app) throw new OfficeError(400, '開くアプリを指定してください');
       await openProjectWorktree(project, command.target, command.app, tasks, db.worktreesInUse);
       return json({ ok: true });
     }
@@ -97,5 +97,5 @@ export const projectWorktrees = async (
     return json(result);
   }
 
-  throw new OfficeError(404, 'Endpoint not found');
+  throw new OfficeError(404, '接続先が見つかりません');
 };

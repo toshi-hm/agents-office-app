@@ -79,7 +79,7 @@ export const createOfficeServer = (options: OfficeServerOptions) => {
   };
 
   const requireOpen = () => {
-    if (closing) throw new OfficeError(503, 'Server is shutting down');
+    if (closing) throw new OfficeError(503, 'バックエンドを終了しています');
   };
 
   const scheduler = createScheduler({
@@ -132,7 +132,10 @@ export const createOfficeServer = (options: OfficeServerOptions) => {
           if (error instanceof OfficeError)
             return Response.json({ error: error.message }, { status: error.status, headers });
           logServerError('HTTP request handling failed', error);
-          return Response.json({ error: 'Internal server error' }, { status: 500, headers });
+          return Response.json(
+            { error: 'バックエンドでエラーが発生しました' },
+            { status: 500, headers },
+          );
         }
       },
     });

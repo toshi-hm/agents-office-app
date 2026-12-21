@@ -56,25 +56,25 @@ export const readObject = async (request: Request, optional = false): Promise<Bo
   try {
     parsed = optional && raw.trim() === '' ? {} : JSON.parse(raw);
   } catch {
-    throw new OfficeError(400, 'Invalid JSON');
+    throw new OfficeError(400, 'JSON の形式が正しくありません');
   }
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-    throw new OfficeError(400, 'Expected a JSON object');
+    throw new OfficeError(400, 'JSON オブジェクトを指定してください');
   }
   return parsed as Body;
 };
 
 export const validateBody = <T>(input: Body, fields: Record<string, Rule>, required: string[]) => {
   for (const name of required) {
-    if (!Object.hasOwn(input, name)) throw new OfficeError(400, 'Missing field: ' + name);
+    if (!Object.hasOwn(input, name)) throw new OfficeError(400, '必須項目がありません: ' + name);
   }
   for (const [name, value] of Object.entries(input)) {
     if (!Object.hasOwn(fields, name)) {
-      throw new OfficeError(400, 'Invalid field: ' + name);
+      throw new OfficeError(400, '入力項目が正しくありません: ' + name);
     }
     const result = fields[name]!(value);
     if (typeof result === 'string') throw new OfficeError(400, result);
-    if (!result) throw new OfficeError(400, 'Invalid field: ' + name);
+    if (!result) throw new OfficeError(400, '入力項目が正しくありません: ' + name);
   }
   return input as T;
 };
