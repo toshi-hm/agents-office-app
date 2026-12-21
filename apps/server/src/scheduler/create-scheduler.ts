@@ -1,6 +1,7 @@
 import { isReservationOverdue, isScheduleDue } from '@agents-office-app/domain';
 import type { CreateTaskInput, Task, TaskSchedule } from '@agents-office-app/domain';
 import type { OfficeDb } from '../db.ts';
+import { OfficeError } from '../db/error.ts';
 import { logServerError } from '../log-server-error.ts';
 
 export type SchedulerOptions = Readonly<{
@@ -11,6 +12,7 @@ export type SchedulerOptions = Readonly<{
     | 'markScheduleRun'
     | 'markScheduleMissed'
     | 'deleteSchedule'
+    | 'requireAgent'
   >;
   /** Creates the tasks; `record` must be saved in the same transaction. */
   enqueue: (
@@ -33,6 +35,21 @@ export const createScheduler = ({
 }: SchedulerOptions) => {
   // A reservation whose time came before this start is never sent without asking.
   const startedAt = now();
+  const agentExists = (id: string) => {
+    try {
+      db.requireAgent(id);
+      return true;
+    } catch (error) {
+      if (error instanceof OfficeError && error.status === 404) return false;
+      throw error;
+    }
+  };
+  // Relay steps for agents deleted since the reservation was made are skipped, so the
+  // reservation can still be sent (#155, same as retry #135 and relay start #148).
+  const withoutDeletedRelaySteps = (settings: TaskSchedule['settings']) =>
+    settings?.relay
+      ? { ...settings, relay: settings.relay.filter((step) => agentExists(step.agentId)) }
+      : settings;
   const send = (schedule: TaskSchedule, at: Date, onTime: boolean): Task => {
     try {
       // The run is recorded with the task, so a restart cannot send the same time twice.
@@ -40,7 +57,7 @@ export const createScheduler = ({
       const [task] = enqueue(
         [
           {
-            ...schedule.settings,
+            ...withoutDeletedRelaySteps(schedule.settings),
             title: schedule.title,
             prompt: schedule.prompt,
             agentId: schedule.agentId,
