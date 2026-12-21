@@ -1,4 +1,4 @@
-import { SCHEDULE_PROMPT_LIMIT } from '@agents-office-app/domain';
+import { SCHEDULE_PROMPT_LIMIT, deriveTaskTitle } from '@agents-office-app/domain';
 import type {
   Agent,
   CreateReservationInput,
@@ -11,19 +11,8 @@ import type {
 import { getModelForProvider } from '../agent/provider-models.ts';
 import { promptLengthWithAttachments } from './attachments.ts';
 
-export const TITLE_LIMIT = 40;
-
-export const deriveTaskTitle = (prompt: string): string => {
-  const firstLine =
-    prompt
-      .split('\n')
-      .map((line) => line.trim())
-      .find(Boolean) ?? '';
-  const characters = [...firstLine];
-  return characters.length > TITLE_LIMIT
-    ? `${characters.slice(0, TITLE_LIMIT - 1).join('')}…`
-    : firstLine;
-};
+// Shared with the server, which titles relay steps the same way (#157).
+export { TITLE_LIMIT, deriveTaskTitle } from '@agents-office-app/domain';
 
 export type TaskForm = Readonly<{
   title: string;
