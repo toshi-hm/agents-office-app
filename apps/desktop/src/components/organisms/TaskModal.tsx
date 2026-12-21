@@ -1,5 +1,5 @@
-import { TemplatePicker } from './TemplatePicker.tsx';
-import { useEffect, useState } from 'react';
+import { TemplateContext, TemplatePicker } from './TemplatePicker.tsx';
+import { useContext, useEffect, useState } from 'react';
 import { SCHEDULE_PROMPT_LIMIT } from '@agents-office-app/domain';
 import type {
   CreateReservationInput,
@@ -10,6 +10,7 @@ import { useDialogForm } from '../../application/hooks/useDialogForm.ts';
 import { useNow } from '../../application/hooks/useNow.ts';
 import { appendAttachments, promptLengthWithAttachments } from '../../domain/task/attachments.ts';
 import {
+  applyTemplateToTaskForm,
   buildReservationInput,
   buildTaskInput,
   createTaskForm,
@@ -51,6 +52,8 @@ export const TaskModal = ({
   /** For tests; starts empty in the app. */
   initialAttachments?: readonly string[];
 }) => {
+  const templateContext = useContext(TemplateContext);
+  const [templateVersion, setTemplateVersion] = useState(0);
   const find = (id: string) => snapshot.agents.find((agent) => agent.id === id);
   // Captured once: snapshot refreshes must never overwrite what is being typed.
   const [form, setForm] = useState(() => ({ ...createTaskForm(find(agentId)), ...initialForm }));
@@ -62,6 +65,18 @@ export const TaskModal = ({
   const targetId = agent?.id;
   const reserving = form.runAt !== null;
   const problem = reservationProblem(form, new Date(useNow(reserving, 15_000)), attachments);
+  const relayReady = isRelayComplete(form.relay);
+  const saveWorkflow = templateContext
+    ? async (name: string) => {
+        await templateContext.api.saveTemplate({
+          name,
+          prompt: form.prompt,
+          agentId: agent?.id ?? null,
+          relay: form.relay,
+        });
+        setTemplateVersion((current) => current + 1);
+      }
+    : undefined;
   useEffect(() => {
     if (targetId) onVisitDesk?.(targetId);
   }, [targetId, onVisitDesk]);
@@ -75,7 +90,7 @@ export const TaskModal = ({
         !speaking &&
         Boolean(form.prompt.trim()) &&
         Boolean(agent) &&
-        isRelayComplete(form.relay) &&
+        relayReady &&
         !problem
       }
       error={error}
@@ -98,16 +113,11 @@ export const TaskModal = ({
       <TaskFormFields
         templates={
           <TemplatePicker
-            onInsert={(text, id) =>
-              setForm((current) => {
-                const target = id ? find(id) : undefined;
-                return {
-                  ...(target && target.id !== current.agentId
-                    ? retargetTaskForm(current, target)
-                    : current),
-                  prompt: current.prompt ? current.prompt + '\n' + text : text,
-                };
-              })
+            refreshKey={templateVersion}
+            onInsert={(text, id, relay) =>
+              setForm((current) =>
+                applyTemplateToTaskForm(current, snapshot.agents, text, id, relay),
+              )
             }
           />
         }
@@ -142,6 +152,8 @@ export const TaskModal = ({
         agents={snapshot.agents}
         steps={form.relay}
         onChange={(relay) => setForm((current) => ({ ...current, relay }))}
+        canSaveWorkflow={Boolean(form.prompt.trim()) && relayReady}
+        onSaveWorkflow={saveWorkflow}
       />
       <TaskReservationField
         runAt={form.runAt}

@@ -1,5 +1,5 @@
 import type { Database } from 'bun:sqlite';
-import type { Execution, ExecutionUsage, Task } from '@agents-office-app/domain';
+import type { Execution, ExecutionUsage, ProviderKind, Task } from '@agents-office-app/domain';
 import {
   readCliProcessIdentity,
   signalCliGroup,
@@ -126,6 +126,65 @@ export const createExecutionQueries = (
     }
   });
 
+  const recordSessionId = (id: string, sessionId: string) => {
+    sql.run('UPDATE executions SET sessionId = ? WHERE id = ?', [sessionId, id]);
+  };
+
+  const clearSessionId = (taskId: string, sessionId: string, executionId?: string) => {
+    if (executionId) {
+      sql.run(
+        'UPDATE executions SET sessionId = NULL WHERE id = ? OR (taskId = ? AND sessionId = ?)',
+        [executionId, taskId, sessionId],
+      );
+    } else {
+      sql.run('UPDATE executions SET sessionId = NULL WHERE taskId = ? AND sessionId = ?', [
+        taskId,
+        sessionId,
+      ]);
+    }
+  };
+
+  /**
+   * Returns the latest session ID for this task if every execution since it used the same
+   * provider, model and workspace. A model switch breaks the chain so the new model starts fresh.
+   */
+  const findResumableSession = (execution: Execution) => {
+    if (execution.provider === 'demo') return null;
+    const prior = sql
+      .query<
+        {
+          provider: ProviderKind;
+          model: string;
+          workspacePath: string;
+          sessionId: string | null;
+          instructionRevision: number;
+        },
+        [string, string]
+      >(
+        `SELECT provider, model, workspacePath, sessionId, instructionRevision
+        FROM executions
+        WHERE taskId = ? AND id != ?
+        ORDER BY startedAt DESC, rowid DESC`,
+      )
+      .all(execution.taskId, execution.id);
+    for (const row of prior) {
+      if (
+        row.provider !== execution.provider ||
+        row.model !== execution.model ||
+        row.workspacePath !== execution.workspacePath
+      ) {
+        return null;
+      }
+      if (row.sessionId) {
+        return {
+          sessionId: row.sessionId,
+          instructionRevision: row.instructionRevision,
+        };
+      }
+    }
+    return null;
+  };
+
   return {
     recordUsage: (id: string, usage: ExecutionUsage) => {
       sql.run('UPDATE executions SET inputTokens = ?, outputTokens = ?, costUsd = ? WHERE id = ?', [
@@ -135,6 +194,9 @@ export const createExecutionQueries = (
         id,
       ]);
     },
+    recordSessionId,
+    clearSessionId,
+    findResumableSession,
     getExecution,
     beginExecution,
     setExecutionStatus,

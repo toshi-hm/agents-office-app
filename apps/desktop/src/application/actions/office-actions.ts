@@ -1,4 +1,4 @@
-import type { ApprovalDecision, DelegationPlanItem } from '@agents-office-app/domain';
+import type { ApprovalDecision, DelegationPlanItem, RelayStep } from '@agents-office-app/domain';
 import type { DemoKind, OfficeRepository } from '../../domain/ports/office-repository.ts';
 
 /** User intents shared across full and mini office pages/organisms. `isBusy` guards double submission. */
@@ -16,10 +16,16 @@ export type OfficeActions = Readonly<{
   stopTask: (taskId: string) => void;
   taskChanges: OfficeRepository['taskChanges'];
   retryTask: (taskId: string) => void;
+  resumeTask: (taskId: string) => void;
   /** Sends a reserved request right away. */
   sendReservation: (scheduleId: string) => void;
   cancelReservation: (scheduleId: string) => void;
-  assign: (agentId: string, prompt: string, projectId?: string) => Promise<boolean>;
+  assign: (
+    agentId: string,
+    prompt: string,
+    projectId?: string,
+    relay?: readonly RelayStep[],
+  ) => Promise<boolean>;
   openTaskModal: (agentId?: string) => void;
   openAgentModal: (agentId?: string) => void;
   openSettingsModal: () => void;

@@ -14,6 +14,7 @@ export const saveTemplate = async (
       name: taskFields.title,
       prompt: taskFields.prompt,
       agentId: (value: unknown) => value === null || taskFields.agentId(value),
+      relay: taskFields.relay,
     },
     ['name', 'prompt'],
   );
