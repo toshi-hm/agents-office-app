@@ -20,7 +20,13 @@ export const runCliExecution = async (
   const { execution, abort } = run;
   const isAgy = execution.provider === 'agy';
   const agyHint =
-    ' Check that agy is installed, signed in, and supports --print in this workspace.';
+    ' agy のインストール、ログイン状態、この作業フォルダでの --print 対応を確認してください。';
+  const executable = Bun.which(execution.provider, { PATH: process.env.PATH });
+  if (!executable) {
+    const summary = `${execution.provider} の CLI が PATH に見つかりません。CLI をインストールし、アプリを再起動してください。`;
+    log(execution, 'system', summary + '\n');
+    return { status: 'failed', summary, exitCode: null, error: 'Executable not found on PATH' };
+  }
   let child: Child;
   try {
     const settings = db.getSettings();
@@ -31,8 +37,6 @@ export const runCliExecution = async (
       directories,
       blockedServers: blockedServers(execution.provider, settings.integrations, integrations),
     });
-    const executable = Bun.which(execution.provider, { PATH: process.env.PATH });
-    if (!executable) throw new Error('Executable not found on PATH');
     args[0] = executable;
     child = Bun.spawn(args, {
       cwd: execution.workspacePath,
@@ -42,14 +46,15 @@ export const runCliExecution = async (
       stderr: 'pipe',
     });
   } catch (error) {
+    log(execution, 'system', `${error instanceof Error ? error.message : String(error)}\n`);
     throw new Error(
-      'Could not start ' +
+      '起動できませんでした: ' +
         execution.provider +
-        ' in ' +
+        '（作業フォルダ: ' +
         execution.workspacePath +
-        ': ' +
-        (error instanceof Error ? error.message : String(error)) +
-        (isAgy ? agyHint : ' Check the CLI installation and workspace path.'),
+        '）。' +
+        'CLI のインストール、ログイン状態、作業フォルダを確認してください。' +
+        (isAgy ? agyHint : ''),
       { cause: error },
     );
   }
@@ -104,8 +109,12 @@ export const runCliExecution = async (
   if (exit.value !== 0 || report?.failed) {
     const summary =
       exit.value !== 0
-        ? execution.provider + ' exited with code ' + exit.value + '.' + (isAgy ? agyHint : '')
-        : execution.provider + ' reported an error: ' + report!.text.slice(-2000);
+        ? execution.provider +
+          ' が終了コード ' +
+          exit.value +
+          ' で停止しました。CLI のログを確認して、もう一度依頼してください。' +
+          (isAgy ? agyHint : '')
+        : execution.provider + ' がエラーを報告しました。CLI のログを確認してください。';
     log(execution, 'system', summary + '\n');
     return {
       status: 'failed',
@@ -119,6 +128,6 @@ export const runCliExecution = async (
   }
   // Leading indentation stays: it tells a quoted example from a real agents-office block.
   const answer = (report?.text ?? output).trimEnd();
-  const summary = answer.slice(-2000).trim() || 'Completed successfully.';
+  const summary = answer.slice(-2000).trim() || '作業が完了しました。';
   return { status: 'succeeded', summary, answer, exitCode: exit.value };
 };

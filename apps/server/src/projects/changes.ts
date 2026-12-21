@@ -16,7 +16,7 @@ const run = async (cwd: string, args: string[], index?: string) => {
 };
 
 // Build a snapshot without staging anything in the user's index.
-const snapshot = async (target: string) => {
+export const snapshotWorktree = async (target: string) => {
   const dir = await mkdtemp(join(tmpdir(), 'office-index-'));
   try {
     const index = join(dir, 'index');
@@ -67,7 +67,7 @@ export const reviewChanges = async (
   )
     throw new OfficeError(409, '作業ツリーが変更されています');
   const head = await git('rev-parse', 'HEAD');
-  const hash = await snapshot(target);
+  const hash = await snapshotWorktree(target);
   summary.version = [head, hash, await git('write-tree')].join(':');
   const stats = await git('diff', '--numstat', '-z', '--no-renames', base, hash, '--');
   for (const row of stats.split('\0')) {

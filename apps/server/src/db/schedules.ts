@@ -37,7 +37,7 @@ export const createScheduleQueries = (sql: Database, requireAgent: (id: string) 
   };
   const requireSchedule = (id: string) => {
     const schedule = getSchedule(id);
-    if (!schedule) throw new OfficeError(404, 'Schedule not found');
+    if (!schedule) throw new OfficeError(404, 'スケジュールが見つかりません');
     return schedule;
   };
   const listSchedules = () => readSchedules(sql);
@@ -95,7 +95,7 @@ export const createScheduleQueries = (sql: Database, requireAgent: (id: string) 
 
   const updateSchedule = sql.transaction((id: string, input: UpdateScheduleInput): TaskSchedule => {
     const current = requireSchedule(id);
-    if (current.runAt !== null) throw new OfficeError(400, 'A reservation cannot be changed');
+    if (current.runAt !== null) throw new OfficeError(400, '予約は変更できません');
     if (input.agentId !== undefined) requireAgent(input.agentId);
     const next = { ...current, ...input };
     sql.run(

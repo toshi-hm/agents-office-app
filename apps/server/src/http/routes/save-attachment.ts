@@ -23,9 +23,11 @@ export const saveAttachment = async (
   dir: string,
 ) => {
   const declared = Number(request.headers.get('Content-Length') ?? '0');
-  if (declared > ATTACHMENT_MAX_BYTES) throw new OfficeError(413, 'Attachment is too large');
+  if (declared > ATTACHMENT_MAX_BYTES)
+    throw new OfficeError(413, '添付ファイルは 20 MiB 以下にしてください');
   const data = new Uint8Array(await request.arrayBuffer());
-  if (data.byteLength > ATTACHMENT_MAX_BYTES) throw new OfficeError(413, 'Attachment is too large');
+  if (data.byteLength > ATTACHMENT_MAX_BYTES)
+    throw new OfficeError(413, '添付ファイルは 20 MiB 以下にしてください');
   // A folder each, so two files with the same name never overwrite one another.
   const folder = join(dir, randomUUID());
   await mkdir(folder, { recursive: true });

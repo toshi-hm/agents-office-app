@@ -3,6 +3,7 @@ import { dirname, join } from 'node:path';
 import { evaluateGitVersion, type GitVersionStatus } from '@agents-office-app/domain';
 import { OfficeError, now, openOfficeDb } from '../db.ts';
 import { startLogRetention } from '../db/log-retention.ts';
+import { startAttachmentRetention } from '../attachment-retention.ts';
 import { createProcessObserver, type ObserverOptions } from '../observer.ts';
 import {
   createIntegrationChecker,
@@ -87,7 +88,7 @@ export const createOfficeServer = (options: OfficeServerOptions) => {
   };
 
   const requireOpen = () => {
-    if (closing) throw new OfficeError(503, 'Server is shutting down');
+    if (closing) throw new OfficeError(503, 'バックエンドを終了しています');
   };
 
   const scheduler = createScheduler({
@@ -140,7 +141,10 @@ export const createOfficeServer = (options: OfficeServerOptions) => {
           if (error instanceof OfficeError)
             return Response.json({ error: error.message }, { status: error.status, headers });
           logServerError('HTTP request handling failed', error);
-          return Response.json({ error: 'Internal server error' }, { status: 500, headers });
+          return Response.json(
+            { error: 'バックエンドでエラーが発生しました' },
+            { status: 500, headers },
+          );
         }
       },
     });
@@ -152,6 +156,7 @@ export const createOfficeServer = (options: OfficeServerOptions) => {
   }
   if (options.widgetFeed) widgets = createWidgetFeedWriter({ ...options.widgetFeed, snapshot });
   const stopLogRetention = startLogRetention(db);
+  const stopAttachmentRetention = startAttachmentRetention(db, attachmentsDir);
   if (!gitStatus) {
     const probeGit = options.checkGitVersion ?? detectGitVersion;
     void probeGit()
@@ -188,6 +193,7 @@ export const createOfficeServer = (options: OfficeServerOptions) => {
         const stopped = server.stop(true);
         try {
           await Promise.all([
+            stopAttachmentRetention(),
             observer.close(),
             runner.close(),
             voice.close(),

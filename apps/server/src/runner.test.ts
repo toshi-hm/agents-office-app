@@ -8,6 +8,7 @@ import { createRunner } from './runner.ts';
 
 test('launches each CLI in the task workspace, captures both streams, and escalates stop', async () => {
   const directory = realpathSync(mkdtempSync(join(tmpdir(), 'agents-office-runner-')));
+  const emptyDirectory = realpathSync(mkdtempSync(join(tmpdir(), 'agents-office-empty-')));
   const oldPath = process.env.PATH;
   process.env.PATH = directory + ':' + oldPath;
   const db = openOfficeDb();
@@ -24,9 +25,11 @@ test('launches each CLI in the task workspace, captures both streams, and escala
       await Bun.write(
         executable,
         [
-          '#!/usr/bin/env bun',
+          `#!${process.execPath}`,
           'const args = process.argv.slice(2);',
           "if (args.join(' ') === 'mcp list --json') { console.log('[]'); process.exit(0); }",
+          "if (args.includes('silent')) process.exit(0);",
+          "if (args.includes('report-fail')) { console.log(JSON.stringify({type:'result',is_error:true,result:'custom failure'})); process.exit(0); }",
           "if (args.includes('block')) process.on('SIGTERM', () => console.error('ignored SIGTERM'));",
           'console.log(JSON.stringify({ args, cwd: process.cwd() }));',
           "if (args.includes('--json')) console.log(JSON.stringify({type:'turn.completed',usage:{input_tokens:32,output_tokens:0}}));",
@@ -144,10 +147,47 @@ test('launches each CLI in the task workspace, captures both streams, and escala
     ).toContain(JSON.stringify('【共通の指示】\nshared rule\n\n【依頼内容】\ndo it'));
     db.updateSettings({ commonPrompt: '' });
 
+    const silent = enqueue('claude', 'silent');
+    await waitUntil(() => db.requireTask(silent.id).status === 'succeeded');
+    expect(db.requireTask(silent.id).resultSummary).toBe('作業が完了しました。');
+    const reported = enqueue('claude', 'report-fail');
+    await waitUntil(() => db.requireTask(reported.id).status === 'failed');
+    expect(db.requireTask(reported.id).errorMessage).toBe(
+      'claude がエラーを報告しました。CLI のログを確認してください。',
+    );
+    expect(
+      db
+        .listLogs('task', reported.id)
+        .map(({ text }) => text)
+        .join(''),
+    ).toContain('custom failure');
+
     const failed = enqueue('agy', 'fail');
     await waitUntil(() => db.requireTask(failed.id).status === 'failed');
-    expect(db.requireTask(failed.id).errorMessage).toContain('supports --print');
+    expect(db.requireTask(failed.id).errorMessage).toContain('終了コード 17');
+    expect(db.requireTask(failed.id).errorMessage).toContain('--print 対応');
     expect(db.snapshot().executions.find(({ taskId }) => taskId === failed.id)?.exitCode).toBe(17);
+
+    rmSync(join(directory, 'claude'));
+    process.env.PATH = directory;
+    const fallback = enqueue('claude', 'do it');
+    await waitUntil(() => ['succeeded', 'failed'].includes(db.requireTask(fallback.id).status));
+    expect(db.requireTask(fallback.id).status).toBe('succeeded');
+    expect(db.requireTask(fallback.id).provider).toBe('codex');
+    expect(
+      db
+        .listLogs('task', fallback.id)
+        .map(({ text }) => text)
+        .join(''),
+    ).toContain('切り替えて続けます');
+
+    process.env.PATH = emptyDirectory;
+    const missing = enqueue('claude', 'do it');
+    await waitUntil(() => db.requireTask(missing.id).status === 'failed');
+    expect(db.requireTask(missing.id).errorMessage).toContain('CLI が PATH に見つかりません');
+    expect(db.requireTask(missing.id).errorMessage).toContain('インストール');
+    expect(db.requireTask(missing.id).errorMessage).not.toContain('Executable not found');
+    process.env.PATH = directory + ':' + oldPath;
 
     const blocked = enqueue('codex', 'block');
     await waitUntil(() =>
@@ -166,5 +206,6 @@ test('launches each CLI in the task workspace, captures both streams, and escala
     if (oldPath === undefined) delete process.env.PATH;
     else process.env.PATH = oldPath;
     rmSync(directory, { recursive: true, force: true });
+    rmSync(emptyDirectory, { recursive: true, force: true });
   }
 });

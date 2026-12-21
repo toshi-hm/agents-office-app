@@ -217,6 +217,7 @@ describe('project worktree management', () => {
         db.worktreesInUse,
       );
       expect(listed!.ahead).toBeNull();
+      expect(listed!.unreachable).toBe(1);
 
       await expect(remove()).rejects.toThrow('未コミットの変更か未マージのコミットがあります');
       expect(existsSync(tree.target)).toBe(true);
@@ -242,6 +243,14 @@ describe('project worktree management', () => {
       const { worktrees } = await checkoutWorktrees([repo], treesDir);
       const tree = worktrees[0]!;
 
+      const [listedClean] = await listProjectWorktrees(
+        project,
+        db.listTasksForWorktrees(),
+        db.worktreesInUse,
+      );
+      expect(listedClean!.ahead).toBeNull();
+      expect(listedClean!.unreachable).toBe(0);
+
       await deleteProjectWorktree(
         project,
         tree.target,
@@ -250,6 +259,88 @@ describe('project worktree management', () => {
         db.markWorktreeDiscarded,
       );
       expect(existsSync(tree.target)).toBe(false);
+    } finally {
+      db.close();
+    }
+  });
+
+  test('reports unreachable count for unknown-base worktrees and drops to 0 after push (#150)', async () => {
+    const db = openOfficeDb();
+    try {
+      const { repo, treesDir } = await initRepo({ githubRemote: true });
+      const project = await db.createProject({
+        name: 'unknown-base-pushed',
+        directories: [repo],
+        useWorktree: true,
+      });
+      // Known-base worktree omits `unreachable`.
+      const knownTree = (await checkoutWorktrees([repo], treesDir)).worktrees[0]!;
+      const knownTask = db.createTask({
+        title: '記録済み依頼',
+        prompt: 'p',
+        agentId: 'agent-demo',
+        projectId: project.id,
+        workspacePath: knownTree.target,
+      });
+      db.saveWorktrees(knownTask.id, [knownTree]);
+      db.finishTask(knownTask.id, 'succeeded', 'ok');
+
+      // Unknown-base worktree (unrecorded in DB).
+      const unknownTree = (await checkoutWorktrees([repo], treesDir)).worktrees[0]!;
+
+      const listByBranch = async (branch: string) => {
+        const list = await listProjectWorktrees(
+          project,
+          db.listTasksForWorktrees(),
+          db.worktreesInUse,
+        );
+        return list.find((item) => item.branch === branch)!;
+      };
+
+      expect((await listByBranch(knownTree.branch)).ahead).toBe(0);
+      expect((await listByBranch(knownTree.branch)).unreachable).toBeUndefined();
+
+      // Before any commits on unknown-base worktree -> unreachable is 0.
+      expect((await listByBranch(unknownTree.branch)).ahead).toBeNull();
+      expect((await listByBranch(unknownTree.branch)).unreachable).toBe(0);
+
+      // Add 2 unpushed commits -> unreachable is 2.
+      await writeFile(join(unknownTree.target, 'a.txt'), 'a\n');
+      await git(unknownTree.target, 'add', 'a.txt');
+      await git(unknownTree.target, 'commit', '-m', 'commit a');
+      await writeFile(join(unknownTree.target, 'b.txt'), 'b\n');
+      await git(unknownTree.target, 'add', 'b.txt');
+      await git(unknownTree.target, 'commit', '-m', 'commit b');
+
+      expect((await listByBranch(unknownTree.branch)).unreachable).toBe(2);
+
+      // Push via PR creation -> commits are now on remote, so unreachable drops to 0.
+      await createProjectWorktreePr(
+        project,
+        { target: unknownTree.target, title: 'Pushed PR' },
+        db.listTasksForWorktrees(),
+        db.worktreesInUse,
+        async () => ({
+          success: true,
+          stdout: 'https://github.com/org/repo/pull/150\n',
+          stderr: '',
+        }),
+      );
+
+      const afterPush = await listByBranch(unknownTree.branch);
+      expect(afterPush.ahead).toBeNull();
+      expect(afterPush.unreachable).toBe(0);
+      expect(afterPush.dirty).toBe(false);
+
+      // Deletion succeeds without force once pushed.
+      await deleteProjectWorktree(
+        project,
+        unknownTree.target,
+        db.listTasksForWorktrees(),
+        db.worktreesInUse,
+        db.markWorktreeDiscarded,
+      );
+      expect(existsSync(unknownTree.target)).toBe(false);
     } finally {
       db.close();
     }
@@ -595,10 +686,10 @@ describe('project worktree management', () => {
     }
   });
 
-  test('deleting a merged worktree via project panel preserves merge state on shared tasks', async () => {
+  test('uncommitted merged snapshots are clean and safely deletable until files change (#144)', async () => {
     const db = openOfficeDb();
     try {
-      const { repo, treesDir } = await initRepo();
+      const { repo, treesDir } = await initRepo({ githubRemote: true });
       const project = await db.createProject({
         name: 'merged-cleanup',
         directories: [repo],
@@ -616,8 +707,10 @@ describe('project worktree management', () => {
       });
       db.saveWorktrees(taskA.id, [tree]);
       await writeFile(join(tree.target, 'feature.txt'), 'done\n');
-      await git(tree.target, 'add', 'feature.txt');
-      await git(tree.target, 'commit', '-m', 'add feature');
+      await writeFile(join(tree.target, 'README.md'), 'merged edit\n');
+      await git(tree.target, 'add', 'README.md');
+      const headBefore = await git(tree.target, 'rev-parse', 'HEAD');
+      const indexBefore = await git(tree.target, 'write-tree');
 
       const taskB = db.startRelay(db.finishTask(taskA.id, 'succeeded', 'done A'))!;
       db.finishTask(taskB.id, 'succeeded', 'done B');
@@ -639,6 +732,81 @@ describe('project worktree management', () => {
 
       const mergedCommit = db.getWorktrees(taskA.id)[0]?.mergedCommit;
       expect(mergedCommit).toBeTruthy();
+
+      const list = () =>
+        listProjectWorktrees(project, db.listTasksForWorktrees(), db.worktreesInUse);
+      expect((await list())[0]).toMatchObject({
+        resolved: 'merge',
+        mergedCommit,
+        dirty: false,
+        ahead: 0,
+      });
+      expect(await git(tree.target, 'rev-parse', 'HEAD')).toBe(headBefore);
+      expect(await git(tree.target, 'write-tree')).toBe(indexBefore);
+      expect((await git(tree.target, 'status', '--porcelain')).trim()).not.toBe('');
+      await expect(
+        createProjectWorktreePr(
+          project,
+          { target: tree.target },
+          db.listTasksForWorktrees(),
+          db.worktreesInUse,
+        ),
+      ).rejects.toThrow('先のコミットがない');
+
+      const rejectsDeletion = async () => {
+        expect((await list())[0]?.dirty).toBe(true);
+        await expect(
+          deleteProjectWorktree(
+            project,
+            tree.target,
+            db.listTasksForWorktrees(),
+            db.worktreesInUse,
+            db.markWorktreeDiscarded,
+          ),
+        ).rejects.toThrow('未コミットの変更');
+        expect(existsSync(tree.target)).toBe(true);
+      };
+      // Both tracked edits and newly untracked files after the merge must remain protected.
+      await writeFile(join(tree.target, 'README.md'), 'later edit\n');
+      await rejectsDeletion();
+      await writeFile(join(tree.target, 'README.md'), 'merged edit\n');
+      await writeFile(join(tree.target, 'later.txt'), 'later file\n');
+      await rejectsDeletion();
+      await rm(join(tree.target, 'later.txt'));
+      // Even a clean checkout of the old HEAD differs from the snapshot that was merged.
+      await git(tree.target, 'reset', '--hard', 'HEAD');
+      await rm(join(tree.target, 'feature.txt'));
+      expect((await git(tree.target, 'status', '--porcelain')).trim()).toBe('');
+      await rejectsDeletion();
+      await writeFile(join(tree.target, 'README.md'), 'merged edit\n');
+      await writeFile(join(tree.target, 'feature.txt'), 'done\n');
+
+      const saved = db.getWorktrees(taskA.id);
+      db.saveWorktrees(taskA.id, [{ ...saved[0]!, mergedCommit: '0'.repeat(40) }]);
+      // Use the latest task record too, as shared tasks carry the same resolution.
+      db.saveWorktrees(taskB.id, [{ ...saved[0]!, mergedCommit: '0'.repeat(40) }]);
+      await rejectsDeletion();
+      db.saveWorktrees(taskA.id, saved);
+      db.saveWorktrees(taskB.id, saved);
+      expect((await list())[0]?.dirty).toBe(false);
+      await git(tree.target, 'add', '-A');
+      await git(
+        tree.target,
+        'commit',
+        '-m',
+        'snapshot on a new branch commit\n\nCo-Authored-By: Codex <noreply@openai.com>',
+      );
+      expect((await list())[0]).toMatchObject({ dirty: false, ahead: 1 });
+      await expect(
+        deleteProjectWorktree(
+          project,
+          tree.target,
+          db.listTasksForWorktrees(),
+          db.worktreesInUse,
+          db.markWorktreeDiscarded,
+        ),
+      ).rejects.toThrow('未マージのコミット');
+      await git(tree.target, 'reset', '--soft', headBefore.trim());
 
       await deleteProjectWorktree(
         project,

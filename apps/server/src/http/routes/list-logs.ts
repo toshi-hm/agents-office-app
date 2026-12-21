@@ -11,7 +11,7 @@ export const listLogs = (
   const raw = url.searchParams.get('limit') ?? '200';
   const limit = Number(raw);
   if (!/^\d+$/.test(raw) || !Number.isSafeInteger(limit) || limit < 1) {
-    throw new OfficeError(400, 'limit must be a positive integer');
+    throw new OfficeError(400, '取得件数には 1 以上の整数を指定してください');
   }
   return json({ logs: db.listLogs(scope, id, limit) });
 };

@@ -46,7 +46,10 @@ export const TaskConversation = ({
       relay: {
         from: allTasks.find((t) => t.id === task.relayFromTaskId),
         next: allTasks.find((t) => t.id === task.relay?.nextTaskId),
-        nextAgentName: agentsById.get(task.relay?.steps[0]?.agentId ?? '')?.displayName,
+        nextAgentName: agentsById.get(
+          task.relay?.steps.find((step) => agentsById.has(step.agentId))?.agentId ?? '',
+        )?.displayName,
+        nextAgentDeleted: !agentsById.has(task.relay?.steps[0]?.agentId ?? ''),
       },
     });
   }, [task, allTasks, executions, logs, agentsById]);

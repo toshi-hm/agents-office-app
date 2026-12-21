@@ -35,13 +35,19 @@ export const defaultWorktreePrTitle = (worktree: ProjectWorktree): string =>
  * not on the original branch are gone for good (#100).
  */
 export const worktreeDeleteLoss = (
-  worktree: Pick<ProjectWorktree, 'dirty' | 'ahead'>,
+  worktree: Pick<ProjectWorktree, 'dirty' | 'ahead' | 'unreachable'>,
 ): string | null => {
-  // #133: without an original branch to compare with, commits on the branch may exist only there.
+  // #133, #150: without an original branch to compare with, rely on `unreachable` (commits that
+  // exist only on this branch). Only warn when unreachable commits exist or cannot be determined.
   if (worktree.ahead === null) {
-    return worktree.dirty
-      ? '未コミットの変更と、元ブランチと比較できないコミット'
-      : '元ブランチと比較できないコミット';
+    if (worktree.unreachable === 0) {
+      return worktree.dirty ? '未コミットの変更' : null;
+    }
+    const commits =
+      worktree.unreachable != null && worktree.unreachable > 0
+        ? `このブランチだけの ${worktree.unreachable} コミット`
+        : '元ブランチと比較できないコミット';
+    return worktree.dirty ? `未コミットの変更と、${commits}` : commits;
   }
   const unmerged = worktree.ahead > 0 ? worktree.ahead : 0;
   if (worktree.dirty && unmerged) return `未コミットの変更と未マージの ${unmerged} コミット`;

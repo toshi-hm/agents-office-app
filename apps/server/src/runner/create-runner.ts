@@ -195,7 +195,7 @@ export const createRunner = (
     inputs: readonly CreateTaskInput[],
     record?: (tasks: readonly Task[]) => void,
   ) => {
-    if (closing) throw new OfficeError(409, 'Server is shutting down');
+    if (closing) throw new OfficeError(409, 'バックエンドを終了しています');
     const tasks = db.sql.transaction(() => {
       const created = inputs.map((input) => db.createTask(input));
       record?.(created);
@@ -207,7 +207,7 @@ export const createRunner = (
   };
 
   const instruct = (id: string, text: string) => {
-    if (closing) throw new OfficeError(409, 'Server is shutting down');
+    if (closing) throw new OfficeError(409, 'バックエンドを終了しています');
     const task = db.addTaskInstruction(id, text);
     changed();
     dispatch();
