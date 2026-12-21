@@ -139,3 +139,68 @@ test('a missing attachment directory is ignored and stopping prevents later swee
     rmSync(directory, { recursive: true, force: true });
   }
 });
+
+test('pending reservations, enabled schedules, and unstarted relay steps protect attachments until cleared', async () => {
+  const directory = mkdtempSync(join(tmpdir(), 'office-attachment-retention-'));
+  const db = openOfficeDb();
+  const reservationPrompt = attachment(directory, 'reservation-prompt');
+  const reservationRelay = attachment(directory, 'reservation-relay');
+  const enabledSchedule = attachment(directory, 'enabled-schedule');
+  const disabledSchedule = attachment(directory, 'disabled-schedule');
+  const relayStep = attachment(directory, 'relay-step');
+  const sentinel = attachment(directory, 'unreferenced');
+
+  const reservation = db.createReservation({
+    title: 'reserved',
+    prompt: `Check ${reservationPrompt}`,
+    agentId: 'agent-demo',
+    runAt: '2099-01-01T00:00:00.000Z',
+    relay: [{ agentId: 'agent-demo', prompt: `Follow up with ${reservationRelay}` }],
+  });
+  const activeSchedule = db.createSchedule({
+    title: 'daily',
+    prompt: `Daily ${enabledSchedule}`,
+    agentId: 'agent-demo',
+    time: '09:00',
+    weekdays: [1, 2, 3, 4, 5],
+    enabled: true,
+  });
+  db.createSchedule({
+    title: 'paused',
+    prompt: `Paused ${disabledSchedule}`,
+    agentId: 'agent-demo',
+    time: '09:00',
+    weekdays: [1],
+    enabled: false,
+  });
+  const relayTask = db.createTask({
+    title: 'relay-parent',
+    prompt: 'Step 1',
+    agentId: 'agent-demo',
+    relay: [{ agentId: 'agent-demo', prompt: `Step 2 with ${relayStep}` }],
+  });
+
+  const stop = startAttachmentRetention(db, directory, 10);
+  try {
+    await waitForRemoval(sentinel);
+    await waitForRemoval(disabledSchedule);
+    expect(existsSync(reservationPrompt)).toBe(true);
+    expect(existsSync(reservationRelay)).toBe(true);
+    expect(existsSync(enabledSchedule)).toBe(true);
+    expect(existsSync(relayStep)).toBe(true);
+
+    db.deleteSchedule(reservation.id);
+    await waitForRemoval(reservationPrompt);
+    await waitForRemoval(reservationRelay);
+
+    db.updateSchedule(activeSchedule.id, { enabled: false });
+    await waitForRemoval(enabledSchedule);
+
+    db.finishTask(relayTask.id, 'cancelled', null);
+    await waitForRemoval(relayStep);
+  } finally {
+    await stop();
+    db.close();
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
