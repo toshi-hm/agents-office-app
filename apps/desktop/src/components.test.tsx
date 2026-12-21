@@ -614,5 +614,54 @@ describe('settings dialog', () => {
     expect(html).toContain('0 日にすると自動削除を停止します');
     expect(html).toContain('codex mcp add notion --url https://mcp.notion.com/mcp');
     expect(html.match(/type="checkbox" checked=""/g)?.length).toBe(1);
+    expect(html).not.toContain('Git のバージョンが古い');
+  });
+
+  test('shows guidance in settings when git is older than required or missing (#106)', () => {
+    const baseProps = {
+      settings: {
+        commonPrompt: '',
+        macFileAccess: false,
+        integrations: [] as const,
+        logRetentionDays: 30,
+      },
+      canOpenSystemSettings: false,
+      onCheckFileAccess: async () => [],
+      onOpenSystemSettings: async () => undefined,
+      onLoadIntegrations: async () => null,
+      onCheckIntegrations: async () => ({ checkedAt: '', services: [], errors: [] }),
+      onSubmit: async () => {},
+      onClose: noop,
+    };
+
+    const supportedHtml = renderToStaticMarkup(
+      createElement(SettingsModal, {
+        ...baseProps,
+        git: { version: '2.39.5', requiredVersion: '2.38.0', supported: true },
+      }),
+    );
+    expect(supportedHtml).not.toContain('Git のバージョンが古い');
+    expect(supportedHtml).not.toContain('Git が見つからない');
+
+    const outdatedHtml = renderToStaticMarkup(
+      createElement(SettingsModal, {
+        ...baseProps,
+        git: { version: '2.31.1', requiredVersion: '2.38.0', supported: false },
+      }),
+    );
+    expect(outdatedHtml).toContain('role="alert"');
+    expect(outdatedHtml).toContain('現在: 2.31.1');
+    expect(outdatedHtml).toContain('推奨: 2.38.0 以上');
+    expect(outdatedHtml).toContain('brew install git');
+
+    const missingHtml = renderToStaticMarkup(
+      createElement(SettingsModal, {
+        ...baseProps,
+        git: { version: null, requiredVersion: '2.38.0', supported: false },
+      }),
+    );
+    expect(missingHtml).toContain('role="alert"');
+    expect(missingHtml).toContain('Git が見つからない');
+    expect(missingHtml).toContain('推奨: 2.38.0 以上');
   });
 });

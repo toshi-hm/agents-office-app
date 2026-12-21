@@ -3,7 +3,11 @@ import { tmpdir } from 'node:os';
 import { join, sep } from 'node:path';
 import type { ChangeAction, ChangeSummary } from '@agents-office-app/domain';
 import { OfficeError } from '../db/error.ts';
-import { gitAsync, type TaskWorktree } from './git.ts';
+import { detectGitVersion, gitAsync, type TaskWorktree } from './git.ts';
+
+/** Whether a merge is already in progress in `cwd` (a `MERGE_HEAD` exists). */
+const hasMergeHead = async (cwd: string) =>
+  (await gitAsync(['-C', cwd, 'rev-parse', '-q', '--verify', 'MERGE_HEAD'])).success;
 
 const run = async (cwd: string, args: string[], index?: string) => {
   const result = await gitAsync(
@@ -34,9 +38,15 @@ const openText = async (path: string) => {
   if (code !== 0) throw new OfficeError(409, message || 'エディタを開けませんでした');
 };
 
+export type ReviewChangesOptions = Readonly<{
+  /** Override whether to pre-check conflicts with `git merge-tree --write-tree` (git >= 2.38). */
+  useMergeTreeCheck?: boolean;
+}>;
+
 export const reviewChanges = async (
   tree: TaskWorktree,
   command?: ChangeAction,
+  options?: ReviewChangesOptions,
 ): Promise<ChangeSummary> => {
   const { top, target, branch, original, base, resolved } = tree;
   const summary: ChangeSummary = {
@@ -110,14 +120,49 @@ export const reviewChanges = async (
       !parents.length && hash === (await git('rev-parse', 'HEAD^{tree}'))
         ? head
         : await git('commit-tree', hash, '-p', head, ...parents, '-m', 'Apply ' + branch);
-    // Check conflicts before touching the original working directory.
-    const check = await gitAsync(['-C', top, 'merge-tree', '--write-tree', 'HEAD', commit]);
-    if (!check.success)
-      throw new OfficeError(
-        409,
-        check.stderr || '変更が競合しています。元のブランチは変更していません',
-      );
-    await source('merge', '--no-edit', '--no-overwrite-ignore', commit);
+    const canUseMergeTree = options?.useMergeTreeCheck ?? (await detectGitVersion()).supported;
+    if (canUseMergeTree) {
+      // Check conflicts before touching the original working directory (git >= 2.38).
+      const check = await gitAsync(['-C', top, 'merge-tree', '--write-tree', 'HEAD', commit]);
+      if (!check.success)
+        throw new OfficeError(
+          409,
+          check.stderr || '変更が競合しています。元のブランチは変更していません',
+        );
+      await source('merge', '--no-edit', '--no-overwrite-ignore', commit);
+    } else {
+      // Fallback for git < 2.38 (e.g. git 2.31): abort immediately on conflict to keep `top` clean.
+      // A merge already in progress is not ours to touch: it can leave a clean
+      // `status --porcelain` (e.g. a --no-commit merge whose tree equals HEAD),
+      // so aborting it would destroy the user's in-progress merge.
+      if (await hasMergeHead(top))
+        throw new OfficeError(409, '元のブランチに戻り、未コミットの変更を片付けてください');
+      const merged = await gitAsync([
+        '-C',
+        top,
+        'merge',
+        '--no-edit',
+        '--no-overwrite-ignore',
+        commit,
+      ]);
+      if (!merged.success) {
+        // Only abort a merge this invocation started; a failure that left no
+        // MERGE_HEAD needs no abort, and a failed abort must not be reported
+        // as if the original branch were unchanged.
+        if (await hasMergeHead(top)) {
+          const abort = await gitAsync(['-C', top, 'merge', '--abort']);
+          if (!abort.success)
+            throw new OfficeError(
+              409,
+              '競合したマージを中止できませんでした。元のブランチのマージ状態を手動で確認してください',
+            );
+        }
+        throw new OfficeError(
+          409,
+          merged.stderr || '変更が競合しています。元のブランチは変更していません',
+        );
+      }
+    }
     tree.mergedCommit = commit;
     summary.resolved = 'merge';
   }

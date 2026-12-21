@@ -16,12 +16,23 @@ export type OfficeHealth = Readonly<{
   externalSessionsCount: number;
 }>;
 
+export type GitVersionStatus = Readonly<{
+  /** Parsed git version (e.g. "2.39.5"), or null when git is missing or unparseable. */
+  version: string | null;
+  /** Minimum git version required for full worktree and change-review features. */
+  requiredVersion: string;
+  /** True when the installed git version meets or exceeds `requiredVersion`. */
+  supported: boolean;
+}>;
+
 export type OfficeSnapshot = Readonly<{
   observedAt: string;
   settings: OfficeSettings;
   /** Server calendar totals and reasons why work is waiting. Older servers omit it. */
   costBudget?: CostBudget;
   health: OfficeHealth;
+  /** Installed git version checked at server startup. Older servers omit it. */
+  git?: GitVersionStatus;
   teams: readonly Team[];
   agents: readonly Agent[];
   tasks: readonly Task[];

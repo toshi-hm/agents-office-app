@@ -1,5 +1,6 @@
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
+import { evaluateGitVersion, type GitVersionStatus } from '@agents-office-app/domain';
 import { OfficeError, now, openOfficeDb } from '../db.ts';
 import { startLogRetention } from '../db/log-retention.ts';
 import { startAttachmentRetention } from '../attachment-retention.ts';
@@ -9,6 +10,7 @@ import {
   type IntegrationChecker,
 } from '../integrations/create-integration-checker.ts';
 import { createProfileStore } from '../profiles/profile-store.ts';
+import { detectGitVersion } from '../projects/git.ts';
 import { createRunner } from '../runner.ts';
 import { createScheduler } from '../scheduler/create-scheduler.ts';
 import {
@@ -42,6 +44,10 @@ export type OfficeServerOptions = {
   widgetFeed?: Omit<WidgetFeedWriterOptions, 'snapshot'>;
   /** How often schedules are checked; 0 turns the timer off. The clock is for tests. */
   schedules?: Readonly<{ intervalMs?: number; now?: () => Date }>;
+  /** Pre-resolved git version status (primarily for tests). */
+  gitStatus?: GitVersionStatus;
+  /** Custom git version probe run once at startup (primarily for tests). */
+  checkGitVersion?: () => Promise<GitVersionStatus>;
 };
 
 export const createOfficeServer = (options: OfficeServerOptions) => {
@@ -57,6 +63,7 @@ export const createOfficeServer = (options: OfficeServerOptions) => {
   const profiles = profileRoot ? createProfileStore(profileRoot) : undefined;
   for (const agent of db.snapshot().agents) profiles?.ensure(agent);
   const integrations = options.integrations ?? createIntegrationChecker();
+  let gitStatus: GitVersionStatus | undefined = options.gitStatus;
   let widgets: ReturnType<typeof createWidgetFeedWriter> | undefined;
 
   const changed = () => {
@@ -72,10 +79,11 @@ export const createOfficeServer = (options: OfficeServerOptions) => {
   });
   const snapshot = () => {
     const current = db.snapshot(observer.sessions());
-    if (!profiles) return current;
+    const withGit = gitStatus ? { ...current, git: gitStatus } : current;
+    if (!profiles) return withGit;
     return {
-      ...current,
-      agents: current.agents.map((agent) => ({ ...agent, profilePath: profiles.pathOf(agent.id) })),
+      ...withGit,
+      agents: withGit.agents.map((agent) => ({ ...agent, profilePath: profiles.pathOf(agent.id) })),
     };
   };
 
@@ -149,6 +157,19 @@ export const createOfficeServer = (options: OfficeServerOptions) => {
   if (options.widgetFeed) widgets = createWidgetFeedWriter({ ...options.widgetFeed, snapshot });
   const stopLogRetention = startLogRetention(db);
   const stopAttachmentRetention = startAttachmentRetention(db, attachmentsDir);
+  if (!gitStatus) {
+    const probeGit = options.checkGitVersion ?? detectGitVersion;
+    void probeGit()
+      .then((status) => {
+        gitStatus = status;
+        if (!closing) changed();
+      })
+      .catch((error: unknown) => {
+        logServerError('Initial git version check failed', error);
+        gitStatus = evaluateGitVersion(null);
+        if (!closing) changed();
+      });
+  }
   runner.dispatch();
   widgets?.schedule();
 

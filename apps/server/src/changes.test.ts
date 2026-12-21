@@ -104,6 +104,65 @@ test('conflict leaves the original checkout clean', async () => {
   expect(await git(tree.top, 'status', '--porcelain')).toBe('');
 });
 
+test('git < 2.38 fallback merges cleanly and aborts conflicts without dirtying original checkout', async () => {
+  const cleanTree = await setup();
+  await writeFile(join(cleanTree.target, 'a'), 'fallback edit\n');
+  const cleanCard = await reviewChanges(cleanTree);
+  const merged = await reviewChanges(
+    cleanTree,
+    { ...cleanCard, action: 'merge' },
+    { useMergeTreeCheck: false },
+  );
+  expect(merged.resolved).toBe('merge');
+  expect(await readFile(join(cleanTree.top, 'a'), 'utf8')).toBe('fallback edit\n');
+
+  const conflictTree = await setup();
+  await writeFile(join(conflictTree.target, 'a'), 'one\n');
+  await writeFile(join(conflictTree.top, 'a'), 'two\n');
+  await git(conflictTree.top, 'commit', '-am', 'other');
+  const conflictCard = await reviewChanges(conflictTree);
+  await expectOfficeError(
+    reviewChanges(conflictTree, { ...conflictCard, action: 'merge' }, { useMergeTreeCheck: false }),
+    409,
+    '変更が競合しています',
+  );
+  expect(await git(conflictTree.top, 'status', '--porcelain')).toBe('');
+});
+
+test('git < 2.38 fallback does not abort a pre-existing merge in the original checkout', async () => {
+  const tree = await setup();
+  await writeFile(join(tree.target, 'a'), 'work\n');
+  const card = await reviewChanges(tree);
+  // A --no-commit merge whose result tree equals HEAD leaves MERGE_HEAD with
+  // a clean `status --porcelain`, so the clean-status guard alone is not enough.
+  const base = (await git(tree.top, 'rev-parse', 'HEAD')).trim();
+  await writeFile(join(tree.top, 'a'), 'same\n');
+  await git(tree.top, 'commit', '-am', 'main-same');
+  const sideCommit = (
+    await git(
+      tree.top,
+      'commit-tree',
+      (await git(tree.top, 'rev-parse', 'HEAD^{tree}')).trim(),
+      '-p',
+      base,
+      '-m',
+      'side-same',
+    )
+  ).trim();
+  await git(tree.top, 'update-ref', 'refs/heads/side-same', sideCommit);
+  await git(tree.top, 'merge', '--no-commit', '--no-ff', 'side-same');
+  expect(await git(tree.top, 'status', '--porcelain')).toBe('');
+  expect((await git(tree.top, 'rev-parse', '--verify', 'MERGE_HEAD')).trim()).toBe(sideCommit);
+  await expectOfficeError(
+    reviewChanges(tree, { ...card, action: 'merge' }, { useMergeTreeCheck: false }),
+    409,
+    '元のブランチに戻り、未コミットの変更を片付けてください',
+  );
+  expect((await git(tree.top, 'rev-parse', '--verify', 'MERGE_HEAD')).trim()).toBe(sideCommit);
+  expect(await git(tree.top, 'status', '--porcelain')).toBe('');
+  await git(tree.top, 'merge', '--abort');
+});
+
 test('only a completed request with its own unchanged snapshot can discard a worktree', async () => {
   const db = openOfficeDb();
   try {
