@@ -122,6 +122,10 @@ export const HTTP_ROUTES = {
     checkReviewIdle(id, services.db);
     return retryTask(id, json, services);
   },
+  'POST /api/tasks/:id/resume': ({ id, json, services }) => {
+    checkReviewIdle(id, services.db);
+    return json({ task: services.runner.resume(id) });
+  },
   'POST /api/tasks/:id/archive': ({ id, json, services }) => {
     const task = services.db.setTaskArchived(id, true);
     services.changed();

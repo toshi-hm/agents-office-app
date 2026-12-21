@@ -61,6 +61,7 @@ export type OfficeRepository = Readonly<{
   stopTask: (taskId: string) => Promise<Task>;
   taskChanges: (taskId: string, command?: ChangeAction) => Promise<ChangeSummary[]>;
   retryTask: (taskId: string) => Promise<Task>;
+  resumeTask: (taskId: string) => Promise<Task>;
   getTaskLogs: (taskId: string, limit?: number) => Promise<ExecutionLog[]>;
   getAgentLogs: (agentId: string, limit?: number) => Promise<ExecutionLog[]>;
   decideApproval: (approvalId: string, decision: ApprovalDecision) => Promise<ApprovalRequest>;

@@ -12,6 +12,7 @@ export type OfficeActions = Readonly<{
   stopTask: (taskId: string) => void;
   taskChanges: OfficeRepository['taskChanges'];
   retryTask: (taskId: string) => void;
+  resumeTask: (taskId: string) => void;
   /** Sends a reserved request right away. */
   sendReservation: (scheduleId: string) => void;
   cancelReservation: (scheduleId: string) => void;

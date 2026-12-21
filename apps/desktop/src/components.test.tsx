@@ -22,6 +22,7 @@ const actions: OfficeActions = {
   stopTask: noop,
   archiveTask: noop,
   retryTask: noop,
+  resumeTask: noop,
   taskChanges: async () => [],
   sendReservation: () => {},
   cancelReservation: () => {},

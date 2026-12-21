@@ -38,6 +38,7 @@ export type Execution = ExecutionUsage &
     finishedAt: string | null;
     exitCode: number | null;
     summary: string | null;
+    sessionId?: string | null;
   }>;
 
 /** `toolName` of a request to change agents or settings. Its detail must be read before allowing. */

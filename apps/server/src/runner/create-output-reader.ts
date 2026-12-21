@@ -74,8 +74,11 @@ export const createOutputReader = (
   provider: ProviderKind,
   emit: Emit,
   now: () => number = Date.now,
+  onSessionId?: (sessionId: string) => void,
 ) => {
   let usage: ExecutionUsage | null = null;
+  let sessionId: string | null = null;
+  let hadProgress = false;
   let buffer = '';
   let report: CliReport | null = null;
   let atLineStart = true;
@@ -109,6 +112,14 @@ export const createOutputReader = (
     write(stream, `${atLineStart ? '' : '\n'}${text.replace(/\n$/, '')}\n`);
     thinking = false;
   };
+  const recordSession = (value: string) => {
+    const trimmed = value.trim();
+    if (!trimmed || trimmed.startsWith('-') || /[\s\0]/.test(trimmed) || trimmed === sessionId) {
+      return;
+    }
+    sessionId = trimmed;
+    onSessionId?.(trimmed);
+  };
   const finish = (text: string, failed: boolean) => {
     report = { text, failed };
     if (failed) line('system', `エラー: ${oneLine(text) || '詳細なし'}`);
@@ -117,6 +128,7 @@ export const createOutputReader = (
 
   const readClaude = (event: Json): boolean => {
     if (typeof event.type !== 'string') return false;
+    recordSession(asText(event.session_id));
     const indent = event.parent_tool_use_id ? '  ↳ ' : '';
     const content = asList(asObject(event.message).content);
     if (event.type === 'system' && event.subtype === 'init') {
@@ -127,9 +139,11 @@ export const createOutputReader = (
     } else if (event.type === 'assistant') {
       for (const block of content) {
         if (block.type === 'text') {
+          if (asText(block.text).trim()) hadProgress = true;
           if (!indent) shown += `${asText(block.text)}\n`;
           line('stdout', indent + asText(block.text));
         } else if (block.type === 'tool_use') {
+          hadProgress = true;
           line('system', indent + describeTool(asText(block.name), block.input));
         }
       }
@@ -159,14 +173,23 @@ export const createOutputReader = (
 
   const readAgy = (event: Json): boolean => {
     if (typeof event.event !== 'string') return false;
+    const init = asObject(event.init);
+    recordSession(
+      asText(init.conversation_id) ||
+        asText(init.session_id) ||
+        asText(event.conversation_id) ||
+        asText(event.session_id),
+    );
     if (event.event === 'init') {
-      line('system', `開始しました（モデル: ${asText(asObject(event.init).model)}）`);
+      line('system', `開始しました（モデル: ${asText(init.model)}）`);
     } else if (event.event === 'step_update') {
       const step = asObject(event.step_update);
       if (step.step_type === 'tool' && step.state === 'ACTIVE') {
+        hadProgress = true;
         line('system', describeTool(asText(step.tool_name), asObject(step.tool_info).parameters));
       } else if (step.step_type === 'agent_response') {
         const delta = asText(step.text_delta);
+        if (delta.trim()) hadProgress = true;
         shown += delta;
         append(delta);
         if (step.state === 'DONE') {
@@ -184,9 +207,13 @@ export const createOutputReader = (
 
   const readCodex = (event: Json): boolean => {
     const item = asObject(event.item);
-    if (event.type === 'item.completed' && item.type === 'agent_message') {
+    if (event.type === 'thread.started') {
+      recordSession(asText(event.thread_id));
+    } else if (event.type === 'item.completed' && item.type === 'agent_message') {
+      if (asText(item.text).trim()) hadProgress = true;
       finish(asText(item.text), false);
     } else if (event.type === 'item.started' && item.type === 'command_execution') {
+      hadProgress = true;
       line('system', describeTool('command', item));
     } else if (event.type === 'turn.completed') {
       usage = readUsage(event);
@@ -232,6 +259,8 @@ export const createOutputReader = (
       flushPartial();
     },
     usage: () => usage,
+    sessionId: (): string | null => sessionId,
+    hasProgress: (): boolean => hadProgress,
     report: (): CliReport | null => report,
     diagnostics: (): string => diagnostics,
   };

@@ -11,7 +11,8 @@
 - Widget reload (stdout, after the handshake): `{"type":"widget-reload"}` when the data in `widget-feed.json` changed; the Tauri host asks WidgetKit to redraw (shape: `WidgetFeed` in `packages/domain`)
 - CORS: allow `http://localhost:*`, `http://127.0.0.1:*`, `tauri://localhost`, `http://tauri.localhost`
 
-スナップショットの `executions[]` には実行ごとの `inputTokens`、`outputTokens`、`costUsd`（各 `number | null`）を含める。Claude の `result` と Codex の `turn.completed` から入力と出力を記録する。Claude の入力は `usage.input_tokens`、`usage.cache_creation_input_tokens`、`usage.cache_read_input_tokens` の合計。Codex の入力はキャッシュ分を含む `usage.input_tokens` をそのまま使う。出力はともに `usage.output_tokens`。費用は Claude の `total_cost_usd`（米ドル）のみ。既存の実行や未取得の項目は `null` とし、実測値の 0 と区別する。スナップショットの `costBudget` にはサーバーの現地時刻基準で集計した当日合計（`todayUsage`、`todayPartial`）、当月既知費用（`monthlyCostUsd`）、および `settings.costLimits`（1 日・月・社員別上限）を超えたときの一時停止理由（`officeReason`、`blockedAgents`）を含める。
+スナップショットの `executions[]` には実行ごとの `inputTokens`、`outputTokens`、`costUsd`（各 `number | null`）と、CLI のセッション識別子 `sessionId`（`string | null`）を含める。Claude の `result` と Codex の `turn.completed` から入力と出力を記録する。Claude の入力は `usage.input_tokens`、`usage.cache_creation_input_tokens`、`usage.cache_read_input_tokens` の合計。Codex の入力はキャッシュ分を含む `usage.input_tokens` をそのまま使う。出力はともに `usage.output_tokens`。費用は Claude の `total_cost_usd`（米ドル）のみ。`sessionId` は Claude の `session_id`、Codex の `thread.started.thread_id`、Antigravity の `conversation_id` / `session_id` を受信時点で保存する。既存の実行や未取得の項目は `null` とし、実測値の 0 と区別する。 スナップショットの `costBudget` にはサーバーの現地時刻基準で集計した当日合計（`todayUsage`、`todayPartial`）、当月既知費用（`monthlyCostUsd`）、および `settings.costLimits`（1 日・月・社員別上限）を超えたときの一時停止理由（`officeReason`、`blockedAgents`）を含める。
+
 
 ### Endpoints
 
@@ -51,6 +52,7 @@ CLI 自身の出力や未知の診断文は翻訳せず、調査用のログに�
 | `POST` | `/api/tasks/:id/restore` | Yes | - | `200 { task: Task }` |
 | `POST` | `/api/tasks/:id/instruct` | Yes | `{ prompt: string }` | `200 { task: Task }` (same task ID) |
 | `POST` | `/api/tasks/:id/stop` | Yes | - | `200 { task: Task }` |
+| `POST` | `/api/tasks/:id/resume` | Yes | - | `200 { task: Task }` (same task ID) / `404` if missing / `409` if ineligible |
 | `POST` | `/api/tasks/:id/retry` | Yes | - | `201 { task: Task }` / `404` if the original is missing / `409` if ineligible |
 | `GET` | `/api/tasks/:id/logs` | Yes | `?limit=200` | `200 { logs: ExecutionLog[] }` |
 | `GET` | `/api/tasks/:id/changes` | Yes | - | `200 ChangeSummary[]` (one per worktree) / `409` unless the task succeeded |
@@ -112,6 +114,12 @@ Retry creates a task with a new ID and copies the original title, prompt, kind, 
 workspace path. The original task stays unchanged. Only root tasks in `failed` or `cancelled`
 status can be retried. The endpoint returns `409` for a subtask, any other status, a deleted assignee,
 or a deleted worktree (with a message advising the user to create a new request).
+
+Resume (`POST /api/tasks/:id/resume`) reopens the same failed or cancelled root task in place
+(archived tasks return `409`). When a prior execution on the same provider, model, and workspace
+recorded a CLI `sessionId`, the runner continues that CLI session (`claude --resume`,
+`codex exec ... resume --`, or `agy --resume`); if no `sessionId` is available or resuming fails,
+it falls back to a fresh CLI run with the saved task context.
 
 For a one-time request, post `title`, `prompt` (up to 4,000 characters), `agentId` and a future
 `runAt` (ISO 8601 timestamp). Optional task fields are `kind`, `provider`, `model`, `effort`,

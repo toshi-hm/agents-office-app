@@ -39,6 +39,15 @@ describe('createApiClient', () => {
     expect(calls[0]?.init?.body).toBeUndefined();
   });
 
+  test('resumes a task with a bodyless POST and returns the reopened task', async () => {
+    const reopened = task('old/id', { status: 'queued' });
+    const { api, calls } = fakeBackend(() => Response.json({ task: reopened }, { status: 200 }));
+    expect(await api.resumeTask('old/id')).toEqual(reopened);
+    expect(calls[0]?.url).toEndWith('/api/tasks/old%2Fid/resume');
+    expect(calls[0]?.init?.method).toBe('POST');
+    expect(calls[0]?.init?.body).toBeUndefined();
+  });
+
   test('sends the bearer token and JSON bodies to the contract endpoints', async () => {
     const { api, calls } = fakeBackend(() =>
       Response.json({

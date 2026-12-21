@@ -22,12 +22,15 @@ export const buildCliCommand = (
     macFileAccess = false,
     blockedServers = [],
     directories = [],
+    resumeSessionId,
   }: {
     macFileAccess?: boolean;
     /** Folders of the request's project besides the workspace; changes there need no approval. */
     directories?: readonly string[];
     /** MCP servers of services the user has not enabled. agy has no switch for one run. */
     blockedServers?: readonly string[];
+    /** Prior CLI session/thread ID to continue instead of starting from scratch. */
+    resumeSessionId?: string | undefined;
   } = {},
 ): string[] => {
   const { model, effort } = execution;
@@ -50,6 +53,7 @@ export const buildCliCommand = (
           : []),
         '--effort',
         effort,
+        ...(resumeSessionId ? ['--resume', resumeSessionId] : []),
         '--',
         prompt,
       ];
@@ -70,8 +74,7 @@ export const buildCliCommand = (
         ...blockedServers
           .filter((name) => CODEX_KEY.test(name))
           .flatMap((name) => ['-c', `mcp_servers.${name}.enabled=false`]),
-        '--',
-        prompt,
+        ...(resumeSessionId ? ['resume', '--', resumeSessionId, prompt] : ['--', prompt]),
       ];
     case 'agy': {
       const agy = resolveAgySettings(model, effort);
@@ -83,6 +86,7 @@ export const buildCliCommand = (
         ...(agy.effort ? ['--effort', agy.effort] : []),
         ...addDirs,
         ...(macFileAccess ? ['--settings', buildAgyFileSettings()] : []),
+        ...(resumeSessionId ? ['--resume', resumeSessionId] : []),
         '--print=' + prompt,
       ];
     }
