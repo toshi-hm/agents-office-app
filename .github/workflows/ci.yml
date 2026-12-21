@@ -140,7 +140,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.local/git-${{ matrix.git_tag }}
-          key: git-build-${{ runner.os }}-${{ runner.arch }}-${{ matrix.git_tag }}
+          key: git-build-${{ runner.os }}-${{ runner.arch }}-${{ matrix.git_tag }}-std-gnu11
       - name: Build and install git ${{ matrix.git_tag }}
         if: matrix.git_tag != '' && steps.cache-git.outputs.cache-hit != 'true'
         env:
@@ -152,8 +152,14 @@ jobs:
           sudo apt-get install -y --no-install-recommends zlib1g-dev
           curl -fsSL "https://mirrors.edge.kernel.org/pub/software/scm/git/git-${GIT_TAG}.tar.gz" -o /tmp/git.tar.gz
           tar -xzf /tmp/git.tar.gz -C /tmp
+          # ubuntu-latest ships GCC 15, which defaults to C23. In C23 mode
+          # <stddef.h> defines thread_local/unreachable as macros/keywords,
+          # colliding with old git's own struct thread_local (builtin/index-pack.c)
+          # and function unreachable (reflog.c). Pin the upstream default flags
+          # plus -std=gnu11, the dialect these releases were written for.
           make -C "/tmp/git-${GIT_TAG}" -j"$(nproc)" \
             prefix="$GIT_PREFIX" \
+            CFLAGS="-g -O2 -Wall -std=gnu11" \
             NO_OPENSSL=1 NO_CURL=1 NO_EXPAT=1 NO_GETTEXT=1 NO_TCLTK=1 NO_PERL=1 NO_PYTHON=1 \
             install
           rm -rf /tmp/git.tar.gz "/tmp/git-${GIT_TAG}"
