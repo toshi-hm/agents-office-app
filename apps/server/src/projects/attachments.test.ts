@@ -1,51 +1,122 @@
 import { afterAll, expect, test } from 'bun:test';
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { ATTACHMENTS_HEADING } from '@agents-office-app/domain';
 import { attachmentsInWorktrees } from './attachments.ts';
 
 const root = realpathSync(mkdtempSync(join(tmpdir(), 'attachments-')));
+afterAll(() => rmSync(root, { recursive: true, force: true }));
 const top = join(root, 'repo');
 const nested = join(top, 'vendor', 'lib');
-mkdirSync(join(top, 'src'), { recursive: true });
-mkdirSync(nested, { recursive: true });
-writeFileSync(join(top, 'src', 'a.ts'), '');
-writeFileSync(join(nested, 'b.ts'), '');
+const target = join(root, 'wt-repo');
+const nestedTarget = join(root, 'wt-lib');
+const git = (cwd: string, ...args: string[]) => {
+  const result = Bun.spawnSync(['git', '-C', cwd, ...args], { stdout: 'pipe', stderr: 'pipe' });
+  if (result.exitCode !== 0) throw new Error(result.stderr.toString());
+};
+const init = (repo: string, worktree: string, files: string[]) => {
+  mkdirSync(repo, { recursive: true });
+  git(repo, 'init');
+  for (const file of files) {
+    mkdirSync(dirname(join(repo, file)), { recursive: true });
+    writeFileSync(join(repo, file), 'committed');
+  }
+  git(repo, 'add', '--', ...files);
+  git(
+    repo,
+    '-c',
+    'user.name=Test',
+    '-c',
+    'user.email=test@example.com',
+    '-c',
+    'commit.gpgsign=false',
+    '-c',
+    'core.hooksPath=/dev/null',
+    'commit',
+    '-m',
+    'fixture\n\nCo-Authored-By: Codex <noreply@openai.com>',
+  );
+  git(repo, 'worktree', 'add', '--detach', worktree);
+};
+init(top, target, ['src/a.ts', 'dirty.md', 'staged.md', 'missing.md', 'deleted.md', 'spec[1].md']);
+init(nested, nestedTarget, ['b.ts']);
 symlinkSync(top, join(root, 'link'));
-afterAll(() => rmSync(root, { recursive: true, force: true }));
+writeFileSync(join(top, 'dirty.md'), 'local edits');
+writeFileSync(join(top, 'staged.md'), 'staged edits');
+git(top, 'add', 'staged.md');
+writeFileSync(join(top, 'spec[1].md'), 'literal path edits');
+writeFileSync(join(top, 'new.md'), 'untracked notes');
+writeFileSync(join(target, 'new.md'), 'a different file created in the worktree');
+writeFileSync(join(top, 'ignored.md'), 'ignored notes');
+writeFileSync(join(target, 'ignored.md'), 'old ignored notes');
+writeFileSync(join(top, '.git', 'info', 'exclude'), 'ignored.md\n');
+git(top, 'config', 'status.showUntrackedFiles', 'no');
+rmSync(join(target, 'missing.md'));
+rmSync(join(top, 'deleted.md'));
 
 const trees = [
-  { top, target: '/wt/repo-1' },
-  { top: nested, target: '/wt/lib-1' },
+  { top, target },
+  { top: nested, target: nestedTarget },
 ];
 const withFiles = (...paths: string[]) =>
   `直して\n\n${ATTACHMENTS_HEADING}\n${paths.map((path) => `- ${path}`).join('\n')}`;
 
-test('attached files in a repository point at its worktree (#101)', () => {
+test('clean attached files in a repository point at its worktree (#101)', async () => {
   expect(
-    attachmentsInWorktrees(withFiles(join(top, 'src', 'a.ts'), '/elsewhere/c.png'), trees),
-  ).toBe(withFiles('/wt/repo-1/src/a.ts', '/elsewhere/c.png'));
+    await attachmentsInWorktrees(withFiles(join(top, 'src', 'a.ts'), '/elsewhere/c.png'), trees),
+  ).toBe(withFiles(join(target, 'src', 'a.ts'), '/elsewhere/c.png'));
 });
 
-test('a nested repository uses its own worktree', () => {
-  expect(attachmentsInWorktrees(withFiles(join(nested, 'b.ts')), trees)).toBe(
-    withFiles('/wt/lib-1/b.ts'),
+test('a nested repository uses its own worktree', async () => {
+  expect(await attachmentsInWorktrees(withFiles(join(nested, 'b.ts')), trees)).toBe(
+    withFiles(join(nestedTarget, 'b.ts')),
   );
 });
 
-test('a path through a link is resolved before it is compared', () => {
-  expect(attachmentsInWorktrees(withFiles(join(root, 'link', 'src', 'a.ts')), trees)).toBe(
-    withFiles('/wt/repo-1/src/a.ts'),
+test('a path through a link is resolved before it is compared', async () => {
+  expect(await attachmentsInWorktrees(withFiles(join(root, 'link', 'src', 'a.ts')), trees)).toBe(
+    withFiles(join(target, 'src', 'a.ts')),
   );
 });
 
-test('a folder whose name only begins like the repository is not inside it', () => {
+test('untracked, ignored, modified and staged attachments retain their original paths (#142)', async () => {
+  const prompt = withFiles(
+    ...['new.md', 'ignored.md', 'dirty.md', 'staged.md'].map((file) => join(top, file)),
+  );
+  expect(await attachmentsInWorktrees(prompt, trees)).toBe(prompt);
+});
+
+test('a modified attachment through a symlink retains the selected path', async () => {
+  const prompt = withFiles(join(root, 'link', 'dirty.md'));
+  expect(await attachmentsInWorktrees(prompt, trees)).toBe(prompt);
+});
+
+test('missing worktree files and deleted original files retain their paths', async () => {
+  const prompt = withFiles(join(top, 'missing.md'), join(top, 'deleted.md'));
+  expect(await attachmentsInWorktrees(prompt, trees)).toBe(prompt);
+});
+
+test('Git checks attachment names as literal paths', async () => {
+  const prompt = withFiles(join(top, 'spec[1].md'));
+  expect(await attachmentsInWorktrees(prompt, trees)).toBe(prompt);
+});
+
+test('a failed Git status check retains the original path', async () => {
+  const original = join(root, 'not-a-repo');
+  mkdirSync(original);
+  writeFileSync(join(original, 'src.md'), 'notes');
+  writeFileSync(join(target, 'src.md'), 'old notes');
+  const prompt = withFiles(join(original, 'src.md'));
+  expect(await attachmentsInWorktrees(prompt, [{ top: original, target }])).toBe(prompt);
+});
+
+test('a folder whose name only begins like the repository is not inside it', async () => {
   const prompt = withFiles(`${top}-other/x.ts`);
-  expect(attachmentsInWorktrees(prompt, trees)).toBe(prompt);
+  expect(await attachmentsInWorktrees(prompt, trees)).toBe(prompt);
 });
 
-test('without worktrees the request is left as it is', () => {
+test('without worktrees the request is left as it is', async () => {
   const prompt = withFiles(join(top, 'src', 'a.ts'));
-  expect(attachmentsInWorktrees(prompt, [])).toBe(prompt);
+  expect(await attachmentsInWorktrees(prompt, [])).toBe(prompt);
 });

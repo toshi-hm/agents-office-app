@@ -76,6 +76,12 @@ deleted (when unused) via `/api/projects/:id/worktrees`. Tasks with worktrees in
 in snapshots so the UI can jump directly to their worktree. A project without folders keeps the agent's
 workspace and lets agy work outside it. Subtasks and retries keep the same folders.
 
+Attached paths inside a repository are redirected to its task worktree only when the original
+path has no changes reported by Git and the target exists. Uncommitted or untracked attachments,
+missing worktree files, and files whose Git status cannot be checked keep their original paths,
+so the agent can read the attached content. These fallback paths refer to the original checkout;
+edits to them affect that checkout.
+
 `ProjectWorktree` includes the optional DB `resolved` and `mergedCommit` fields. For a resolved
 merge with a recorded commit, `dirty` compares the current working tree (including untracked files)
 with that commit's tree using a temporary index, leaving the real index and HEAD unchanged. Equal

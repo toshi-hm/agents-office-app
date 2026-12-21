@@ -25,8 +25,8 @@ export const withProject = async (input: CreateTaskInput, db: RouteServices['db'
     : { directories: [], worktrees: [], undo: async () => {} };
   const swapped = new Map(paths.map((path, index) => [path, checkout.directories[index]!]));
   const [workspacePath, ...rest] = project.directories.map(({ path }) => swapped.get(path) ?? path);
-  // Files attached from the original checkout are read and edited in the worktree instead (#101).
-  const prompt = attachmentsInWorktrees(input.prompt, checkout.worktrees);
+  // Only unchanged attachments present in the worktree are redirected there (#101, #142).
+  const prompt = await attachmentsInWorktrees(input.prompt, checkout.worktrees);
   return {
     input: workspacePath
       ? { ...input, prompt, workspacePath, directories: rest }
