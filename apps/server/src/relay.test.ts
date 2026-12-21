@@ -170,7 +170,7 @@ test('refuses a relay to someone who does not exist', () => {
         prompt: 'x',
         relay: [{ agentId: 'nobody', prompt: 'y' }],
       }),
-    ).toThrow('Agent not found');
+    ).toThrow('社員が見つかりません');
   } finally {
     db.close();
   }
@@ -371,6 +371,78 @@ test('retrying skips relay steps whose agent was deleted and keeps the rest (#13
     });
   } finally {
     await runner.close();
+    db.close();
+  }
+});
+
+test.each([1, 2])(
+  'starting skips %i departed leading agents and preserves the rest (#156)',
+  (count) => {
+    const db = openOfficeDb();
+    try {
+      const departed = Array.from({ length: count }, () =>
+        db.createAgent({
+          displayName: '離脱した社員',
+          role: 'employee',
+          provider: 'demo',
+          teamId: 'team-dev',
+        }),
+      );
+      const original = db.createTask({
+        agentId: 'agent-demo',
+        title: '調べる',
+        prompt: '調べてください',
+        relay: [
+          ...departed.map((agent) => ({ agentId: agent.id, prompt: '省く工程' })),
+          { agentId: 'agent-demo', prompt: '書いてください' },
+          { agentId: 'agent-demo', prompt: '見直してください' },
+        ],
+      });
+      for (const agent of departed) db.deleteAgent(agent.id);
+      const finished = db.finishTask(original.id, 'succeeded', '調べました');
+      const next = db.startRelay(finished)!;
+      expect(next.agentId).toBe('agent-demo');
+      expect(next.prompt).toBe('書いてください\n\n## 前の仕事の結果\n調べました');
+      expect(db.snapshot().tasks.find((task) => task.id === next.id)?.relayFromTaskId).toBe(
+        original.id,
+      );
+      expect(db.getRelay(original.id)?.nextTaskId).toBe(next.id);
+      expect(db.getRelay(next.id)?.steps).toEqual([
+        { agentId: 'agent-demo', prompt: '見直してください' },
+      ]);
+      expect(db.startRelay(finished)).toBeNull();
+      const last = db.startRelay(db.finishTask(next.id, 'succeeded', '書きました'))!;
+      expect(last.prompt).toBe('見直してください\n\n## 前の仕事の結果\n書きました');
+      expect(db.snapshot().tasks).toHaveLength(3);
+    } finally {
+      db.close();
+    }
+  },
+);
+
+test('starting drops a relay with no surviving agents and keeps the original success (#156)', () => {
+  const db = openOfficeDb();
+  try {
+    const departed = db.createAgent({
+      displayName: '離脱した社員',
+      role: 'employee',
+      provider: 'demo',
+      teamId: 'team-dev',
+    });
+    const original = db.createTask({
+      agentId: 'agent-demo',
+      title: '調べる',
+      prompt: '調べてください',
+      relay: [{ agentId: departed.id, prompt: '書いてください' }],
+    });
+    db.deleteAgent(departed.id);
+    const finished = db.finishTask(original.id, 'succeeded', '調べました');
+    expect(db.startRelay(finished)).toBeNull();
+    expect(db.getRelay(original.id)).toBeNull();
+    expect(db.requireTask(original.id).status).toBe('succeeded');
+    expect(db.startRelay(finished)).toBeNull();
+    expect(db.snapshot().tasks).toHaveLength(1);
+  } finally {
     db.close();
   }
 });

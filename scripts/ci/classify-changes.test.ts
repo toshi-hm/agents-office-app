@@ -2,6 +2,14 @@ import { describe, expect, test } from 'bun:test';
 import { classifyChanges } from './classify-changes.ts';
 
 describe('classifyChanges', () => {
+  test('operation and HTTP dispatch changes run the docs drift check', () => {
+    for (const file of [
+      'apps/server/src/http/handle-request.ts',
+      'apps/server/src/runner/orchestration/office-actions.ts',
+    ]) {
+      expect(classifyChanges([file])).toMatchObject({ docs: true, testServer: true });
+    }
+  });
   test('docs-only changes only trigger docs check and skip lint/fmt/build/tests/tauri', () => {
     expect(classifyChanges(['README.md', 'docs/architecture/api-contract.md'])).toEqual({
       docs: true,

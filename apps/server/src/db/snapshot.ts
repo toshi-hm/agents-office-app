@@ -20,6 +20,7 @@ import { publicAgent, type AgentRow } from './mappers.ts';
 import { readProjects } from './projects.ts';
 import { readSchedules } from './schedules.ts';
 import { readSettings } from './settings.ts';
+import { readCostBudget } from './cost-budget.ts';
 
 const RESOLVED_TTL_MS = 60_000;
 const resolved = new Map<string, { path: string; at: number }>();
@@ -131,6 +132,7 @@ export const buildOfficeSnapshot = (
   return {
     observedAt: now(),
     settings: readSettings(sql),
+    costBudget: readCostBudget(sql),
     agents,
     teams,
     tasks,

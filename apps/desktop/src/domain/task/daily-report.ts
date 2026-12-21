@@ -1,4 +1,4 @@
-import { TASK_STATUS_LABELS } from '@agents-office-app/domain';
+import { TASK_STATUS_LABELS, describeFailure } from '@agents-office-app/domain';
 import type {
   Execution,
   OfficeSnapshot,
@@ -127,7 +127,7 @@ export const buildDailyReport = (
       (entry) => entry.finishedMs > prevCompletedMs && entry.finishedMs <= completedMs,
     );
     const executionsForEntry = matchedRuns.map((entry) => entry.run);
-    const summary = pickSummary(completion, task, matchedRuns);
+    const summary = describeFailure(pickSummary(completion, task, matchedRuns));
     const name = names.get(completion.agentId) ?? '削除済みの社員';
     const group = groups.get(completion.agentId) ?? { name, entries: [] };
     group.entries.push({

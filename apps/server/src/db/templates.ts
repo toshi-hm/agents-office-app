@@ -20,12 +20,12 @@ LEFT JOIN agents a ON a.id=t.agentId AND a.deletedAt IS NULL ORDER BY t.name,t.r
     else if (
       !sql.run('UPDATE prompt_templates SET name=?,prompt=?,agentId=? WHERE id=?', args).changes
     )
-      throw new OfficeError(404, 'Template not found');
+      throw new OfficeError(404, 'テンプレートが見つかりません');
     return template;
   };
   const deleteTemplate = (id: string) => {
     if (!sql.run('DELETE FROM prompt_templates WHERE id=?', [id]).changes)
-      throw new OfficeError(404, 'Template not found');
+      throw new OfficeError(404, 'テンプレートが見つかりません');
   };
   return { listTemplates, saveTemplate, deleteTemplate };
 };

@@ -208,7 +208,7 @@ export const settleRun = (
     .filter(Boolean)
     .join('\n\n');
   db.saveResult(task.id, answer);
-  const summary = answer.slice(-SUMMARY_LIMIT) || 'Completed successfully.';
+  const summary = answer.slice(-SUMMARY_LIMIT) || '作業が完了しました。';
   const round = db.getRounds(task.id) + 1;
   const remember = () => {
     db.addRound(task.id);

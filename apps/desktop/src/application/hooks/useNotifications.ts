@@ -8,7 +8,7 @@ export const useNotifications = (bridge: TauriBridge, push: PushToast) =>
   useCallback(
     (notification: OfficeNotification) => {
       push({
-        tone: notification.kind === 'approval' ? 'warning' : 'info',
+        tone: notification.kind === 'task' ? 'info' : 'warning',
         title: notification.title,
         body: notification.body,
         agentId: notification.agentId,

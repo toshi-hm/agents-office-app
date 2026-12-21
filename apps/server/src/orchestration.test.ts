@@ -379,7 +379,7 @@ describe('orchestration', () => {
     );
     expect(db.requireTask(root.id).status).toBe('delegated');
     expect(db.snapshot().health.slotsUsed).toBe(2);
-    expect(() => db.deleteAgent('agent-president')).toThrow('unfinished tasks');
+    expect(() => db.deleteAgent('agent-president')).toThrow('未完了の仕事');
     await runner.stop(root.id);
     await waitUntil(() => db.listChildren(root.id).every((c) => c.status === 'cancelled'));
     await Bun.sleep(50);

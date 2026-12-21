@@ -3,6 +3,7 @@ import {
   DEFAULT_LOG_RETENTION_DAYS,
   INTEGRATION_IDS,
   isLogRetentionDays,
+  isCostLimits,
 } from '@agents-office-app/domain';
 import type { IntegrationId, OfficeSettings, UpdateSettingsInput } from '@agents-office-app/domain';
 
@@ -22,10 +23,17 @@ export const readSettings = (sql: Database): OfficeSettings => {
   const values = new Map(rows.map(({ key, value }) => [key, value]));
   const storedRetention = values.get('logRetentionDays')?.trim();
   const logRetentionDays = storedRetention ? Number(storedRetention) : DEFAULT_LOG_RETENTION_DAYS;
+  let costLimits: unknown;
+  try {
+    costLimits = JSON.parse(values.get('costLimits') ?? 'null');
+  } catch {
+    costLimits = null;
+  }
   return {
     commonPrompt: values.get('commonPrompt') ?? '',
     macFileAccess: values.get('macFileAccess') === 'true',
     integrations: parseIntegrations(values.get('integrations')),
+    ...(isCostLimits(costLimits) ? { costLimits } : {}),
     logRetentionDays: isLogRetentionDays(logRetentionDays)
       ? logRetentionDays
       : DEFAULT_LOG_RETENTION_DAYS,
@@ -39,6 +47,7 @@ export const createSettingsQueries = (sql: Database) => ({
     macFileAccess,
     integrations,
     logRetentionDays,
+    costLimits,
   }: UpdateSettingsInput): OfficeSettings => {
     const set = (key: string, value: string) =>
       sql.run(
@@ -50,6 +59,7 @@ export const createSettingsQueries = (sql: Database) => ({
       if (commonPrompt !== undefined) set('commonPrompt', commonPrompt.trim());
       if (macFileAccess !== undefined) set('macFileAccess', String(macFileAccess));
       if (logRetentionDays !== undefined) set('logRetentionDays', String(logRetentionDays));
+      if (costLimits !== undefined) set('costLimits', JSON.stringify(costLimits));
       if (integrations !== undefined) {
         set(
           'integrations',

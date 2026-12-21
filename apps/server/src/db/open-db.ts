@@ -16,6 +16,7 @@ import { createTaskFlowQueries } from './task-flow.ts';
 import { createRelayQueries } from './task-relay.ts';
 import { buildOfficeSnapshot } from './snapshot.ts';
 import { createTaskQueries } from './tasks.ts';
+import { readCostBudget } from './cost-budget.ts';
 
 export const openOfficeDb = (path = ':memory:') => {
   const sql = new Database(path, { strict: true });
@@ -67,6 +68,11 @@ export const openOfficeDb = (path = ':memory:') => {
     ...logs,
     getSettings,
     updateSettings,
+    getCostBudget: (at?: Date) => readCostBudget(sql, at),
+    getBudgetBlockReason: (agentId: string, at?: Date) => {
+      const budget = readCostBudget(sql, at);
+      return budget.officeReason ?? budget.blockedAgents[agentId] ?? null;
+    },
     ...tasks,
     continueTask,
     ...flow,

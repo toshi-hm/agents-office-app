@@ -69,6 +69,12 @@ export const classifyChanges = (rawFiles: readonly string[], runAll = false): Ci
   };
 
   for (const file of files) {
+    if (
+      file === 'apps/server/src/http/handle-request.ts' ||
+      file === 'apps/server/src/runner/orchestration/office-actions.ts'
+    ) {
+      state.docs = true;
+    }
     if (file.startsWith('.github/workflows/')) return ALL_TRUE;
     if (file.startsWith('docs/') || file.endsWith('.md')) {
       state.docs = true;

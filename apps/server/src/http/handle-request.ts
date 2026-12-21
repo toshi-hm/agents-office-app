@@ -22,9 +22,166 @@ import { createSchedule, deleteSchedule, runSchedule, updateSchedule } from './r
 import { saveTemplate } from './routes/templates.ts';
 import { stopTask } from './routes/stop-task.ts';
 import { streamEvents } from './routes/stream-events.ts';
-import type { RouteServices } from './routes/types.ts';
+import type { JsonResponse, RouteServices } from './routes/types.ts';
 import { updateAgent } from './routes/update-agent.ts';
 import { updateSettings } from './routes/update-settings.ts';
+
+type RouteContext = {
+  request: Request;
+  headers: Headers;
+  disableIdleTimeout: () => void;
+  services: RouteServices;
+  url: URL;
+  json: JsonResponse;
+  id: string;
+};
+
+type RouteHandler = (context: RouteContext) => Response | Promise<Response>;
+
+const handleTaskChanges: RouteHandler = async ({
+  id,
+  request,
+  services,
+  disableIdleTimeout,
+  json,
+}) => {
+  disableIdleTimeout();
+  return json(await taskChanges(id, request, services));
+};
+
+const handleProjectWorktrees: RouteHandler = ({
+  id,
+  request,
+  url,
+  json,
+  services,
+  disableIdleTimeout,
+}) => {
+  disableIdleTimeout();
+  return projectWorktrees(id, request, url, json, services);
+};
+
+/** The dispatch table is also checked against the documented endpoints. */
+export const HTTP_ROUTES = {
+  'GET /api/health': ({ json }) => health(json),
+  'GET /api/snapshot': ({ json, services }) => getSnapshot(json, services),
+  'GET /api/events': ({ headers, disableIdleTimeout, services }) =>
+    streamEvents(headers, disableIdleTimeout, services),
+  'POST /api/agents': ({ request, json, services }) => createAgent(request, json, services),
+  'POST /api/tasks': ({ request, json, services, disableIdleTimeout }) =>
+    createTask(request, json, services, disableIdleTimeout),
+  'GET /api/templates': ({ json, services }) => json({ templates: services.db.listTemplates() }),
+  'POST /api/templates': ({ request, json, services }) => saveTemplate(request, json, services),
+  'POST /api/projects': ({ request, json, services }) => createProject(request, json, services),
+  'POST /api/schedules': ({ request, json, services }) => createSchedule(request, json, services),
+  'GET /api/system/file-access': async ({ disableIdleTimeout, json }) => {
+    // macOS may wait for the user to answer its permission dialog.
+    disableIdleTimeout();
+    return json({ areas: await checkFileAccess() });
+  },
+  'GET /api/integrations': ({ json, services }) =>
+    json({ report: services.integrations.current() }),
+  'POST /api/integrations/check': async ({ disableIdleTimeout, json, services }) => {
+    // Each CLI contacts its servers, which can take most of a minute.
+    disableIdleTimeout();
+    return json({ report: await services.integrations.check() });
+  },
+  'GET /api/voice': ({ json, services }) => json({ voice: services.voiceInstaller.status() }),
+  'POST /api/voice': ({ json, services }) => {
+    services.voiceInstaller.start();
+    return json({ voice: services.voiceInstaller.status() });
+  },
+  'DELETE /api/voice': async ({ json, services }) => {
+    await services.voiceInstaller.cancel();
+    return json({ voice: services.voiceInstaller.status() });
+  },
+  'POST /api/voice/transcribe': async ({ disableIdleTimeout, json, services, request }) => {
+    disableIdleTimeout();
+    return json({ text: await services.voice.transcribe(await request.blob(), request.signal) });
+  },
+  'POST /api/attachments': ({ request, url, json, services }) =>
+    saveAttachment(request, url, json, services.attachmentsDir),
+  'PATCH /api/settings': ({ request, json, services }) => updateSettings(request, json, services),
+  'POST /api/demo/scenario': ({ request, json, services }) =>
+    launchDemoScenario(request, json, services),
+  'PATCH /api/agents/:id': ({ id, request, json, services }) =>
+    updateAgent(id, request, json, services),
+  'DELETE /api/agents/:id': ({ id, json, services }) => deleteAgent(id, json, services),
+  'GET /api/agents/:id/avatar': ({ id, headers, services }) =>
+    getAgentAvatar(id, headers, services),
+  'POST /api/agents/:id/avatar': ({ id, request, json, services }) =>
+    setAgentAvatar(id, request, json, services),
+  'DELETE /api/agents/:id/avatar': ({ id, json, services }) => clearAgentAvatar(id, json, services),
+  'GET /api/tasks/:id/logs': ({ id, url, json, services }) =>
+    listLogs('task', id, url, json, services),
+  'GET /api/agents/:id/logs': ({ id, url, json, services }) =>
+    listLogs('agent', id, url, json, services),
+  'GET /api/tasks/:id/changes': handleTaskChanges,
+  'POST /api/tasks/:id/changes': handleTaskChanges,
+  'POST /api/tasks/:id/retry': ({ id, json, services }) => {
+    checkReviewIdle(id, services.db);
+    return retryTask(id, json, services);
+  },
+  'POST /api/tasks/:id/resume': ({ id, json, services }) => {
+    checkReviewIdle(id, services.db);
+    return json({ task: services.runner.resume(id) });
+  },
+  'POST /api/tasks/:id/archive': ({ id, json, services }) => {
+    const task = services.db.setTaskArchived(id, true);
+    services.changed();
+    return json({ task });
+  },
+  'POST /api/tasks/:id/restore': ({ id, json, services }) => {
+    const task = services.db.setTaskArchived(id, false);
+    services.changed();
+    return json({ task });
+  },
+  'POST /api/tasks/:id/instruct': async ({ id, request, json, services, disableIdleTimeout }) => {
+    const { prompt } = await readJsonBody<{ prompt: string }>(
+      request,
+      {
+        prompt: (value) => {
+          if (typeof value !== 'string' || value.includes('\0') || value.trim().length === 0) {
+            return false;
+          }
+          if (value.length > INSTRUCTION_PROMPT_LIMIT) {
+            return `追加指示は${INSTRUCTION_PROMPT_LIMIT}文字までです（添付ファイルのパスを含みます）`;
+          }
+          return true;
+        },
+      },
+      ['prompt'],
+    );
+    services.requireOpen();
+    checkReviewIdle(id, services.db);
+    const worktrees = services.db.getWorktrees(id);
+    if (worktrees.length > 0) disableIdleTimeout();
+    // Only unchanged attachments present in the worktree are redirected there (#101, #142).
+    const text = await attachmentsInWorktrees(prompt.trim(), worktrees);
+    services.requireOpen();
+    checkReviewIdle(id, services.db);
+    return json({ task: services.runner.instruct(id, text) });
+  },
+  'POST /api/tasks/:id/stop': ({ id, json, services }) => stopTask(id, json, services),
+  'PATCH /api/templates/:id': ({ id, request, json, services }) =>
+    saveTemplate(request, json, services, id),
+  'DELETE /api/templates/:id': ({ id, json, services }) => {
+    services.db.deleteTemplate(id);
+    return json({ ok: true });
+  },
+  'PATCH /api/schedules/:id': ({ id, request, json, services }) =>
+    updateSchedule(id, request, json, services),
+  'DELETE /api/schedules/:id': ({ id, json, services }) => deleteSchedule(id, json, services),
+  'POST /api/schedules/:id/run': ({ id, json, services }) => runSchedule(id, json, services),
+  'PATCH /api/projects/:id': ({ id, request, json, services }) =>
+    updateProject(id, request, json, services),
+  'DELETE /api/projects/:id': ({ id, json, services }) => deleteProject(id, json, services),
+  'GET /api/projects/:id/worktrees': handleProjectWorktrees,
+  'POST /api/projects/:id/worktrees': handleProjectWorktrees,
+  'DELETE /api/projects/:id/worktrees': handleProjectWorktrees,
+  'POST /api/approvals/:id/decide': ({ id, request, json, services }) =>
+    decideApproval(id, request, json, services),
+} satisfies Record<string, RouteHandler>;
 
 export const handleRequest = async (
   request: Request,
@@ -36,158 +193,40 @@ export const handleRequest = async (
   const url = new URL(request.url);
   const path = url.pathname;
   const method = request.method;
-  const json = (value: unknown, status = 200) => Response.json(value, { status, headers });
+  const json: JsonResponse = (value, status = 200) => Response.json(value, { status, headers });
   if (method === 'OPTIONS') return new Response(null, { status: 204, headers });
-  if (method === 'GET' && path === '/api/health') return health(json);
+  const context: RouteContext = {
+    request,
+    headers,
+    disableIdleTimeout,
+    services,
+    url,
+    json,
+    id: '',
+  };
+  if (method === 'GET' && path === '/api/health') return HTTP_ROUTES['GET /api/health'](context);
 
   if (!isAuthorized(request, url, token)) {
     headers.set('WWW-Authenticate', 'Bearer');
-    return json({ error: 'Unauthorized' }, 401);
+    return json({ error: '認証に失敗しました' }, 401);
   }
   services.requireOpen();
 
-  if (method === 'GET' && path === '/api/snapshot') return getSnapshot(json, services);
-  if (method === 'GET' && path === '/api/events')
-    return streamEvents(headers, disableIdleTimeout, services);
-  if (method === 'POST' && path === '/api/agents') return createAgent(request, json, services);
-  if (method === 'POST' && path === '/api/tasks')
-    return createTask(request, json, services, disableIdleTimeout);
-  if (path === '/api/templates') {
-    if (method === 'GET') return json({ templates: services.db.listTemplates() });
-    if (method === 'POST') return saveTemplate(request, json, services);
-  }
-  if (method === 'POST' && path === '/api/projects') return createProject(request, json, services);
-  if (method === 'POST' && path === '/api/schedules')
-    return createSchedule(request, json, services);
-  if (method === 'GET' && path === '/api/system/file-access') {
-    // macOS may wait for the user to answer its permission dialog.
-    disableIdleTimeout();
-    return json({ areas: await checkFileAccess() });
-  }
-  if (method === 'GET' && path === '/api/integrations') {
-    return json({ report: services.integrations.current() });
-  }
-  if (method === 'POST' && path === '/api/integrations/check') {
-    // Each CLI contacts its servers, which can take most of a minute.
-    disableIdleTimeout();
-    return json({ report: await services.integrations.check() });
-  }
-  if (path === '/api/voice') {
-    const installer = services.voiceInstaller;
-    if (method === 'POST') installer.start();
-    if (method === 'DELETE') await installer.cancel();
-    if (method === 'GET' || method === 'POST' || method === 'DELETE') {
-      return json({ voice: installer.status() });
-    }
-  }
-  if (method === 'POST' && path === '/api/voice/transcribe') {
-    disableIdleTimeout();
-    return json({ text: await services.voice.transcribe(await request.blob(), request.signal) });
-  }
-  if (method === 'POST' && path === '/api/attachments')
-    return saveAttachment(request, url, json, services.attachmentsDir);
-  if (method === 'PATCH' && path === '/api/settings')
-    return updateSettings(request, json, services);
-  if (method === 'POST' && path === '/api/demo/scenario')
-    return launchDemoScenario(request, json, services);
-
+  let routePath = path;
   const route =
     /^\/api\/(agents|tasks|approvals|schedules|projects|templates)\/([^/]+)(?:\/([^/]+))?$/.exec(
       path,
     );
-  if (!route) throw new OfficeError(404, 'Endpoint not found');
-  const [, collection, encodedId, action] = route;
-  let id: string;
-  try {
-    id = decodeURIComponent(encodedId!);
-  } catch {
-    throw new OfficeError(400, 'Invalid resource ID');
-  }
-  if (collection === 'agents' && !action && method === 'PATCH')
-    return updateAgent(id, request, json, services);
-  if (collection === 'agents' && !action && method === 'DELETE')
-    return deleteAgent(id, json, services);
-  if (collection === 'agents' && action === 'avatar') {
-    if (method === 'GET') return getAgentAvatar(id, headers, services);
-    if (method === 'POST') return setAgentAvatar(id, request, json, services);
-    if (method === 'DELETE') return clearAgentAvatar(id, json, services);
-  }
-  if (
-    action === 'logs' &&
-    method === 'GET' &&
-    (collection === 'tasks' || collection === 'agents')
-  ) {
-    return listLogs(collection === 'tasks' ? 'task' : 'agent', id, url, json, services);
-  }
-  if (collection === 'tasks' && action === 'changes' && (method === 'GET' || method === 'POST')) {
-    disableIdleTimeout();
-    return json(await taskChanges(id, request, services));
-  }
-  if (collection === 'tasks' && method === 'POST') {
-    if (action === 'retry') {
-      checkReviewIdle(id, services.db);
-      return retryTask(id, json, services);
+  if (route) {
+    const [, collection, encodedId, action] = route;
+    try {
+      context.id = decodeURIComponent(encodedId!);
+    } catch {
+      throw new OfficeError(400, '対象の ID が正しくありません');
     }
-    if (action === 'resume') {
-      checkReviewIdle(id, services.db);
-      return json({ task: services.runner.resume(id) });
-    }
-    if (action === 'archive' || action === 'restore') {
-      const task = services.db.setTaskArchived(id, action === 'archive');
-      services.changed();
-      return json({ task });
-    }
-    if (action === 'instruct') {
-      const { prompt } = await readJsonBody<{ prompt: string }>(
-        request,
-        {
-          prompt: (value) => {
-            if (typeof value !== 'string' || value.includes('\0') || value.trim().length === 0) {
-              return false;
-            }
-            if (value.length > INSTRUCTION_PROMPT_LIMIT) {
-              return `追加指示は${INSTRUCTION_PROMPT_LIMIT}文字までです（添付ファイルのパスを含みます）`;
-            }
-            return true;
-          },
-        },
-        ['prompt'],
-      );
-      services.requireOpen();
-      checkReviewIdle(id, services.db);
-      // Files attached from the original checkout are read and edited in the worktree instead (#101).
-      const text = attachmentsInWorktrees(prompt.trim(), services.db.getWorktrees(id));
-      return json({ task: services.runner.instruct(id, text) });
-    }
+    routePath = `/api/${collection}/:id${action ? `/${action}` : ''}`;
   }
-  if (collection === 'tasks' && action === 'stop' && method === 'POST')
-    return stopTask(id, json, services);
-  if (collection === 'templates' && !action) {
-    if (method === 'PATCH') return saveTemplate(request, json, services, id);
-    if (method === 'DELETE') {
-      services.db.deleteTemplate(id);
-      return json({ ok: true });
-    }
-  }
-  if (collection === 'schedules') {
-    if (!action && method === 'PATCH') return updateSchedule(id, request, json, services);
-    if (!action && method === 'DELETE') return deleteSchedule(id, json, services);
-    if (action === 'run' && method === 'POST') return runSchedule(id, json, services);
-  }
-  if (collection === 'projects' && !action) {
-    if (method === 'PATCH') return updateProject(id, request, json, services);
-    if (method === 'DELETE') return deleteProject(id, json, services);
-  }
-  if (
-    collection === 'projects' &&
-    action === 'worktrees' &&
-    (method === 'GET' || method === 'POST' || method === 'DELETE')
-  ) {
-    disableIdleTimeout();
-    return projectWorktrees(id, request, url, json, services);
-  }
-  if (collection === 'approvals' && action === 'decide' && method === 'POST') {
-    return decideApproval(id, request, json, services);
-  }
-  throw new OfficeError(404, 'Endpoint not found');
+  const key = `${method} ${routePath}`;
+  if (!Object.hasOwn(HTTP_ROUTES, key)) throw new OfficeError(404, '接続先が見つかりません');
+  return HTTP_ROUTES[key as keyof typeof HTTP_ROUTES](context);
 };

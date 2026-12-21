@@ -11,9 +11,21 @@
 - Widget reload (stdout, after the handshake): `{"type":"widget-reload"}` when the data in `widget-feed.json` changed; the Tauri host asks WidgetKit to redraw (shape: `WidgetFeed` in `packages/domain`)
 - CORS: allow `http://localhost:*`, `http://127.0.0.1:*`, `tauri://localhost`, `http://tauri.localhost`
 
-スナップショットの `executions[]` には実行ごとの `inputTokens`、`outputTokens`、`costUsd`（各 `number | null`）と、CLI のセッション識別子 `sessionId`（`string | null`）を含める。Claude の `result` と Codex の `turn.completed` から入力と出力を記録する。Claude の入力は `usage.input_tokens`、`usage.cache_creation_input_tokens`、`usage.cache_read_input_tokens` の合計。Codex の入力はキャッシュ分を含む `usage.input_tokens` をそのまま使う。出力はともに `usage.output_tokens`。費用は Claude の `total_cost_usd`（米ドル）のみ。`sessionId` は Claude の `session_id`、Codex の `thread.started.thread_id`、Antigravity の `conversation_id` / `session_id` を受信時点で保存する。既存の実行や未取得の項目は `null` とし、実測値の 0 と区別する。
+スナップショットの `executions[]` には実行ごとの `inputTokens`、`outputTokens`、`costUsd`（各 `number | null`）と、CLI のセッション識別子 `sessionId`（`string | null`）を含める。Claude の `result` と Codex の `turn.completed` から入力と出力を記録する。Claude の入力は `usage.input_tokens`、`usage.cache_creation_input_tokens`、`usage.cache_read_input_tokens` の合計。Codex の入力はキャッシュ分を含む `usage.input_tokens` をそのまま使う。出力はともに `usage.output_tokens`。費用は Claude の `total_cost_usd`（米ドル）のみ。`sessionId` は Claude の `session_id`、Codex の `thread.started.thread_id`、Antigravity の `conversation_id` / `session_id` を受信時点で保存する。既存の実行や未取得の項目は `null` とし、実測値の 0 と区別する。 スナップショットの `costBudget` にはサーバーの現地時刻基準で集計した当日合計（`todayUsage`、`todayPartial`）、当月既知費用（`monthlyCostUsd`）、および `settings.costLimits`（1 日・月・社員別上限）を超えたときの一時停止理由（`officeReason`、`blockedAgents`）を含める。
+
 
 ### Endpoints
+
+`scripts/ci/docs-drift.test.ts` compares this table with the `HTTP_ROUTES` dispatch table in
+`handle-request.ts`. Update both when adding or removing an endpoint. Generic CORS `OPTIONS`
+handling is not an endpoint. The check runs with `bun test scripts/ci` in the Docs & CI rules job,
+including changes to either implementation file and docs-only changes.
+
+サーバーは再起動時の `server_restarted` などの内部コードを実行の失敗理由として保持する。
+会話と日報は `packages/domain` の `describeFailure` を通し、日本語の理由と再依頼の案内を表示する。
+旧サーバーが保存した CLI の起動失敗・異常終了の定型文も表示時に変換する。
+新しい CLI の起動・終了メッセージと API の固定エラー文は、サーバーが日本語で返す。
+CLI 自身の出力や未知の診断文は翻訳せず、調査用のログに残す。
 
 | Method | Path | Auth | Request / Query | Response |
 | --- | --- | --- | --- | --- |
@@ -26,7 +38,7 @@
 | `GET` | `/api/agents/:id/avatar` | Yes | - | `200` image bytes / `404` if none |
 | `POST` | `/api/agents/:id/avatar` | Yes | PNG, JPEG or WebP bytes (≤ 512 KiB) | `200 { agent: Agent }` / `413` / `415` |
 | `DELETE` | `/api/agents/:id/avatar` | Yes | - | `200 { agent: Agent }` |
-| `PATCH` | `/api/settings` | Yes | `UpdateSettingsInput` (`commonPrompt` up to 20,000 characters, `macFileAccess`, `integrations`, `logRetentionDays`) | `200 { settings: OfficeSettings }` |
+| `PATCH` | `/api/settings` | Yes | `UpdateSettingsInput` (`commonPrompt` up to 20,000 characters, `macFileAccess`, `integrations`, `logRetentionDays`, `costLimits`) | `200 { settings: OfficeSettings }` |
 | `GET` | `/api/integrations` | Yes | - | `200 { report: IntegrationReport \| null }` (the last check; `null` before the first) |
 | `POST` | `/api/integrations/check` | Yes | - | `200 { report: IntegrationReport }` (asks each CLI for its MCP servers; up to a minute) |
 | `GET` | `/api/system/file-access` | Yes | - | `200 { areas: FileAccessArea[] }` (macOS may ask the user first) |
@@ -54,7 +66,7 @@
 | `POST` | `/api/schedules` | Yes | `CreateScheduleInput` (`time`: `HH:MM`, `weekdays`: 0 = Sunday … 6) or `CreateReservationInput` | `201 { schedule: TaskSchedule }` |
 | `PATCH` | `/api/schedules/:id` | Yes | `UpdateScheduleInput` | `200 { schedule: TaskSchedule }` |
 | `DELETE` | `/api/schedules/:id` | Yes | - | `200 { ok: true }` |
-| `POST` | `/api/schedules/:id/run` | Yes | - | `201 { task: Task }` (sends the request now) |
+| `POST` | `/api/schedules/:id/run` | Yes | - | `201 { task: Task }` (sends the request now) / `409` if over cost budget |
 | `POST` | `/api/projects` | Yes | `CreateProjectInput` (absolute folder paths, may be empty) | `201 { project: Project }` / `400` if a folder is missing |
 | `PATCH` | `/api/projects/:id` | Yes | `UpdateProjectInput` | `200 { project: Project }` |
 | `DELETE` | `/api/projects/:id` | Yes | - | `200 { ok: true }` |
@@ -76,6 +88,27 @@ afterwards and can be inspected, opened in Finder or an editor, pushed to create
 deleted (when unused) via `/api/projects/:id/worktrees`. Tasks with worktrees include `worktreeTargets`
 in snapshots so the UI can jump directly to their worktree. A project without folders keeps the agent's
 workspace and lets agy work outside it. Subtasks and retries keep the same folders.
+
+Attached paths inside a repository are redirected to its task worktree only when the original
+path has no changes reported by Git and the target exists. Uncommitted or untracked attachments,
+missing worktree files, and files whose Git status cannot be checked keep their original paths,
+so the agent can read the attached content. These fallback paths refer to the original checkout;
+edits to them affect that checkout.
+
+`ProjectWorktree` includes the optional DB `resolved` and `mergedCommit` fields. For a resolved
+merge with a recorded commit, `dirty` compares the current working tree (including untracked files)
+with that commit's tree using a temporary index, leaving the real index and HEAD unchanged. Equal
+trees are shown as merged and can be deleted without a loss warning when no unmerged commits remain.
+Later edits, missing merge objects, or a failed comparison remain unsafe to delete without force.
+PR creation still requires commits ahead of the original branch; an already merged snapshot is not
+reported as an uncommitted-change blocker.
+
+When `ahead` is `null` (the original branch is unknown or missing), `ProjectWorktree` includes
+`unreachable: number | null` — the number of commits on the worktree's dedicated branch that no
+other local branch, remote-tracking branch, or tag contains (`0` when the branch is not an
+`agents-office/` branch, `null` if git cannot determine it). When `unreachable` is `0` and `dirty`
+is `false`, the UI omits the loss warning and deletes without `force=1`; when `unreachable` is
+greater than `0` or `null`, deletion warns and requires `force=1`.
 
 Retry creates a task with a new ID and copies the original title, prompt, kind, assignee, project and
 workspace path. The original task stays unchanged. Only root tasks in `failed` or `cancelled`

@@ -46,7 +46,7 @@ export const createTaskQueries = (sql: Database, requireAgent: (id: string) => A
     sql.query<Task, [string]>('SELECT * FROM tasks WHERE id = ?').get(id);
   const requireTask = (id: string) => {
     const row = getTask(id);
-    if (!row) throw new OfficeError(404, 'Task not found');
+    if (!row) throw new OfficeError(404, '仕事が見つかりません');
     return row;
   };
   /** `parentTaskId` is set by orchestration only; the HTTP API cannot supply it. */
