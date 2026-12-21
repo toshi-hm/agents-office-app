@@ -1,7 +1,7 @@
 /** Keeps the live office state: REST snapshots plus the SSE stream. */
 import { applyEvent } from '../../domain/office/office-events.ts';
 import type { EventContext } from '../../domain/office/office-events.ts';
-import { createNotifier } from '../../domain/office/office-notifications.ts';
+import { createNotifier, createBudgetNotifier } from '../../domain/office/office-notifications.ts';
 import type { OfficeNotification } from '../../domain/office/office-notifications.ts';
 import { appendLogs } from '../../domain/office/office-state.ts';
 import type { OfficeRepository, OfficeStore } from '../../domain/ports/office-repository.ts';
@@ -29,7 +29,12 @@ export const createOfficeStore = ({
   timers = defaultTimers,
 }: OfficeStoreOptions): OfficeStore => {
   const container = createStateContainer();
-  const { getState, set, applySnapshot } = container;
+  const { getState, set } = container;
+  const notifyBudget = createBudgetNotifier(onNotify);
+  const applySnapshot = (snapshot: Parameters<typeof container.applySnapshot>[0]) => {
+    container.applySnapshot(snapshot);
+    if (getState().snapshot === snapshot) notifyBudget(snapshot);
+  };
 
   const refresh = async (): Promise<void> => {
     const current = connection.generation();

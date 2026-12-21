@@ -52,7 +52,20 @@ CLI の種類に依存しないように、最後の返答のコードブロッ�
 
 設定で「計画承認モード（`planApproval`）」が有効なとき、`delegate` を含む返答（割り当て可能な対象が1件以上ある場合）を受け取ると、子タスクを作る前に `delegation.plan` の承認を求めます。`detail` には `{ to, title, instructions }` の JSON 配列を入れます。利用者は承認カードで各行の担当変更・件名と依頼文の編集・行の削除ができ、許可すると編集後の内容で子タスクを作ります（`POST /api/approvals/:id/decide` の `delegations`、省略時は元の計画を使用）。小さなオフィスでは許可できず、通常のオフィスで確認・編集してから許可します。却下した場合は子タスクを作らず、その旨を記録して仕事を終えます。
 
-`office` の操作は `create_agent`、`update_agent`、`delete_agent`、`create_team`、`update_team`、`set_common_prompt`、`write_profile` です。
+### Office operations
+
+| 操作 | 内容 |
+| --- | --- |
+| `create_agent` | 社員を追加 |
+| `update_agent` | 社員を更新 |
+| `delete_agent` | 社員を削除 |
+| `create_team` | 部署を追加 |
+| `update_team` | 部署を更新 |
+| `set_common_prompt` | 共通の事前プロンプトを更新 |
+| `write_profile` | 社員のプロフィールを書き換え |
+
+`scripts/ci/docs-drift.test.ts` compares this table with `OFFICE_ACTION_TYPES` in
+`office-actions.ts`. Update both when adding or removing an operation.
 
 - `create_team` は部署を追加します。`id` は `team-` で始まる英小文字・数字・ハイフン（`team-[a-z0-9-]+`）で、既にある id は使えません。`name`（100 文字まで）が必要で、`color`（`#rrggbb`）を省くと `#64748b` になります。並び順は最後です。同じ `office` の後続の `create_agent` で、その `teamId` を使えます。
 - `update_team` は `teamId` で指定した部署の `name` と `color` を変更します。省いた項目は変わりません。

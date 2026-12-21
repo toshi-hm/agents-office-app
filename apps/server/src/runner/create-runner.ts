@@ -30,6 +30,9 @@ import { runDemoExecution } from './run-demo.ts';
 import { stopTask } from './stop-task.ts';
 import type { ApprovalResolution, ExecutionResult, Run, RunContext } from './types.ts';
 
+const localDayKey = (at: Date): string =>
+  `${at.getFullYear()}-${String(at.getMonth() + 1).padStart(2, '0')}-${String(at.getDate()).padStart(2, '0')}`;
+
 export const createRunner = (
   db: OfficeDb,
   publish: (event: OfficeSseEvent) => void,
@@ -202,6 +205,8 @@ export const createRunner = (
     // Parents whose subtasks have all ended run again to review and report.
     for (const parent of db.listReadyToResume()) db.setTaskStatus(parent.id, 'queued');
     for (const task of db.listQueued()) {
+      // Check at dispatch too: usage can arrive while this request waits for a slot.
+      if (db.getBudgetBlockReason(task.agentId)) continue;
       const executionId = crypto.randomUUID();
       const claimed = acquireSlot(ledger, { executionId, agentId: task.agentId, taskId: task.id });
       if (!claimed.ok) {
@@ -300,6 +305,16 @@ export const createRunner = (
   };
 
   db.recover();
+  let lastDayKey = localDayKey(new Date());
+  // A new local day/month or a raised limit releases waiting work without another request.
+  const budgetTimer = setInterval(() => {
+    dispatch();
+    const currentDayKey = localDayKey(new Date());
+    if (currentDayKey !== lastDayKey) {
+      lastDayKey = currentDayKey;
+      changed();
+    }
+  }, 20_000);
   return {
     dispatch,
     enqueue,
@@ -311,6 +326,7 @@ export const createRunner = (
       new Set(Array.from(running.values()).flatMap(({ child }) => (child ? [child.pid] : []))),
     async close() {
       closing = true;
+      clearInterval(budgetTimer);
       await Promise.all([...running.keys()].map(stop));
     },
   };
