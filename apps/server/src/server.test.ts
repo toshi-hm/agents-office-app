@@ -270,6 +270,25 @@ test('approval scenario supports allow, deny and stopping a pending approval', a
       expect(request.status).toBe('pending');
       const path = '/approvals/' + request.id + '/decide';
       expect((await office.api(path, 'POST', { decision: 'bad' })).status).toBe(400);
+      expect((await office.api(path, 'POST', { decision: 'allow', delegations: [] })).status).toBe(
+        400,
+      );
+      expect(
+        (
+          await office.api(path, 'POST', {
+            decision: 'deny',
+            delegations: [{ to: 'agent-note-lead', title: 't', instructions: 'i' }],
+          })
+        ).status,
+      ).toBe(400);
+      expect(
+        (
+          await office.api(path, 'POST', {
+            decision: 'allow',
+            delegations: [{ to: 'agent-note-lead', title: 't', instructions: 'i' }],
+          })
+        ).status,
+      ).toBe(400);
       const busyAgent = await office.api('/agents/' + request.agentId, 'DELETE');
       expect(busyAgent.status).toBe(409);
       expect(await busyAgent.json()).toEqual({

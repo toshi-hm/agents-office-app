@@ -1,4 +1,4 @@
-import type { ApprovalDecision } from '@agents-office-app/domain';
+import type { ApprovalDecision, DelegationPlanItem } from '@agents-office-app/domain';
 import type { DemoKind, OfficeRepository } from '../../domain/ports/office-repository.ts';
 
 /** User intents shared across full and mini office pages/organisms. `isBusy` guards double submission. */
@@ -6,7 +6,11 @@ export type OfficeActions = Readonly<{
   select: (agentId: string | null) => void;
   /** Shows one request's conversation in the inspector, selecting its agent. */
   openTask: (taskId: string) => void;
-  decide: (approvalId: string, decision: ApprovalDecision) => void;
+  decide: (
+    approvalId: string,
+    decision: ApprovalDecision,
+    delegations?: readonly DelegationPlanItem[],
+  ) => void;
   archiveTask: (taskId: string, archived: boolean) => void;
   instructTask: (taskId: string, prompt: string) => Promise<boolean>;
   stopTask: (taskId: string) => void;

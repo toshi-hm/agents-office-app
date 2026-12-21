@@ -1,11 +1,23 @@
-import { OFFICE_APPROVAL_TOOL, getDelegates, getNextFallback } from '@agents-office-app/domain';
-import type { ApprovalDecision, ApprovalRequest, Execution, Task } from '@agents-office-app/domain';
+import {
+  OFFICE_APPROVAL_TOOL,
+  PLAN_APPROVAL_TOOL,
+  getDelegates,
+  getNextFallback,
+  serializeDelegationPlan,
+} from '@agents-office-app/domain';
+import type {
+  ApprovalDecision,
+  ApprovalRequest,
+  DelegationPlanItem,
+  Execution,
+  Task,
+} from '@agents-office-app/domain';
 import type { ProfileStore } from '../../profiles/profile-store.ts';
 import { isModelUnavailable } from '../detect-unavailable.ts';
 import type { ExecutionResult, RunContext } from '../types.ts';
 import { applyOfficeActions, describeOfficeActions } from './office-actions.ts';
 import { canDelegate, canManageOffice, MAX_DELEGATIONS, MAX_ROUNDS } from './policy.ts';
-import { parseReport, type Report } from './report.ts';
+import { parseReport } from './report.ts';
 
 const SUMMARY_LIMIT = 2_000;
 const MAX_FALLBACKS = 4;
@@ -84,10 +96,15 @@ const switchModel = (
   return { done: false, status: 'failed', taskStatus: 'queued', summary: 'model_unavailable' };
 };
 
-const delegate = (context: RunContext, execution: Execution, task: Task, report: Report) => {
+const delegate = (
+  context: RunContext,
+  execution: Execution,
+  task: Task,
+  items: readonly DelegationPlanItem[],
+) => {
   const { db, log } = context;
   const errors: string[] = [];
-  if (!report.delegate.length) return { created: 0, errors };
+  if (!items.length) return { created: 0, errors };
   if (!canDelegate(db, task))
     return { created: 0, errors: ['これ以上は部下に依頼できません。自分でまとめてください'] };
   const agents = db.snapshot().agents;
@@ -95,7 +112,7 @@ const delegate = (context: RunContext, execution: Execution, task: Task, report:
     getDelegates(db.requireAgent(task.agentId), agents).map((a) => [a.id, a]),
   );
   let created = 0;
-  for (const item of report.delegate.slice(0, MAX_DELEGATIONS)) {
+  for (const item of items.slice(0, MAX_DELEGATIONS)) {
     const assignee = allowed.get(item.to);
     if (!assignee) {
       errors.push(`${item.to} には依頼できません`);
@@ -115,9 +132,36 @@ const delegate = (context: RunContext, execution: Execution, task: Task, report:
     log(execution, 'system', `◆ ${assignee.displayName} に依頼しました: ${item.title}\n`);
     created += 1;
   }
-  if (report.delegate.length > MAX_DELEGATIONS)
+  if (items.length > MAX_DELEGATIONS)
     errors.push(`一度に依頼できるのは${MAX_DELEGATIONS}件までです`);
   return { created, errors };
+};
+
+/** The approval to ask for before a finished run creates subtasks, when plan approval is on. */
+export const getPlanApproval = (
+  context: RunContext,
+  execution: Execution,
+  task: Task,
+  result: ExecutionResult,
+): Pick<ApprovalRequest, 'toolName' | 'summary' | 'detail'> | null => {
+  if (result.status !== 'succeeded' || execution.provider === 'demo') return null;
+  if (!context.db.getSettings().planApproval) return null;
+  const { delegate: proposed } = parseReport(result.answer || result.summary || '');
+  if (!proposed.length || !canDelegate(context.db, task)) return null;
+  const agents = context.db.snapshot().agents;
+  const allowed = new Set(
+    getDelegates(context.db.requireAgent(task.agentId), agents).map((a) => a.id),
+  );
+  const items: DelegationPlanItem[] = proposed
+    .slice(0, MAX_DELEGATIONS)
+    .filter((item) => allowed.has(item.to))
+    .map(({ to, title, instructions }) => ({ to, title, instructions }));
+  if (!items.length) return null;
+  return {
+    toolName: PLAN_APPROVAL_TOOL,
+    summary: `割り当て計画 ${items.length}件`,
+    detail: serializeDelegationPlan(items),
+  };
 };
 
 /** The approval to ask for before a finished run may change the office, if it wants to. */
@@ -137,6 +181,15 @@ export const getOfficeApproval = (
   };
 };
 
+export type SettleDecisions = Readonly<{
+  /** The user's answer to `getOfficeApproval`. */
+  officeDecision?: ApprovalDecision;
+  /** The user's answer to `getPlanApproval`. */
+  planDecision?: ApprovalDecision;
+  /** Edited delegation list supplied when approving a delegation plan. */
+  planDelegations?: readonly DelegationPlanItem[];
+}>;
+
 /** Decides what a finished run means for its task. */
 export const settleRun = (
   context: RunContext,
@@ -144,8 +197,7 @@ export const settleRun = (
   execution: Execution,
   task: Task,
   result: ExecutionResult,
-  /** The user's answer to `getOfficeApproval`. */
-  officeDecision?: ApprovalDecision,
+  decisions?: SettleDecisions,
 ): Settlement => {
   const { db, log } = context;
   if (result.status === 'cancelled') return { done: true, status: 'cancelled', summary: null };
@@ -177,7 +229,7 @@ export const settleRun = (
   if (report.office.length) {
     if (!canManageOffice(db, task)) {
       errors.push('この仕事では設定を変更できません。利用者が社長に直接依頼する必要があります');
-    } else if (officeDecision === 'allow') {
+    } else if (decisions?.officeDecision === 'allow') {
       const outcome = applyOfficeActions(db, profiles, report.office);
       applied = outcome.applied;
       errors.push(...outcome.errors);
@@ -197,7 +249,26 @@ export const settleRun = (
     if (learned.length) log(execution, 'system', `学びを記録しました: ${learned.join(', ')}\n`);
   });
 
-  const handed = delegate(context, execution, task, report);
+  if (decisions?.planDecision === 'deny') {
+    const refused = '割り当て計画は承認されなかったため、子タスクは作成していません。';
+    log(execution, 'system', `◆ ${refused}\n`);
+    const answer = [
+      report.text,
+      applied.length ? `反映した変更:\n${applied.map((l) => `- ${l}`).join('\n')}` : '',
+      refused,
+    ]
+      .filter(Boolean)
+      .join('\n\n');
+    db.saveResult(task.id, answer);
+    journal(profiles, context, execution, task, '割り当て計画は却下');
+    return { done: true, status: 'succeeded', summary: answer.slice(-SUMMARY_LIMIT) };
+  }
+
+  const delegations =
+    decisions?.planDecision === 'allow' && decisions.planDelegations
+      ? decisions.planDelegations
+      : report.delegate;
+  const handed = delegate(context, execution, task, delegations);
   errors.push(...handed.errors);
   for (const line of errors) log(execution, 'system', `◆ 反映できませんでした: ${line}\n`);
 

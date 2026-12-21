@@ -50,6 +50,8 @@ CLI の種類に依存しないように、最後の返答のコードブロッ�
 
 `office` を含む返答を受け取ると、アプリは変更内容をすべて示して承認を求めます。許可するまで何も変更しません。小さなオフィスでは許可できず、内容を表示する通常のオフィスで許可します。却下した場合は、返答の割り当てや学びも含めて何も反映せずに仕事を終えます。
 
+設定で「計画承認モード（`planApproval`）」が有効なとき、`delegate` を含む返答（割り当て可能な対象が1件以上ある場合）を受け取ると、子タスクを作る前に `delegation.plan` の承認を求めます。`detail` には `{ to, title, instructions }` の JSON 配列を入れます。利用者は承認カードで各行の担当変更・件名と依頼文の編集・行の削除ができ、許可すると編集後の内容で子タスクを作ります（`POST /api/approvals/:id/decide` の `delegations`、省略時は元の計画を使用）。小さなオフィスでは許可できず、通常のオフィスで確認・編集してから許可します。却下した場合は子タスクを作らず、その旨を記録して仕事を終えます。
+
 `office` の操作は `create_agent`、`update_agent`、`delete_agent`、`create_team`、`update_team`、`set_common_prompt`、`write_profile` です。
 
 - `create_team` は部署を追加します。`id` は `team-` で始まる英小文字・数字・ハイフン（`team-[a-z0-9-]+`）で、既にある id は使えません。`name`（100 文字まで）が必要で、`color`（`#rrggbb`）を省くと `#64748b` になります。並び順は最後です。同じ `office` の後続の `create_agent` で、その `teamId` を使えます。

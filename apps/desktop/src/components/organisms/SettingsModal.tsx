@@ -43,6 +43,7 @@ export const SettingsModal = ({
   const logRetentionDays = /^[0-9]+$/.test(retentionInput) ? Number(retentionInput) : NaN;
   const validRetention = isLogRetentionDays(logRetentionDays);
   const [macFileAccess, setMacFileAccess] = useState(opened.macFileAccess);
+  const [planApproval, setPlanApproval] = useState(opened.planApproval);
   const [integrations, setIntegrations] = useState<readonly IntegrationId[]>(opened.integrations);
   const { busy, error, submit } = useDialogForm(async () => null);
   const fileAccess = useFileAccessCheck(onCheckFileAccess, onOpenSystemSettings);
@@ -60,6 +61,7 @@ export const SettingsModal = ({
             buildSettingsInput(opened, {
               commonPrompt,
               macFileAccess,
+              planApproval,
               integrations,
               logRetentionDays,
             }),
@@ -90,6 +92,20 @@ export const SettingsModal = ({
       <p className="field-hint">
         終了した実行のログを何日残すかを整数で指定します。0 日にすると自動削除を停止します。
       </p>
+      <fieldset className="file-access">
+        <legend>仕事の割り当て</legend>
+        <label className="file-access__switch">
+          <input
+            type="checkbox"
+            checked={planApproval}
+            onChange={(event) => setPlanApproval(event.currentTarget.checked)}
+          />
+          計画承認モードを有効にする
+        </label>
+        <p className="field-hint">
+          社長・部長が部下へ仕事を割り当てる前に、担当者と依頼内容の一覧を承認カードで確認・編集できます。
+        </p>
+      </fieldset>
       <FileAccessFields
         enabled={macFileAccess}
         canOpenSettings={canOpenSystemSettings}

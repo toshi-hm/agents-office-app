@@ -58,6 +58,9 @@ describe('createApiClient', () => {
     await api.getTaskLogs('t1');
     await api.getAgentLogs('a1', 50);
     await api.decideApproval('ap1', 'deny');
+    await api.decideApproval('ap2', 'allow', [
+      { to: 'a1', title: '調査', instructions: '詳細を調べる' },
+    ]);
     await api.runDemo('approval');
     await api.getSnapshot();
 
@@ -72,6 +75,7 @@ describe('createApiClient', () => {
       'GET /api/tasks/t1/logs?limit=200',
       'GET /api/agents/a1/logs?limit=50',
       'POST /api/approvals/ap1/decide',
+      'POST /api/approvals/ap2/decide',
       'POST /api/demo/scenario',
       'GET /api/snapshot',
     ]);
@@ -81,7 +85,10 @@ describe('createApiClient', () => {
       );
     }
     expect(calls[7]!.init?.body).toBe('{"decision":"deny"}');
-    expect(calls[8]!.init?.body).toBe('{"kind":"approval"}');
+    expect(calls[8]!.init?.body).toBe(
+      '{"decision":"allow","delegations":[{"to":"a1","title":"調査","instructions":"詳細を調べる"}]}',
+    );
+    expect(calls[9]!.init?.body).toBe('{"kind":"approval"}');
     // Bodyless requests must not claim to carry JSON.
     expect(calls[4]!.init?.body).toBeUndefined();
     expect(calls[4]!.init?.headers).not.toHaveProperty('Content-Type');

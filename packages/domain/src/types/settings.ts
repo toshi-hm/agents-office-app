@@ -21,6 +21,11 @@ export type OfficeSettings = Readonly<{
   integrations: readonly IntegrationId[];
   /** Max age in days since an execution finished. Zero disables deletion. */
   logRetentionDays: number;
+  /**
+   * Ask the user to review and edit a president or department head's delegation plan before
+   * creating subtasks. Only the user changes it; no agent action can.
+   */
+  planApproval: boolean;
 }>;
 
 /** Only the given settings change. */

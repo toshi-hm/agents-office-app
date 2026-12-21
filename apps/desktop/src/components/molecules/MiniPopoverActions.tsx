@@ -1,5 +1,5 @@
 import { Check } from 'lucide-react';
-import { OFFICE_APPROVAL_TOOL } from '@agents-office-app/domain';
+import { OFFICE_APPROVAL_TOOL, PLAN_APPROVAL_TOOL } from '@agents-office-app/domain';
 import type { ApprovalDecision, ApprovalRequest, Task } from '@agents-office-app/domain';
 
 /** What can be done about the selected agent without leaving the mini office. */
@@ -44,8 +44,8 @@ export const MiniPopoverActions = ({
         >
           却下
         </button>
-        {approval.toolName === OFFICE_APPROVAL_TOOL ? (
-          // The popover cannot show what would change, so allowing happens in the full office.
+        {approval.toolName === OFFICE_APPROVAL_TOOL || approval.toolName === PLAN_APPROVAL_TOOL ? (
+          // The popover cannot show what would change or edit a plan, so allowing happens in the full office.
           <button type="button" className="button button--allow" onClick={onExpand}>
             内容を確認
           </button>

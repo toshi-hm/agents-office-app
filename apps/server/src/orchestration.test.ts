@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { chmodSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { PLAN_APPROVAL_TOOL, parseDelegationPlan } from '@agents-office-app/domain';
 import type { OfficeSseEvent, Task } from '@agents-office-app/domain';
 import { openOfficeDb, type OfficeDb } from './db.ts';
 import { createProfileStore, type ProfileStore } from './profiles/profile-store.ts';
@@ -385,6 +386,83 @@ describe('orchestration', () => {
     await Bun.sleep(50);
     expect(db.requireTask(root.id).status).toBe('cancelled');
     expect(db.snapshot().health.slotsUsed).toBe(0);
+  });
+
+  test('pauses delegation for plan approval and creates subtasks from the edited plan', async () => {
+    db.updateSettings({ planApproval: true });
+    const root = ask('DELEGATE してください');
+    await waitUntil(() => pendingApproval(root.id) !== undefined);
+    const approval = pendingApproval(root.id)!;
+    expect(approval.toolName).toBe(PLAN_APPROVAL_TOOL);
+    expect(db.requireTask(root.id).status).toBe('waiting_approval');
+    expect(db.listChildren(root.id)).toEqual([]);
+    expect(parseDelegationPlan(approval.detail)).toEqual([
+      { to: 'agent-note-lead', title: 'note調査', instructions: '調べる' },
+      { to: 'agent-yt-analyst', title: 'YouTube調査', instructions: '調べる' },
+    ]);
+
+    // Invalid edits are rejected without consuming the pending approval.
+    expect(() => runner.decide(approval.id, 'allow', [])).toThrow('1件以上');
+    expect(() =>
+      runner.decide(approval.id, 'allow', [
+        { to: 'agent-president', title: '不正', instructions: '不可' },
+      ]),
+    ).toThrow('依頼できません');
+    expect(pendingApproval(root.id)?.id).toBe(approval.id);
+
+    // Edit assignee, title, instructions, and remove the second row.
+    runner.decide(approval.id, 'allow', [
+      { to: 'agent-yt-analyst', title: '編集後の調査', instructions: '編集後の指示で調べる' },
+    ]);
+    await waitUntil(() => ended(root.id));
+    const children = db.listChildren(root.id);
+    expect(children).toHaveLength(1);
+    expect(children[0]).toMatchObject({
+      agentId: 'agent-yt-analyst',
+      title: '編集後の調査',
+      prompt: '編集後の指示で調べる',
+      status: 'succeeded',
+    });
+    expect(db.requireTask(root.id)).toMatchObject({
+      status: 'succeeded',
+      resultSummary: 'FINAL done by codex',
+    });
+  });
+
+  test('uses the original delegation plan when approved without edits', async () => {
+    db.updateSettings({ planApproval: true });
+    const root = ask('DELEGATE してください');
+    await waitUntil(() => pendingApproval(root.id) !== undefined);
+    runner.decide(pendingApproval(root.id)!.id, 'allow');
+    await waitUntil(() => ended(root.id));
+    expect(db.listChildren(root.id).map((c) => [c.agentId, c.title])).toEqual([
+      ['agent-note-lead', 'note調査'],
+      ['agent-yt-analyst', 'YouTube調査'],
+    ]);
+    expect(db.requireTask(root.id).status).toBe('succeeded');
+  });
+
+  test('creates no subtasks and finishes cleanly when the delegation plan is rejected', async () => {
+    db.updateSettings({ planApproval: true });
+    const root = ask('DELEGATE してください');
+    await waitUntil(() => pendingApproval(root.id) !== undefined);
+    runner.decide(pendingApproval(root.id)!.id, 'deny');
+    await waitUntil(() => ended(root.id));
+    await Bun.sleep(30);
+    expect(db.listChildren(root.id)).toEqual([]);
+    expect(db.requireTask(root.id)).toMatchObject({ status: 'succeeded' });
+    expect(db.requireTask(root.id).resultSummary).toContain('割り当て計画は承認されなかった');
+    expect(db.snapshot().approvals).toHaveLength(1);
+  });
+
+  test('can be stopped while waiting for delegation plan approval', async () => {
+    db.updateSettings({ planApproval: true });
+    const root = ask('DELEGATE してください');
+    await waitUntil(() => pendingApproval(root.id) !== undefined);
+    await runner.stop(root.id);
+    expect(db.requireTask(root.id).status).toBe('cancelled');
+    expect(db.listChildren(root.id)).toEqual([]);
+    expect(db.snapshot().health).toMatchObject({ slotsUsed: 0, pendingApprovals: 0 });
   });
 });
 

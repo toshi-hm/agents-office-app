@@ -16,6 +16,7 @@ export const buildSettingsInput = (
     : {}),
   ...(form.commonPrompt !== opened.commonPrompt ? { commonPrompt: form.commonPrompt } : {}),
   ...(form.macFileAccess !== opened.macFileAccess ? { macFileAccess: form.macFileAccess } : {}),
+  ...(form.planApproval !== opened.planApproval ? { planApproval: form.planApproval } : {}),
   ...(sameMembers(form.integrations, opened.integrations)
     ? {}
     : { integrations: form.integrations }),

@@ -29,6 +29,7 @@ export const readSettings = (sql: Database): OfficeSettings => {
     logRetentionDays: isLogRetentionDays(logRetentionDays)
       ? logRetentionDays
       : DEFAULT_LOG_RETENTION_DAYS,
+    planApproval: values.get('planApproval') === 'true',
   };
 };
 
@@ -39,6 +40,7 @@ export const createSettingsQueries = (sql: Database) => ({
     macFileAccess,
     integrations,
     logRetentionDays,
+    planApproval,
   }: UpdateSettingsInput): OfficeSettings => {
     const set = (key: string, value: string) =>
       sql.run(
@@ -50,6 +52,7 @@ export const createSettingsQueries = (sql: Database) => ({
       if (commonPrompt !== undefined) set('commonPrompt', commonPrompt.trim());
       if (macFileAccess !== undefined) set('macFileAccess', String(macFileAccess));
       if (logRetentionDays !== undefined) set('logRetentionDays', String(logRetentionDays));
+      if (planApproval !== undefined) set('planApproval', String(planApproval));
       if (integrations !== undefined) {
         set(
           'integrations',

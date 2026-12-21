@@ -1,7 +1,15 @@
-import { acquireSlot, createSlotLedger, releaseSlot } from '@agents-office-app/domain';
+import {
+  MAX_DELEGATIONS,
+  PLAN_APPROVAL_TOOL,
+  acquireSlot,
+  createSlotLedger,
+  getDelegates,
+  releaseSlot,
+} from '@agents-office-app/domain';
 import type {
   ApprovalDecision,
   CreateTaskInput,
+  DelegationPlanItem,
   Execution,
   OfficeSseEvent,
   Task,
@@ -11,11 +19,16 @@ import type { IntegrationChecker } from '../integrations/create-integration-chec
 import { refreshCodexServers } from '../integrations/refresh-codex-servers.ts';
 import type { ProfileStore } from '../profiles/profile-store.ts';
 import { buildTaskPrompt } from './orchestration/prompt.ts';
-import { getOfficeApproval, settleRun } from './orchestration/settle.ts';
+import {
+  getOfficeApproval,
+  getPlanApproval,
+  settleRun,
+  type SettleDecisions,
+} from './orchestration/settle.ts';
 import { runCliExecution } from './run-cli.ts';
 import { runDemoExecution } from './run-demo.ts';
 import { stopTask } from './stop-task.ts';
-import type { ExecutionResult, Run, RunContext } from './types.ts';
+import type { ApprovalResolution, ExecutionResult, Run, RunContext } from './types.ts';
 
 export const createRunner = (
   db: OfficeDb,
@@ -41,8 +54,15 @@ export const createRunner = (
 
   /** Holds the run until the user decides. Stopping the task answers with no decision. */
   const askUser = (run: Run, request: Parameters<OfficeDb['requestApproval']>[1]) => {
-    return new Promise<ApprovalDecision | undefined>((resolve) => {
-      run.abort.signal.addEventListener('abort', () => resolve(undefined), { once: true });
+    return new Promise<ApprovalResolution | undefined>((resolve) => {
+      run.abort.signal.addEventListener(
+        'abort',
+        () => {
+          run.resolveApproval = undefined;
+          resolve(undefined);
+        },
+        { once: true },
+      );
       const approval = db.requestApproval(run.execution, request);
       run.resolveApproval = resolve;
       publish({ type: 'approval_requested', approval });
@@ -54,9 +74,9 @@ export const createRunner = (
     execution: Execution,
     task: Task,
     result: ExecutionResult,
-    decision?: ApprovalDecision,
+    decisions?: SettleDecisions,
   ) => {
-    const settled = settleRun(context, profiles, execution, task, result, decision);
+    const settled = settleRun(context, profiles, execution, task, result, decisions);
     if (settled.done) {
       const finished = db.finishExecution(
         execution,
@@ -96,11 +116,11 @@ export const createRunner = (
     execution: Execution,
     task: Task,
     result: ExecutionResult,
-    decision: ApprovalDecision | undefined,
+    decisions: SettleDecisions | undefined,
     revision: number,
   ) => {
     db.sql.transaction(() => {
-      const current = apply(execution, task, result, decision);
+      const current = apply(execution, task, result, decisions);
       if (!current) return;
       if (current.status !== 'cancelled' && db.getInstructionRevision(task.id) !== revision) {
         db.addTaskReply(current);
@@ -146,12 +166,22 @@ export const createRunner = (
       result = { status: 'failed', summary, exitCode: null };
     }
     try {
-      const request = abort.signal.aborted
+      const officeRequest = abort.signal.aborted
         ? null
         : getOfficeApproval(context, execution, task, result);
-      const decision = request ? await askUser(run, request) : undefined;
+      const officeResolution = officeRequest ? await askUser(run, officeRequest) : undefined;
+      const planRequest =
+        abort.signal.aborted || (officeRequest && officeResolution?.decision !== 'allow')
+          ? null
+          : getPlanApproval(context, execution, task, result);
+      const planResolution = planRequest ? await askUser(run, planRequest) : undefined;
       if (abort.signal.aborted) result = { ...result, status: 'cancelled', summary: null };
-      finish(execution, task, result, decision, revision);
+      const decisions: SettleDecisions = {
+        ...(officeResolution ? { officeDecision: officeResolution.decision } : {}),
+        ...(planResolution ? { planDecision: planResolution.decision } : {}),
+        ...(planResolution?.delegations ? { planDelegations: planResolution.delegations } : {}),
+      };
+      finish(execution, task, result, decisions, revision);
     } catch (error) {
       // A failure while applying the result must not leave the task and its slot occupied.
       const summary = error instanceof Error ? error.message : String(error);
@@ -228,9 +258,42 @@ export const createRunner = (
     }
   };
 
-  const decide = (id: string, decision: ApprovalDecision) => {
+  const decide = (
+    id: string,
+    decision: ApprovalDecision,
+    delegations?: readonly DelegationPlanItem[],
+  ) => {
+    if (delegations !== undefined) {
+      const current = db.getApproval(id);
+      if (!current) throw new OfficeError(404, 'Approval not found');
+      if (current.toolName !== PLAN_APPROVAL_TOOL) {
+        throw new OfficeError(400, 'delegations are only allowed for delegation plan approvals');
+      }
+      if (decision !== 'allow') {
+        throw new OfficeError(400, 'delegations cannot be sent when denying');
+      }
+      if (delegations.length === 0) {
+        throw new OfficeError(400, '割り当てを1件以上指定してください');
+      }
+      if (delegations.length > MAX_DELEGATIONS) {
+        throw new OfficeError(400, `一度に依頼できるのは${MAX_DELEGATIONS}件までです`);
+      }
+      const allowed = new Set(
+        getDelegates(db.requireAgent(current.agentId), db.snapshot().agents).map((a) => a.id),
+      );
+      for (const item of delegations) {
+        if (!allowed.has(item.to)) {
+          throw new OfficeError(400, `${item.to} には依頼できません`);
+        }
+      }
+    }
     const approval = db.decideApproval(id, decision);
-    running.get(approval.taskId)?.resolveApproval?.(decision);
+    const activeRun = running.get(approval.taskId);
+    const resolve = activeRun?.resolveApproval;
+    if (activeRun && resolve) {
+      activeRun.resolveApproval = undefined;
+      resolve(delegations ? { decision, delegations } : { decision });
+    }
     publish({ type: 'approval_decided', approval });
     changed();
     return approval;

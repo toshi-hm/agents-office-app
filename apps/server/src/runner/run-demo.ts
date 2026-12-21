@@ -1,5 +1,5 @@
-import type { ApprovalDecision, Task } from '@agents-office-app/domain';
-import type { ExecutionResult, Run, RunContext } from './types.ts';
+import type { Task } from '@agents-office-app/domain';
+import type { ApprovalResolution, ExecutionResult, Run, RunContext } from './types.ts';
 
 export const runDemoExecution = async (
   run: Run,
@@ -31,18 +31,18 @@ export const runDemoExecution = async (
   }
   signal.throwIfAborted();
   if (/承認|approve/i.test(task.prompt)) {
-    const decision = await new Promise<ApprovalDecision | undefined>((resolve) => {
+    const resolution = await new Promise<ApprovalResolution | undefined>((resolve) => {
       abort.signal.addEventListener('abort', () => resolve(undefined), { once: true });
       const approval = db.requestApproval(execution);
       run.resolveApproval = resolve;
       publish({ type: 'approval_requested', approval });
       changed();
     });
-    if (decision !== 'allow') {
+    if (resolution?.decision !== 'allow') {
       log(
         execution,
         'system',
-        decision === 'deny' ? '承認が拒否されました。\n' : '承認待ちを停止しました。\n',
+        resolution?.decision === 'deny' ? '承認が拒否されました。\n' : '承認待ちを停止しました。\n',
       );
       return { status: 'cancelled', summary: null, exitCode: null };
     }

@@ -61,5 +61,5 @@ export const createApprovalQueries = (
     return getApproval(id)!;
   });
 
-  return { requestApproval, decideApproval };
+  return { getApproval, requestApproval, decideApproval };
 };

@@ -9,6 +9,14 @@ import {
   getModelForProvider,
   getModelOptions,
 } from './domain/agent/provider-models.ts';
+import {
+  canApproveDelegationRows,
+  createDelegationRows,
+  getPlanDelegateOptions,
+  removeDelegationRow,
+  toDelegationPlan,
+  updateDelegationRow,
+} from './domain/approval/delegation-plan.ts';
 import { getPendingApprovals } from './domain/approval/pending-approvals.ts';
 import { stripAnsi, toLogSegments } from './domain/conversation/log-segments.ts';
 import { formatSlotMeter, getTraySummary } from './domain/office/office-summary.ts';
@@ -496,6 +504,7 @@ describe('settings input', () => {
     macFileAccess: true,
     integrations: ['gmail'] as const,
     logRetentionDays: 30,
+    planApproval: false,
   };
 
   test('sends only what changed, so a revoked access is not restored', () => {
@@ -504,6 +513,9 @@ describe('settings input', () => {
     });
     expect(buildSettingsInput(opened, { ...opened, macFileAccess: false })).toEqual({
       macFileAccess: false,
+    });
+    expect(buildSettingsInput(opened, { ...opened, planApproval: true })).toEqual({
+      planApproval: true,
     });
     expect(buildSettingsInput(opened, opened)).toEqual({});
   });
@@ -609,5 +621,74 @@ describe('external services', () => {
     expect(toggleIntegration(['gmail'], 'gmail', true)).toEqual(['gmail']);
     expect(toggleIntegration(['gmail'], 'notion', true)).toEqual(['gmail', 'notion']);
     expect(toggleIntegration(['gmail', 'notion'], 'gmail', false)).toEqual(['notion']);
+  });
+});
+
+describe('delegation plan editing helpers', () => {
+  const president = agent('p1', {
+    role: 'president',
+    teamId: null,
+    teamName: null,
+    provider: 'claude',
+  });
+  const lead = agent('l1', {
+    role: 'dept_manager',
+    teamId: 'dev',
+    provider: 'claude',
+    displayName: '開発部長',
+  });
+  const staff = agent('s1', {
+    role: 'employee',
+    teamId: 'dev',
+    provider: 'codex',
+    displayName: '開発社員',
+  });
+  const solo = agent('s2', {
+    role: 'employee',
+    teamId: 'ops',
+    provider: 'codex',
+    displayName: '運用社員',
+  });
+  const demo = agent('d1', {
+    role: 'employee',
+    teamId: 'ops',
+    provider: 'demo',
+    displayName: 'デモ',
+  });
+  const all = [president, lead, staff, solo, demo];
+
+  test('edits, removes, validates, and trims delegation rows', () => {
+    const rows = createDelegationRows([
+      { to: 'l1', title: '設計', instructions: '案を出す' },
+      { to: 's2', title: '確認', instructions: '手順を確認する' },
+    ]);
+    expect(canApproveDelegationRows(rows)).toBe(true);
+
+    const edited = updateDelegationRow(rows, rows[0]!.key, {
+      to: 's2',
+      title: '  設計更新  ',
+      instructions: '  詳細を書く  ',
+    });
+    expect(toDelegationPlan(edited)[0]).toEqual({
+      to: 's2',
+      title: '設計更新',
+      instructions: '詳細を書く',
+    });
+
+    const invalid = updateDelegationRow(edited, edited[0]!.key, { instructions: '   ' });
+    expect(canApproveDelegationRows(invalid)).toBe(false);
+
+    const remaining = removeDelegationRow(edited, edited[1]!.key);
+    expect(remaining).toHaveLength(1);
+    expect(canApproveDelegationRows(remaining)).toBe(true);
+
+    const empty = removeDelegationRow(remaining, remaining[0]!.key);
+    expect(canApproveDelegationRows(empty)).toBe(false);
+  });
+
+  test('lists allowed delegate candidates and keeps an existing non-delegate value visible', () => {
+    expect(getPlanDelegateOptions('p1', all, 'l1').map((a) => a.id)).toEqual(['l1', 's2']);
+    expect(getPlanDelegateOptions('l1', all, 's1').map((a) => a.id)).toEqual(['s1']);
+    expect(getPlanDelegateOptions('p1', all, 's1').map((a) => a.id)).toEqual(['l1', 's2', 's1']);
   });
 });
