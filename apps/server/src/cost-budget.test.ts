@@ -1,0 +1,198 @@
+import { describe, expect, test } from 'bun:test';
+import { openOfficeDb } from './db/open-db.ts';
+import { updateSettings } from './http/routes/update-settings.ts';
+import { createRunner } from './runner/create-runner.ts';
+import { createScheduler } from './scheduler/create-scheduler.ts';
+
+const recordExecution = (
+  db: ReturnType<typeof openOfficeDb>,
+  agentId: string,
+  costUsd: number,
+  finishedAt: Date,
+) => {
+  const task = db.createTask({ agentId, title: 'costed', prompt: 'run' });
+  const at = finishedAt.toISOString();
+  db.sql.run(
+    `INSERT INTO executions
+      (id, taskId, agentId, provider, model, effort, status, workspacePath, startedAt, finishedAt, inputTokens, outputTokens, costUsd)
+     VALUES (?, ?, ?, 'claude', 'sonnet', 'medium', 'succeeded', '/tmp', ?, ?, 100, 50, ?)`,
+    [crypto.randomUUID(), task.id, agentId, at, at, costUsd],
+  );
+  db.setTaskStatus(task.id, 'succeeded');
+};
+
+const json = (value: unknown, status = 200) => Response.json(value, { status });
+
+describe('cost budget', () => {
+  test('computes daily, monthly, and per-agent limits across calendar boundaries', () => {
+    const db = openOfficeDb();
+    try {
+      const day1 = new Date(2026, 4, 10, 12, 0, 0);
+      const day2 = new Date(2026, 4, 11, 9, 0, 0);
+      const nextMonth = new Date(2026, 5, 1, 9, 0, 0);
+
+      recordExecution(db, 'agent-demo', 3.5, day1);
+      recordExecution(db, 'agent-dev-agy', 2.0, day1);
+
+      db.updateSettings({
+        costLimits: {
+          dailyUsd: 5,
+          monthlyUsd: 5,
+          agentDailyUsd: { 'agent-demo': 3 },
+        },
+      });
+
+      const onDay1 = db.getCostBudget(day1);
+      expect(onDay1.todayUsage.costUsd).toBeCloseTo(5.5);
+      expect(onDay1.monthlyCostUsd).toBeCloseTo(5.5);
+      expect(onDay1.officeReason).toContain('1 日の費用上限 $5');
+      expect(onDay1.blockedAgents['agent-demo']).toContain('社員の 1 日の費用上限 $3');
+      expect(onDay1.blockedAgents['agent-dev-agy']).toBeUndefined();
+      expect(db.getBudgetBlockReason('agent-dev-agy', day1)).toContain('1 日の費用上限 $5');
+
+      // Next day: daily and per-agent limits reset, monthly limit still blocks.
+      const onDay2 = db.getCostBudget(day2);
+      expect(onDay2.todayUsage.costUsd).toBeNull();
+      expect(onDay2.monthlyCostUsd).toBeCloseTo(5.5);
+      expect(onDay2.officeReason).toContain('月の費用上限 $5');
+      expect(onDay2.blockedAgents).toEqual({});
+
+      // Next month: monthly limit resets too.
+      const onNextMonth = db.getCostBudget(nextMonth);
+      expect(onNextMonth.monthlyCostUsd).toBe(0);
+      expect(onNextMonth.officeReason).toBeNull();
+      expect(db.getBudgetBlockReason('agent-demo', nextMonth)).toBeNull();
+    } finally {
+      db.close();
+    }
+  });
+
+  test('updateSettings validates costLimits and rejects invalid values', async () => {
+    const db = openOfficeDb();
+    try {
+      const services = { db, changed: () => {}, requireOpen: () => {} };
+      const ok = await updateSettings(
+        new Request('http://localhost/api/settings', {
+          method: 'PATCH',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({
+            costLimits: { dailyUsd: 10, monthlyUsd: null, agentDailyUsd: { 'agent-demo': 2.5 } },
+          }),
+        }),
+        json,
+        services,
+      );
+      expect(ok.status).toBe(200);
+      expect(db.getSettings().costLimits).toEqual({
+        dailyUsd: 10,
+        monthlyUsd: null,
+        agentDailyUsd: { 'agent-demo': 2.5 },
+      });
+
+      await expect(
+        updateSettings(
+          new Request('http://localhost/api/settings', {
+            method: 'PATCH',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({
+              costLimits: { dailyUsd: -1, monthlyUsd: null, agentDailyUsd: {} },
+            }),
+          }),
+          json,
+          services,
+        ),
+      ).rejects.toThrow();
+    } finally {
+      db.close();
+    }
+  });
+
+  test('scheduler skips due schedules and reservations when over budget, and rejects manual send', () => {
+    const db = openOfficeDb();
+    try {
+      const at = new Date(2026, 4, 11, 9, 1, 0); // Monday
+      recordExecution(db, 'agent-demo', 4, at);
+      db.updateSettings({
+        costLimits: { dailyUsd: null, monthlyUsd: null, agentDailyUsd: { 'agent-demo': 4 } },
+      });
+
+      const weekly = db.createSchedule({
+        title: '定期タスク',
+        agentId: 'agent-demo',
+        time: '09:00',
+        weekdays: [1],
+        prompt: '実行する',
+      });
+      db.sql.run('UPDATE schedules SET updatedAt = ?', [
+        new Date(2026, 4, 11, 8, 0, 0).toISOString(),
+      ]);
+
+      const reservation = db.createReservation({
+        title: '予約タスク',
+        agentId: 'agent-demo',
+        runAt: new Date(2026, 4, 11, 9, 0, 0).toISOString(),
+        prompt: '予約実行',
+      });
+
+      const enqueued: string[] = [];
+      const scheduler = createScheduler({
+        db,
+        enqueue: (inputs, record) => {
+          const tasks = inputs.map((input) => db.createTask(input));
+          record(tasks);
+          enqueued.push(...tasks.map((t) => t.title));
+          return tasks;
+        },
+        changed: () => {},
+        now: () => at,
+      });
+
+      try {
+        scheduler.tick();
+        expect(enqueued).toEqual([]);
+        expect(db.requireSchedule(weekly.id).lastRunAt).toBeNull();
+        expect(db.requireSchedule(reservation.id).lastRunAt).toBeNull();
+
+        expect(() => scheduler.runNow(weekly.id)).toThrow('社員の 1 日の費用上限 $4');
+        expect(() => scheduler.runNow(reservation.id)).toThrow('社員の 1 日の費用上限 $4');
+      } finally {
+        scheduler.close();
+      }
+    } finally {
+      db.close();
+    }
+  });
+
+  test('runner holds queued tasks while over budget and dispatches once limit is raised', async () => {
+    const db = openOfficeDb();
+    const runner = createRunner(
+      db,
+      () => {},
+      () => {},
+      10,
+    );
+    try {
+      recordExecution(db, 'agent-demo', 5, new Date());
+      db.updateSettings({
+        costLimits: { dailyUsd: 5, monthlyUsd: null, agentDailyUsd: {} },
+      });
+
+      const task = db.createTask({
+        agentId: 'agent-demo',
+        title: 'リレー次工程',
+        prompt: '待機する',
+      });
+      runner.dispatch();
+      expect(db.requireTask(task.id).status).toBe('queued');
+
+      db.updateSettings({
+        costLimits: { dailyUsd: 10, monthlyUsd: null, agentDailyUsd: {} },
+      });
+      runner.dispatch();
+      expect(db.requireTask(task.id).status).toBe('running');
+    } finally {
+      await runner.close();
+      db.close();
+    }
+  });
+});

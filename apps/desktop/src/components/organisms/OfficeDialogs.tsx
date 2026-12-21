@@ -113,6 +113,7 @@ export const OfficeDialogs = ({
     return (
       <SettingsModal
         settings={snapshot.settings}
+        agents={snapshot.agents}
         canOpenSystemSettings={bridge.isNative}
         onCheckFileAccess={context.api.getFileAccess}
         onOpenSystemSettings={() => bridge.openFullDiskAccessSettings()}

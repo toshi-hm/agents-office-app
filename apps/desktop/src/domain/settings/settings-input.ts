@@ -11,6 +11,9 @@ export const buildSettingsInput = (
   opened: OfficeSettings,
   form: OfficeSettings,
 ): UpdateSettingsInput => ({
+  ...(JSON.stringify(form.costLimits) !== JSON.stringify(opened.costLimits)
+    ? { costLimits: form.costLimits }
+    : {}),
   ...(form.logRetentionDays !== opened.logRetentionDays
     ? { logRetentionDays: form.logRetentionDays }
     : {}),

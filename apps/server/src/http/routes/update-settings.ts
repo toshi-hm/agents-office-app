@@ -2,6 +2,7 @@ import {
   COMMON_PROMPT_LIMIT,
   INTEGRATION_IDS,
   isLogRetentionDays,
+  isCostLimits,
 } from '@agents-office-app/domain';
 import type { UpdateSettingsInput } from '@agents-office-app/domain';
 import { OfficeError } from '../../db/error.ts';
@@ -23,6 +24,7 @@ export const updateSettings = async (
     },
     macFileAccess: (value) => typeof value === 'boolean',
     logRetentionDays: isLogRetentionDays,
+    costLimits: isCostLimits,
     integrations: (value) =>
       Array.isArray(value) &&
       value.every((id) => (INTEGRATION_IDS as readonly unknown[]).includes(id)),
