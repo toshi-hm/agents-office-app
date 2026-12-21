@@ -1,6 +1,12 @@
 * {
   box-sizing: border-box;
 }
+.cost-budget-notice {
+  flex: 0 0 auto;
+  max-height: 25vh;
+  overflow: auto;
+  padding: 8px 16px;
+}
 html,
 body,
 #root {

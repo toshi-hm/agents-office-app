@@ -55,7 +55,8 @@ jobs:
           bun-version-file: package.json
       - name: Check Markdown links
         run: bun run scripts/ci/check-docs.ts
-      - name: Test CI change classifier
+      - run: bun install --frozen-lockfile
+      - name: Test CI rules and implementation / docs drift
         run: bun test scripts/ci
 
   lint:

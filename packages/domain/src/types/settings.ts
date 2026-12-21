@@ -6,6 +6,30 @@ export const DEFAULT_LOG_RETENTION_DAYS = 30;
 export const isLogRetentionDays = (value: unknown): value is number =>
   typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
 
+export type CostLimits = Readonly<{
+  dailyUsd: number | null;
+  monthlyUsd: number | null;
+  /** Per-agent daily limits; an absent entry means unlimited. */
+  agentDailyUsd: Readonly<Record<string, number>>;
+}>;
+
+export const isCostLimit = (value: unknown): value is number =>
+  typeof value === 'number' && Number.isFinite(value) && value >= 0;
+
+export const isCostLimits = (value: unknown): value is CostLimits => {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const limits = value as Record<string, unknown>;
+  return (
+    Object.keys(limits).every((key) => ['dailyUsd', 'monthlyUsd', 'agentDailyUsd'].includes(key)) &&
+    (limits.dailyUsd === null || isCostLimit(limits.dailyUsd)) &&
+    (limits.monthlyUsd === null || isCostLimit(limits.monthlyUsd)) &&
+    !!limits.agentDailyUsd &&
+    typeof limits.agentDailyUsd === 'object' &&
+    !Array.isArray(limits.agentDailyUsd) &&
+    Object.values(limits.agentDailyUsd).every(isCostLimit)
+  );
+};
+
 export type OfficeSettings = Readonly<{
   /** Instructions put in front of every task given to a CLI. Empty means none. */
   commonPrompt: string;
@@ -21,6 +45,8 @@ export type OfficeSettings = Readonly<{
   integrations: readonly IntegrationId[];
   /** Max age in days since an execution finished. Zero disables deletion. */
   logRetentionDays: number;
+  /** USD, null/absent means unlimited. Older servers omit this setting. */
+  costLimits?: CostLimits;
 }>;
 
 /** Only the given settings change. */

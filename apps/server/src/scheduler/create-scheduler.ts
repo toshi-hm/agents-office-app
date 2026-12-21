@@ -13,6 +13,7 @@ export type SchedulerOptions = Readonly<{
     | 'markScheduleMissed'
     | 'deleteSchedule'
     | 'requireAgent'
+    | 'getBudgetBlockReason'
   >;
   /** Creates the tasks; `record` must be saved in the same transaction. */
   enqueue: (
@@ -51,6 +52,8 @@ export const createScheduler = ({
       ? { ...settings, relay: settings.relay.filter((step) => agentExists(step.agentId)) }
       : settings;
   const send = (schedule: TaskSchedule, at: Date, onTime: boolean): Task => {
+    const reason = db.getBudgetBlockReason(schedule.agentId, at);
+    if (reason) throw new OfficeError(409, reason);
     try {
       // The run is recorded with the task, so a restart cannot send the same time twice.
       // A reservation is used up by sending it, so it is removed with the same transaction.
@@ -87,6 +90,7 @@ export const createScheduler = ({
         continue;
       }
       if (!isScheduleDue(schedule, at)) continue;
+      if (db.getBudgetBlockReason(schedule.agentId, at)) continue;
       try {
         send(schedule, at, true);
       } catch (error) {

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { COMMON_PROMPT_LIMIT, isLogRetentionDays } from '@agents-office-app/domain';
+import { COMMON_PROMPT_LIMIT, isLogRetentionDays, isCostLimits } from '@agents-office-app/domain';
 import type {
   FileAccessArea,
   GitVersionStatus,
@@ -7,6 +7,7 @@ import type {
   IntegrationReport,
   OfficeSettings,
   UpdateSettingsInput,
+  Agent,
 } from '@agents-office-app/domain';
 import { useDialogForm } from '../../application/hooks/useDialogForm.ts';
 import { useFileAccessCheck } from '../../application/hooks/useFileAccessCheck.ts';
@@ -22,6 +23,7 @@ import { ModalDialog } from './ModalDialog.tsx';
 export const SettingsModal = ({
   settings,
   git,
+  agents = [],
   canOpenSystemSettings,
   onCheckFileAccess,
   onOpenSystemSettings,
@@ -32,6 +34,7 @@ export const SettingsModal = ({
 }: {
   settings: OfficeSettings;
   git?: GitVersionStatus;
+  agents?: readonly Agent[];
   canOpenSystemSettings: boolean;
   onCheckFileAccess: () => Promise<readonly FileAccessArea[]>;
   onOpenSystemSettings: () => Promise<unknown>;
@@ -42,6 +45,29 @@ export const SettingsModal = ({
 }) => {
   // Captured once: snapshot refreshes must never overwrite what is being typed.
   const [opened] = useState(settings);
+  const [dailyLimit, setDailyLimit] = useState(String(opened.costLimits?.dailyUsd ?? ''));
+  const [monthlyLimit, setMonthlyLimit] = useState(String(opened.costLimits?.monthlyUsd ?? ''));
+  const activeAgentIds = new Set(agents.map((agent) => agent.id));
+  const [agentLimits, setAgentLimits] = useState<Record<string, string>>(() =>
+    Object.fromEntries(
+      Object.entries(opened.costLimits?.agentDailyUsd ?? {})
+        .filter(([id]) => activeAgentIds.has(id))
+        .map(([id, value]) => [id, String(value)]),
+    ),
+  );
+  const parseLimit = (value: string) =>
+    value.trim() === '' ? null : /^\d+(\.\d+)?$/.test(value) ? Number(value) : NaN;
+  const costLimits = {
+    dailyUsd: parseLimit(dailyLimit),
+    monthlyUsd: parseLimit(monthlyLimit),
+    agentDailyUsd: Object.fromEntries(
+      Object.entries(agentLimits).flatMap(([id, value]) => {
+        if (!activeAgentIds.has(id)) return [];
+        const limit = parseLimit(value);
+        return limit === null ? [] : [[id, limit]];
+      }),
+    ),
+  };
   const [commonPrompt, setCommonPrompt] = useState(opened.commonPrompt);
   const [retentionInput, setRetentionInput] = useState(String(opened.logRetentionDays));
   const logRetentionDays = /^[0-9]+$/.test(retentionInput) ? Number(retentionInput) : NaN;
@@ -57,7 +83,7 @@ export const SettingsModal = ({
     <ModalDialog
       title="設定"
       submitLabel={busy ? '保存中…' : '保存する'}
-      canSubmit={!busy && validRetention}
+      canSubmit={!busy && validRetention && isCostLimits(costLimits)}
       error={error}
       onSubmit={() =>
         void submit(() =>
@@ -67,6 +93,7 @@ export const SettingsModal = ({
               macFileAccess,
               integrations,
               logRetentionDays,
+              costLimits,
             }),
           ),
         )
@@ -99,6 +126,34 @@ export const SettingsModal = ({
       />
       <p className="field-hint">
         終了した実行のログを何日残すかを整数で指定します。0 日にすると自動削除を停止します。
+      </p>
+      <TextField
+        label="1 日の費用上限（USD）"
+        inputMode="decimal"
+        value={dailyLimit}
+        aria-invalid={Number.isNaN(costLimits.dailyUsd)}
+        onChange={setDailyLimit}
+      />
+      <TextField
+        label="月の費用上限（USD）"
+        inputMode="decimal"
+        value={monthlyLimit}
+        aria-invalid={Number.isNaN(costLimits.monthlyUsd)}
+        onChange={setMonthlyLimit}
+      />
+      {agents.map((agent) => (
+        <TextField
+          key={agent.id}
+          label={`${agent.displayName}の 1 日の費用上限（USD）`}
+          inputMode="decimal"
+          value={agentLimits[agent.id] ?? ''}
+          aria-invalid={Number.isNaN(costLimits.agentDailyUsd[agent.id])}
+          onChange={(value) => setAgentLimits((current) => ({ ...current, [agent.id]: value }))}
+        />
+      ))}
+      <p className="field-hint">
+        空欄は上限なし、0
+        は開始を停止します。上限に達すると予約・スケジュールの送信と待機中の仕事の開始を一時停止します。実行中の仕事は継続します。サーバーの現地時刻で日・月を区切り、日付の切り替わりや上限の変更後に再開します。費用が不明の実行は合計に含みません。
       </p>
       <FileAccessFields
         enabled={macFileAccess}

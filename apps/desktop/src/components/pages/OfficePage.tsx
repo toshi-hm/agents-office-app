@@ -28,6 +28,7 @@ import { createAvatarSource } from '../../infrastructure/avatar/avatar-cache.ts'
 import { focusTaskSearch, isSidebarVisible } from '../../infrastructure/dom/focus-trap.ts';
 import { hasUnsentInput } from '../../infrastructure/dom/unsent-input.ts';
 import { ToastStack } from '../molecules/ToastStack.tsx';
+import { CostBudgetNotice } from '../molecules/CostBudgetNotice.tsx';
 import { UpdateNotice } from '../molecules/UpdateNotice.tsx';
 import { CommandPalette } from '../organisms/CommandPalette.tsx';
 import { AttachmentContext } from '../organisms/AttachmentBar.tsx';
@@ -184,6 +185,7 @@ export const OfficePage = ({ bridge }: { bridge: TauriBridge }) => {
     // A dialog covers the page's own voice button, so taking it away ends a recording there.
     <VoiceContext value={modal ? null : voice}>
       <div className="app" data-mode={mode} data-native={bridge.isNative}>
+        <CostBudgetNotice snapshot={snapshot} />
         {mode === 'mini' ? (
           <MiniOfficePage
             {...office}

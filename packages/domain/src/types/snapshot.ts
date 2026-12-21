@@ -1,6 +1,6 @@
 import type { Agent, AgentActivity, Team } from './agent.ts';
 import type { AgentWorkRecord, TaskCompletion } from './agent-work.ts';
-import type { ApprovalRequest, Execution, ExternalSession } from './execution.ts';
+import type { ApprovalRequest, Execution, ExecutionUsage, ExternalSession } from './execution.ts';
 import type { Project } from './project.ts';
 import type { TaskSchedule } from './schedule.ts';
 import type { OfficeSettings } from './settings.ts';
@@ -28,6 +28,8 @@ export type GitVersionStatus = Readonly<{
 export type OfficeSnapshot = Readonly<{
   observedAt: string;
   settings: OfficeSettings;
+  /** Server calendar totals and reasons why work is waiting. Older servers omit it. */
+  costBudget?: CostBudget;
   health: OfficeHealth;
   /** Installed git version checked at server startup. Older servers omit it. */
   git?: GitVersionStatus;
@@ -48,4 +50,12 @@ export type OfficeSnapshot = Readonly<{
   agentWork?: Readonly<Record<string, AgentWorkRecord>>;
   /** Every recorded completion of a task, oldest first. Older servers omit it. */
   taskCompletions?: readonly TaskCompletion[];
+}>;
+
+export type CostBudget = Readonly<{
+  todayUsage: ExecutionUsage;
+  todayPartial: boolean;
+  monthlyCostUsd: number;
+  officeReason: string | null;
+  blockedAgents: Readonly<Record<string, string>>;
 }>;

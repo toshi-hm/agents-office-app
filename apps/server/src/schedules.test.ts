@@ -188,6 +188,7 @@ test('a failing check is logged and the timer keeps going', async () => {
       requireAgent: () => {
         throw new Error('unused');
       },
+      getBudgetBlockReason: () => null,
     },
     enqueue: () => [],
     changed: () => {},
