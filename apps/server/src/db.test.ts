@@ -48,7 +48,7 @@ test('seeds the office once and enables SQLite pragmas', () => {
     const reopened = openOfficeDb(path);
     try {
       expect(reopened.snapshot().agents).toHaveLength(6);
-      expect(() => reopened.requireAgent('agent-demo')).toThrow('Agent not found');
+      expect(() => reopened.requireAgent('agent-demo')).toThrow('社員が見つかりません');
     } finally {
       reopened.close();
     }
@@ -163,8 +163,10 @@ test('keeps the president out of every team and everyone else inside one', () =>
     expect(updated.teamId).toBeNull();
     expect(() =>
       db.createAgent({ displayName: '迷子', role: 'employee', provider: 'claude' }),
-    ).toThrow('Team is required');
-    expect(() => db.updateAgent('agent-dev-claude', { teamId: null })).toThrow('Team is required');
+    ).toThrow('所属チームを指定してください');
+    expect(() => db.updateAgent('agent-dev-claude', { teamId: null })).toThrow(
+      '所属チームを指定してください',
+    );
   } finally {
     db.close();
   }
@@ -205,7 +207,9 @@ test('preserves task configuration and history and recovers interrupted executio
       statusNote: 'Working',
     });
     expect(db.requireTask(task.id).model).toBe('sonnet');
-    expect(() => db.deleteAgent(agent.id)).toThrow('Agent has unfinished tasks');
+    expect(() => db.deleteAgent(agent.id)).toThrow(
+      '未完了の仕事があるため、この社員を削除できません',
+    );
 
     const execution = db.beginExecution('interrupted', task, 1);
     const first = db.appendLog(execution, 'stdout', 'first');

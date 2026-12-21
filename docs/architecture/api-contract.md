@@ -20,6 +20,12 @@
 handling is not an endpoint. The check runs with `bun test scripts/ci` in the Docs & CI rules job,
 including changes to either implementation file and docs-only changes.
 
+サーバーは再起動時の `server_restarted` などの内部コードを実行の失敗理由として保持する。
+会話と日報は `packages/domain` の `describeFailure` を通し、日本語の理由と再依頼の案内を表示する。
+旧サーバーが保存した CLI の起動失敗・異常終了の定型文も表示時に変換する。
+新しい CLI の起動・終了メッセージと API の固定エラー文は、サーバーが日本語で返す。
+CLI 自身の出力や未知の診断文は翻訳せず、調査用のログに残す。
+
 | Method | Path | Auth | Request / Query | Response |
 | --- | --- | --- | --- | --- |
 | `GET` | `/api/health` | No | - | `200 { ok: true, version: string, pid: number }` (`version` is the root `package.json` version) |
@@ -80,6 +86,27 @@ afterwards and can be inspected, opened in Finder or an editor, pushed to create
 deleted (when unused) via `/api/projects/:id/worktrees`. Tasks with worktrees include `worktreeTargets`
 in snapshots so the UI can jump directly to their worktree. A project without folders keeps the agent's
 workspace and lets agy work outside it. Subtasks and retries keep the same folders.
+
+Attached paths inside a repository are redirected to its task worktree only when the original
+path has no changes reported by Git and the target exists. Uncommitted or untracked attachments,
+missing worktree files, and files whose Git status cannot be checked keep their original paths,
+so the agent can read the attached content. These fallback paths refer to the original checkout;
+edits to them affect that checkout.
+
+`ProjectWorktree` includes the optional DB `resolved` and `mergedCommit` fields. For a resolved
+merge with a recorded commit, `dirty` compares the current working tree (including untracked files)
+with that commit's tree using a temporary index, leaving the real index and HEAD unchanged. Equal
+trees are shown as merged and can be deleted without a loss warning when no unmerged commits remain.
+Later edits, missing merge objects, or a failed comparison remain unsafe to delete without force.
+PR creation still requires commits ahead of the original branch; an already merged snapshot is not
+reported as an uncommitted-change blocker.
+
+When `ahead` is `null` (the original branch is unknown or missing), `ProjectWorktree` includes
+`unreachable: number | null` — the number of commits on the worktree's dedicated branch that no
+other local branch, remote-tracking branch, or tag contains (`0` when the branch is not an
+`agents-office/` branch, `null` if git cannot determine it). When `unreachable` is `0` and `dirty`
+is `false`, the UI omits the loss warning and deletes without `force=1`; when `unreachable` is
+greater than `0` or `null`, deletion warns and requires `force=1`.
 
 Retry creates a task with a new ID and copies the original title, prompt, kind, assignee, project and
 workspace path. The original task stays unchanged. Only root tasks in `failed` or `cancelled`

@@ -132,7 +132,7 @@ export const HTTP_ROUTES = {
     services.changed();
     return json({ task });
   },
-  'POST /api/tasks/:id/instruct': async ({ id, request, json, services }) => {
+  'POST /api/tasks/:id/instruct': async ({ id, request, json, services, disableIdleTimeout }) => {
     const { prompt } = await readJsonBody<{ prompt: string }>(
       request,
       {
@@ -150,8 +150,12 @@ export const HTTP_ROUTES = {
     );
     services.requireOpen();
     checkReviewIdle(id, services.db);
-    // Files attached from the original checkout are read and edited in the worktree instead (#101).
-    const text = attachmentsInWorktrees(prompt.trim(), services.db.getWorktrees(id));
+    const worktrees = services.db.getWorktrees(id);
+    if (worktrees.length > 0) disableIdleTimeout();
+    // Only unchanged attachments present in the worktree are redirected there (#101, #142).
+    const text = await attachmentsInWorktrees(prompt.trim(), worktrees);
+    services.requireOpen();
+    checkReviewIdle(id, services.db);
     return json({ task: services.runner.instruct(id, text) });
   },
   'POST /api/tasks/:id/stop': ({ id, json, services }) => stopTask(id, json, services),
@@ -200,7 +204,7 @@ export const handleRequest = async (
 
   if (!isAuthorized(request, url, token)) {
     headers.set('WWW-Authenticate', 'Bearer');
-    return json({ error: 'Unauthorized' }, 401);
+    return json({ error: '認証に失敗しました' }, 401);
   }
   services.requireOpen();
 
@@ -214,11 +218,11 @@ export const handleRequest = async (
     try {
       context.id = decodeURIComponent(encodedId!);
     } catch {
-      throw new OfficeError(400, 'Invalid resource ID');
+      throw new OfficeError(400, '対象の ID が正しくありません');
     }
     routePath = `/api/${collection}/:id${action ? `/${action}` : ''}`;
   }
   const key = `${method} ${routePath}`;
-  if (!Object.hasOwn(HTTP_ROUTES, key)) throw new OfficeError(404, 'Endpoint not found');
+  if (!Object.hasOwn(HTTP_ROUTES, key)) throw new OfficeError(404, '接続先が見つかりません');
   return HTTP_ROUTES[key as keyof typeof HTTP_ROUTES](context);
 };

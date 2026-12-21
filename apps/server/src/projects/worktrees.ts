@@ -11,6 +11,7 @@ import type {
 import { OfficeError } from '../db/error.ts';
 import { canonicalPath, type ProjectWorktreeTaskRow } from '../db/tasks.ts';
 import { withWorktreeLock } from '../http/routes/changes.ts';
+import { snapshotWorktree } from './changes.ts';
 import { gitAsync, isInsideDirectory } from './git.ts';
 
 const AGENTS_OFFICE_BRANCH_PREFIX = 'agents-office/';
@@ -89,9 +90,17 @@ const readAheadBehind = async (
   return { ahead, behind };
 };
 
-const readDirty = async (target: string): Promise<boolean> => {
+const readDirty = async (target: string, mergedCommit?: string): Promise<boolean> => {
+  if (mergedCommit) {
+    try {
+      const merged = await gitAsync(['-C', target, 'rev-parse', `${mergedCommit}^{tree}`]);
+      return !merged.success || (await snapshotWorktree(target)) !== merged.stdout.trim();
+    } catch {
+      return true;
+    }
+  }
   const status = await gitAsync(['-C', target, 'status', '--porcelain']);
-  return status.success && status.stdout.trim().length > 0;
+  return !status.success || status.stdout.trim().length > 0;
 };
 
 const readCreatedAtFallback = async (target: string): Promise<string> => {
@@ -109,6 +118,8 @@ type WorktreeCandidate = {
   top: string;
   branch: string;
   original: string;
+  resolved?: ProjectWorktree['resolved'];
+  mergedCommit?: string;
   tasks: Map<string, ProjectWorktreeTaskRow>;
 };
 
@@ -168,6 +179,8 @@ const collectCandidates = async (
           top,
           branch: tree.branch,
           original: tree.original,
+          resolved: tree.resolved,
+          mergedCommit: tree.mergedCommit,
           tasks: new Map(),
         };
         dbByTarget.set(target, entry);
@@ -254,10 +267,19 @@ export const listProjectWorktrees = async (
   const items = await Promise.all(
     [...candidates.values()].map(async (candidate): Promise<ProjectWorktree> => {
       const [dirty, divergence, fallbackCreatedAt] = await Promise.all([
-        readDirty(candidate.target),
+        readDirty(
+          candidate.target,
+          candidate.resolved === 'merge' ? candidate.mergedCommit : undefined,
+        ),
         readAheadBehind(candidate.target, candidate.original),
         candidate.tasks.size > 0 ? Promise.resolve('') : readCreatedAtFallback(candidate.target),
       ]);
+      const unreachable =
+        divergence.ahead === null
+          ? candidate.branch.startsWith(AGENTS_OFFICE_BRANCH_PREFIX)
+            ? await countUnreachableCommits(candidate.top, candidate.branch)
+            : 0
+          : undefined;
       const linkedTaskRows = [...candidate.tasks.values()].sort((a, b) =>
         b.createdAt.localeCompare(a.createdAt),
       );
@@ -270,9 +292,12 @@ export const listProjectWorktrees = async (
         branch: candidate.branch,
         original: candidate.original,
         createdAt,
+        resolved: candidate.resolved,
+        mergedCommit: candidate.mergedCommit,
         dirty,
         ahead: divergence.ahead,
         behind: divergence.behind,
+        ...(unreachable !== undefined ? { unreachable } : {}),
         github: repoGithub.get(candidate.top) ?? false,
         inUse: isTargetInUse(candidate.target),
         tasks: linkedTasks,
@@ -347,12 +372,9 @@ export const deleteProjectWorktree = async (
   if (found.inUse || isTargetInUse(found.target)) {
     throw new OfficeError(409, '進行中の依頼が使用しているため削除できません');
   }
-  // #133: when the original branch is unknown, `ahead` is null. That is not "nothing to lose":
-  // check whether the branch holds commits no other branch, remote or tag contains.
-  const unknownBaseLoss =
-    found.ahead === null && found.branch.startsWith(AGENTS_OFFICE_BRANCH_PREFIX)
-      ? await countUnreachableCommits(found.top, found.branch)
-      : 0;
+  // #133, #150: when the original branch is unknown, `ahead` is null and `unreachable` holds the
+  // count of commits no other branch, remote, or tag contains (or null when git could not tell).
+  const unknownBaseLoss = found.ahead === null ? (found.unreachable ?? null) : 0;
   if (!force && (found.dirty || (found.ahead ?? 0) > 0 || unknownBaseLoss !== 0)) {
     throw new OfficeError(
       409,
@@ -507,7 +529,7 @@ export const createProjectWorktreePr = async (
       throw new OfficeError(409, '進行中の依頼が使用しているため PR を作成できません');
     }
     const [dirty, divergence, remotes] = await Promise.all([
-      readDirty(found.target),
+      readDirty(found.target, found.resolved === 'merge' ? found.mergedCommit : undefined),
       readAheadBehind(found.target, found.original),
       gitAsync(['-C', found.target, 'remote', '-v']),
     ]);

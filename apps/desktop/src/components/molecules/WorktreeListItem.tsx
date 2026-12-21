@@ -117,7 +117,11 @@ export const WorktreeListItem = ({
             </span>
           )}
           <span className="chip" data-status={worktree.dirty ? 'waiting_approval' : undefined}>
-            {worktree.dirty ? '未コミットの変更あり' : '未コミットなし'}
+            {worktree.dirty
+              ? '未コミットの変更あり'
+              : worktree.resolved === 'merge' && worktree.ahead === 0
+                ? 'マージ済み'
+                : '未コミットなし'}
           </span>
         </div>
         <span className="worktree-item__time">作成: {formatCreatedAt(worktree.createdAt)}</span>

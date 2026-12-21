@@ -1,8 +1,11 @@
 import { describe, expect, test } from 'bun:test';
 import type { Execution } from '@agents-office-app/domain';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { TaskConversation } from './components/organisms/TaskConversation.tsx';
 import { buildConversation } from './domain/conversation/build-conversation.ts';
 import { latestSpeech, speechDurationMs } from './domain/conversation/speech.ts';
-import { log, task } from './test-fixtures.ts';
+import { agent, log, task } from './test-fixtures.ts';
 
 const run = (id: string, patch: Partial<Execution> = {}): Execution => ({
   id,
@@ -109,6 +112,31 @@ describe('buildConversation', () => {
     expect(failed.at(-1)).toMatchObject({ kind: 'notice', tone: 'error', text: '失敗しました' });
   });
 
+  test('explains a restart and how to retry without exposing its internal code', () => {
+    const entries = buildConversation({
+      task: task('t1', { status: 'failed', errorMessage: 'server_restarted' }),
+      executions: [],
+      logs: [],
+      subtasks: [],
+    });
+    expect(entries.at(-1)).toMatchObject({
+      kind: 'notice',
+      tone: 'error',
+      text: 'バックエンドが再起動したため、作業が中断されました。「もう一度依頼」からやり直してください。',
+    });
+    expect(JSON.stringify(entries)).not.toContain('server_restarted');
+  });
+
+  test('localizes an old generated success summary when logs are gone', () => {
+    const entries = buildConversation({
+      task: task('t1', { status: 'succeeded', resultSummary: 'Completed successfully.' }),
+      executions: [],
+      logs: [],
+      subtasks: [],
+    });
+    expect(entries.at(-1)).toMatchObject({ kind: 'message', text: '作業が完了しました。' });
+  });
+
   test('links a relay to the request before it and the one after it', () => {
     const relay = { steps: [{ agentId: 'a3', prompt: '書く' }], nextTaskId: null };
     const show = (status: 'queued' | 'failed' | 'cancelled') =>
@@ -136,6 +164,64 @@ describe('buildConversation', () => {
     expect(linked[0]).toMatchObject({ kind: 'handoff', relation: 'previous', task: { id: 't1' } });
     expect(linked.at(-1)).toMatchObject({ kind: 'handoff', relation: 'next', task: { id: 't3' } });
   });
+});
+
+describe('relay recipients in TaskConversation (#156)', () => {
+  test.each(['queued', 'running'] as const)(
+    'warns and names the surviving recipient while %s',
+    (status) => {
+      const html = renderToStaticMarkup(
+        createElement(TaskConversation, {
+          task: task('t1', {
+            status,
+            relay: {
+              steps: [
+                { agentId: 'departed', prompt: '書く' },
+                { agentId: 'also-departed', prompt: '確認' },
+                { agentId: 'a3', prompt: '見直す' },
+              ],
+              nextTaskId: null,
+            },
+          }),
+          allTasks: [],
+          executions: [],
+          logs: [],
+          agents: [agent('a1'), agent('a3', { displayName: '見直す社員' })],
+          live: false,
+          onOpenTask: () => {},
+          onSelectAgent: () => {},
+        }),
+      );
+      expect(html).toContain('data-tone="error"');
+      expect(html).toContain('次に頼む社員が退職しているため、その工程を飛ばします。');
+      expect(html).toContain('完了したら、結果を付けて 見直す社員 に次の仕事を依頼します');
+      expect(html).not.toContain('退職した社員 に次の仕事を依頼します');
+    },
+  );
+
+  test.each(['queued', 'running'] as const)(
+    'warns without promising a handoff when all recipients departed while %s',
+    (status) => {
+      const html = renderToStaticMarkup(
+        createElement(TaskConversation, {
+          task: task('t1', {
+            status,
+            relay: { steps: [{ agentId: 'departed', prompt: '書く' }], nextTaskId: null },
+          }),
+          allTasks: [],
+          executions: [],
+          logs: [],
+          agents: [agent('a1')],
+          live: false,
+          onOpenTask: () => {},
+          onSelectAgent: () => {},
+        }),
+      );
+      expect(html).toContain('data-tone="error"');
+      expect(html).toContain('次に頼む社員は全員退職しています。次の仕事は依頼しません');
+      expect(html).not.toContain('完了したら');
+    },
+  );
 });
 
 describe('speech bubbles', () => {

@@ -27,7 +27,7 @@ export const updateSettings = async (
       Array.isArray(value) &&
       value.every((id) => (INTEGRATION_IDS as readonly unknown[]).includes(id)),
   });
-  if (!Object.keys(input).length) throw new OfficeError(400, 'No setting to change');
+  if (!Object.keys(input).length) throw new OfficeError(400, '変更する設定を指定してください');
   requireOpen();
   const settings = db.updateSettings(input);
   changed();

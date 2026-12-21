@@ -42,16 +42,16 @@ export const createAgentQueries = (sql: Database) => {
       .get(id);
   const requireAgent = (id: string) => {
     const row = agent(id);
-    if (!row) throw new OfficeError(404, 'Agent not found');
+    if (!row) throw new OfficeError(404, '社員が見つかりません');
     return publicAgent(row);
   };
 
   /** The president belongs to no department; everyone else needs an existing one. */
   const resolveTeam = (role: Agent['role'], teamId: string | null | undefined): Team | null => {
     if (role === 'president') return null;
-    if (!teamId) throw new OfficeError(400, 'Team is required');
+    if (!teamId) throw new OfficeError(400, '所属チームを指定してください');
     const group = team(teamId);
-    if (!group) throw new OfficeError(404, 'Team not found');
+    if (!group) throw new OfficeError(404, 'チームが見つかりません');
     return group;
   };
 
@@ -111,7 +111,7 @@ export const createAgentQueries = (sql: Database) => {
         )
         .get(id)
     ) {
-      throw new OfficeError(409, 'Agent has unfinished tasks');
+      throw new OfficeError(409, '未完了の仕事があるため、この社員を削除できません');
     }
     sql.run('UPDATE agents SET deletedAt = ? WHERE id = ?', [now(), id]);
   };
@@ -119,10 +119,10 @@ export const createAgentQueries = (sql: Database) => {
   const setAgentAvatar = (id: string, data: Uint8Array): Agent => {
     requireAgent(id);
     if (data.byteLength === 0 || data.byteLength > AVATAR_MAX_BYTES) {
-      throw new OfficeError(413, 'Avatar image is too large');
+      throw new OfficeError(413, 'アバター画像は 512 KiB 以下にしてください');
     }
     const mime = AVATAR_SIGNATURES.find(([, matches]) => matches(data))?.[0];
-    if (!mime) throw new OfficeError(415, 'Avatar must be a PNG, JPEG or WebP image');
+    if (!mime) throw new OfficeError(415, 'アバターには PNG、JPEG、WebP の画像を指定してください');
     sql.run(
       `INSERT INTO agent_avatars (agentId, mime, data, updatedAt) VALUES (?, ?, ?, ?)
       ON CONFLICT(agentId) DO UPDATE SET mime = excluded.mime, data = excluded.data, updatedAt = excluded.updatedAt`,
@@ -144,7 +144,7 @@ export const createAgentQueries = (sql: Database) => {
         'SELECT mime, data, updatedAt FROM agent_avatars WHERE agentId = ?',
       )
       .get(id);
-    if (!row) throw new OfficeError(404, 'Avatar not found');
+    if (!row) throw new OfficeError(404, 'アバター画像が見つかりません');
     return row;
   };
 

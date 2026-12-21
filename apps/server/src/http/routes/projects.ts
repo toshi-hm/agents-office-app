@@ -37,7 +37,7 @@ export const updateProject = async (
   { db, changed, requireOpen }: Services,
 ) => {
   const input = await readJsonBody<UpdateProjectInput>(request, projectFields);
-  if (!Object.keys(input).length) throw new OfficeError(400, 'Nothing to change');
+  if (!Object.keys(input).length) throw new OfficeError(400, '変更する項目を指定してください');
   requireOpen();
   const project = await db.updateProject(id, input);
   changed();

@@ -12,7 +12,8 @@ export const setAgentAvatar = async (
   { db, changed, requireOpen }: AvatarServices,
 ) => {
   const declared = Number(request.headers.get('Content-Length') ?? '0');
-  if (declared > AVATAR_MAX_BYTES) throw new OfficeError(413, 'Avatar image is too large');
+  if (declared > AVATAR_MAX_BYTES)
+    throw new OfficeError(413, 'アバター画像は 512 KiB 以下にしてください');
   const data = new Uint8Array(await request.arrayBuffer());
   requireOpen();
   const agent = db.setAgentAvatar(id, data);
