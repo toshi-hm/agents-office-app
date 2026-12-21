@@ -517,6 +517,38 @@ test('merged worktree can be deleted in one click only while it matches the merg
   expect((await reviewChanges(tree)).worktreeDeleted).toBe(true);
 });
 
+test('ignored untracked files block merged cleanup like untracked ones (#173)', async () => {
+  const repo = await initRepo();
+  await writeFile(join(repo, '.gitignore'), 'local.txt\n');
+  await git(repo, 'add', '.gitignore');
+  await git(repo, 'commit', '-m', 'ignore local');
+  const { worktrees } = await checkoutWorktrees([repo], join(root, 'trees'));
+  const tree = worktrees[0]!;
+  await writeFile(join(tree.target, 'a'), 'merged\n');
+  const card = await reviewChanges(tree);
+  await reviewChanges(tree, { ...card, action: 'merge' });
+  tree.resolved = 'merge';
+  const merged = await reviewChanges(tree);
+  expect(merged).toMatchObject({ resolved: 'merge', canCleanup: true, worktreeDeleted: false });
+  // `git add -A` skips ignored files, so without an explicit check this would pass the hash.
+  await writeFile(join(tree.target, 'local.txt'), 'secret\n');
+  expect(await reviewChanges(tree)).toMatchObject({ resolved: 'merge', canCleanup: false });
+  await expect(
+    reviewChanges(tree, { branch: tree.branch, version: merged.version, action: 'cleanup' }),
+  ).rejects.toThrow('未マージの変更');
+  expect(existsSync(tree.target)).toBe(true);
+  expect(existsSync(join(tree.target, 'local.txt'))).toBe(true);
+  await rm(join(tree.target, 'local.txt'));
+  expect(await reviewChanges(tree)).toMatchObject({ resolved: 'merge', canCleanup: true });
+  const deleted = await reviewChanges(tree, {
+    branch: tree.branch,
+    version: merged.version,
+    action: 'cleanup',
+  });
+  expect(deleted).toMatchObject({ resolved: 'merge', worktreeDeleted: true, canCleanup: false });
+  expect(existsSync(tree.target)).toBe(false);
+});
+
 test('autoDelete setting removes a merged worktree right after merge, dirty trees stay (#146)', async () => {
   const db = openOfficeDb();
   try {

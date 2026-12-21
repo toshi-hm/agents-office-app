@@ -1,5 +1,6 @@
 import { existsSync, statSync } from 'node:fs';
-import { stat } from 'node:fs/promises';
+import { lstat, readdir, stat } from 'node:fs/promises';
+import { join } from 'node:path';
 import type {
   CreateWorktreePrInput,
   OpenWorktreeApp,
@@ -12,7 +13,7 @@ import type {
 import { OfficeError } from '../db/error.ts';
 import { canonicalPath, type ProjectWorktreeTaskRow } from '../db/tasks.ts';
 import { withWorktreeLock } from '../http/routes/changes.ts';
-import { cleanupMergedWorktree, snapshotWorktree } from './changes.ts';
+import { cleanupMergedWorktree, hasIgnoredUntrackedFiles, snapshotWorktree } from './changes.ts';
 import { gitAsync, isInsideDirectory } from './git.ts';
 
 const AGENTS_OFFICE_BRANCH_PREFIX = 'agents-office/';
@@ -95,7 +96,10 @@ const readDirty = async (target: string, mergedCommit?: string): Promise<boolean
   if (mergedCommit) {
     try {
       const merged = await gitAsync(['-C', target, 'rev-parse', `${mergedCommit}^{tree}`]);
-      return !merged.success || (await snapshotWorktree(target)) !== merged.stdout.trim();
+      if (!merged.success) return true;
+      if ((await snapshotWorktree(target)) !== merged.stdout.trim()) return true;
+      // Ignored files are invisible to the snapshot, but deleting the worktree would destroy them.
+      return await hasIgnoredUntrackedFiles(target);
     } catch {
       return true;
     }
@@ -104,8 +108,43 @@ const readDirty = async (target: string, mergedCommit?: string): Promise<boolean
   return !status.success || status.stdout.trim().length > 0;
 };
 
-/** Latest recorded activity: newest linked task update, or the folder mtime when that is newer. */
-const readLastActivityAt = async (
+/**
+ * Newest mtime of any entry under `target`, excluding `.git` and without following symlinks.
+ * The root directory mtime alone is not an activity signal: editing a file's contents, or a
+ * nested file, does not update it. The entry cap keeps huge trees (e.g. `node_modules`)
+ * from making listing unbounded.
+ */
+const latestFileMtimeMs = async (target: string): Promise<number | null> => {
+  let latest: number | null = null;
+  const stack = [target];
+  let visited = 0;
+  while (stack.length > 0) {
+    const current = stack.pop()!;
+    let info;
+    try {
+      info = await lstat(current);
+    } catch {
+      continue;
+    }
+    if (latest === null || info.mtimeMs > latest) latest = info.mtimeMs;
+    if (!info.isDirectory()) continue;
+    let entries;
+    try {
+      entries = await readdir(current, { withFileTypes: true });
+    } catch {
+      continue;
+    }
+    for (const entry of entries) {
+      if (entry.name === '.git') continue;
+      stack.push(join(current, entry.name));
+      if (++visited > 100_000) return latest;
+    }
+  }
+  return latest;
+};
+
+/** Latest recorded activity: newest linked task update, HEAD commit time, or any file's mtime. */
+export const readLastActivityAt = async (
   target: string,
   tasks: readonly ProjectWorktreeTaskRow[],
 ): Promise<string | undefined> => {
@@ -114,12 +153,15 @@ const readLastActivityAt = async (
     const time = Date.parse(task.updatedAt);
     if (!Number.isNaN(time) && (latest === null || time > latest)) latest = time;
   }
-  try {
-    const mtime = (await stat(target)).mtimeMs;
-    if (latest === null || mtime > latest) latest = mtime;
-  } catch {
-    // Folder gone; fall back to task activity only.
+  const [head, fileMtime] = await Promise.all([
+    gitAsync(['-C', target, 'log', '-1', '--format=%ct']),
+    latestFileMtimeMs(target),
+  ]);
+  if (head.success) {
+    const time = Number.parseInt(head.stdout.trim(), 10) * 1000;
+    if (Number.isFinite(time) && (latest === null || time > latest)) latest = time;
   }
+  if (fileMtime !== null && (latest === null || fileMtime > latest)) latest = fileMtime;
   return latest === null ? undefined : new Date(latest).toISOString();
 };
 

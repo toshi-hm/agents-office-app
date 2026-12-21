@@ -41,9 +41,28 @@ type MergedCleanupState =
   Readonly<{ safe: true; head: string; version: string }> | Readonly<{ safe: false }>;
 
 /**
+ * True when the worktree contains ignored untracked files. `snapshotWorktree` stages with
+ * `git add -A`, which respects `.gitignore`, so ignored files would otherwise pass the tree-hash
+ * check and be destroyed by `worktree remove --force`. Fails closed when git cannot tell.
+ */
+export const hasIgnoredUntrackedFiles = async (target: string): Promise<boolean> => {
+  const result = await gitAsync([
+    '-C',
+    target,
+    'ls-files',
+    '--others',
+    '--ignored',
+    '--exclude-standard',
+    '-z',
+  ]);
+  if (!result.success) return true;
+  return result.stdout.length > 0;
+};
+
+/**
  * Verifies that a merged worktree still matches its recorded `mergedCommit` tree, has zero
- * unmerged commits ahead of `original`, and points to the expected repo/branch before allowing
- * lossless deletion (#144, #146).
+ * unmerged commits ahead of `original`, contains no ignored untracked files, and points to the
+ * expected repo/branch before allowing lossless deletion (#144, #146).
  */
 const inspectMergedCleanupState = async (tree: TaskWorktree): Promise<MergedCleanupState> => {
   const { top, target, branch, original, mergedCommit } = tree;
@@ -70,13 +89,15 @@ const inspectMergedCleanupState = async (tree: TaskWorktree): Promise<MergedClea
     ) {
       return { safe: false };
     }
-    const [mergedTreeRes, aheadRes, head, hash, indexTree] = await Promise.all([
+    const [mergedTreeRes, aheadRes, head, hash, indexTree, hasIgnored] = await Promise.all([
       gitAsync(['-C', target, 'rev-parse', `${mergedCommit}^{tree}`]),
       gitAsync(['-C', target, 'rev-list', '--count', `refs/heads/${original}..HEAD`]),
       git('rev-parse', 'HEAD'),
       snapshotWorktree(target),
       git('write-tree'),
+      hasIgnoredUntrackedFiles(target),
     ]);
+    if (hasIgnored) return { safe: false };
     if (!mergedTreeRes.success || hash !== mergedTreeRes.stdout.trim()) {
       return { safe: false };
     }

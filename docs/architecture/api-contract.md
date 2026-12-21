@@ -96,9 +96,10 @@ so the agent can read the attached content. These fallback paths refer to the or
 edits to them affect that checkout.
 
 `ProjectWorktree` includes the optional DB `resolved` and `mergedCommit` fields. For a resolved
-merge with a recorded commit, `dirty` compares the current working tree (including untracked files)
-with that commit's tree using a temporary index, leaving the real index and HEAD unchanged. Equal
-trees are shown as merged and can be deleted without a loss warning when no unmerged commits remain.
+merge with a recorded commit, `dirty` compares the current working tree (including untracked and
+ignored files) with that commit's tree using a temporary index, leaving the real index and HEAD
+unchanged. Equal trees are shown as merged and can be deleted without a loss warning when no
+unmerged commits remain.
 Later edits, missing merge objects, or a failed comparison remain unsafe to delete without force.
 PR creation still requires commits ahead of the original branch; an already merged snapshot is not
 reported as an uncommitted-change blocker.
@@ -111,12 +112,14 @@ is `false`, the UI omits the loss warning and deletes without `force=1`; when `u
 greater than `0` or `null`, deletion warns and requires `force=1`.
 
 Merged worktrees are cleaned up only after re-verifying that the current branch, repository, and
-working tree (including untracked files) still match the recorded `mergedCommit` with zero commits
-ahead of the original branch. A merged `ChangeSummary` carries `canCleanup` (and a fresh `version`)
-only in that state, so the UI offers one-click `cleanup`; when `settings.autoDeleteMergedWorktree`
-is on, a successful `merge` deletes the worktree and its `agents-office/*` branch immediately if it
-is safe (a failed auto-delete leaves the merge and the one-click option intact). `ProjectWorktree`
-carries `lastActivityAt` (newest linked task update or folder mtime) so the project screen can list
+working tree (including untracked and ignored files) still match the recorded `mergedCommit` with
+zero commits ahead of the original branch; a worktree containing ignored untracked files is never
+cleaned up. A merged `ChangeSummary` carries `canCleanup` (and a fresh `version`) only in that
+state, so the UI offers one-click `cleanup`; when `settings.autoDeleteMergedWorktree` is on, a
+successful `merge` deletes the worktree and its `agents-office/*` branch immediately if it is safe
+(a failed auto-delete leaves the merge and the one-click option intact). `ProjectWorktree` carries
+`lastActivityAt` (newest of linked task updates, HEAD commit time, and any file mtime under the
+worktree, excluding `.git`) so the project screen can list
 merged worktrees untouched for N days and delete them in bulk via `{ action: "cleanup" }`; in-use,
 dirty, other-project, or otherwise unverified worktrees are never bulk-deleted.
 
