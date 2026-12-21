@@ -15,6 +15,20 @@ const fetchSnapshot = async (baseUrl: string, token: string): Promise<OfficeSnap
   return (await response.json()) as OfficeSnapshot;
 };
 
+/** Poll until the async startup probe publishes `snapshot.git` (bounded). */
+const waitForGit = async (
+  baseUrl: string,
+  token: string,
+  timeoutMs = 2000,
+): Promise<OfficeSnapshot> => {
+  const deadline = Date.now() + timeoutMs;
+  for (;;) {
+    const snapshot = await fetchSnapshot(baseUrl, token);
+    if (snapshot.git !== undefined || Date.now() >= deadline) return snapshot;
+    await Bun.sleep(10);
+  }
+};
+
 describe('server startup git version check (#106)', () => {
   test('detectGitVersion reads the installed git binary', async () => {
     const status = await detectGitVersion();
@@ -32,8 +46,7 @@ describe('server startup git version check (#106)', () => {
       checkGitVersion: async () => evaluateGitVersion('git version 2.31.1\n'),
     });
     try {
-      await Bun.sleep(10);
-      const snapshot = await fetchSnapshot(office.baseUrl, token);
+      const snapshot = await waitForGit(office.baseUrl, token);
       expect(snapshot.git).toEqual({
         version: '2.31.1',
         requiredVersion: REQUIRED_GIT_VERSION,
@@ -77,8 +90,7 @@ describe('server startup git version check (#106)', () => {
       },
     });
     try {
-      await Bun.sleep(10);
-      const snapshot = await fetchSnapshot(office.baseUrl, token);
+      const snapshot = await waitForGit(office.baseUrl, token);
       expect(snapshot.git).toEqual({
         version: null,
         requiredVersion: REQUIRED_GIT_VERSION,
