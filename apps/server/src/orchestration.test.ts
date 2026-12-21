@@ -42,6 +42,12 @@ if (request.includes('## 部下の報告')) {
     office: [{ type: 'set_common_prompt', text: 'x' }],
     delegate: [{ to: 'agent-note-lead', title: '調査', instructions: '調べる' }],
   });
+} else if (request.includes('HIDDENDELEGATE')) {
+  reply('分担します。', { delegate: [
+    { to: 'agent-president', title: '社長への依頼', instructions: '調べる' },
+    { to: 'agent-note-lead', title: 'note調査', instructions: '調べる' },
+    { to: 'agent-yt-analyst', title: 'YouTube調査', instructions: '調べる' },
+  ] });
 } else if (request.includes('DELEGATE')) {
   const instructions = ['BLOCK', 'LIMIT', 'FORGE'].find((word) => request.includes(word)) ?? '調べる';
   reply('分担します。', { delegate: [
@@ -429,7 +435,7 @@ describe('orchestration', () => {
     });
   });
 
-  test('uses the original delegation plan when approved without edits', async () => {
+  test('uses the plan shown in the approval card when approved without edits', async () => {
     db.updateSettings({ planApproval: true });
     const root = ask('DELEGATE してください');
     await waitUntil(() => pendingApproval(root.id) !== undefined);
@@ -440,6 +446,28 @@ describe('orchestration', () => {
       ['agent-yt-analyst', 'YouTube調査'],
     ]);
     expect(db.requireTask(root.id).status).toBe('succeeded');
+  });
+
+  test('approving without edits drops rows hidden from the approval card', async () => {
+    db.updateSettings({ planApproval: true });
+    const root = ask('HIDDENDELEGATE してください');
+    await waitUntil(() => pendingApproval(root.id) !== undefined);
+    const approval = pendingApproval(root.id)!;
+    // The president cannot be delegated to, so only the two valid rows are shown.
+    expect(parseDelegationPlan(approval.detail)).toEqual([
+      { to: 'agent-note-lead', title: 'note調査', instructions: '調べる' },
+      { to: 'agent-yt-analyst', title: 'YouTube調査', instructions: '調べる' },
+    ]);
+    runner.decide(approval.id, 'allow');
+    await waitUntil(() => ended(root.id));
+    expect(db.listChildren(root.id).map((c) => [c.agentId, c.title, c.status])).toEqual([
+      ['agent-note-lead', 'note調査', 'succeeded'],
+      ['agent-yt-analyst', 'YouTube調査', 'succeeded'],
+    ]);
+    expect(db.requireTask(root.id).status).toBe('succeeded');
+    // No error re-ran the parent and asked for the same plan a second time.
+    expect(db.snapshot().approvals).toHaveLength(1);
+    expect(logText(root.id)).not.toContain('には依頼できません');
   });
 
   test('creates no subtasks and finishes cleanly when the delegation plan is rejected', async () => {

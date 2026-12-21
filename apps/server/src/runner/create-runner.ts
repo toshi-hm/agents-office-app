@@ -4,6 +4,7 @@ import {
   acquireSlot,
   createSlotLedger,
   getDelegates,
+  parseDelegationPlan,
   releaseSlot,
 } from '@agents-office-app/domain';
 import type {
@@ -185,10 +186,21 @@ export const createRunner = (
           : getPlanApproval(context, execution, task, result);
       const planResolution = planRequest ? await askUser(run, planRequest) : undefined;
       if (abort.signal.aborted) result = { ...result, status: 'cancelled', summary: null };
+      // Approving without edits must use the plan shown in the approval card, not the raw
+      // report: `getPlanApproval` already dropped unassignable and over-limit rows, and
+      // delegating those again would error, re-run the parent, and re-ask for approval.
+      const shownPlan =
+        planResolution?.decision === 'allow' && !planResolution.delegations && planRequest
+          ? (parseDelegationPlan(planRequest.detail) ?? undefined)
+          : undefined;
       const decisions: SettleDecisions = {
         ...(officeResolution ? { officeDecision: officeResolution.decision } : {}),
         ...(planResolution ? { planDecision: planResolution.decision } : {}),
-        ...(planResolution?.delegations ? { planDelegations: planResolution.delegations } : {}),
+        ...(planResolution?.delegations
+          ? { planDelegations: planResolution.delegations }
+          : shownPlan
+            ? { planDelegations: shownPlan }
+            : {}),
       };
       finish(execution, task, result, decisions, revision);
     } catch (error) {
