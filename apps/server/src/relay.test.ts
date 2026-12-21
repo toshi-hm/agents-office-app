@@ -593,3 +593,21 @@ test('keeps the shared worktree in use until the next request finishes', () => {
     db.close();
   }
 });
+
+test('titles the next request like the request form, without splitting an emoji (#157)', () => {
+  const db = openOfficeDb();
+  try {
+    const prompt = `${'あ'.repeat(39)}😀😀\n続き`;
+    const task = db.createTask({
+      title: '調べる',
+      prompt: '調べる',
+      agentId: 'agent-demo',
+      relay: [{ agentId: 'agent-demo', prompt }],
+    });
+    const next = db.startRelay(db.finishTask(task.id, 'succeeded', 'done'))!;
+    expect(next.title).toBe(`${'あ'.repeat(39)}…`);
+    expect(/\p{Surrogate}/u.test(next.title)).toBe(false);
+  } finally {
+    db.close();
+  }
+});

@@ -1,5 +1,5 @@
 import type { Database } from 'bun:sqlite';
-import { composeRelayPrompt, shouldStartRelay } from '@agents-office-app/domain';
+import { composeRelayPrompt, deriveTaskTitle, shouldStartRelay } from '@agents-office-app/domain';
 import type { Agent, RelayStep, Task } from '@agents-office-app/domain';
 import { OfficeError } from './error.ts';
 import type { createTaskQueries } from './tasks.ts';
@@ -40,7 +40,8 @@ export const createRelayQueries = (
     const rest = remaining.filter((later) => agentExists(later.agentId));
     const next = createTask({
       agentId: step!.agentId,
-      title: step!.prompt.trim().split('\n')[0]!.slice(0, 40),
+      // Counted in characters, so an emoji at the cut is not split in half (#157).
+      title: deriveTaskTitle(step!.prompt),
       prompt: composeRelayPrompt(step!.prompt, getResult(task.id) || task.resultSummary || ''),
       projectId: task.projectId ?? null,
       // A project's folders (and worktrees) stay with the work; otherwise the agent's own apply.

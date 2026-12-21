@@ -7,3 +7,4 @@ export * from './integrations/index.ts';
 export * from './schedules/index.ts';
 export * from './prompt-template.ts';
 export * from './attachments.ts';
+export * from './task-title.ts';
