@@ -11,7 +11,7 @@
 - Widget reload (stdout, after the handshake): `{"type":"widget-reload"}` when the data in `widget-feed.json` changed; the Tauri host asks WidgetKit to redraw (shape: `WidgetFeed` in `packages/domain`)
 - CORS: allow `http://localhost:*`, `http://127.0.0.1:*`, `tauri://localhost`, `http://tauri.localhost`
 
-スナップショットの `executions[]` には実行ごとの `inputTokens`、`outputTokens`、`costUsd`（各 `number | null`）を含める。Claude の `result` と Codex の `turn.completed` から入力と出力を記録する。Claude の入力は `usage.input_tokens`、`usage.cache_creation_input_tokens`、`usage.cache_read_input_tokens` の合計。Codex の入力はキャッシュ分を含む `usage.input_tokens` をそのまま使う。出力はともに `usage.output_tokens`。費用は Claude の `total_cost_usd`（米ドル）のみ。既存の実行や未取得の項目は `null` とし、実測値の 0 と区別する。
+スナップショットの `executions[]` には実行ごとの `inputTokens`、`outputTokens`、`costUsd`（各 `number | null`）を含める。Claude の `result` と Codex の `turn.completed` から入力と出力を記録する。Claude の入力は `usage.input_tokens`、`usage.cache_creation_input_tokens`、`usage.cache_read_input_tokens` の合計。Codex の入力はキャッシュ分を含む `usage.input_tokens` をそのまま使う。出力はともに `usage.output_tokens`。費用は Claude の `total_cost_usd`（米ドル）のみ。既存の実行や未取得の項目は `null` とし、実測値の 0 と区別する。スナップショットの `costBudget` にはサーバーの現地時刻基準で集計した当日合計（`todayUsage`、`todayPartial`）、当月既知費用（`monthlyCostUsd`）、および `settings.costLimits`（1 日・月・社員別上限）を超えたときの一時停止理由（`officeReason`、`blockedAgents`）を含める。
 
 ### Endpoints
 
@@ -32,7 +32,7 @@ CLI 自身の出力や未知の診断文は翻訳せず、調査用のログに�
 | `GET` | `/api/agents/:id/avatar` | Yes | - | `200` image bytes / `404` if none |
 | `POST` | `/api/agents/:id/avatar` | Yes | PNG, JPEG or WebP bytes (≤ 512 KiB) | `200 { agent: Agent }` / `413` / `415` |
 | `DELETE` | `/api/agents/:id/avatar` | Yes | - | `200 { agent: Agent }` |
-| `PATCH` | `/api/settings` | Yes | `UpdateSettingsInput` (`commonPrompt` up to 20,000 characters, `macFileAccess`, `integrations`, `logRetentionDays`) | `200 { settings: OfficeSettings }` |
+| `PATCH` | `/api/settings` | Yes | `UpdateSettingsInput` (`commonPrompt` up to 20,000 characters, `macFileAccess`, `integrations`, `logRetentionDays`, `costLimits`) | `200 { settings: OfficeSettings }` |
 | `GET` | `/api/integrations` | Yes | - | `200 { report: IntegrationReport \| null }` (the last check; `null` before the first) |
 | `POST` | `/api/integrations/check` | Yes | - | `200 { report: IntegrationReport }` (asks each CLI for its MCP servers; up to a minute) |
 | `GET` | `/api/system/file-access` | Yes | - | `200 { areas: FileAccessArea[] }` (macOS may ask the user first) |
@@ -59,7 +59,7 @@ CLI 自身の出力や未知の診断文は翻訳せず、調査用のログに�
 | `POST` | `/api/schedules` | Yes | `CreateScheduleInput` (`time`: `HH:MM`, `weekdays`: 0 = Sunday … 6) or `CreateReservationInput` | `201 { schedule: TaskSchedule }` |
 | `PATCH` | `/api/schedules/:id` | Yes | `UpdateScheduleInput` | `200 { schedule: TaskSchedule }` |
 | `DELETE` | `/api/schedules/:id` | Yes | - | `200 { ok: true }` |
-| `POST` | `/api/schedules/:id/run` | Yes | - | `201 { task: Task }` (sends the request now) |
+| `POST` | `/api/schedules/:id/run` | Yes | - | `201 { task: Task }` (sends the request now) / `409` if over cost budget |
 | `POST` | `/api/projects` | Yes | `CreateProjectInput` (absolute folder paths, may be empty) | `201 { project: Project }` / `400` if a folder is missing |
 | `PATCH` | `/api/projects/:id` | Yes | `UpdateProjectInput` | `200 { project: Project }` |
 | `DELETE` | `/api/projects/:id` | Yes | - | `200 { ok: true }` |

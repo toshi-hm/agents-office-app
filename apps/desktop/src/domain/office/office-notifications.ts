@@ -1,12 +1,40 @@
-import type { ApprovalRequest, Task } from '@agents-office-app/domain';
+import type { ApprovalRequest, Task, OfficeSnapshot } from '@agents-office-app/domain';
 
 export type OfficeNotification = Readonly<{
-  kind: 'approval' | 'task';
+  kind: 'approval' | 'task' | 'budget';
   title: string;
   body: string;
-  agentId: string;
-  taskId: string;
+  agentId?: string | undefined;
+  taskId?: string;
 }>;
+
+/** Notify once per pause, including a pause first observed after reconnecting. */
+export const createBudgetNotifier = (onNotify?: (notification: OfficeNotification) => void) => {
+  let previous = new Set<string>();
+  return (snapshot: OfficeSnapshot) => {
+    const budget = snapshot.costBudget;
+    const reasons = [
+      ...(budget?.officeReason ? [[null, budget.officeReason] as const] : []),
+      ...Object.entries(budget?.blockedAgents ?? {}),
+    ];
+    const current = new Set<string>();
+    for (const [agentId, reason] of reasons) {
+      const key = `${agentId}:${reason}`;
+      current.add(key);
+      if (previous.has(key)) continue;
+      const name = agentId
+        ? (snapshot.agents.find((agent) => agent.id === agentId)?.displayName ?? '社員')
+        : 'オフィス';
+      onNotify?.({
+        kind: 'budget',
+        title: `${name}の費用上限に達しました`,
+        body: `${reason} 次の仕事は待機します。`,
+        ...(agentId ? { agentId } : {}),
+      });
+    }
+    previous = current;
+  };
+};
 
 export const approvalNotification = (
   approval: ApprovalRequest,
