@@ -56,6 +56,27 @@ const setup = (options: Partial<OfficeServerOptions> = {}) => {
   return { ...office, token, api, snapshot, waitFor, task };
 };
 
+test('HTTP dispatch keeps encoded IDs, invalid paths, methods, authentication and preflight behavior', async () => {
+  const office = setup();
+  try {
+    const updated = await office.api('/agents/agent%2Ddemo', 'PATCH', {
+      displayName: 'Decoded ID',
+    });
+    expect(updated.status).toBe(200);
+    expect((await updated.json()).agent.id).toBe('agent-demo');
+    for (const path of ['/unknown', '/agents/agent-demo/extra', '/agents/agent-demo/logs/extra']) {
+      expect((await office.api(path)).status).toBe(404);
+    }
+    expect((await office.api('/agents/agent-demo', 'PUT', {})).status).toBe(404);
+    expect((await office.api('/agents/%ZZ', 'PATCH', {})).status).toBe(400);
+    expect((await office.api('/agents/:id', 'PATCH', {})).status).toBe(404);
+    expect((await fetch(`${office.baseUrl}/api/unknown`)).status).toBe(401);
+    expect((await fetch(`${office.baseUrl}/api/unknown`, { method: 'OPTIONS' })).status).toBe(204);
+  } finally {
+    await office.close();
+  }
+});
+
 test('health, authentication, CORS, agent CRUD, and request validation', async () => {
   const office = setup();
   try {

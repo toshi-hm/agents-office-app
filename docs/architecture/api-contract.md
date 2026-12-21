@@ -15,6 +15,11 @@
 
 ### Endpoints
 
+`scripts/ci/docs-drift.test.ts` compares this table with the `HTTP_ROUTES` dispatch table in
+`handle-request.ts`. Update both when adding or removing an endpoint. Generic CORS `OPTIONS`
+handling is not an endpoint. The check runs with `bun test scripts/ci` in the Docs & CI rules job,
+including changes to either implementation file and docs-only changes.
+
 | Method | Path | Auth | Request / Query | Response |
 | --- | --- | --- | --- | --- |
 | `GET` | `/api/health` | No | - | `200 { ok: true, version: string, pid: number }` (`version` is the root `package.json` version) |

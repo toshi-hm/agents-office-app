@@ -8,6 +8,16 @@ import type { OfficeAction } from './report.ts';
 const ACTION_LIMIT = 40;
 const CONTENT_LIMIT = 20_000;
 
+export const OFFICE_ACTION_TYPES = {
+  create_agent: 'create_agent',
+  update_agent: 'update_agent',
+  delete_agent: 'delete_agent',
+  create_team: 'create_team',
+  update_team: 'update_team',
+  set_common_prompt: 'set_common_prompt',
+  write_profile: 'write_profile',
+} as const;
+
 const text = (value: unknown, name: string, limit = CONTENT_LIMIT): string => {
   if (typeof value !== 'string' || value.length > limit || value.includes('\0')) {
     throw new Error(`${name} が不正です`);
@@ -82,7 +92,7 @@ export const applyOfficeActions = (
   const presidents = () => db.snapshot().agents.filter((agent) => agent.role === 'president');
 
   const apply = ({ type, ...rest }: OfficeAction): string => {
-    if (type === 'create_agent') {
+    if (type === OFFICE_ACTION_TYPES.create_agent) {
       const input = agentInput(rest) as unknown as CreateAgentInput;
       for (const name of ['displayName', 'role', 'provider'] as const) {
         if (!input[name]) throw new Error(`${name} が必要です`);
@@ -93,7 +103,7 @@ export const applyOfficeActions = (
       const agent = createAgentWithProfile(db, profiles, input);
       return `社員を追加: ${agent.displayName}（id: ${agent.id}）`;
     }
-    if (type === 'create_team') {
+    if (type === OFFICE_ACTION_TYPES.create_team) {
       const id = text(rest.id, 'id', 100);
       if (!TEAM_ID.test(id)) throw new Error('id は team- で始まる英小文字・数字・ハイフンです');
       if (db.sql.query('SELECT 1 FROM teams WHERE id = ?').get(id))
@@ -107,7 +117,7 @@ export const applyOfficeActions = (
       );
       return `部署を追加: ${name}（id: ${id}）`;
     }
-    if (type === 'update_team') {
+    if (type === OFFICE_ACTION_TYPES.update_team) {
       const id = text(rest.teamId, 'teamId', 100);
       const team = db.sql
         .query<{ name: string; color: string }, [string]>(
@@ -120,13 +130,13 @@ export const applyOfficeActions = (
       db.sql.run('UPDATE teams SET name = ?, color = ? WHERE id = ?', [name, color, id]);
       return `部署を更新: ${name}（id: ${id}）`;
     }
-    if (type === 'set_common_prompt') {
+    if (type === OFFICE_ACTION_TYPES.set_common_prompt) {
       db.updateSettings({ commonPrompt: text(rest.text, 'text', COMMON_PROMPT_LIMIT) });
       return '共通の事前プロンプトを更新';
     }
     const agent = db.requireAgent(text(rest.agentId, 'agentId', 100));
     const { agentId: _, ...fields } = rest;
-    if (type === 'update_agent') {
+    if (type === OFFICE_ACTION_TYPES.update_agent) {
       const input = agentInput(fields) as UpdateAgentInput;
       const next = { ...agent, ...input };
       if (agent.role === 'president' && next.role !== 'president')
@@ -136,12 +146,12 @@ export const applyOfficeActions = (
       if (input.provider !== undefined || input.model !== undefined) requireKnownModel(next);
       return `社員を更新: ${db.updateAgent(agent.id, input).displayName}`;
     }
-    if (type === 'delete_agent') {
+    if (type === OFFICE_ACTION_TYPES.delete_agent) {
       if (agent.role === 'president') throw new Error('社長は削除できません');
       db.deleteAgent(agent.id);
       return `社員を削除: ${agent.displayName}`;
     }
-    if (type === 'write_profile') {
+    if (type === OFFICE_ACTION_TYPES.write_profile) {
       if (!profiles) throw new Error('プロフィールの保存先がありません');
       const file = text(rest.file, 'file', 100);
       if (!isProfileFile(file)) throw new Error(`書き換えられないファイルです: ${file}`);

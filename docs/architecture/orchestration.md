@@ -49,7 +49,20 @@ CLI の種類に依存しないように、最後の返答のコードブロッ�
 
 `office` を含む返答を受け取ると、アプリは変更内容をすべて示して承認を求めます。許可するまで何も変更しません。小さなオフィスでは許可できず、内容を表示する通常のオフィスで許可します。却下した場合は、返答の割り当てや学びも含めて何も反映せずに仕事を終えます。
 
-`office` の操作は `create_agent`、`update_agent`、`delete_agent`、`create_team`、`update_team`、`set_common_prompt`、`write_profile` です。
+### Office operations
+
+| 操作 | 内容 |
+| --- | --- |
+| `create_agent` | 社員を追加 |
+| `update_agent` | 社員を更新 |
+| `delete_agent` | 社員を削除 |
+| `create_team` | 部署を追加 |
+| `update_team` | 部署を更新 |
+| `set_common_prompt` | 共通の事前プロンプトを更新 |
+| `write_profile` | 社員のプロフィールを書き換え |
+
+`scripts/ci/docs-drift.test.ts` compares this table with `OFFICE_ACTION_TYPES` in
+`office-actions.ts`. Update both when adding or removing an operation.
 
 - `create_team` は部署を追加します。`id` は `team-` で始まる英小文字・数字・ハイフン（`team-[a-z0-9-]+`）で、既にある id は使えません。`name`（100 文字まで）が必要で、`color`（`#rrggbb`）を省くと `#64748b` になります。並び順は最後です。同じ `office` の後続の `create_agent` で、その `teamId` を使えます。
 - `update_team` は `teamId` で指定した部署の `name` と `color` を変更します。省いた項目は変わりません。
