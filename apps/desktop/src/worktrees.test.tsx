@@ -129,6 +129,15 @@ describe('worktree deletion warnings (#100)', () => {
     expect(render({ dirty: false, ahead: 0 })).toContain(
       'title="worktree と専用ブランチを削除します"',
     );
+    const merged = render({ resolved: 'merge', mergedCommit: 'abc', dirty: false, ahead: 0 });
+    expect(merged).toContain('マージ済み');
+    expect(merged).not.toContain('失われます');
+    expect(merged).not.toContain('未コミットの変更あり');
+    expect(merged).toContain('main より先のコミットがないため PR を作成できません');
+    const edited = render({ resolved: 'merge', mergedCommit: 'abc', dirty: true, ahead: 0 });
+    expect(edited).toContain('未コミットの変更あり');
+    expect(edited).toContain('未コミットの変更も失われます');
+    expect(edited).not.toContain('マージ済み');
   });
 
   test('the API client asks to force only when told to', async () => {

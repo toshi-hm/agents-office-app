@@ -50,7 +50,11 @@ export type ProjectWorktree = Readonly<{
   original: string;
   /** ISO timestamp when this worktree was created. */
   createdAt: string;
-  /** True when uncommitted or untracked changes exist in the worktree. */
+  /** Last recorded task change resolution, if any. */
+  resolved?: 'merge' | 'discard';
+  /** Commit containing the last merged snapshot. */
+  mergedCommit?: string;
+  /** True when current files differ from the merged snapshot, or otherwise have uncommitted changes. */
   dirty: boolean;
   /** Commits ahead of the original branch, or null if comparison is unavailable. */
   ahead: number | null;
