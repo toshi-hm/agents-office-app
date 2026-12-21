@@ -50,11 +50,17 @@ const RUNNING_EXECUTIONS = new Set<Execution['status']>([
   'stopping',
 ]);
 
-const describePendingRelay = (status: Task['status'], name: string): string => {
+const describePendingRelay = (
+  status: Task['status'],
+  name: string | undefined,
+  nextAgentDeleted: boolean,
+): string => {
   if (status === 'failed') return '失敗したため、次の仕事は依頼しません';
   if (status === 'cancelled') return '停止したため、次の仕事は依頼しません';
   if (status === 'succeeded') return '次の仕事を依頼できませんでした';
-  return `完了したら、結果を付けて ${name} に次の仕事を依頼します`;
+  if (!name) return '次に頼む社員は全員退職しています。次の仕事は依頼しません';
+  const warning = nextAgentDeleted ? '次に頼む社員が退職しているため、その工程を飛ばします。' : '';
+  return `${warning}完了したら、結果を付けて ${name} に次の仕事を依頼します`;
 };
 
 /**
@@ -77,6 +83,7 @@ export const buildConversation = ({
     from?: Task | undefined;
     next?: Task | undefined;
     nextAgentName?: string | undefined;
+    nextAgentDeleted?: boolean;
   }>;
   task: Task;
   /** The agent who handed this request over; null when the user asked. */
@@ -237,11 +244,14 @@ export const buildConversation = ({
       relation: 'next',
     });
   } else if (task.relay?.steps.length) {
+    const warning =
+      !['succeeded', 'failed', 'cancelled'].includes(task.status) &&
+      (relay.nextAgentDeleted || !relay.nextAgentName);
     entries.push({
       kind: 'notice',
       key: `relay:${task.id}`,
-      tone: 'info',
-      text: describePendingRelay(task.status, relay.nextAgentName ?? '退職した社員'),
+      tone: warning ? 'error' : 'info',
+      text: describePendingRelay(task.status, relay.nextAgentName, relay.nextAgentDeleted ?? false),
       at: task.completedAt,
     });
   }
