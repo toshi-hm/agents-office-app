@@ -82,6 +82,14 @@ missing worktree files, and files whose Git status cannot be checked keep their 
 so the agent can read the attached content. These fallback paths refer to the original checkout;
 edits to them affect that checkout.
 
+`ProjectWorktree` includes the optional DB `resolved` and `mergedCommit` fields. For a resolved
+merge with a recorded commit, `dirty` compares the current working tree (including untracked files)
+with that commit's tree using a temporary index, leaving the real index and HEAD unchanged. Equal
+trees are shown as merged and can be deleted without a loss warning when no unmerged commits remain.
+Later edits, missing merge objects, or a failed comparison remain unsafe to delete without force.
+PR creation still requires commits ahead of the original branch; an already merged snapshot is not
+reported as an uncommitted-change blocker.
+
 Retry creates a task with a new ID and copies the original title, prompt, kind, assignee, project and
 workspace path. The original task stays unchanged. Only root tasks in `failed` or `cancelled`
 status can be retried. The endpoint returns `409` for a subtask, any other status, a deleted assignee,
