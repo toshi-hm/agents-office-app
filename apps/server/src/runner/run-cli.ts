@@ -22,10 +22,11 @@ export const runCliExecution = async (
   const agyHint =
     ' agy のインストール、ログイン状態、この作業フォルダでの --print 対応を確認してください。';
   const executable = Bun.which(execution.provider, { PATH: process.env.PATH });
-  if (!executable)
-    throw new Error(
-      `${execution.provider} の CLI が PATH に見つかりません。CLI をインストールし、アプリを再起動してください。`,
-    );
+  if (!executable) {
+    const summary = `${execution.provider} の CLI が PATH に見つかりません。CLI をインストールし、アプリを再起動してください。`;
+    log(execution, 'system', summary + '\n');
+    return { status: 'failed', summary, exitCode: null, error: 'Executable not found on PATH' };
+  }
   let child: Child;
   try {
     const settings = db.getSettings();

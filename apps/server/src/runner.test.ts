@@ -8,6 +8,7 @@ import { createRunner } from './runner.ts';
 
 test('launches each CLI in the task workspace, captures both streams, and escalates stop', async () => {
   const directory = realpathSync(mkdtempSync(join(tmpdir(), 'agents-office-runner-')));
+  const emptyDirectory = realpathSync(mkdtempSync(join(tmpdir(), 'agents-office-empty-')));
   const oldPath = process.env.PATH;
   process.env.PATH = directory + ':' + oldPath;
   const db = openOfficeDb();
@@ -24,7 +25,7 @@ test('launches each CLI in the task workspace, captures both streams, and escala
       await Bun.write(
         executable,
         [
-          '#!/usr/bin/env bun',
+          `#!${process.execPath}`,
           'const args = process.argv.slice(2);',
           "if (args.join(' ') === 'mcp list --json') { console.log('[]'); process.exit(0); }",
           "if (args.includes('silent')) process.exit(0);",
@@ -169,6 +170,18 @@ test('launches each CLI in the task workspace, captures both streams, and escala
 
     rmSync(join(directory, 'claude'));
     process.env.PATH = directory;
+    const fallback = enqueue('claude', 'do it');
+    await waitUntil(() => ['succeeded', 'failed'].includes(db.requireTask(fallback.id).status));
+    expect(db.requireTask(fallback.id).status).toBe('succeeded');
+    expect(db.requireTask(fallback.id).provider).toBe('codex');
+    expect(
+      db
+        .listLogs('task', fallback.id)
+        .map(({ text }) => text)
+        .join(''),
+    ).toContain('切り替えて続けます');
+
+    process.env.PATH = emptyDirectory;
     const missing = enqueue('claude', 'do it');
     await waitUntil(() => db.requireTask(missing.id).status === 'failed');
     expect(db.requireTask(missing.id).errorMessage).toContain('CLI が PATH に見つかりません');
@@ -193,5 +206,6 @@ test('launches each CLI in the task workspace, captures both streams, and escala
     if (oldPath === undefined) delete process.env.PATH;
     else process.env.PATH = oldPath;
     rmSync(directory, { recursive: true, force: true });
+    rmSync(emptyDirectory, { recursive: true, force: true });
   }
 });
