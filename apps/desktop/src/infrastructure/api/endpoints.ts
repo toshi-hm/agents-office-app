@@ -27,6 +27,7 @@ import type {
   UpdateScheduleInput,
   UpdateSettingsInput,
   VoiceStatus,
+  WorktreeBulkCleanupResult,
   WorktreePrResult,
 } from '@agents-office-app/domain';
 import type { DemoKind } from '../../domain/ports/office-repository.ts';
@@ -178,6 +179,11 @@ export const createEndpoints = (request: RequestFn, requestBinary: BinaryRequest
       request<WorktreePrResult>('POST', `/api/projects/${id(projectId)}/worktrees`, {
         action: 'pr',
         ...input,
+      }),
+    cleanupStaleMergedWorktrees: async (projectId: string, olderThanDays = 7) =>
+      request<WorktreeBulkCleanupResult>('POST', `/api/projects/${id(projectId)}/worktrees`, {
+        action: 'cleanup',
+        olderThanDays,
       }),
     runDemo: (kind: DemoKind = 'kickoff') =>
       request<{ ok: true; startedTaskIds: string[] }>('POST', '/api/demo/scenario', { kind }),

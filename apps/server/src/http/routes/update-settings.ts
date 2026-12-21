@@ -30,6 +30,7 @@ export const updateSettings = async (
     macFileAccess: (value) => typeof value === 'boolean',
     logRetentionDays: isLogRetentionDays,
     costLimits: isCostLimits,
+    autoDeleteMergedWorktree: (value) => typeof value === 'boolean',
     integrations: (value) =>
       Array.isArray(value) &&
       value.every((id) => (INTEGRATION_IDS as readonly unknown[]).includes(id)),

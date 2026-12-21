@@ -490,6 +490,7 @@ describe('settings dialog', () => {
           macFileAccess: false,
           integrations: ['gmail'],
           logRetentionDays: 30,
+          autoDeleteMergedWorktree: false,
         },
         canOpenSystemSettings: false,
         onCheckFileAccess: async () => [],

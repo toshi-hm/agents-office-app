@@ -5,13 +5,14 @@ import type {
   OpenWorktreeApp,
   Project,
   ProjectWorktree,
+  WorktreeBulkCleanupResult,
   WorktreePrResult,
   WorktreeTaskLink,
 } from '@agents-office-app/domain';
 import { OfficeError } from '../db/error.ts';
 import { canonicalPath, type ProjectWorktreeTaskRow } from '../db/tasks.ts';
 import { withWorktreeLock } from '../http/routes/changes.ts';
-import { snapshotWorktree } from './changes.ts';
+import { cleanupMergedWorktree, snapshotWorktree } from './changes.ts';
 import { gitAsync, isInsideDirectory } from './git.ts';
 
 const AGENTS_OFFICE_BRANCH_PREFIX = 'agents-office/';
@@ -101,6 +102,25 @@ const readDirty = async (target: string, mergedCommit?: string): Promise<boolean
   }
   const status = await gitAsync(['-C', target, 'status', '--porcelain']);
   return !status.success || status.stdout.trim().length > 0;
+};
+
+/** Latest recorded activity: newest linked task update, or the folder mtime when that is newer. */
+const readLastActivityAt = async (
+  target: string,
+  tasks: readonly ProjectWorktreeTaskRow[],
+): Promise<string | undefined> => {
+  let latest: number | null = null;
+  for (const task of tasks) {
+    const time = Date.parse(task.updatedAt);
+    if (!Number.isNaN(time) && (latest === null || time > latest)) latest = time;
+  }
+  try {
+    const mtime = (await stat(target)).mtimeMs;
+    if (latest === null || mtime > latest) latest = mtime;
+  } catch {
+    // Folder gone; fall back to task activity only.
+  }
+  return latest === null ? undefined : new Date(latest).toISOString();
 };
 
 const readCreatedAtFallback = async (target: string): Promise<string> => {
@@ -266,13 +286,14 @@ export const listProjectWorktrees = async (
   const { candidates, repoGithub } = await collectCandidates(project, tasks);
   const items = await Promise.all(
     [...candidates.values()].map(async (candidate): Promise<ProjectWorktree> => {
-      const [dirty, divergence, fallbackCreatedAt] = await Promise.all([
+      const [dirty, divergence, fallbackCreatedAt, lastActivityAt] = await Promise.all([
         readDirty(
           candidate.target,
           candidate.resolved === 'merge' ? candidate.mergedCommit : undefined,
         ),
         readAheadBehind(candidate.target, candidate.original),
         candidate.tasks.size > 0 ? Promise.resolve('') : readCreatedAtFallback(candidate.target),
+        readLastActivityAt(candidate.target, [...candidate.tasks.values()]),
       ]);
       const unreachable =
         divergence.ahead === null
@@ -292,6 +313,7 @@ export const listProjectWorktrees = async (
         branch: candidate.branch,
         original: candidate.original,
         createdAt,
+        ...(lastActivityAt ? { lastActivityAt } : {}),
         resolved: candidate.resolved,
         mergedCommit: candidate.mergedCommit,
         dirty,
@@ -306,6 +328,71 @@ export const listProjectWorktrees = async (
     }),
   );
   return items.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+};
+
+/**
+ * Merged worktrees untouched for at least `olderThanDays` days and still safe to delete: the
+ * merged snapshot matches, no unmerged commits remain, and no active request uses them.
+ */
+export const staleMergedWorktrees = (
+  worktrees: readonly ProjectWorktree[],
+  now: Date,
+  olderThanDays: number,
+): ProjectWorktree[] =>
+  worktrees
+    .filter(
+      (worktree) =>
+        worktree.resolved === 'merge' &&
+        Boolean(worktree.mergedCommit) &&
+        Boolean(worktree.original) &&
+        !worktree.inUse &&
+        !worktree.dirty &&
+        worktree.ahead === 0 &&
+        !worktree.otherProject?.name &&
+        Boolean(worktree.lastActivityAt) &&
+        now.getTime() - Date.parse(worktree.lastActivityAt!) >= olderThanDays * 86_400_000,
+    )
+    .sort((a, b) => (a.lastActivityAt ?? '').localeCompare(b.lastActivityAt ?? ''));
+
+/** Deletes every stale merged worktree, re-verifying each one under its lock; failures are reported, not fatal. */
+export const bulkCleanupMergedWorktrees = async (
+  project: Project,
+  tasks: readonly ProjectWorktreeTaskRow[],
+  isTargetInUse: (target: string) => boolean,
+  olderThanDays: number,
+  onDiscarded: (target: string) => void,
+  now: Date = new Date(),
+): Promise<WorktreeBulkCleanupResult> => {
+  const deleted: string[] = [];
+  const skipped: { target: string; reason: string }[] = [];
+  for (const worktree of staleMergedWorktrees(
+    await listProjectWorktrees(project, tasks, isTargetInUse),
+    now,
+    olderThanDays,
+  )) {
+    try {
+      await withWorktreeLock(worktree.target, async () => {
+        if (isTargetInUse(worktree.target)) throw new OfficeError(409, '使用中です');
+        await cleanupMergedWorktree({
+          top: worktree.top,
+          target: worktree.target,
+          branch: worktree.branch,
+          original: worktree.original,
+          base: '',
+          mergedCommit: worktree.mergedCommit,
+          resolved: 'merge',
+        });
+      });
+      deleted.push(worktree.target);
+      onDiscarded(worktree.target);
+    } catch (reason: unknown) {
+      skipped.push({
+        target: worktree.target,
+        reason: reason instanceof Error ? reason.message : '削除できませんでした',
+      });
+    }
+  }
+  return { deleted, skipped };
 };
 
 const findProjectWorktree = async (

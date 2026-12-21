@@ -38,7 +38,7 @@ export const taskChanges = async (
       ? await readJsonBody<ChangeAction>(
           request,
           {
-            action: oneOf('merge', 'discard', 'open', 'diff'),
+            action: oneOf('merge', 'discard', 'open', 'diff', 'cleanup'),
             branch: text,
             version: text,
             file: text,
@@ -50,7 +50,12 @@ export const taskChanges = async (
   const task = db.requireTask(id);
   if (task.status !== 'succeeded') throw new OfficeError(409, '完了した依頼だけ操作できます');
   const trees = db.getWorktrees(id);
-  if (!command) return Promise.all(trees.map((tree) => reviewChanges(tree)));
+  if (!command)
+    return Promise.all(
+      trees.map((tree) =>
+        reviewChanges(tree, undefined, { inUse: db.worktreesInUse(tree.target) }),
+      ),
+    );
   checkReviewIdle(id, db);
   const tree = trees.find((item) => item.branch === command.branch);
   if (!tree) throw new OfficeError(404, '作業ツリーが見つかりません');
@@ -61,7 +66,10 @@ export const taskChanges = async (
     if (!current) throw new OfficeError(404, '作業ツリーが見つかりません');
     if (db.worktreesInUse(current.target))
       throw new OfficeError(409, '別の依頼が作業ツリーを使用中です');
-    const result = await reviewChanges(current, command);
+    const result = await reviewChanges(current, command, {
+      inUse: db.worktreesInUse(current.target),
+      autoDelete: db.getSettings().autoDeleteMergedWorktree,
+    });
     if (result.resolved === 'merge') {
       db.markWorktreeMerged(current.target, current.mergedCommit!);
     } else if (result.resolved === 'discard') {

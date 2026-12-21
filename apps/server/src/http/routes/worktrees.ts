@@ -1,6 +1,7 @@
 import type { OpenWorktreeApp } from '@agents-office-app/domain';
 import { OfficeError } from '../../db/error.ts';
 import {
+  bulkCleanupMergedWorktrees,
   createProjectWorktreePr,
   deleteProjectWorktree,
   listProjectWorktrees,
@@ -12,12 +13,13 @@ import type { JsonResponse, RouteServices } from './types.ts';
 type Services = Pick<RouteServices, 'db' | 'changed' | 'requireOpen'>;
 
 type WorktreeCommand = {
-  action: 'open' | 'pr';
-  target: string;
+  action: 'open' | 'pr' | 'cleanup';
+  target?: string;
   app?: OpenWorktreeApp;
   title?: string;
   body?: string;
   draft?: boolean;
+  olderThanDays?: number;
 };
 
 const nonEmptyPath = (value: unknown) =>
@@ -69,24 +71,39 @@ export const projectWorktrees = async (
     const command = await readJsonBody<WorktreeCommand>(
       request,
       {
-        action: oneOf('open', 'pr'),
+        action: oneOf('open', 'pr', 'cleanup'),
         target: nonEmptyPath,
         app: oneOf('finder', 'editor'),
         title: (value: unknown) => text(value) && (value as string).length <= 200,
         body: (value: unknown) => text(value) && (value as string).length <= 20_000,
         draft: (value: unknown) => typeof value === 'boolean',
+        olderThanDays: (value: unknown) =>
+          typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= 3650,
       },
-      ['action', 'target'],
+      ['action'],
     );
+    if (command.action === 'cleanup') {
+      return json(
+        await bulkCleanupMergedWorktrees(
+          project,
+          tasks,
+          db.worktreesInUse,
+          command.olderThanDays ?? 7,
+          () => changed(),
+        ),
+      );
+    }
+    if (!command.target) throw new OfficeError(400, '対象のパスが正しくありません');
+    const target = command.target;
     if (command.action === 'open') {
       if (!command.app) throw new OfficeError(400, '開くアプリを指定してください');
-      await openProjectWorktree(project, command.target, command.app, tasks, db.worktreesInUse);
+      await openProjectWorktree(project, target, command.app, tasks, db.worktreesInUse);
       return json({ ok: true });
     }
     const result = await createProjectWorktreePr(
       project,
       {
-        target: command.target,
+        target,
         ...(command.title !== undefined ? { title: command.title } : {}),
         ...(command.body !== undefined ? { body: command.body } : {}),
         ...(command.draft !== undefined ? { draft: command.draft } : {}),

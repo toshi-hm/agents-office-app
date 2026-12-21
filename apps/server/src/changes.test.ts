@@ -39,7 +39,7 @@ const setup = async () => {
 
 const postChange = (
   id: string,
-  body: { action: 'merge' | 'discard'; branch: string; version: string },
+  body: { action: 'merge' | 'discard' | 'cleanup'; branch: string; version: string },
   services: { db: ReturnType<typeof openOfficeDb>; requireOpen: () => void },
 ) =>
   taskChanges(
@@ -482,6 +482,60 @@ test('retrying a failed relayed task after sibling merge reopens merged state an
     expect(db.getWorktrees(taskB2.id)[0]?.resolved).toBe('merge');
   } finally {
     await runner.close();
+    db.close();
+  }
+});
+
+test('merged worktree can be deleted in one click only while it matches the merged commit (#146)', async () => {
+  const tree = await setup();
+  await writeFile(join(tree.target, 'a'), 'merged\n');
+  const card = await reviewChanges(tree);
+  await reviewChanges(tree, { ...card, action: 'merge' });
+  tree.resolved = 'merge'; // The route persists this via markWorktreeMerged.
+  const merged = await reviewChanges(tree);
+  expect(merged).toMatchObject({ resolved: 'merge', canCleanup: true, worktreeDeleted: false });
+  expect(merged.version).not.toBe('');
+  await expect(
+    reviewChanges(tree, { branch: tree.branch, version: 'stale', action: 'cleanup' }),
+  ).rejects.toThrow('更新');
+  // A later edit must hide the one-click delete and block cleanup.
+  await writeFile(join(tree.target, 'a'), 'later\n');
+  expect(await reviewChanges(tree)).toMatchObject({ resolved: 'merge', canCleanup: false });
+  await expect(
+    reviewChanges(tree, { branch: tree.branch, version: merged.version, action: 'cleanup' }),
+  ).rejects.toThrow('未マージの変更');
+  expect(existsSync(tree.target)).toBe(true);
+  await writeFile(join(tree.target, 'a'), 'merged\n');
+  const deleted = await reviewChanges(tree, {
+    branch: tree.branch,
+    version: merged.version,
+    action: 'cleanup',
+  });
+  expect(deleted).toMatchObject({ resolved: 'merge', worktreeDeleted: true, canCleanup: false });
+  expect(existsSync(tree.target)).toBe(false);
+  expect(await git(tree.top, 'branch', '--list', tree.branch)).toBe('');
+  expect((await reviewChanges(tree)).worktreeDeleted).toBe(true);
+});
+
+test('autoDelete setting removes a merged worktree right after merge, dirty trees stay (#146)', async () => {
+  const db = openOfficeDb();
+  try {
+    const tree = await setup();
+    const { id } = db.createTask({ title: 't', prompt: 'p', agentId: 'agent-demo' });
+    db.saveWorktrees(id, [tree]);
+    db.finishTask(id, 'succeeded', 'done');
+    const services = { db, requireOpen: () => {} };
+    await writeFile(join(tree.target, 'a'), 'auto\n');
+    const [card] = await taskChanges(id, new Request('http://localhost'), services);
+    db.updateSettings({ autoDeleteMergedWorktree: true });
+    const [merged] = await postChange(
+      id,
+      { action: 'merge', branch: card!.branch, version: card!.version },
+      services,
+    );
+    expect(merged).toMatchObject({ resolved: 'merge', worktreeDeleted: true, canCleanup: false });
+    expect(existsSync(tree.target)).toBe(false);
+  } finally {
     db.close();
   }
 });

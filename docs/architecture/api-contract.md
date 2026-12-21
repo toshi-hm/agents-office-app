@@ -37,7 +37,7 @@ CLI 自身の出力や未知の診断文は翻訳せず、調査用のログに�
 | `GET` | `/api/agents/:id/avatar` | Yes | - | `200` image bytes / `404` if none |
 | `POST` | `/api/agents/:id/avatar` | Yes | PNG, JPEG or WebP bytes (≤ 512 KiB) | `200 { agent: Agent }` / `413` / `415` |
 | `DELETE` | `/api/agents/:id/avatar` | Yes | - | `200 { agent: Agent }` |
-| `PATCH` | `/api/settings` | Yes | `UpdateSettingsInput` (`commonPrompt` up to 20,000 characters, `macFileAccess`, `integrations`, `logRetentionDays`, `costLimits`) | `200 { settings: OfficeSettings }` |
+| `PATCH` | `/api/settings` | Yes | `UpdateSettingsInput` (`commonPrompt` up to 20,000 characters, `macFileAccess`, `integrations`, `logRetentionDays`, `costLimits`, `autoDeleteMergedWorktree`) | `200 { settings: OfficeSettings }` |
 | `GET` | `/api/integrations` | Yes | - | `200 { report: IntegrationReport \| null }` (the last check; `null` before the first) |
 | `POST` | `/api/integrations/check` | Yes | - | `200 { report: IntegrationReport }` (asks each CLI for its MCP servers; up to a minute) |
 | `GET` | `/api/system/file-access` | Yes | - | `200 { areas: FileAccessArea[] }` (macOS may ask the user first) |
@@ -53,8 +53,8 @@ CLI 自身の出力や未知の診断文は翻訳せず、調査用のログに�
 | `POST` | `/api/tasks/:id/stop` | Yes | - | `200 { task: Task }` |
 | `POST` | `/api/tasks/:id/retry` | Yes | - | `201 { task: Task }` / `404` if the original is missing / `409` if ineligible |
 | `GET` | `/api/tasks/:id/logs` | Yes | `?limit=200` | `200 { logs: ExecutionLog[] }` |
-| `GET` | `/api/tasks/:id/changes` | Yes | - | `200 ChangeSummary[]` (one per worktree) / `409` unless the task succeeded |
-| `POST` | `/api/tasks/:id/changes` | Yes | `ChangeAction` `{ action: "open" \| "diff" \| "merge" \| "discard", branch, version, file? }` | `200 ChangeSummary[]` (the acted-on worktree) / `404` if the worktree is missing / `409` unless the task succeeded, while another task uses the worktree, or while another change is in progress |
+| `GET` | `/api/tasks/:id/changes` | Yes | - | `200 ChangeSummary[]` (one per worktree; merged worktrees include `canCleanup` only when the tree still matches the merged commit with no unmerged commits) / `409` unless the task succeeded |
+| `POST` | `/api/tasks/:id/changes` | Yes | `ChangeAction` `{ action: "open" \| "diff" \| "merge" \| "discard" \| "cleanup", branch, version, file? }` | `200 ChangeSummary[]` (the acted-on worktree; `cleanup` removes a merged worktree and its `agents-office/*` branch after re-verifying it matches the merged commit) / `404` if the worktree is missing / `409` unless the task succeeded, while another task uses the worktree, or while another change is in progress |
 | `GET` | `/api/agents/:id/logs` | Yes | `?limit=200` | `200 { logs: ExecutionLog[] }` |
 | `POST` | `/api/approvals/:id/decide` | Yes | `DecideApprovalInput` | `200 { approval: ApprovalRequest }` |
 | `GET` | `/api/templates` | Yes | - | `200 { templates: PromptTemplate[] }` |
@@ -69,7 +69,7 @@ CLI 自身の出力や未知の診断文は翻訳せず、調査用のログに�
 | `PATCH` | `/api/projects/:id` | Yes | `UpdateProjectInput` | `200 { project: Project }` |
 | `DELETE` | `/api/projects/:id` | Yes | - | `200 { ok: true }` |
 | `GET` | `/api/projects/:id/worktrees` | Yes | - | `200 { worktrees: ProjectWorktree[] }` (git is queried asynchronously) |
-| `POST` | `/api/projects/:id/worktrees` | Yes | `{ action: "open", target, app: "finder" \| "editor" }` or `{ action: "pr", target, title?, body?, draft? }` | `200 { ok: true }` / `200 WorktreePrResult` / `404` / `409` |
+| `POST` | `/api/projects/:id/worktrees` | Yes | `{ action: "open", target, app: "finder" \| "editor" }` or `{ action: "pr", target, title?, body?, draft? }` or `{ action: "cleanup", olderThanDays? }` (default 7) | `200 { ok: true }` / `200 WorktreePrResult` / `200 WorktreeBulkCleanupResult` (merged worktrees untouched for at least `olderThanDays` days that still match their merged commit; per-target failures are in `skipped`, not fatal) / `404` / `409` |
 | `DELETE` | `/api/projects/:id/worktrees` | Yes | `?target=<path>` (or JSON `{ target }`), `&force=1` | `200 { ok: true }` / `404` / `409` if in use or busy, or without `force=1` when the worktree has uncommitted changes or unmerged commits, or, for a worktree whose original branch is unknown, commits that no other branch, remote or tag contains. `force=1` deletes them for good |
 | `POST` | `/api/demo/scenario` | Yes | `{ kind?: "kickoff" \| "approval" \| "stop_all" }` | `200 { ok: true, startedTaskIds: string[] }` |
 
@@ -107,6 +107,16 @@ other local branch, remote-tracking branch, or tag contains (`0` when the branch
 `agents-office/` branch, `null` if git cannot determine it). When `unreachable` is `0` and `dirty`
 is `false`, the UI omits the loss warning and deletes without `force=1`; when `unreachable` is
 greater than `0` or `null`, deletion warns and requires `force=1`.
+
+Merged worktrees are cleaned up only after re-verifying that the current branch, repository, and
+working tree (including untracked files) still match the recorded `mergedCommit` with zero commits
+ahead of the original branch. A merged `ChangeSummary` carries `canCleanup` (and a fresh `version`)
+only in that state, so the UI offers one-click `cleanup`; when `settings.autoDeleteMergedWorktree`
+is on, a successful `merge` deletes the worktree and its `agents-office/*` branch immediately if it
+is safe (a failed auto-delete leaves the merge and the one-click option intact). `ProjectWorktree`
+carries `lastActivityAt` (newest linked task update or folder mtime) so the project screen can list
+merged worktrees untouched for N days and delete them in bulk via `{ action: "cleanup" }`; in-use,
+dirty, other-project, or otherwise unverified worktrees are never bulk-deleted.
 
 Retry creates a task with a new ID and copies the original title, prompt, kind, assignee, project and
 workspace path. The original task stays unchanged. Only root tasks in `failed` or `cancelled`

@@ -10,13 +10,16 @@ import { canonicalPath } from './db/tasks.ts';
 import { createOfficeServer } from './http/create-server.ts';
 import { taskChanges } from './http/routes/changes.ts';
 import { checkoutWorktrees, gitAsync } from './projects/git.ts';
+import { reviewChanges } from './projects/changes.ts';
 import {
+  bulkCleanupMergedWorktrees,
   createProjectWorktreePr,
   deleteProjectWorktree,
   listProjectWorktrees,
   openProjectWorktree,
   parseWorktreeListPorcelain,
   pickGitHubRemote,
+  staleMergedWorktrees,
 } from './projects/worktrees.ts';
 
 const root = await realpath(await mkdtemp(join(tmpdir(), 'worktrees-test-')));
@@ -1268,6 +1271,98 @@ describe('project worktree management', () => {
       expect(verifyDb.getWorktrees(taskB.id)[0]?.resolved).toBeUndefined();
     } finally {
       verifyDb.close();
+    }
+  });
+});
+
+describe('stale merged worktree cleanup (#146)', () => {
+  const staleCandidate = (patch: Partial<ProjectWorktree> = {}): ProjectWorktree => ({
+    target: '/wt/a',
+    top: '/repo',
+    branch: 'agents-office/repo-a',
+    original: 'main',
+    createdAt: '2026-12-01T00:00:00.000Z',
+    lastActivityAt: '2026-12-01T00:00:00.000Z',
+    resolved: 'merge',
+    mergedCommit: 'abc',
+    dirty: false,
+    ahead: 0,
+    behind: 0,
+    github: false,
+    inUse: false,
+    tasks: [],
+    ...patch,
+  });
+
+  test('selects only merged, clean, untouched worktrees', () => {
+    const now = new Date('2026-12-21T00:00:00.000Z');
+    expect(staleMergedWorktrees([staleCandidate()], now, 7)).toHaveLength(1);
+    expect(staleMergedWorktrees([staleCandidate()], now, 30)).toHaveLength(0);
+    expect(staleMergedWorktrees([staleCandidate({ dirty: true })], now, 7)).toHaveLength(0);
+    expect(staleMergedWorktrees([staleCandidate({ ahead: 1 })], now, 7)).toHaveLength(0);
+    expect(staleMergedWorktrees([staleCandidate({ inUse: true })], now, 7)).toHaveLength(0);
+    expect(staleMergedWorktrees([staleCandidate({ resolved: undefined })], now, 7)).toHaveLength(0);
+    expect(
+      staleMergedWorktrees([staleCandidate({ lastActivityAt: undefined })], now, 7),
+    ).toHaveLength(0);
+  });
+
+  test('bulk cleanup deletes stale merged worktrees and leaves recent ones', async () => {
+    const db = openOfficeDb();
+    try {
+      const { repo, treesDir } = await initRepo();
+      const project = await db.createProject({
+        name: 'stale-cleanup',
+        directories: [repo],
+        useWorktree: true,
+      });
+      const { worktrees } = await checkoutWorktrees([repo], treesDir);
+      const tree = worktrees[0]!;
+      const task = db.createTask({
+        title: 'stale',
+        prompt: 'implement',
+        agentId: 'agent-demo',
+        projectId: project.id,
+        workspacePath: tree.target,
+      });
+      db.saveWorktrees(task.id, [tree]);
+      await writeFile(join(tree.target, 'README.md'), 'merged\n');
+      db.finishTask(task.id, 'succeeded', 'done');
+      const card = await reviewChanges(tree);
+      await reviewChanges(tree, { ...card, action: 'merge' });
+      db.markWorktreeMerged(tree.target, tree.mergedCommit!);
+
+      const listed = await listProjectWorktrees(
+        project,
+        db.listTasksForWorktrees(),
+        db.worktreesInUse,
+      );
+      expect(listed[0]).toMatchObject({ resolved: 'merge', dirty: false, ahead: 0 });
+      expect(listed[0]?.lastActivityAt).toBeTruthy();
+
+      const recent = await bulkCleanupMergedWorktrees(
+        project,
+        db.listTasksForWorktrees(),
+        db.worktreesInUse,
+        30,
+        () => {},
+      );
+      expect(recent).toEqual({ deleted: [], skipped: [] });
+      expect(existsSync(tree.target)).toBe(true);
+
+      const result = await bulkCleanupMergedWorktrees(
+        project,
+        db.listTasksForWorktrees(),
+        db.worktreesInUse,
+        0,
+        () => {},
+      );
+      expect(result.deleted).toContain(tree.target);
+      expect(result.skipped).toEqual([]);
+      expect(existsSync(tree.target)).toBe(false);
+      expect(await git(repo, 'branch', '--list', tree.branch)).toBe('');
+    } finally {
+      db.close();
     }
   });
 });

@@ -69,6 +69,9 @@ export const SettingsModal = ({
   const logRetentionDays = /^[0-9]+$/.test(retentionInput) ? Number(retentionInput) : NaN;
   const validRetention = isLogRetentionDays(logRetentionDays);
   const [macFileAccess, setMacFileAccess] = useState(opened.macFileAccess);
+  const [autoDeleteMergedWorktree, setAutoDeleteMergedWorktree] = useState(
+    opened.autoDeleteMergedWorktree,
+  );
   const [integrations, setIntegrations] = useState<readonly IntegrationId[]>(opened.integrations);
   const { busy, error, submit } = useDialogForm(async () => null);
   const fileAccess = useFileAccessCheck(onCheckFileAccess, onOpenSystemSettings);
@@ -88,6 +91,7 @@ export const SettingsModal = ({
               macFileAccess,
               integrations,
               logRetentionDays,
+              autoDeleteMergedWorktree,
               costLimits,
             }),
           ),
@@ -116,6 +120,18 @@ export const SettingsModal = ({
       />
       <p className="field-hint">
         終了した実行のログを何日残すかを整数で指定します。0 日にすると自動削除を停止します。
+      </p>
+      <label className="file-access__switch">
+        <input
+          type="checkbox"
+          checked={autoDeleteMergedWorktree}
+          onChange={(event) => setAutoDeleteMergedWorktree(event.currentTarget.checked)}
+        />
+        マージした worktree を自動で削除する
+      </label>
+      <p className="field-hint">
+        マージしたコミットと作業ツリーが一致し、未マージのコミットがないときだけ、worktree
+        と専用ブランチを削除します。
       </p>
       <TextField
         label="1 日の費用上限（USD）"

@@ -47,6 +47,8 @@ export type OfficeSettings = Readonly<{
   logRetentionDays: number;
   /** USD, null/absent means unlimited. Older servers omit this setting. */
   costLimits?: CostLimits;
+  /** Removes a worktree and its dedicated branch right after merging when it matches the merged commit without loss. */
+  autoDeleteMergedWorktree: boolean;
 }>;
 
 /** Only the given settings change. */

@@ -1,9 +1,12 @@
+import { existsSync } from 'node:fs';
 import { mkdtemp, realpath, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, sep } from 'node:path';
 import type { ChangeAction, ChangeSummary } from '@agents-office-app/domain';
 import { OfficeError } from '../db/error.ts';
 import { gitAsync, type TaskWorktree } from './git.ts';
+
+const AGENTS_OFFICE_BRANCH_PREFIX = 'agents-office/';
 
 const run = async (cwd: string, args: string[], index?: string) => {
   const result = await gitAsync(
@@ -34,9 +37,85 @@ const openText = async (path: string) => {
   if (code !== 0) throw new OfficeError(409, message || 'エディタを開けませんでした');
 };
 
+type MergedCleanupState =
+  Readonly<{ safe: true; head: string; version: string }> | Readonly<{ safe: false }>;
+
+/**
+ * Verifies that a merged worktree still matches its recorded `mergedCommit` tree, has zero
+ * unmerged commits ahead of `original`, and points to the expected repo/branch before allowing
+ * lossless deletion (#144, #146).
+ */
+const inspectMergedCleanupState = async (tree: TaskWorktree): Promise<MergedCleanupState> => {
+  const { top, target, branch, original, mergedCommit } = tree;
+  if (!mergedCommit || !original || !existsSync(target) || !existsSync(top)) {
+    return { safe: false };
+  }
+  try {
+    const git = (...args: string[]) => run(target, args);
+    const source = (...args: string[]) => run(top, args);
+    const [currentBranch, targetTop, realTarget, realTop, targetCommon, topCommon] =
+      await Promise.all([
+        git('branch', '--show-current'),
+        git('rev-parse', '--show-toplevel').then((dir) => realpath(dir)),
+        realpath(target),
+        realpath(top),
+        git('rev-parse', '--path-format=absolute', '--git-common-dir'),
+        source('rev-parse', '--path-format=absolute', '--git-common-dir'),
+      ]);
+    if (
+      currentBranch !== branch ||
+      targetTop !== realTarget ||
+      realTarget === realTop ||
+      targetCommon !== topCommon
+    ) {
+      return { safe: false };
+    }
+    const [mergedTreeRes, aheadRes, head, hash, indexTree] = await Promise.all([
+      gitAsync(['-C', target, 'rev-parse', `${mergedCommit}^{tree}`]),
+      gitAsync(['-C', target, 'rev-list', '--count', `refs/heads/${original}..HEAD`]),
+      git('rev-parse', 'HEAD'),
+      snapshotWorktree(target),
+      git('write-tree'),
+    ]);
+    if (!mergedTreeRes.success || hash !== mergedTreeRes.stdout.trim()) {
+      return { safe: false };
+    }
+    if (!aheadRes.success) return { safe: false };
+    const ahead = Number.parseInt(aheadRes.stdout.trim(), 10);
+    if (!Number.isFinite(ahead) || ahead !== 0) return { safe: false };
+    return { safe: true, head, version: [head, hash, indexTree].join(':') };
+  } catch {
+    return { safe: false };
+  }
+};
+
+/**
+ * Removes a merged worktree and its dedicated `agents-office/*` branch only after verifying it
+ * matches the merged commit with zero unmerged commits. Returns `true` when deleted.
+ */
+export const cleanupMergedWorktree = async (
+  tree: TaskWorktree,
+  expectedVersion?: string,
+): Promise<boolean> => {
+  if (!existsSync(tree.target)) return true;
+  const state = await inspectMergedCleanupState(tree);
+  if (!state.safe) {
+    throw new OfficeError(409, '作業ツリーに未マージの変更があるため削除できません');
+  }
+  if (expectedVersion !== undefined && expectedVersion !== state.version) {
+    throw new OfficeError(409, '変更内容が更新されました。もう一度確認してください');
+  }
+  await run(tree.top, ['worktree', 'remove', '--force', tree.target]);
+  if (tree.branch.startsWith(AGENTS_OFFICE_BRANCH_PREFIX)) {
+    await run(tree.top, ['update-ref', '-d', 'refs/heads/' + tree.branch, state.head]);
+  }
+  return true;
+};
+
 export const reviewChanges = async (
   tree: TaskWorktree,
   command?: ChangeAction,
+  options?: Readonly<{ inUse?: boolean; autoDelete?: boolean }>,
 ): Promise<ChangeSummary> => {
   const { top, target, branch, original, base, resolved } = tree;
   const summary: ChangeSummary = {
@@ -48,8 +127,36 @@ export const reviewChanges = async (
     version: '',
   };
   if (resolved) {
+    if (resolved === 'merge') {
+      if (!existsSync(target)) {
+        if (command && command.action !== 'cleanup') throw new OfficeError(409, '操作済みです');
+        return { ...summary, resolved, canCleanup: false, worktreeDeleted: true };
+      }
+      if (command) {
+        if (command.action !== 'cleanup') throw new OfficeError(409, '操作済みです');
+        if (command.branch !== branch) {
+          throw new OfficeError(409, '変更内容が更新されました。もう一度確認してください');
+        }
+        await cleanupMergedWorktree(tree, command.version);
+        return { ...summary, resolved, canCleanup: false, worktreeDeleted: true };
+      }
+      if (options?.inUse) {
+        return { ...summary, resolved, canCleanup: false, worktreeDeleted: false };
+      }
+      const cleanup = await inspectMergedCleanupState(tree);
+      return {
+        ...summary,
+        resolved,
+        version: cleanup.safe ? cleanup.version : '',
+        canCleanup: cleanup.safe,
+        worktreeDeleted: false,
+      };
+    }
     if (command) throw new OfficeError(409, '操作済みです');
     return { ...summary, resolved };
+  }
+  if (command?.action === 'cleanup') {
+    throw new OfficeError(409, 'マージ済みの worktree だけ削除できます');
   }
   const git = (...args: string[]) => run(target, args);
   const source = (...args: string[]) => run(top, args);
@@ -120,6 +227,23 @@ export const reviewChanges = async (
     await source('merge', '--no-edit', '--no-overwrite-ignore', commit);
     tree.mergedCommit = commit;
     summary.resolved = 'merge';
+    summary.worktreeDeleted = false;
+    if (options?.inUse) {
+      summary.canCleanup = false;
+    } else {
+      const cleanup = await inspectMergedCleanupState(tree);
+      summary.canCleanup = cleanup.safe;
+      if (cleanup.safe) summary.version = cleanup.version;
+      if (options?.autoDelete && cleanup.safe) {
+        try {
+          await cleanupMergedWorktree(tree, cleanup.version);
+          summary.canCleanup = false;
+          summary.worktreeDeleted = true;
+        } catch {
+          // The merge already landed; keep canCleanup so the person can delete in one click.
+        }
+      }
+    }
   }
   return summary;
 };

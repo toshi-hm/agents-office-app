@@ -7,6 +7,7 @@ const baseSettings = (overrides: Partial<OfficeSettings> = {}): OfficeSettings =
   macFileAccess: false,
   integrations: [],
   logRetentionDays: 30,
+  autoDeleteMergedWorktree: false,
   ...overrides,
 });
 
@@ -32,6 +33,13 @@ describe('buildSettingsInput', () => {
     });
 
     expect(buildSettingsInput(opened, form)).toEqual({});
+  });
+
+  test('includes autoDeleteMergedWorktree only when changed', () => {
+    expect(
+      buildSettingsInput(baseSettings(), baseSettings({ autoDeleteMergedWorktree: true })),
+    ).toEqual({ autoDeleteMergedWorktree: true });
+    expect(buildSettingsInput(baseSettings(), baseSettings())).toEqual({});
   });
 
   test('includes costLimits when limits change', () => {

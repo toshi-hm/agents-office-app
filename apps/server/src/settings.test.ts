@@ -12,6 +12,7 @@ test('stores the common prompt and puts it in front of a task', () => {
       macFileAccess: false,
       integrations: [],
       logRetentionDays: 30,
+      autoDeleteMergedWorktree: false,
     });
     db.updateSettings({ commonPrompt: '  日本語で答える  ' });
     db.updateSettings({ commonPrompt: 'main に直接コミットしない' });
@@ -21,6 +22,7 @@ test('stores the common prompt and puts it in front of a task', () => {
       macFileAccess: true,
       integrations: [],
       logRetentionDays: 30,
+      autoDeleteMergedWorktree: false,
     });
     expect(composePrompt('', db.getSettings().commonPrompt, '直して')).toBe(
       '【共通の指示】\nmain に直接コミットしない\n\n【依頼内容】\n直して',
@@ -52,6 +54,7 @@ test('updates the settings over HTTP with authentication and a length limit', as
         macFileAccess: false,
         integrations: [],
         logRetentionDays: 30,
+        autoDeleteMergedWorktree: false,
       },
     });
     expect((await patch({ macFileAccess: 'yes' })).status).toBe(400);
@@ -62,8 +65,12 @@ test('updates the settings over HTTP with authentication and a length limit', as
         macFileAccess: true,
         integrations: [],
         logRetentionDays: 30,
+        autoDeleteMergedWorktree: false,
       },
     });
+    expect((await patch({ autoDeleteMergedWorktree: 'yes' })).status).toBe(400);
+    const autoDelete = await patch({ autoDeleteMergedWorktree: true });
+    expect((await autoDelete.json()).settings.autoDeleteMergedWorktree).toBe(true);
     expect((await patch({ integrations: ['gmail', 'fax'] })).status).toBe(400);
     expect((await patch({ integrations: 'gmail' })).status).toBe(400);
     for (const invalid of [-1, 1.5, '30', null, Number.MAX_SAFE_INTEGER + 1]) {
@@ -76,6 +83,7 @@ test('updates the settings over HTTP with authentication and a length limit', as
       macFileAccess: true,
       integrations: [],
       logRetentionDays: 0,
+      autoDeleteMergedWorktree: true,
     });
     const services = await patch({ integrations: ['notion', 'gmail', 'notion'] });
     const settings = (await services.json()).settings;

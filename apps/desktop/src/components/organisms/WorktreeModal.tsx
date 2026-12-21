@@ -5,9 +5,10 @@ import type {
   Project,
   ProjectWorktree,
 } from '@agents-office-app/domain';
-import { worktreeDeleteLoss } from '../../domain/project/worktree-format.ts';
+import { staleMergedWorktrees, worktreeDeleteLoss } from '../../domain/project/worktree-format.ts';
 import type { OfficeRepository } from '../../domain/ports/office-repository.ts';
 import { describeError } from '../../domain/shared/error-utils.ts';
+import { ConfirmButton } from '../atoms/ConfirmButton.tsx';
 import { WorktreeListItem } from '../molecules/WorktreeListItem.tsx';
 import { ModalDialog } from './ModalDialog.tsx';
 
@@ -17,6 +18,7 @@ type WorktreeApi = Pick<
   | 'deleteProjectWorktree'
   | 'openProjectWorktree'
   | 'createProjectWorktreePr'
+  | 'cleanupStaleMergedWorktrees'
 >;
 
 /** Manages git worktrees created for a project: inspect status, open, push/PR, and delete. */
@@ -47,6 +49,7 @@ export const WorktreeModal = ({
   const [busyTarget, setBusyTarget] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [prUrls, setPrUrls] = useState<Readonly<Record<string, string>>>({});
+  const [staleDays, setStaleDays] = useState(7);
   const [revision, setRevision] = useState(0);
   const listRef = useRef<HTMLUListElement>(null);
 
@@ -135,6 +138,23 @@ export const WorktreeModal = ({
     }
   };
 
+  const stale = staleMergedWorktrees(worktrees, new Date(), staleDays);
+
+  const handleCleanupStale = async () => {
+    const result = await runOnTarget('', () =>
+      api.cleanupStaleMergedWorktrees(projectId, staleDays),
+    );
+    if (!result) return;
+    onNotify(
+      `古いマージ済み worktree を ${result.deleted.length} 件削除しました`,
+      result.skipped.length
+        ? `削除できなかったもの: ${result.skipped.map((item) => item.target).join(', ')}`
+        : undefined,
+    );
+    await onRefreshSnapshot();
+    reload();
+  };
+
   useEffect(() => {
     if (!focusTarget || loading) return;
     const targetElement = listRef.current?.querySelector<HTMLElement>('[data-highlighted]');
@@ -180,6 +200,46 @@ export const WorktreeModal = ({
           選択した依頼の worktree
           はすでに削除されています。再実行する場合は新しく依頼を作り直してください。
         </p>
+      )}
+
+      {Boolean(projectId) && !loading && worktrees.length > 0 && (
+        <div className="field">
+          <label htmlFor="worktree-stale-days">
+            古いマージ済み worktree の一括削除（{staleDays} 日以上触っていないもの）
+          </label>
+          <div className="worktree-item__actions">
+            <input
+              id="worktree-stale-days"
+              type="number"
+              min={0}
+              max={3650}
+              value={staleDays}
+              disabled={busyTarget !== null}
+              onChange={(event) =>
+                setStaleDays(Math.max(0, Number(event.currentTarget.value) || 0))
+              }
+            />
+            <ConfirmButton
+              disabled={busyTarget !== null || stale.length === 0}
+              confirmLabel={`${stale.length} 件の worktree と専用ブランチを削除しますか？`}
+              onConfirm={() => void handleCleanupStale()}
+            >
+              {stale.length} 件をまとめて削除
+            </ConfirmButton>
+          </div>
+          {stale.length > 0 && (
+            <ul className="worktree-list">
+              {stale.map((worktree) => (
+                <li key={worktree.target} className="worktree-item">
+                  <code className="worktree-item__branch">{worktree.branch}</code>{' '}
+                  <span className="worktree-item__time">
+                    最終活動: {worktree.lastActivityAt ?? '不明'}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
       )}
 
       {!projectId ? (

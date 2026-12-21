@@ -50,6 +50,8 @@ export type ProjectWorktree = Readonly<{
   original: string;
   /** ISO timestamp when this worktree was created. */
   createdAt: string;
+  /** ISO timestamp of the latest recorded activity (linked task update, commit, or folder mtime). */
+  lastActivityAt?: string;
   /** Last recorded task change resolution, if any. */
   resolved?: 'merge' | 'discard';
   /** Commit containing the last merged snapshot. */
@@ -90,4 +92,14 @@ export type CreateWorktreePrInput = Readonly<{
 export type WorktreePrResult = Readonly<{
   url: string;
   branch: string;
+}>;
+
+export type WorktreeBulkCleanupSkipped = Readonly<{
+  target: string;
+  reason: string;
+}>;
+
+export type WorktreeBulkCleanupResult = Readonly<{
+  deleted: readonly string[];
+  skipped: readonly WorktreeBulkCleanupSkipped[];
 }>;
