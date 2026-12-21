@@ -185,6 +185,9 @@ test('a failing check is logged and the timer keeps going', async () => {
       markScheduleMissed: () => {},
       deleteSchedule: () => {},
       markScheduleRun: () => {},
+      requireAgent: () => {
+        throw new Error('unused');
+      },
     },
     enqueue: () => [],
     changed: () => {},
@@ -391,5 +394,36 @@ test('a reservation missed while closed survives restart and waits for an explic
     }
   } finally {
     rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('a reservation whose relay agent has left is still sent without that step (#155)', () => {
+  const office = setupScheduler(at(1, 8));
+  try {
+    const relay = [
+      { agentId: 'agent-dev-agy', prompt: '要約する' },
+      { agentId: 'agent-demo', prompt: '確認する' },
+    ];
+    const due = office.db.createReservation({ ...reservation, relay });
+    const byHand = office.db.createReservation({
+      ...reservation,
+      relay: [{ agentId: 'agent-dev-agy', prompt: '要約する' }],
+    });
+    office.db.deleteAgent('agent-dev-agy');
+
+    // Sending by hand works even when every relay step is gone.
+    office.scheduler.runNow(byHand.id);
+    office.setClock(at(1, 9));
+    expect(office.scheduler.tick()).toBe(1);
+
+    expect(office.sent).toHaveLength(2);
+    const tasks = office.db.snapshot().tasks;
+    const [first, second] = office.sent.map((sent) => tasks.find(({ id }) => id === sent.id));
+    expect(first?.relay ?? null).toBeNull();
+    expect(second?.relay?.steps).toEqual([{ agentId: 'agent-demo', prompt: '確認する' }]);
+    expect(office.db.listSchedules().map(({ id }) => id)).not.toContain(due.id);
+  } finally {
+    office.scheduler.close();
+    office.db.close();
   }
 });
