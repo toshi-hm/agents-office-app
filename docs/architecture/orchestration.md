@@ -79,3 +79,11 @@ CLI の種類に依存しないように、最後の返答のコードブロッ�
 | standard | 社員 | `claude-sonnet-5-5` | `gpt-6.2-sol` | `gemini-4-carbon` |
 
 定義は `packages/domain/src/models/fallback.ts` です。判定はエラー文で行うため、新しい形式のエラーは通常の失敗として扱われます。
+
+## CLI セッションの引き継ぎ
+
+同じ仕事を追加指示、再ラウンド（委譲後の再開や未反映の修正）、または失敗・停止からの「続きから再開」（`POST /api/tasks/:id/resume`）で続けるとき、直前まで同じ provider・同じモデル・同じ作業フォルダで動いていた実行の `sessionId`（Claude の `session_id`、Codex の `thread_id`、Antigravity の `conversation_id` / `session_id`）が保存されていれば、CLI の再開機能（`claude --resume`、`codex exec ... resume --`、`agy --resume`）で続きを実行します。
+
+- `sessionId` は CLI の初期イベントを受け取った時点で保存するため、実行中の停止や `server_restarted` のあとでも続きから再開できます。
+- 再開時はプロフィールや共通プロンプトを送り直さず、新しい追加指示・部下の報告・未反映の修正内容・中断後の再開案内だけを渡します。
+- モデル切り替えで provider やモデルが変わった場合、`sessionId` がない場合、または CLI がセッションの再開に失敗した場合は、無効な `sessionId` を消去し、保存済みの `task_context` を使う通常の起動方式に戻して実行します。

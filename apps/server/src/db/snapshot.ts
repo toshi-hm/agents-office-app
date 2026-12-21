@@ -102,7 +102,7 @@ export const buildOfficeSnapshot = (
   const executions = sql
     .query<Execution, []>(
       `SELECT id, taskId, agentId, slotNo, provider, model, effort, pid,
-    status, workspacePath, startedAt, finishedAt, exitCode, summary, instructionRevision, failureReason, inputTokens, outputTokens, costUsd
+    status, workspacePath, startedAt, finishedAt, exitCode, summary, instructionRevision, failureReason, inputTokens, outputTokens, costUsd, sessionId
     FROM executions ORDER BY startedAt DESC, rowid DESC`,
     )
     .all();

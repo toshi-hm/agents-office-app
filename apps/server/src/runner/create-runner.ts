@@ -10,7 +10,7 @@ import { OfficeError, type OfficeDb } from '../db.ts';
 import type { IntegrationChecker } from '../integrations/create-integration-checker.ts';
 import { refreshCodexServers } from '../integrations/refresh-codex-servers.ts';
 import type { ProfileStore } from '../profiles/profile-store.ts';
-import { buildTaskPrompt } from './orchestration/prompt.ts';
+import { buildResumePrompt, buildTaskPrompt } from './orchestration/prompt.ts';
 import { getOfficeApproval, settleRun } from './orchestration/settle.ts';
 import { runCliExecution } from './run-cli.ts';
 import { runDemoExecution } from './run-demo.ts';
@@ -133,12 +133,18 @@ export const createRunner = (
                   ? await refreshCodexServers(execution.workspacePath, checked, abort.signal)
                   : checked;
               abort.signal.throwIfAborted();
-              return runCliExecution(
-                run,
-                buildTaskPrompt(db, profiles, task, report),
-                context,
-                report,
-              );
+              const fullPrompt = buildTaskPrompt(db, profiles, task, report);
+              const resumable = db.findResumableSession(execution);
+              if (resumable) {
+                return runCliExecution(
+                  run,
+                  buildResumePrompt(db, task, resumable.instructionRevision),
+                  context,
+                  report,
+                  { sessionId: resumable.sessionId, fallbackPrompt: fullPrompt },
+                );
+              }
+              return runCliExecution(run, fullPrompt, context, report);
             })();
     } catch (error) {
       const summary = error instanceof Error ? error.message : String(error);
@@ -214,6 +220,14 @@ export const createRunner = (
     return task;
   };
 
+  const resume = (id: string) => {
+    if (closing) throw new OfficeError(409, 'Server is shutting down');
+    const task = db.resumeTask(id);
+    changed();
+    dispatch();
+    return task;
+  };
+
   const stop = (id: string) => stopTask(id, running, context, dispatch);
 
   const stopAll = async () => {
@@ -241,6 +255,7 @@ export const createRunner = (
     dispatch,
     enqueue,
     instruct,
+    resume,
     stop,
     stopAll,
     decide,

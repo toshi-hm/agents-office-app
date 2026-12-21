@@ -87,6 +87,7 @@ export const initializeSchema = (sql: Database) => {
   addColumn(sql, 'executions', 'inputTokens', 'INTEGER');
   addColumn(sql, 'executions', 'outputTokens', 'INTEGER');
   addColumn(sql, 'executions', 'costUsd', 'REAL');
+  addColumn(sql, 'executions', 'sessionId', 'TEXT');
   addColumn(sql, 'tasks', 'projectId', 'TEXT');
   // JSON list of folders the run may change besides its workspace.
   addColumn(sql, 'tasks', 'directories', "TEXT NOT NULL DEFAULT '[]'");

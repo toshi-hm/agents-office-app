@@ -16,6 +16,7 @@ export const createTaskUseCases = ({
   | 'decide'
   | 'stopTask'
   | 'retryTask'
+  | 'resumeTask'
   | 'sendReservation'
   | 'cancelReservation'
   | 'assign'
@@ -44,6 +45,17 @@ export const createTaskUseCases = ({
         agentId: task.agentId,
       });
       if (navigationMark() === mark) showTask(task.agentId, task.id);
+      await store.refresh();
+    }),
+  resumeTask: (taskId) =>
+    void run(`resume:${taskId}`, async () => {
+      const task = await api.resumeTask(taskId);
+      push({
+        tone: 'success',
+        title: '仕事を続きから再開しました',
+        body: task.title,
+        agentId: task.agentId,
+      });
       await store.refresh();
     }),
   sendReservation: (scheduleId) =>

@@ -201,3 +201,71 @@ test('Codex usage limits in either error event trigger model switching', () => {
     expect(isModelUnavailable('codex', reader.diagnostics())).toBe(true);
   }
 });
+
+describe('session ID capture', () => {
+  test('captures session_id from claude init immediately and tracks progress', () => {
+    const seen: string[] = [];
+    const reader = createOutputReader(
+      'claude',
+      () => {},
+      () => 0,
+      (id) => seen.push(id),
+    );
+    reader.push(
+      `${JSON.stringify({ type: 'system', subtype: 'init', model: 'claude-sonnet-5-5', session_id: 'claude-s1' })}\n`,
+    );
+    expect(seen).toEqual(['claude-s1']);
+    expect(reader.sessionId()).toBe('claude-s1');
+    expect(reader.hasProgress()).toBe(false);
+    reader.push(`${JSON.stringify(assistant({ type: 'text', text: '了解しました' }))}\n`);
+    expect(reader.hasProgress()).toBe(true);
+  });
+
+  test('captures thread_id from codex thread.started immediately', () => {
+    const seen: string[] = [];
+    const reader = createOutputReader(
+      'codex',
+      () => {},
+      () => 0,
+      (id) => seen.push(id),
+    );
+    reader.push(`${JSON.stringify({ type: 'thread.started', thread_id: 'codex-t1' })}\n`);
+    expect(seen).toEqual(['codex-t1']);
+    expect(reader.sessionId()).toBe('codex-t1');
+    expect(reader.hasProgress()).toBe(false);
+  });
+
+  test('captures conversation_id from agy init immediately', () => {
+    const seen: string[] = [];
+    const reader = createOutputReader(
+      'agy',
+      () => {},
+      () => 0,
+      (id) => seen.push(id),
+    );
+    reader.push(
+      `${JSON.stringify({ event: 'init', init: { model: 'gemini-4-neon', conversation_id: 'agy-c1' } })}\n`,
+    );
+    expect(seen).toEqual(['agy-c1']);
+    expect(reader.sessionId()).toBe('agy-c1');
+    expect(reader.hasProgress()).toBe(false);
+  });
+
+  test('ignores malformed session IDs that start with a dash or contain whitespace', () => {
+    const seen: string[] = [];
+    const reader = createOutputReader(
+      'claude',
+      () => {},
+      () => 0,
+      (id) => seen.push(id),
+    );
+    reader.push(
+      `${JSON.stringify({ type: 'system', subtype: 'init', session_id: '--dangerously-skip-permissions' })}\n`,
+    );
+    reader.push(
+      `${JSON.stringify({ type: 'system', subtype: 'init', session_id: 'bad id with spaces' })}\n`,
+    );
+    expect(seen).toEqual([]);
+    expect(reader.sessionId()).toBeNull();
+  });
+});

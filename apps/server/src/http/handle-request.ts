@@ -128,6 +128,10 @@ export const handleRequest = async (
       checkReviewIdle(id, services.db);
       return retryTask(id, json, services);
     }
+    if (action === 'resume') {
+      checkReviewIdle(id, services.db);
+      return json({ task: services.runner.resume(id) });
+    }
     if (action === 'archive' || action === 'restore') {
       const task = services.db.setTaskArchived(id, action === 'archive');
       services.changed();
