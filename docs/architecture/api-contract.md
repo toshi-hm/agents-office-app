@@ -15,6 +15,11 @@
 
 ### Endpoints
 
+`scripts/ci/docs-drift.test.ts` compares this table with the `HTTP_ROUTES` dispatch table in
+`handle-request.ts`. Update both when adding or removing an endpoint. Generic CORS `OPTIONS`
+handling is not an endpoint. The check runs with `bun test scripts/ci` in the Docs & CI rules job,
+including changes to either implementation file and docs-only changes.
+
 サーバーは再起動時の `server_restarted` などの内部コードを実行の失敗理由として保持する。
 会話と日報は `packages/domain` の `describeFailure` を通し、日本語の理由と再依頼の案内を表示する。
 旧サーバーが保存した CLI の起動失敗・異常終了の定型文も表示時に変換する。
