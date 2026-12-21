@@ -76,6 +76,12 @@ deleted (when unused) via `/api/projects/:id/worktrees`. Tasks with worktrees in
 in snapshots so the UI can jump directly to their worktree. A project without folders keeps the agent's
 workspace and lets agy work outside it. Subtasks and retries keep the same folders.
 
+Attached paths inside a repository are redirected to its task worktree only when the original
+path has no changes reported by Git and the target exists. Uncommitted or untracked attachments,
+missing worktree files, and files whose Git status cannot be checked keep their original paths,
+so the agent can read the attached content. These fallback paths refer to the original checkout;
+edits to them affect that checkout.
+
 Retry creates a task with a new ID and copies the original title, prompt, kind, assignee, project and
 workspace path. The original task stays unchanged. Only root tasks in `failed` or `cancelled`
 status can be retried. The endpoint returns `409` for a subtask, any other status, a deleted assignee,

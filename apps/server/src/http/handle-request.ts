@@ -151,8 +151,8 @@ export const handleRequest = async (
       );
       services.requireOpen();
       checkReviewIdle(id, services.db);
-      // Files attached from the original checkout are read and edited in the worktree instead (#101).
-      const text = attachmentsInWorktrees(prompt.trim(), services.db.getWorktrees(id));
+      // Only unchanged attachments present in the worktree are redirected there (#101, #142).
+      const text = await attachmentsInWorktrees(prompt.trim(), services.db.getWorktrees(id));
       return json({ task: services.runner.instruct(id, text) });
     }
   }
