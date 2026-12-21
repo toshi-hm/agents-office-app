@@ -217,6 +217,7 @@ describe('project worktree management', () => {
         db.worktreesInUse,
       );
       expect(listed!.ahead).toBeNull();
+      expect(listed!.unreachable).toBe(1);
 
       await expect(remove()).rejects.toThrow('未コミットの変更か未マージのコミットがあります');
       expect(existsSync(tree.target)).toBe(true);
@@ -242,6 +243,14 @@ describe('project worktree management', () => {
       const { worktrees } = await checkoutWorktrees([repo], treesDir);
       const tree = worktrees[0]!;
 
+      const [listedClean] = await listProjectWorktrees(
+        project,
+        db.listTasksForWorktrees(),
+        db.worktreesInUse,
+      );
+      expect(listedClean!.ahead).toBeNull();
+      expect(listedClean!.unreachable).toBe(0);
+
       await deleteProjectWorktree(
         project,
         tree.target,
@@ -250,6 +259,88 @@ describe('project worktree management', () => {
         db.markWorktreeDiscarded,
       );
       expect(existsSync(tree.target)).toBe(false);
+    } finally {
+      db.close();
+    }
+  });
+
+  test('reports unreachable count for unknown-base worktrees and drops to 0 after push (#150)', async () => {
+    const db = openOfficeDb();
+    try {
+      const { repo, treesDir } = await initRepo({ githubRemote: true });
+      const project = await db.createProject({
+        name: 'unknown-base-pushed',
+        directories: [repo],
+        useWorktree: true,
+      });
+      // Known-base worktree omits `unreachable`.
+      const knownTree = (await checkoutWorktrees([repo], treesDir)).worktrees[0]!;
+      const knownTask = db.createTask({
+        title: '記録済み依頼',
+        prompt: 'p',
+        agentId: 'agent-demo',
+        projectId: project.id,
+        workspacePath: knownTree.target,
+      });
+      db.saveWorktrees(knownTask.id, [knownTree]);
+      db.finishTask(knownTask.id, 'succeeded', 'ok');
+
+      // Unknown-base worktree (unrecorded in DB).
+      const unknownTree = (await checkoutWorktrees([repo], treesDir)).worktrees[0]!;
+
+      const listByBranch = async (branch: string) => {
+        const list = await listProjectWorktrees(
+          project,
+          db.listTasksForWorktrees(),
+          db.worktreesInUse,
+        );
+        return list.find((item) => item.branch === branch)!;
+      };
+
+      expect((await listByBranch(knownTree.branch)).ahead).toBe(0);
+      expect((await listByBranch(knownTree.branch)).unreachable).toBeUndefined();
+
+      // Before any commits on unknown-base worktree -> unreachable is 0.
+      expect((await listByBranch(unknownTree.branch)).ahead).toBeNull();
+      expect((await listByBranch(unknownTree.branch)).unreachable).toBe(0);
+
+      // Add 2 unpushed commits -> unreachable is 2.
+      await writeFile(join(unknownTree.target, 'a.txt'), 'a\n');
+      await git(unknownTree.target, 'add', 'a.txt');
+      await git(unknownTree.target, 'commit', '-m', 'commit a');
+      await writeFile(join(unknownTree.target, 'b.txt'), 'b\n');
+      await git(unknownTree.target, 'add', 'b.txt');
+      await git(unknownTree.target, 'commit', '-m', 'commit b');
+
+      expect((await listByBranch(unknownTree.branch)).unreachable).toBe(2);
+
+      // Push via PR creation -> commits are now on remote, so unreachable drops to 0.
+      await createProjectWorktreePr(
+        project,
+        { target: unknownTree.target, title: 'Pushed PR' },
+        db.listTasksForWorktrees(),
+        db.worktreesInUse,
+        async () => ({
+          success: true,
+          stdout: 'https://github.com/org/repo/pull/150\n',
+          stderr: '',
+        }),
+      );
+
+      const afterPush = await listByBranch(unknownTree.branch);
+      expect(afterPush.ahead).toBeNull();
+      expect(afterPush.unreachable).toBe(0);
+      expect(afterPush.dirty).toBe(false);
+
+      // Deletion succeeds without force once pushed.
+      await deleteProjectWorktree(
+        project,
+        unknownTree.target,
+        db.listTasksForWorktrees(),
+        db.worktreesInUse,
+        db.markWorktreeDiscarded,
+      );
+      expect(existsSync(unknownTree.target)).toBe(false);
     } finally {
       db.close();
     }

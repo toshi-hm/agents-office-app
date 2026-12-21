@@ -60,6 +60,11 @@ export type ProjectWorktree = Readonly<{
   ahead: number | null;
   /** Commits behind the original branch, or null if comparison is unavailable. */
   behind: number | null;
+  /**
+   * Commits on this worktree's dedicated branch that no other local branch, remote-tracking branch,
+   * or tag contains. Present when `ahead` is null; null when git could not determine the count.
+   */
+  unreachable?: number | null;
   /** True when the repository has a GitHub remote (recorded on the project). */
   github: boolean;
   /** True when an active (incomplete) request currently uses this worktree. */
