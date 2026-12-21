@@ -52,11 +52,27 @@ export const ChangeCards = ({
         <section className="change-card" key={card.branch}>
           <strong>{card.branch}</strong>
           {card.resolved ? (
-            <p>
-              {card.resolved === 'merge'
-                ? card.original + ' にマージしました'
-                : '作業ツリーとブランチを破棄しました'}
-            </p>
+            <>
+              <p>
+                {card.resolved === 'merge'
+                  ? card.original + ' にマージしました'
+                  : '作業ツリーとブランチを破棄しました'}
+              </p>
+              {card.resolved === 'merge' &&
+                (card.worktreeDeleted ? (
+                  <p>worktree を削除しました</p>
+                ) : (
+                  card.canCleanup && (
+                    <ConfirmButton
+                      disabled={busy}
+                      confirmLabel="worktree と専用ブランチを削除しますか？"
+                      onConfirm={() => void act(card, 'cleanup')}
+                    >
+                      worktree を削除
+                    </ConfirmButton>
+                  )
+                ))}
+            </>
           ) : (
             <>
               <div>

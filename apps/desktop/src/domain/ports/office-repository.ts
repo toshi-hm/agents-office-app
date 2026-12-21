@@ -28,6 +28,7 @@ import type {
   UpdateScheduleInput,
   UpdateSettingsInput,
   VoiceStatus,
+  WorktreeBulkCleanupResult,
   WorktreePrResult,
 } from '@agents-office-app/domain';
 
@@ -88,6 +89,11 @@ export type OfficeRepository = Readonly<{
     projectId: string,
     input: CreateWorktreePrInput,
   ) => Promise<WorktreePrResult>;
+  /** Deletes merged worktrees untouched for at least `olderThanDays` days that still match their merged commit. */
+  cleanupStaleMergedWorktrees: (
+    projectId: string,
+    olderThanDays?: number,
+  ) => Promise<WorktreeBulkCleanupResult>;
   runDemo: (kind?: DemoKind) => Promise<{ ok: true; startedTaskIds: string[] }>;
 }>;
 

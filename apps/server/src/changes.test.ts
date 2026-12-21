@@ -39,7 +39,7 @@ const setup = async () => {
 
 const postChange = (
   id: string,
-  body: { action: 'merge' | 'discard'; branch: string; version: string },
+  body: { action: 'merge' | 'discard' | 'cleanup'; branch: string; version: string },
   services: { db: ReturnType<typeof openOfficeDb>; requireOpen: () => void },
 ) =>
   taskChanges(
@@ -541,6 +541,125 @@ test('retrying a failed relayed task after sibling merge reopens merged state an
     expect(db.getWorktrees(taskB2.id)[0]?.resolved).toBe('merge');
   } finally {
     await runner.close();
+    db.close();
+  }
+});
+
+test('merged worktree can be deleted in one click only while it matches the merged commit (#146)', async () => {
+  const tree = await setup();
+  await writeFile(join(tree.target, 'a'), 'merged\n');
+  const card = await reviewChanges(tree);
+  await reviewChanges(tree, { ...card, action: 'merge' });
+  tree.resolved = 'merge'; // The route persists this via markWorktreeMerged.
+  const merged = await reviewChanges(tree);
+  expect(merged).toMatchObject({ resolved: 'merge', canCleanup: true, worktreeDeleted: false });
+  expect(merged.version).not.toBe('');
+  await expect(
+    reviewChanges(tree, { branch: tree.branch, version: 'stale', action: 'cleanup' }),
+  ).rejects.toThrow('更新');
+  // A later edit must hide the one-click delete and block cleanup.
+  await writeFile(join(tree.target, 'a'), 'later\n');
+  expect(await reviewChanges(tree)).toMatchObject({ resolved: 'merge', canCleanup: false });
+  await expect(
+    reviewChanges(tree, { branch: tree.branch, version: merged.version, action: 'cleanup' }),
+  ).rejects.toThrow('未マージの変更');
+  expect(existsSync(tree.target)).toBe(true);
+  await writeFile(join(tree.target, 'a'), 'merged\n');
+  const deleted = await reviewChanges(tree, {
+    branch: tree.branch,
+    version: merged.version,
+    action: 'cleanup',
+  });
+  expect(deleted).toMatchObject({ resolved: 'merge', worktreeDeleted: true, canCleanup: false });
+  expect(existsSync(tree.target)).toBe(false);
+  expect(await git(tree.top, 'branch', '--list', tree.branch)).toBe('');
+  expect((await reviewChanges(tree)).worktreeDeleted).toBe(true);
+});
+
+test('ignored untracked files block merged cleanup like untracked ones (#173)', async () => {
+  const repo = await initRepo();
+  await writeFile(join(repo, '.gitignore'), 'local.txt\n');
+  await git(repo, 'add', '.gitignore');
+  await git(repo, 'commit', '-m', 'ignore local');
+  const { worktrees } = await checkoutWorktrees([repo], join(root, 'trees'));
+  const tree = worktrees[0]!;
+  await writeFile(join(tree.target, 'a'), 'merged\n');
+  const card = await reviewChanges(tree);
+  await reviewChanges(tree, { ...card, action: 'merge' });
+  tree.resolved = 'merge';
+  const merged = await reviewChanges(tree);
+  expect(merged).toMatchObject({ resolved: 'merge', canCleanup: true, worktreeDeleted: false });
+  // `git add -A` skips ignored files, so without an explicit check this would pass the hash.
+  await writeFile(join(tree.target, 'local.txt'), 'secret\n');
+  expect(await reviewChanges(tree)).toMatchObject({ resolved: 'merge', canCleanup: false });
+  await expect(
+    reviewChanges(tree, { branch: tree.branch, version: merged.version, action: 'cleanup' }),
+  ).rejects.toThrow('未マージの変更');
+  expect(existsSync(tree.target)).toBe(true);
+  expect(existsSync(join(tree.target, 'local.txt'))).toBe(true);
+  await rm(join(tree.target, 'local.txt'));
+  expect(await reviewChanges(tree)).toMatchObject({ resolved: 'merge', canCleanup: true });
+  const deleted = await reviewChanges(tree, {
+    branch: tree.branch,
+    version: merged.version,
+    action: 'cleanup',
+  });
+  expect(deleted).toMatchObject({ resolved: 'merge', worktreeDeleted: true, canCleanup: false });
+  expect(existsSync(tree.target)).toBe(false);
+});
+
+test('staged-only index changes block merged cleanup even when the worktree matches HEAD (#146)', async () => {
+  const tree = await setup();
+  // Commit the edit so HEAD's tree equals the merged tree: a staged-only change then leaves
+  // the working tree matching HEAD (and the merged tree) while the real index diverges.
+  await writeFile(join(tree.target, 'a'), 'merged\n');
+  await git(tree.target, 'commit', '-am', 'edit');
+  const card = await reviewChanges(tree);
+  await reviewChanges(tree, { ...card, action: 'merge' });
+  tree.resolved = 'merge';
+  const merged = await reviewChanges(tree);
+  expect(merged).toMatchObject({ resolved: 'merge', canCleanup: true, worktreeDeleted: false });
+  await writeFile(join(tree.target, 'a'), 'staged\n');
+  await git(tree.target, 'add', 'a');
+  await git(tree.target, 'restore', '--source=HEAD', '--worktree', 'a');
+  // MM: the index diverges from HEAD and the restored worktree diverges from the index.
+  expect(await git(tree.target, 'status', '--porcelain')).toBe('MM a\n');
+  expect(await reviewChanges(tree)).toMatchObject({ resolved: 'merge', canCleanup: false });
+  await expect(
+    reviewChanges(tree, { branch: tree.branch, version: merged.version, action: 'cleanup' }),
+  ).rejects.toThrow('未マージの変更');
+  expect(existsSync(tree.target)).toBe(true);
+  expect(await readFile(join(tree.target, 'a'), 'utf8')).toBe('merged\n');
+  await git(tree.target, 'restore', '--staged', 'a');
+  expect(await reviewChanges(tree)).toMatchObject({ resolved: 'merge', canCleanup: true });
+  const deleted = await reviewChanges(tree, {
+    branch: tree.branch,
+    version: merged.version,
+    action: 'cleanup',
+  });
+  expect(deleted).toMatchObject({ resolved: 'merge', worktreeDeleted: true, canCleanup: false });
+  expect(existsSync(tree.target)).toBe(false);
+});
+
+test('autoDelete setting removes a merged worktree right after merge, dirty trees stay (#146)', async () => {
+  const db = openOfficeDb();
+  try {
+    const tree = await setup();
+    const { id } = db.createTask({ title: 't', prompt: 'p', agentId: 'agent-demo' });
+    db.saveWorktrees(id, [tree]);
+    db.finishTask(id, 'succeeded', 'done');
+    const services = { db, requireOpen: () => {} };
+    await writeFile(join(tree.target, 'a'), 'auto\n');
+    const [card] = await taskChanges(id, new Request('http://localhost'), services);
+    db.updateSettings({ autoDeleteMergedWorktree: true });
+    const [merged] = await postChange(
+      id,
+      { action: 'merge', branch: card!.branch, version: card!.version },
+      services,
+    );
+    expect(merged).toMatchObject({ resolved: 'merge', worktreeDeleted: true, canCleanup: false });
+    expect(existsSync(tree.target)).toBe(false);
+  } finally {
     db.close();
   }
 });

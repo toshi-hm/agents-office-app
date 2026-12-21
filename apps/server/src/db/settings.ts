@@ -37,6 +37,7 @@ export const readSettings = (sql: Database): OfficeSettings => {
     logRetentionDays: isLogRetentionDays(logRetentionDays)
       ? logRetentionDays
       : DEFAULT_LOG_RETENTION_DAYS,
+    autoDeleteMergedWorktree: values.get('autoDeleteMergedWorktree') === 'true',
     planApproval: values.get('planApproval') === 'true',
   };
 };
@@ -50,6 +51,7 @@ export const createSettingsQueries = (sql: Database) => ({
     logRetentionDays,
     planApproval,
     costLimits,
+    autoDeleteMergedWorktree,
   }: UpdateSettingsInput): OfficeSettings => {
     const set = (key: string, value: string) =>
       sql.run(
@@ -63,6 +65,9 @@ export const createSettingsQueries = (sql: Database) => ({
       if (logRetentionDays !== undefined) set('logRetentionDays', String(logRetentionDays));
       if (planApproval !== undefined) set('planApproval', String(planApproval));
       if (costLimits !== undefined) set('costLimits', JSON.stringify(costLimits));
+      if (autoDeleteMergedWorktree !== undefined) {
+        set('autoDeleteMergedWorktree', String(autoDeleteMergedWorktree));
+      }
       if (integrations !== undefined) {
         set(
           'integrations',

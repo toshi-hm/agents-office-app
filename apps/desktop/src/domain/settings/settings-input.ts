@@ -39,6 +39,9 @@ export const buildSettingsInput = (
     : {}),
   ...(form.commonPrompt !== opened.commonPrompt ? { commonPrompt: form.commonPrompt } : {}),
   ...(form.macFileAccess !== opened.macFileAccess ? { macFileAccess: form.macFileAccess } : {}),
+  ...(form.autoDeleteMergedWorktree !== opened.autoDeleteMergedWorktree
+    ? { autoDeleteMergedWorktree: form.autoDeleteMergedWorktree }
+    : {}),
   ...(form.planApproval !== opened.planApproval ? { planApproval: form.planApproval } : {}),
   ...(sameMembers(form.integrations, opened.integrations)
     ? {}

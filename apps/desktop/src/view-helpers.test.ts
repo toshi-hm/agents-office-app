@@ -504,6 +504,7 @@ describe('settings input', () => {
     macFileAccess: true,
     integrations: ['gmail'] as const,
     logRetentionDays: 30,
+    autoDeleteMergedWorktree: false,
     planApproval: false,
   };
 

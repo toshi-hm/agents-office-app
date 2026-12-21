@@ -55,11 +55,15 @@ export type ChangeSummary = {
   additions: number;
   deletions: number;
   resolved?: 'merge' | 'discard';
+  /** True when a merged worktree still exists and matches the merged commit with no unmerged commits. */
+  canCleanup?: boolean;
+  /** True when a merged worktree and its dedicated branch have been removed from disk. */
+  worktreeDeleted?: boolean;
 };
 
 export type ChangeAction = {
   branch: string;
   version: string;
-  action: 'open' | 'diff' | 'merge' | 'discard';
+  action: 'open' | 'diff' | 'merge' | 'discard' | 'cleanup';
   file?: string;
 };

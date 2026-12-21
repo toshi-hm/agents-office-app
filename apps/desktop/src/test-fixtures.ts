@@ -83,6 +83,7 @@ export const snapshot = (patch: Partial<OfficeSnapshot> = {}): OfficeSnapshot =>
     macFileAccess: false,
     integrations: [],
     logRetentionDays: 30,
+    autoDeleteMergedWorktree: false,
     planApproval: false,
   },
   health: {

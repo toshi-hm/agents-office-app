@@ -1,17 +1,24 @@
 import { existsSync, statSync } from 'node:fs';
-import { stat } from 'node:fs/promises';
+import { lstat, readdir, stat } from 'node:fs/promises';
+import { join } from 'node:path';
 import type {
   CreateWorktreePrInput,
   OpenWorktreeApp,
   Project,
   ProjectWorktree,
+  WorktreeBulkCleanupResult,
   WorktreePrResult,
   WorktreeTaskLink,
 } from '@agents-office-app/domain';
 import { OfficeError } from '../db/error.ts';
 import { canonicalPath, type ProjectWorktreeTaskRow } from '../db/tasks.ts';
 import { withWorktreeLock } from '../http/routes/changes.ts';
-import { snapshotWorktree } from './changes.ts';
+import {
+  cleanupMergedWorktree,
+  hasIgnoredUntrackedFiles,
+  hasUnmergedStagedChanges,
+  snapshotWorktree,
+} from './changes.ts';
 import { gitAsync, isInsideDirectory } from './git.ts';
 
 const AGENTS_OFFICE_BRANCH_PREFIX = 'agents-office/';
@@ -94,13 +101,77 @@ const readDirty = async (target: string, mergedCommit?: string): Promise<boolean
   if (mergedCommit) {
     try {
       const merged = await gitAsync(['-C', target, 'rev-parse', `${mergedCommit}^{tree}`]);
-      return !merged.success || (await snapshotWorktree(target)) !== merged.stdout.trim();
+      if (!merged.success) return true;
+      if ((await snapshotWorktree(target)) !== merged.stdout.trim()) return true;
+      // Ignored files and staged index changes are invisible to the snapshot, but deleting the
+      // worktree would destroy them.
+      return (
+        (await hasUnmergedStagedChanges(target, mergedCommit)) ||
+        (await hasIgnoredUntrackedFiles(target))
+      );
     } catch {
       return true;
     }
   }
   const status = await gitAsync(['-C', target, 'status', '--porcelain']);
   return !status.success || status.stdout.trim().length > 0;
+};
+
+/**
+ * Newest mtime of any entry under `target`, excluding `.git` and without following symlinks.
+ * The root directory mtime alone is not an activity signal: editing a file's contents, or a
+ * nested file, does not update it. The entry cap keeps huge trees (e.g. `node_modules`)
+ * from making listing unbounded.
+ */
+const latestFileMtimeMs = async (target: string): Promise<number | null> => {
+  let latest: number | null = null;
+  const stack = [target];
+  let visited = 0;
+  while (stack.length > 0) {
+    const current = stack.pop()!;
+    let info;
+    try {
+      info = await lstat(current);
+    } catch {
+      continue;
+    }
+    if (latest === null || info.mtimeMs > latest) latest = info.mtimeMs;
+    if (!info.isDirectory()) continue;
+    let entries;
+    try {
+      entries = await readdir(current, { withFileTypes: true });
+    } catch {
+      continue;
+    }
+    for (const entry of entries) {
+      if (entry.name === '.git') continue;
+      stack.push(join(current, entry.name));
+      if (++visited > 100_000) return latest;
+    }
+  }
+  return latest;
+};
+
+/** Latest recorded activity: newest linked task update, HEAD commit time, or any file's mtime. */
+export const readLastActivityAt = async (
+  target: string,
+  tasks: readonly ProjectWorktreeTaskRow[],
+): Promise<string | undefined> => {
+  let latest: number | null = null;
+  for (const task of tasks) {
+    const time = Date.parse(task.updatedAt);
+    if (!Number.isNaN(time) && (latest === null || time > latest)) latest = time;
+  }
+  const [head, fileMtime] = await Promise.all([
+    gitAsync(['-C', target, 'log', '-1', '--format=%ct']),
+    latestFileMtimeMs(target),
+  ]);
+  if (head.success) {
+    const time = Number.parseInt(head.stdout.trim(), 10) * 1000;
+    if (Number.isFinite(time) && (latest === null || time > latest)) latest = time;
+  }
+  if (fileMtime !== null && (latest === null || fileMtime > latest)) latest = fileMtime;
+  return latest === null ? undefined : new Date(latest).toISOString();
 };
 
 const readCreatedAtFallback = async (target: string): Promise<string> => {
@@ -266,13 +337,14 @@ export const listProjectWorktrees = async (
   const { candidates, repoGithub } = await collectCandidates(project, tasks);
   const items = await Promise.all(
     [...candidates.values()].map(async (candidate): Promise<ProjectWorktree> => {
-      const [dirty, divergence, fallbackCreatedAt] = await Promise.all([
+      const [dirty, divergence, fallbackCreatedAt, lastActivityAt] = await Promise.all([
         readDirty(
           candidate.target,
           candidate.resolved === 'merge' ? candidate.mergedCommit : undefined,
         ),
         readAheadBehind(candidate.target, candidate.original),
         candidate.tasks.size > 0 ? Promise.resolve('') : readCreatedAtFallback(candidate.target),
+        readLastActivityAt(candidate.target, [...candidate.tasks.values()]),
       ]);
       const unreachable =
         divergence.ahead === null
@@ -292,6 +364,7 @@ export const listProjectWorktrees = async (
         branch: candidate.branch,
         original: candidate.original,
         createdAt,
+        ...(lastActivityAt ? { lastActivityAt } : {}),
         resolved: candidate.resolved,
         mergedCommit: candidate.mergedCommit,
         dirty,
@@ -306,6 +379,71 @@ export const listProjectWorktrees = async (
     }),
   );
   return items.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+};
+
+/**
+ * Merged worktrees untouched for at least `olderThanDays` days and still safe to delete: the
+ * merged snapshot matches, no unmerged commits remain, and no active request uses them.
+ */
+export const staleMergedWorktrees = (
+  worktrees: readonly ProjectWorktree[],
+  now: Date,
+  olderThanDays: number,
+): ProjectWorktree[] =>
+  worktrees
+    .filter(
+      (worktree) =>
+        worktree.resolved === 'merge' &&
+        Boolean(worktree.mergedCommit) &&
+        Boolean(worktree.original) &&
+        !worktree.inUse &&
+        !worktree.dirty &&
+        worktree.ahead === 0 &&
+        !worktree.otherProject?.name &&
+        Boolean(worktree.lastActivityAt) &&
+        now.getTime() - Date.parse(worktree.lastActivityAt!) >= olderThanDays * 86_400_000,
+    )
+    .sort((a, b) => (a.lastActivityAt ?? '').localeCompare(b.lastActivityAt ?? ''));
+
+/** Deletes every stale merged worktree, re-verifying each one under its lock; failures are reported, not fatal. */
+export const bulkCleanupMergedWorktrees = async (
+  project: Project,
+  tasks: readonly ProjectWorktreeTaskRow[],
+  isTargetInUse: (target: string) => boolean,
+  olderThanDays: number,
+  onDiscarded: (target: string) => void,
+  now: Date = new Date(),
+): Promise<WorktreeBulkCleanupResult> => {
+  const deleted: string[] = [];
+  const skipped: { target: string; reason: string }[] = [];
+  for (const worktree of staleMergedWorktrees(
+    await listProjectWorktrees(project, tasks, isTargetInUse),
+    now,
+    olderThanDays,
+  )) {
+    try {
+      await withWorktreeLock(worktree.target, async () => {
+        if (isTargetInUse(worktree.target)) throw new OfficeError(409, '使用中です');
+        await cleanupMergedWorktree({
+          top: worktree.top,
+          target: worktree.target,
+          branch: worktree.branch,
+          original: worktree.original,
+          base: '',
+          mergedCommit: worktree.mergedCommit,
+          resolved: 'merge',
+        });
+      });
+      deleted.push(worktree.target);
+      onDiscarded(worktree.target);
+    } catch (reason: unknown) {
+      skipped.push({
+        target: worktree.target,
+        reason: reason instanceof Error ? reason.message : '削除できませんでした',
+      });
+    }
+  }
+  return { deleted, skipped };
 };
 
 const findProjectWorktree = async (

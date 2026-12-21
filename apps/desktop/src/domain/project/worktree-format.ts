@@ -25,6 +25,30 @@ export const taskWorktreeTarget = (task: Task): string | null => {
   return null;
 };
 
+/**
+ * Merged worktrees untouched for at least `olderThanDays` days that the bulk cleanup may delete:
+ * the same criteria the server re-checks before removing each one (#146).
+ */
+export const staleMergedWorktrees = (
+  worktrees: readonly ProjectWorktree[],
+  now: Date,
+  olderThanDays: number,
+): ProjectWorktree[] =>
+  worktrees
+    .filter(
+      (worktree) =>
+        worktree.resolved === 'merge' &&
+        Boolean(worktree.mergedCommit) &&
+        Boolean(worktree.original) &&
+        !worktree.inUse &&
+        !worktree.dirty &&
+        worktree.ahead === 0 &&
+        !worktree.otherProject?.name &&
+        Boolean(worktree.lastActivityAt) &&
+        now.getTime() - Date.parse(worktree.lastActivityAt!) >= olderThanDays * 86_400_000,
+    )
+    .sort((a, b) => (a.lastActivityAt ?? '').localeCompare(b.lastActivityAt ?? ''));
+
 /** Default PR title for a worktree, using its latest linked task title when present. */
 export const defaultWorktreePrTitle = (worktree: ProjectWorktree): string =>
   worktree.tasks[0]?.title || worktree.branch;

@@ -9,6 +9,7 @@ import { ProjectModal } from './components/organisms/ProjectModal.tsx';
 import {
   defaultWorktreePrTitle,
   formatAheadBehind,
+  staleMergedWorktrees,
   taskWorktreeTarget,
   worktreeDeleteLoss,
 } from './domain/project/worktree-format.ts';
@@ -92,6 +93,23 @@ describe('worktree domain formatters', () => {
     expect(defaultWorktreePrTitle(sampleWorktree({ tasks: [] }))).toBe(
       'agents-office/repo-1234abcd',
     );
+  });
+});
+
+describe('stale merged worktree selection (#146)', () => {
+  test('selects only merged, clean, untouched worktrees', () => {
+    const now = new Date('2026-12-21T00:00:00.000Z');
+    const merged = sampleWorktree({
+      resolved: 'merge',
+      mergedCommit: 'abc',
+      ahead: 0,
+      dirty: false,
+      lastActivityAt: '2026-12-01T00:00:00.000Z',
+    });
+    expect(staleMergedWorktrees([merged], now, 7)).toEqual([merged]);
+    expect(staleMergedWorktrees([merged], now, 30)).toEqual([]);
+    expect(staleMergedWorktrees([{ ...merged, dirty: true }], now, 7)).toEqual([]);
+    expect(staleMergedWorktrees([{ ...merged, inUse: true }], now, 7)).toEqual([]);
   });
 });
 
@@ -434,6 +452,13 @@ describe('worktree API client endpoints', () => {
         if (
           init?.method === 'POST' &&
           typeof init.body === 'string' &&
+          init.body.includes('"cleanup"')
+        ) {
+          return Response.json({ deleted: [], skipped: [] });
+        }
+        if (
+          init?.method === 'POST' &&
+          typeof init.body === 'string' &&
           init.body.includes('"pr"')
         ) {
           return Response.json({
@@ -455,6 +480,9 @@ describe('worktree API client endpoints', () => {
     });
     expect(pr.url).toBe('https://github.com/org/repo/pull/1');
     await client.deleteProjectWorktree('p1', '/wt/a');
+    const cleanup = await client.cleanupStaleMergedWorktrees('p1', 14);
+    expect(cleanup.deleted).toEqual([]);
+    expect(cleanup.skipped).toEqual([]);
 
     expect(calls).toEqual([
       { url: 'http://127.0.0.1:4318/api/projects/p1/worktrees', method: 'GET' },
@@ -471,6 +499,11 @@ describe('worktree API client endpoints', () => {
       {
         url: 'http://127.0.0.1:4318/api/projects/p1/worktrees?target=%2Fwt%2Fa',
         method: 'DELETE',
+      },
+      {
+        url: 'http://127.0.0.1:4318/api/projects/p1/worktrees',
+        method: 'POST',
+        body: JSON.stringify({ action: 'cleanup', olderThanDays: 14 }),
       },
     ]);
   });

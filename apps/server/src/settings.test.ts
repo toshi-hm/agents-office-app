@@ -12,6 +12,7 @@ test('stores the common prompt and puts it in front of a task', () => {
       macFileAccess: false,
       integrations: [],
       logRetentionDays: 30,
+      autoDeleteMergedWorktree: false,
       planApproval: false,
     });
     db.updateSettings({ commonPrompt: '  日本語で答える  ' });
@@ -22,6 +23,7 @@ test('stores the common prompt and puts it in front of a task', () => {
       macFileAccess: true,
       integrations: [],
       logRetentionDays: 30,
+      autoDeleteMergedWorktree: false,
       planApproval: true,
     });
     expect(composePrompt('', db.getSettings().commonPrompt, '直して')).toBe(
@@ -54,6 +56,7 @@ test('updates the settings over HTTP with authentication and a length limit', as
         macFileAccess: false,
         integrations: [],
         logRetentionDays: 30,
+        autoDeleteMergedWorktree: false,
         planApproval: false,
       },
     });
@@ -66,9 +69,13 @@ test('updates the settings over HTTP with authentication and a length limit', as
         macFileAccess: true,
         integrations: [],
         logRetentionDays: 30,
+        autoDeleteMergedWorktree: false,
         planApproval: true,
       },
     });
+    expect((await patch({ autoDeleteMergedWorktree: 'yes' })).status).toBe(400);
+    const autoDelete = await patch({ autoDeleteMergedWorktree: true });
+    expect((await autoDelete.json()).settings.autoDeleteMergedWorktree).toBe(true);
     expect((await patch({ integrations: ['gmail', 'fax'] })).status).toBe(400);
     expect((await patch({ integrations: 'gmail' })).status).toBe(400);
     for (const invalid of [-1, 1.5, '30', null, Number.MAX_SAFE_INTEGER + 1]) {
@@ -81,6 +88,7 @@ test('updates the settings over HTTP with authentication and a length limit', as
       macFileAccess: true,
       integrations: [],
       logRetentionDays: 0,
+      autoDeleteMergedWorktree: true,
       planApproval: true,
     });
     const services = await patch({ integrations: ['notion', 'gmail', 'notion'] });

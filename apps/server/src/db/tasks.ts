@@ -33,6 +33,7 @@ export type ProjectWorktreeTaskRow = Readonly<{
   title: string;
   status: Task['status'];
   createdAt: string;
+  updatedAt: string;
   completedAt: string | null;
   projectId: string | null;
   projectName: string | null;
@@ -118,6 +119,7 @@ export const createTaskQueries = (sql: Database, requireAgent: (id: string) => A
           title: string;
           status: Task['status'];
           createdAt: string;
+          updatedAt: string;
           completedAt: string | null;
           projectId: string | null;
           projectName: string | null;
@@ -127,7 +129,7 @@ export const createTaskQueries = (sql: Database, requireAgent: (id: string) => A
         },
         []
       >(
-        `SELECT t.id, t.title, t.status, t.createdAt, t.completedAt,
+        `SELECT t.id, t.title, t.status, t.createdAt, t.updatedAt, t.completedAt,
         t.projectId, p.name AS projectName,
         t.workspacePath, t.directories, t.worktrees
         FROM tasks t
@@ -141,6 +143,7 @@ export const createTaskQueries = (sql: Database, requireAgent: (id: string) => A
         title: row.title,
         status: row.status,
         createdAt: row.createdAt,
+        updatedAt: row.updatedAt,
         completedAt: row.completedAt,
         projectId: row.projectId,
         projectName: row.projectName,
