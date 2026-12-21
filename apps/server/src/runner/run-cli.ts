@@ -41,7 +41,12 @@ export const runCliExecution = async (
       const summary = `${execution.provider} の CLI が PATH に見つかりません。CLI をインストールし、アプリを再起動してください。`;
       log(execution, 'system', summary + '\n');
       return {
-        result: { status: 'failed', summary, exitCode: null, error: 'Executable not found on PATH' },
+        result: {
+          status: 'failed',
+          summary,
+          exitCode: null,
+          error: 'Executable not found on PATH',
+        },
         hasProgress: false,
       };
     }
