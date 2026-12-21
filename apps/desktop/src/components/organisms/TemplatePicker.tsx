@@ -1,19 +1,25 @@
 import { ConfirmButton } from '../atoms/ConfirmButton.tsx';
-import { createContext, useContext, useState } from 'react';
-import { fillTemplate, templateVariables } from '@agents-office-app/domain';
-import type { Agent, PromptTemplate } from '@agents-office-app/domain';
+import { createContext, useContext, useEffect, useRef, useState } from 'react';
+import { fillRelaySteps, fillTemplate, templateVariables } from '@agents-office-app/domain';
+import type { Agent, PromptTemplate, RelayStep, Team } from '@agents-office-app/domain';
 import type { OfficeRepository } from '../../domain/ports/office-repository.ts';
+import { isRelayComplete } from '../../domain/task/task-form.ts';
 import { SelectField, TextAreaField, TextField } from '../atoms/index.ts';
+import { RelayStepsField } from '../molecules/RelayStepsField.tsx';
 
 export const TemplateContext = createContext<{
   api: Pick<OfficeRepository, 'listTemplates' | 'saveTemplate' | 'deleteTemplate'>;
   agents: readonly Agent[];
+  teams: readonly Team[];
 } | null>(null);
 
 export const TemplatePicker = ({
   onInsert,
+  refreshKey = 0,
 }: {
-  onInsert: (text: string, id: string | null) => void;
+  onInsert: (text: string, id: string | null, relay: readonly RelayStep[]) => void;
+  /** Incrementing this reloads the list if it is currently open (e.g. after saving a relay). */
+  refreshKey?: number;
 }) => {
   const context = useContext(TemplateContext);
   const [items, setItems] = useState<PromptTemplate[] | null>(null);
@@ -22,10 +28,28 @@ export const TemplatePicker = ({
   const [values, setValues] = useState(new Map<string, string>());
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const openRef = useRef(false);
+  openRef.current = items !== null;
+  useEffect(() => {
+    if (!context || refreshKey === 0 || !openRef.current) return;
+    let active = true;
+    const reload = async () => {
+      try {
+        const next = await context.api.listTemplates();
+        if (active && openRef.current) setItems(next);
+      } catch {
+        // Keep the current list if background refresh fails.
+      }
+    };
+    void reload();
+    return () => {
+      active = false;
+    };
+  }, [context, refreshKey]);
   if (!context) return null;
-  const { api, agents } = context;
+  const { api, agents, teams } = context;
   const current = items?.find((item) => item.id === selected);
-  const names = templateVariables(current?.prompt ?? '');
+  const names = current ? templateVariables(current.prompt, current.relay) : [];
   const choose = (id: string) => {
     setSelected(id);
     setValues(new Map());
@@ -100,11 +124,19 @@ export const TemplatePicker = ({
                 </option>
               ))}
             </SelectField>
+            <RelayStepsField
+              teams={teams}
+              agents={agents}
+              steps={draft.relay}
+              onChange={(relay) => setDraft({ ...draft, relay })}
+            />
             <div className="button-row">
               <button
                 type="button"
                 className="button"
-                disabled={!draft.name.trim() || !draft.prompt.trim()}
+                disabled={
+                  !draft.name.trim() || !draft.prompt.trim() || !isRelayComplete(draft.relay)
+                }
                 onClick={() =>
                   void run(async () => {
                     const { id, ...input } = draft;
@@ -135,6 +167,17 @@ export const TemplatePicker = ({
             )}
             {current && (
               <>
+                {current.relay.length > 0 && (
+                  <p className="field-hint">
+                    リレー（{current.relay.length}件）：
+                    {current.relay
+                      .map(
+                        (step) =>
+                          agents.find((agent) => agent.id === step.agentId)?.displayName ?? '不明',
+                      )
+                      .join(' → ')}
+                  </p>
+                )}
                 {names.map((name) => (
                   <TextField
                     key={name}
@@ -148,7 +191,11 @@ export const TemplatePicker = ({
                   className="button"
                   disabled={busy || names.some((name) => !values.get(name)?.trim())}
                   onClick={() => {
-                    onInsert(fillTemplate(current.prompt, values), current.agentId);
+                    onInsert(
+                      fillTemplate(current.prompt, values),
+                      current.agentId,
+                      fillRelaySteps(current.relay, values),
+                    );
                     close();
                   }}
                 >
@@ -161,7 +208,7 @@ export const TemplatePicker = ({
                 type="button"
                 disabled={busy}
                 className="link"
-                onClick={() => setDraft({ id: '', name: '', prompt: '', agentId: null })}
+                onClick={() => setDraft({ id: '', name: '', prompt: '', agentId: null, relay: [] })}
               >
                 新規作成
               </button>

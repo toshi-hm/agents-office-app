@@ -59,9 +59,9 @@ CLI 自身の出力や未知の診断文は翻訳せず、調査用のログに�
 | `POST` | `/api/tasks/:id/changes` | Yes | `ChangeAction` `{ action: "open" \| "diff" \| "merge" \| "discard", branch, version, file? }` | `200 ChangeSummary[]` (the acted-on worktree) / `404` if the worktree is missing / `409` unless the task succeeded, while another task uses the worktree, or while another change is in progress |
 | `GET` | `/api/agents/:id/logs` | Yes | `?limit=200` | `200 { logs: ExecutionLog[] }` |
 | `POST` | `/api/approvals/:id/decide` | Yes | `DecideApprovalInput` | `200 { approval: ApprovalRequest }` |
-| `GET` | `/api/templates` | Yes | - | `200 { templates: PromptTemplate[] }` |
-| `POST` | `/api/templates` | Yes | `{ name: string, prompt: string, agentId?: string \| null }` | `201 { template: PromptTemplate }` |
-| `PATCH` | `/api/templates/:id` | Yes | Same as POST (omitting agentId clears the default) | `200 { template: PromptTemplate }` |
+| `GET` | `/api/templates` | Yes | - | `200 { templates: PromptTemplate[] }` (each template includes `relay: RelayStep[]`; steps whose agent was deleted are omitted) |
+| `POST` | `/api/templates` | Yes | `{ name: string, prompt: string, agentId?: string \| null, relay?: RelayStep[] }` (`relay`: up to 5 `{ agentId, prompt }` steps; `{{...}}` placeholders are allowed in step prompts) | `201 { template: PromptTemplate }` |
+| `PATCH` | `/api/templates/:id` | Yes | Same as POST (omitting `agentId` clears the default; omitting `relay` clears relay steps) | `200 { template: PromptTemplate }` |
 | `DELETE` | `/api/templates/:id` | Yes | - | `200 { ok: true }` |
 | `POST` | `/api/schedules` | Yes | `CreateScheduleInput` (`time`: `HH:MM`, `weekdays`: 0 = Sunday … 6) or `CreateReservationInput` | `201 { schedule: TaskSchedule }` |
 | `PATCH` | `/api/schedules/:id` | Yes | `UpdateScheduleInput` | `200 { schedule: TaskSchedule }` |

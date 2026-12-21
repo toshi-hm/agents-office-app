@@ -86,7 +86,7 @@ export const createTaskUseCases = ({
       await store.refresh();
       push({ tone: 'success', title: '追加指示を送りました' });
     }),
-  assign: (agentId, prompt, projectId) =>
+  assign: (agentId, prompt, projectId, relay) =>
     run(`assign:${agentId}`, async () => {
       visitDesk(agentId);
       const mark = navigationMark();
@@ -99,6 +99,9 @@ export const createTaskUseCases = ({
         agentId,
         kind: 'task',
         ...(projectId ? { projectId } : {}),
+        ...(relay?.length
+          ? { relay: relay.map(({ agentId, prompt }) => ({ agentId, prompt: prompt.trim() })) }
+          : {}),
       });
       push({ tone: 'success', title: '仕事を依頼しました', body: title, agentId });
       // A follow-up instruction should go to the request just sent, not to older work, unless the

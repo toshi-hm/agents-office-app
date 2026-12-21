@@ -257,7 +257,7 @@ export const OfficePage = ({ bridge }: { bridge: TauriBridge }) => {
     </VoiceContext>
   );
   return (
-    <TemplateContext value={{ api, agents: snapshot?.agents ?? [] }}>
+    <TemplateContext value={{ api, agents: snapshot?.agents ?? [], teams: snapshot?.teams ?? [] }}>
       <AttachmentContext value={attachments}>{page}</AttachmentContext>
     </TemplateContext>
   );
