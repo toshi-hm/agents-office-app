@@ -1,0 +1,47 @@
+import { MAX_DELEGATIONS, getDelegates } from '@agents-office-app/domain';
+import type { Agent, DelegationPlanItem } from '@agents-office-app/domain';
+
+export type EditableDelegationRow = DelegationPlanItem & Readonly<{ key: number }>;
+
+export const createDelegationRows = (
+  items: readonly DelegationPlanItem[],
+): readonly EditableDelegationRow[] => items.map((item, index) => ({ ...item, key: index }));
+
+export const updateDelegationRow = (
+  rows: readonly EditableDelegationRow[],
+  key: number,
+  patch: Partial<DelegationPlanItem>,
+): readonly EditableDelegationRow[] =>
+  rows.map((row) => (row.key === key ? { ...row, ...patch } : row));
+
+export const removeDelegationRow = (
+  rows: readonly EditableDelegationRow[],
+  key: number,
+): readonly EditableDelegationRow[] => rows.filter((row) => row.key !== key);
+
+export const isValidDelegationRow = (row: DelegationPlanItem): boolean =>
+  row.to.trim().length > 0 && row.title.trim().length > 0 && row.instructions.trim().length > 0;
+
+export const canApproveDelegationRows = (rows: readonly DelegationPlanItem[]): boolean =>
+  rows.length > 0 && rows.length <= MAX_DELEGATIONS && rows.every(isValidDelegationRow);
+
+export const toDelegationPlan = (
+  rows: readonly DelegationPlanItem[],
+): readonly DelegationPlanItem[] =>
+  rows.map(({ to, title, instructions }) => ({
+    to: to.trim(),
+    title: title.trim(),
+    instructions: instructions.trim(),
+  }));
+
+export const getPlanDelegateOptions = (
+  requesterId: string,
+  agents: readonly Agent[],
+  currentTo?: string,
+): readonly Agent[] => {
+  const requester = agents.find((agent) => agent.id === requesterId);
+  const allowed = requester ? getDelegates(requester, agents) : [];
+  if (!currentTo || allowed.some((agent) => agent.id === currentTo)) return allowed;
+  const current = agents.find((agent) => agent.id === currentTo);
+  return current ? [...allowed, current] : allowed;
+};

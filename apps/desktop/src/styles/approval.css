@@ -55,6 +55,72 @@
 .approval[data-tool='office.update'] .approval__detail {
   max-height: 320px;
 }
+.approval__plan {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 320px;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+}
+.approval__plan-row {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 7px 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+}
+.approval__plan-row-header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.approval__plan-select {
+  flex: 1;
+  min-width: 0;
+  padding: 4px 6px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--text);
+  font-size: 12px;
+}
+.approval__plan-remove {
+  min-height: 26px;
+  padding: 0 7px;
+}
+.approval__plan-title,
+.approval__plan-instructions {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 4px 6px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+}
+.approval__plan-instructions {
+  resize: vertical;
+  line-height: 1.45;
+}
+.approval__plan-title[aria-invalid='true'],
+.approval__plan-instructions[aria-invalid='true'] {
+  border-color: var(--danger);
+}
+.approval__plan-empty {
+  margin: 0;
+  padding: 8px;
+  border-radius: 7px;
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 12px;
+}
 .approval__actions {
   display: grid;
   grid-template-columns: 1fr 1.4fr;

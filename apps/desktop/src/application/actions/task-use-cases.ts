@@ -24,9 +24,9 @@ export const createTaskUseCases = ({
   | 'instructTask'
 > => ({
   taskChanges: api.taskChanges,
-  decide: (approvalId, decision) =>
+  decide: (approvalId, decision, delegations) =>
     void run(`approval:${approvalId}`, async () => {
-      await api.decideApproval(approvalId, decision);
+      await api.decideApproval(approvalId, decision, delegations);
       await store.refresh();
     }),
   stopTask: (taskId) =>

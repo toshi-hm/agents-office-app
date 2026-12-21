@@ -6,6 +6,8 @@ import {
   createSlotLedger,
   deriveAgentActivities,
   deriveAgentStates,
+  parseDelegationPlan,
+  serializeDelegationPlan,
   deriveOfficeHealth,
   releaseSlot,
   type Agent,
@@ -214,5 +216,19 @@ describe('deriveAgentActivities & deriveOfficeHealth', () => {
     );
     expect(activities).toEqual({ outer: 'idle', inner: 'external' });
     expect(externalSessions).toEqual({ inner: session });
+  });
+});
+
+describe('delegation plan serialization', () => {
+  test('round-trips valid plans and rejects malformed payloads', () => {
+    const plan = [
+      { to: 'agent-note-lead', title: 'note調査', instructions: '最新記事を調べる' },
+      { to: 'agent-yt-analyst', title: 'YouTube調査', instructions: '再生傾向をまとめる' },
+    ] as const;
+    expect(parseDelegationPlan(serializeDelegationPlan(plan))).toEqual(plan);
+    expect(parseDelegationPlan('not json')).toBeNull();
+    expect(parseDelegationPlan('{}')).toBeNull();
+    expect(parseDelegationPlan('[{"to":"a","title":"t"}]')).toBeNull();
+    expect(parseDelegationPlan('[null]')).toBeNull();
   });
 });

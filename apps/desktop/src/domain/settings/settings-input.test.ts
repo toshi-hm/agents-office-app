@@ -7,6 +7,7 @@ const baseSettings = (overrides: Partial<OfficeSettings> = {}): OfficeSettings =
   macFileAccess: false,
   integrations: [],
   logRetentionDays: 30,
+  planApproval: false,
   ...overrides,
 });
 

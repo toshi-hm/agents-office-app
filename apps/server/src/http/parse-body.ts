@@ -3,7 +3,7 @@ import { OfficeError } from '../db/error.ts';
 type Body = Record<string, unknown>;
 const MAX_RELAY_STEPS = 5;
 type Rule = (value: unknown) => boolean | string;
-const nonEmpty = (value: unknown): boolean =>
+export const nonEmpty = (value: unknown): value is string =>
   typeof value === 'string' && value.trim().length > 0 && !value.includes('\0');
 export const text = (value: unknown): value is string =>
   typeof value === 'string' && !value.includes('\0');

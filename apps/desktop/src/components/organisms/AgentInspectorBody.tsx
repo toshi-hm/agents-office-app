@@ -112,6 +112,7 @@ export const AgentInspectorBody = ({
             <ApprovalCard
               key={approval.id}
               approval={approval}
+              agents={snapshot.agents}
               busy={actions.isBusy(`approval:${approval.id}`)}
               onDecide={actions.decide}
             />

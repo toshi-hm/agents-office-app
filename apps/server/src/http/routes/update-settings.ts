@@ -29,6 +29,7 @@ export const updateSettings = async (
     },
     macFileAccess: (value) => typeof value === 'boolean',
     logRetentionDays: isLogRetentionDays,
+    planApproval: (value) => typeof value === 'boolean',
     costLimits: isCostLimits,
     integrations: (value) =>
       Array.isArray(value) &&

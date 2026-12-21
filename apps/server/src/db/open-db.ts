@@ -43,7 +43,11 @@ export const openOfficeDb = (path = ':memory:') => {
   const flow = createTaskFlowQueries(sql);
   const executions = createExecutionQueries(sql, tasks);
   const { beginExecution, setExecutionStatus, finishExecution, continueTask, recover } = executions;
-  const { requestApproval, decideApproval } = createApprovalQueries(sql, executions, setTaskStatus);
+  const { getApproval, requestApproval, decideApproval } = createApprovalQueries(
+    sql,
+    executions,
+    setTaskStatus,
+  );
   const logs = createLogQueries(sql, requireTask, requireAgent);
   const { getSettings, updateSettings } = createSettingsQueries(sql);
 
@@ -63,6 +67,7 @@ export const openOfficeDb = (path = ':memory:') => {
     setExecutionStatus,
     finishExecution,
     recover,
+    getApproval,
     requestApproval,
     decideApproval,
     ...logs,
