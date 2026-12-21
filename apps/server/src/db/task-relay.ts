@@ -34,15 +34,17 @@ export const createRelayQueries = (
   const startRelay = sql.transaction((task: Task): Task | null => {
     const relay = getRelay(task.id);
     if (!relay || !shouldStartRelay({ status: task.status, relay })) return null;
-    const [step, ...remaining] = relay.steps;
-    // Later steps whose agent was deleted since are skipped, so a deleted agent further down the
-    // line does not stop the next (still present) one from starting (#148, same as #135).
-    const rest = remaining.filter((later) => agentExists(later.agentId));
+    // Skip departed agents at every position, including the first step (#156).
+    const [step, ...rest] = relay.steps.filter((step) => agentExists(step.agentId));
+    if (!step) {
+      sql.run('DELETE FROM task_relays WHERE taskId = ?', [task.id]);
+      return null;
+    }
     const next = createTask({
-      agentId: step!.agentId,
+      agentId: step.agentId,
       // Counted in characters, so an emoji at the cut is not split in half (#157).
-      title: deriveTaskTitle(step!.prompt),
-      prompt: composeRelayPrompt(step!.prompt, getResult(task.id) || task.resultSummary || ''),
+      title: deriveTaskTitle(step.prompt),
+      prompt: composeRelayPrompt(step.prompt, getResult(task.id) || task.resultSummary || ''),
       projectId: task.projectId ?? null,
       // A project's folders (and worktrees) stay with the work; otherwise the agent's own apply.
       ...(task.projectId ? { workspacePath: task.workspacePath, ...getTaskScope(task.id) } : {}),
