@@ -13,7 +13,12 @@ import type {
 import { OfficeError } from '../db/error.ts';
 import { canonicalPath, type ProjectWorktreeTaskRow } from '../db/tasks.ts';
 import { withWorktreeLock } from '../http/routes/changes.ts';
-import { cleanupMergedWorktree, hasIgnoredUntrackedFiles, snapshotWorktree } from './changes.ts';
+import {
+  cleanupMergedWorktree,
+  hasIgnoredUntrackedFiles,
+  hasUnmergedStagedChanges,
+  snapshotWorktree,
+} from './changes.ts';
 import { gitAsync, isInsideDirectory } from './git.ts';
 
 const AGENTS_OFFICE_BRANCH_PREFIX = 'agents-office/';
@@ -98,8 +103,12 @@ const readDirty = async (target: string, mergedCommit?: string): Promise<boolean
       const merged = await gitAsync(['-C', target, 'rev-parse', `${mergedCommit}^{tree}`]);
       if (!merged.success) return true;
       if ((await snapshotWorktree(target)) !== merged.stdout.trim()) return true;
-      // Ignored files are invisible to the snapshot, but deleting the worktree would destroy them.
-      return await hasIgnoredUntrackedFiles(target);
+      // Ignored files and staged index changes are invisible to the snapshot, but deleting the
+      // worktree would destroy them.
+      return (
+        (await hasUnmergedStagedChanges(target, mergedCommit)) ||
+        (await hasIgnoredUntrackedFiles(target))
+      );
     } catch {
       return true;
     }

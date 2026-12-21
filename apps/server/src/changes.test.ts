@@ -608,6 +608,39 @@ test('ignored untracked files block merged cleanup like untracked ones (#173)', 
   expect(existsSync(tree.target)).toBe(false);
 });
 
+test('staged-only index changes block merged cleanup even when the worktree matches HEAD (#146)', async () => {
+  const tree = await setup();
+  // Commit the edit so HEAD's tree equals the merged tree: a staged-only change then leaves
+  // the working tree matching HEAD (and the merged tree) while the real index diverges.
+  await writeFile(join(tree.target, 'a'), 'merged\n');
+  await git(tree.target, 'commit', '-am', 'edit');
+  const card = await reviewChanges(tree);
+  await reviewChanges(tree, { ...card, action: 'merge' });
+  tree.resolved = 'merge';
+  const merged = await reviewChanges(tree);
+  expect(merged).toMatchObject({ resolved: 'merge', canCleanup: true, worktreeDeleted: false });
+  await writeFile(join(tree.target, 'a'), 'staged\n');
+  await git(tree.target, 'add', 'a');
+  await git(tree.target, 'restore', '--source=HEAD', '--worktree', 'a');
+  // MM: the index diverges from HEAD and the restored worktree diverges from the index.
+  expect(await git(tree.target, 'status', '--porcelain')).toBe('MM a\n');
+  expect(await reviewChanges(tree)).toMatchObject({ resolved: 'merge', canCleanup: false });
+  await expect(
+    reviewChanges(tree, { branch: tree.branch, version: merged.version, action: 'cleanup' }),
+  ).rejects.toThrow('未マージの変更');
+  expect(existsSync(tree.target)).toBe(true);
+  expect(await readFile(join(tree.target, 'a'), 'utf8')).toBe('merged\n');
+  await git(tree.target, 'restore', '--staged', 'a');
+  expect(await reviewChanges(tree)).toMatchObject({ resolved: 'merge', canCleanup: true });
+  const deleted = await reviewChanges(tree, {
+    branch: tree.branch,
+    version: merged.version,
+    action: 'cleanup',
+  });
+  expect(deleted).toMatchObject({ resolved: 'merge', worktreeDeleted: true, canCleanup: false });
+  expect(existsSync(tree.target)).toBe(false);
+});
+
 test('autoDelete setting removes a merged worktree right after merge, dirty trees stay (#146)', async () => {
   const db = openOfficeDb();
   try {

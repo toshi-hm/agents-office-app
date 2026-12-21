@@ -64,9 +64,29 @@ export const hasIgnoredUntrackedFiles = async (target: string): Promise<boolean>
 };
 
 /**
+ * True when the real index holds a staged change that is not part of `mergedCommit`, i.e. a
+ * path where the index differs from both HEAD and the merged commit. `snapshotWorktree`
+ * stages into a temporary index, so a staged-only change (worktree restored to HEAD) is
+ * invisible to the tree-hash check yet destroyed by `worktree remove --force`. Staged content
+ * already included in the merge is safe. Fails closed when git cannot tell.
+ */
+export const hasUnmergedStagedChanges = async (
+  target: string,
+  mergedCommit: string,
+): Promise<boolean> => {
+  const [vsHead, vsMerged] = await Promise.all([
+    gitAsync(['-C', target, 'diff-index', '--cached', '--name-only', '-z', 'HEAD']),
+    gitAsync(['-C', target, 'diff-index', '--cached', '--name-only', '-z', mergedCommit]),
+  ]);
+  if (!vsHead.success || !vsMerged.success) return true;
+  const mergedPaths = new Set(vsMerged.stdout.split('\0').filter(Boolean));
+  return vsHead.stdout.split('\0').some((path) => path && mergedPaths.has(path));
+};
+
+/**
  * Verifies that a merged worktree still matches its recorded `mergedCommit` tree, has zero
- * unmerged commits ahead of `original`, contains no ignored untracked files, and points to the
- * expected repo/branch before allowing lossless deletion (#144, #146).
+ * unmerged commits ahead of `original`, contains no ignored untracked files or staged index
+ * changes, and points to the expected repo/branch before allowing lossless deletion (#144, #146).
  */
 const inspectMergedCleanupState = async (tree: TaskWorktree): Promise<MergedCleanupState> => {
   const { top, target, branch, original, mergedCommit } = tree;
@@ -93,15 +113,18 @@ const inspectMergedCleanupState = async (tree: TaskWorktree): Promise<MergedClea
     ) {
       return { safe: false };
     }
-    const [mergedTreeRes, aheadRes, head, hash, indexTree, hasIgnored] = await Promise.all([
+    const [mergedTreeRes, aheadRes, head, hash, indexTree, hasIgnored, staged] = await Promise.all([
       gitAsync(['-C', target, 'rev-parse', `${mergedCommit}^{tree}`]),
       gitAsync(['-C', target, 'rev-list', '--count', `refs/heads/${original}..HEAD`]),
       git('rev-parse', 'HEAD'),
       snapshotWorktree(target),
       git('write-tree'),
       hasIgnoredUntrackedFiles(target),
+      hasUnmergedStagedChanges(target, mergedCommit),
     ]);
-    if (hasIgnored) return { safe: false };
+    // A staged-only change not in the merge is invisible to the snapshot hash above but
+    // would be destroyed by `worktree remove --force`.
+    if (hasIgnored || staged) return { safe: false };
     if (!mergedTreeRes.success || hash !== mergedTreeRes.stdout.trim()) {
       return { safe: false };
     }
