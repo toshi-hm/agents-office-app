@@ -595,10 +595,10 @@ describe('project worktree management', () => {
     }
   });
 
-  test('deleting a merged worktree via project panel preserves merge state on shared tasks', async () => {
+  test('uncommitted merged snapshots are clean and safely deletable until files change (#144)', async () => {
     const db = openOfficeDb();
     try {
-      const { repo, treesDir } = await initRepo();
+      const { repo, treesDir } = await initRepo({ githubRemote: true });
       const project = await db.createProject({
         name: 'merged-cleanup',
         directories: [repo],
@@ -616,8 +616,10 @@ describe('project worktree management', () => {
       });
       db.saveWorktrees(taskA.id, [tree]);
       await writeFile(join(tree.target, 'feature.txt'), 'done\n');
-      await git(tree.target, 'add', 'feature.txt');
-      await git(tree.target, 'commit', '-m', 'add feature');
+      await writeFile(join(tree.target, 'README.md'), 'merged edit\n');
+      await git(tree.target, 'add', 'README.md');
+      const headBefore = await git(tree.target, 'rev-parse', 'HEAD');
+      const indexBefore = await git(tree.target, 'write-tree');
 
       const taskB = db.startRelay(db.finishTask(taskA.id, 'succeeded', 'done A'))!;
       db.finishTask(taskB.id, 'succeeded', 'done B');
@@ -639,6 +641,81 @@ describe('project worktree management', () => {
 
       const mergedCommit = db.getWorktrees(taskA.id)[0]?.mergedCommit;
       expect(mergedCommit).toBeTruthy();
+
+      const list = () =>
+        listProjectWorktrees(project, db.listTasksForWorktrees(), db.worktreesInUse);
+      expect((await list())[0]).toMatchObject({
+        resolved: 'merge',
+        mergedCommit,
+        dirty: false,
+        ahead: 0,
+      });
+      expect(await git(tree.target, 'rev-parse', 'HEAD')).toBe(headBefore);
+      expect(await git(tree.target, 'write-tree')).toBe(indexBefore);
+      expect((await git(tree.target, 'status', '--porcelain')).trim()).not.toBe('');
+      await expect(
+        createProjectWorktreePr(
+          project,
+          { target: tree.target },
+          db.listTasksForWorktrees(),
+          db.worktreesInUse,
+        ),
+      ).rejects.toThrow('先のコミットがない');
+
+      const rejectsDeletion = async () => {
+        expect((await list())[0]?.dirty).toBe(true);
+        await expect(
+          deleteProjectWorktree(
+            project,
+            tree.target,
+            db.listTasksForWorktrees(),
+            db.worktreesInUse,
+            db.markWorktreeDiscarded,
+          ),
+        ).rejects.toThrow('未コミットの変更');
+        expect(existsSync(tree.target)).toBe(true);
+      };
+      // Both tracked edits and newly untracked files after the merge must remain protected.
+      await writeFile(join(tree.target, 'README.md'), 'later edit\n');
+      await rejectsDeletion();
+      await writeFile(join(tree.target, 'README.md'), 'merged edit\n');
+      await writeFile(join(tree.target, 'later.txt'), 'later file\n');
+      await rejectsDeletion();
+      await rm(join(tree.target, 'later.txt'));
+      // Even a clean checkout of the old HEAD differs from the snapshot that was merged.
+      await git(tree.target, 'reset', '--hard', 'HEAD');
+      await rm(join(tree.target, 'feature.txt'));
+      expect((await git(tree.target, 'status', '--porcelain')).trim()).toBe('');
+      await rejectsDeletion();
+      await writeFile(join(tree.target, 'README.md'), 'merged edit\n');
+      await writeFile(join(tree.target, 'feature.txt'), 'done\n');
+
+      const saved = db.getWorktrees(taskA.id);
+      db.saveWorktrees(taskA.id, [{ ...saved[0]!, mergedCommit: '0'.repeat(40) }]);
+      // Use the latest task record too, as shared tasks carry the same resolution.
+      db.saveWorktrees(taskB.id, [{ ...saved[0]!, mergedCommit: '0'.repeat(40) }]);
+      await rejectsDeletion();
+      db.saveWorktrees(taskA.id, saved);
+      db.saveWorktrees(taskB.id, saved);
+      expect((await list())[0]?.dirty).toBe(false);
+      await git(tree.target, 'add', '-A');
+      await git(
+        tree.target,
+        'commit',
+        '-m',
+        'snapshot on a new branch commit\n\nCo-Authored-By: Codex <noreply@openai.com>',
+      );
+      expect((await list())[0]).toMatchObject({ dirty: false, ahead: 1 });
+      await expect(
+        deleteProjectWorktree(
+          project,
+          tree.target,
+          db.listTasksForWorktrees(),
+          db.worktreesInUse,
+          db.markWorktreeDiscarded,
+        ),
+      ).rejects.toThrow('未マージのコミット');
+      await git(tree.target, 'reset', '--soft', headBefore.trim());
 
       await deleteProjectWorktree(
         project,
