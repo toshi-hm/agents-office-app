@@ -74,7 +74,7 @@ export const updateSchedule = async (
   { db, changed, requireOpen }: Services,
 ) => {
   const input = await readJsonBody<UpdateScheduleInput>(request, scheduleFields);
-  if (!Object.keys(input).length) throw new OfficeError(400, 'Nothing to change');
+  if (!Object.keys(input).length) throw new OfficeError(400, '変更する項目を指定してください');
   requireOpen();
   const schedule = db.updateSchedule(id, input);
   changed();

@@ -39,7 +39,7 @@ export const createProjectQueries = (sql: Database) => {
   };
   const requireProject = (id: string) => {
     const project = getProject(id);
-    if (!project) throw new OfficeError(404, 'Project not found');
+    if (!project) throw new OfficeError(404, 'プロジェクトが見つかりません');
     return project;
   };
 

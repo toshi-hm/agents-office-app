@@ -43,12 +43,12 @@ export const createApprovalQueries = (
 
   const decideApproval = sql.transaction((id: string, decision: ApprovalDecision) => {
     const current = getApproval(id);
-    if (!current) throw new OfficeError(404, 'Approval not found');
+    if (!current) throw new OfficeError(404, '承認依頼が見つかりません');
     if (
       current.status !== 'pending' ||
       getExecution(current.executionId).status !== 'waiting_approval'
     ) {
-      throw new OfficeError(409, 'Approval is no longer pending');
+      throw new OfficeError(409, 'この承認依頼は回答済みです');
     }
     sql.run('UPDATE approvals SET status = ?, decision = ?, decidedAt = ? WHERE id = ?', [
       decision === 'allow' ? 'approved' : 'rejected',

@@ -15,6 +15,12 @@
 
 ### Endpoints
 
+サーバーは再起動時の `server_restarted` などの内部コードを実行の失敗理由として保持する。
+会話と日報は `packages/domain` の `describeFailure` を通し、日本語の理由と再依頼の案内を表示する。
+旧サーバーが保存した CLI の起動失敗・異常終了の定型文も表示時に変換する。
+新しい CLI の起動・終了メッセージと API の固定エラー文は、サーバーが日本語で返す。
+CLI 自身の出力や未知の診断文は翻訳せず、調査用のログに残す。
+
 | Method | Path | Auth | Request / Query | Response |
 | --- | --- | --- | --- | --- |
 | `GET` | `/api/health` | No | - | `200 { ok: true, version: string, pid: number }` (`version` is the root `package.json` version) |

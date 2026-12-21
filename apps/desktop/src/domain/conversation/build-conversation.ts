@@ -1,4 +1,5 @@
 import type { Execution, ExecutionLog, Task } from '@agents-office-app/domain';
+import { describeFailure } from '@agents-office-app/domain';
 import { stripAnsi } from './log-segments.ts';
 
 /** Who said something in a request's conversation. */
@@ -178,7 +179,9 @@ export const buildConversation = ({
     let answer = answerOf(runLogs);
     if (!answer && !running) {
       // Older output may have dropped out of the log buffer.
-      answer = (isLastTurn ? task.resultSummary : replies[turn]?.text)?.trim() ?? '';
+      answer = describeFailure(
+        (isLastTurn ? task.resultSummary : replies[turn]?.text)?.trim() ?? '',
+      );
     }
     if (answer) {
       entries.push({
@@ -211,7 +214,7 @@ export const buildConversation = ({
       kind: 'notice',
       key: `error:${task.id}`,
       tone: 'error',
-      text: task.errorMessage,
+      text: describeFailure(task.errorMessage),
       at: task.completedAt,
     });
   }

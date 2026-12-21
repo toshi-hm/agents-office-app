@@ -170,7 +170,7 @@ test('refuses a relay to someone who does not exist', () => {
         prompt: 'x',
         relay: [{ agentId: 'nobody', prompt: 'y' }],
       }),
-    ).toThrow('Agent not found');
+    ).toThrow('社員が見つかりません');
   } finally {
     db.close();
   }
