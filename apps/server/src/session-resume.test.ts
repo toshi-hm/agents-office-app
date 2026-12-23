@@ -32,6 +32,16 @@ if (cli === 'claude') {
     }) + '\\n\`\`\`';
     console.log(JSON.stringify({ type: 'assistant', message: { content: [{ type: 'text', text }] } }));
     console.log(JSON.stringify({ type: 'result', subtype: 'success', is_error: false, result: text, session_id: sid }));
+  } else if (prompt.includes('SUB_HANG')) {
+    await Bun.sleep(60_000);
+  } else if (prompt.includes('DELEGATE_TWO') && !resumeId) {
+    const text = '割り当てます。\\n\\n\`\`\`agents-office\\n' + JSON.stringify({
+      delegate: [
+        { to: 'agent-note-lead', title: '完了する調査', instructions: 'SUB_DONE_MARKER' },
+        { to: 'agent-dev-lead', title: '止まる調査', instructions: 'SUB_HANG' },
+      ]
+    }) + '\\n\`\`\`';
+    console.log(JSON.stringify({ type: 'result', subtype: 'success', is_error: false, result: text, session_id: sid }));
   } else if (prompt.includes('FAIL_FIRST') && !resumeId && !prompt.includes('これまでの経過')) {
     console.log(JSON.stringify({ type: 'assistant', message: { content: [{ type: 'text', text: '途中で失敗' }] } }));
     console.error('boom');
@@ -170,6 +180,41 @@ describe('CLI session resume (#138)', () => {
     const secondPrompt = parentResumeCall.args.at(-1)!;
     expect(secondPrompt).toContain('## 部下の報告');
     expect(secondPrompt).not.toContain('第1回のあなたの返答');
+  });
+
+  test('passes on reports the session has not seen when a stopped delegating request resumes', async () => {
+    const [task] = runner.enqueue([
+      {
+        agentId: 'agent-president',
+        title: '停止した委譲',
+        prompt: 'DELEGATE_TWO',
+        provider: 'claude',
+        model: 'test-model',
+        workspacePath: directory,
+      },
+    ]);
+    const children = () => db.listChildren(task!.id);
+    await waitUntil(
+      () =>
+        children().some((child) => child.status === 'succeeded') &&
+        children().some((child) => child.status === 'running'),
+    );
+    await runner.stop(task!.id);
+    expect(db.requireTask(task!.id).status).toBe('cancelled');
+
+    runner.resume(task!.id);
+    await waitUntil(() => db.requireTask(task!.id).status === 'succeeded');
+    const resumed = readCalls().at(-1)!.args;
+    expect(resumed).toContain('--resume');
+    expect(resumed.at(-1)).toContain('## 部下の報告');
+    expect(resumed.at(-1)).toContain('SUB_DONE_MARKER');
+
+    // The session has the reports now, so a later instruction does not repeat them.
+    runner.instruct(task!.id, 'AFTER_REPORTS');
+    await waitUntil(() => db.requireTask(task!.id).status === 'succeeded');
+    const followUp = readCalls().at(-1)!.args.at(-1)!;
+    expect(followUp).toContain('AFTER_REPORTS');
+    expect(followUp).not.toContain('## 部下の報告');
   });
 
   test('saves codex thread_id and resumes a failed task via runner.resume', async () => {
