@@ -80,6 +80,27 @@ const MODULE_NODES = new Set([
 ]);
 
 /**
+ * State updaters that read `currentTarget`. React runs an updater later, when it has already
+ * cleared `currentTarget`, so the read throws and takes the whole app down (#69 and again later).
+ */
+const updatersReadingCurrentTarget = (content: string): number => {
+  let found = 0;
+  visit(parse(content), (node) => {
+    if (node.type !== 'CallExpression') return;
+    const callee = node.callee as { type: string; name?: string };
+    if (callee.type !== 'Identifier' || !/^set[A-Z]/.test(callee.name ?? '')) return;
+    for (const argument of node.arguments as Node[]) {
+      if (argument.type !== 'ArrowFunctionExpression') continue;
+      visit(argument.body, (inner) => {
+        const property = inner.property as { name?: string } | undefined;
+        if (inner.type === 'MemberExpression' && property?.name === 'currentTarget') found += 1;
+      });
+    }
+  });
+  return found;
+};
+
+/**
  * Every module a file depends on, read from its TSX syntax tree (rolldown's parser, the one Vite
  * builds with): imports of values and of types, re-exports, dynamic imports and import types.
  * Comments, strings and JSX text are not code, so nothing in them counts.
@@ -341,6 +362,18 @@ describe('Atomic Design & DDD architecture boundaries', () => {
       const content = readFileSync(file, 'utf8');
       expect(content).not.toMatch(/\b(?:useContext|createContext|useSyncExternalStore)\b/);
     }
+  });
+
+  test('State updaters never read event.currentTarget', () => {
+    expect(
+      updatersReadingCurrentTarget('setRows((rows) => edit(rows, event.currentTarget.value))'),
+    ).toBe(1);
+    expect(updatersReadingCurrentTarget('setTitle(event.currentTarget.value)')).toBe(0);
+    const violations = listTsFiles(SRC_ROOT)
+      .filter((file) => file.endsWith('.tsx'))
+      .filter((file) => updatersReadingCurrentTarget(readFileSync(file, 'utf8')) > 0)
+      .map((file) => relative(SRC_ROOT, file));
+    expect(violations).toEqual([]);
   });
 
   test('Templates stay pure layout shells without application, store, or page dependencies', () => {

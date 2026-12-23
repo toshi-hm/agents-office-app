@@ -63,6 +63,59 @@ const describePendingRelay = (
   return `${warning}完了したら、結果を付けて ${name} に次の仕事を依頼します`;
 };
 
+type TaskMessage = NonNullable<Task['messages']>[number];
+
+/** One answer, what stands in for it without logs, and the instructions that came after it. */
+type Turn = Readonly<{
+  run?: Execution | undefined;
+  fallback?: string | null | undefined;
+  followUps: readonly TaskMessage[];
+}>;
+
+/**
+ * Pairs runs with instructions. One instruction can take several runs (subtasks came back, the
+ * request was resumed, the model was switched), so each run says how many it had been given.
+ */
+const planTurns = (
+  task: Task,
+  runs: readonly Execution[],
+  instructions: readonly TaskMessage[],
+  replies: readonly TaskMessage[],
+): readonly Turn[] => {
+  // Runs from before revisions were recorded all say 0: assume one run per instruction.
+  if (!runs.some((run) => run.instructionRevision)) {
+    const count = Math.max(runs.length, instructions.length + 1);
+    return Array.from({ length: count }, (_, turn) => ({
+      run: runs[turn],
+      fallback: turn === count - 1 ? task.resultSummary : replies[turn]?.text,
+      followUps: instructions.slice(turn, turn + 1),
+    }));
+  }
+  // A run known only from its output has no revision yet; it is the newest one.
+  const given = runs.map((run) => run.instructionRevision ?? instructions.length);
+  const before = instructions.slice(0, given[0]);
+  return [
+    ...(before.length ? [{ followUps: before }] : []),
+    ...runs.map((run, index) => {
+      const followUps = instructions.slice(given[index], given[index + 1]);
+      const isLast = index === runs.length - 1;
+      return {
+        run,
+        fallback: isLast && !followUps.length ? task.resultSummary : storedAnswer(run, replies),
+        followUps,
+      };
+    }),
+  ];
+};
+
+/** The stored reply is longer than the run's summary, which is the end of the same answer. */
+const storedAnswer = (run: Execution, replies: readonly TaskMessage[]): string | null => {
+  const summary = run.summary?.trim();
+  // The next run continues on another model; this one gave no answer.
+  if (!summary || summary === 'model_unavailable') return null;
+  return replies.find(({ text }) => text.trim().endsWith(summary))?.text ?? summary;
+};
+
 /**
  * One request as a chat: the request itself, each answer, each follow-up instruction and the
  * requests handed to subordinates, in the order they happened.
@@ -172,23 +225,17 @@ export const buildConversation = ({
     }
   };
 
-  // A run answers the instruction before it; instruction k follows the answer of turn k.
-  const turns = Math.max(runs.length, instructions.length + 1);
-  for (let turn = 0; turn < turns; turn += 1) {
-    const run = runs[turn];
+  const turns = planTurns(task, runs, instructions, replies);
+  for (const [turn, { run, fallback, followUps }] of turns.entries()) {
     const runLogs = run ? (logsByRun.get(run.id) ?? []) : [];
     const workLogs = runLogs.filter((log) => log.stream !== 'stdout');
     const running = run !== undefined && RUNNING_EXECUTIONS.has(run.status);
-    const nextInstruction = instructions[turn];
-    const isLastTurn = turn === turns - 1;
 
     addHandoffsBefore(run?.finishedAt ?? null);
     let answer = answerOf(runLogs);
     if (!answer && !running) {
       // Older output may have dropped out of the log buffer.
-      answer = describeFailure(
-        (isLastTurn ? task.resultSummary : replies[turn]?.text)?.trim() ?? '',
-      );
+      answer = describeFailure(fallback?.trim() ?? '');
     }
     if (answer) {
       entries.push({
@@ -203,13 +250,13 @@ export const buildConversation = ({
     if (running) {
       entries.push({ kind: 'typing', key: `typing:${run.id}`, agentId: task.agentId, workLogs });
     }
-    if (nextInstruction) {
+    for (const nextInstruction of followUps) {
       entries.push({
         kind: 'message',
         key: `instruction:${nextInstruction.id}`,
         speaker: { kind: 'user' },
         text: nextInstruction.text,
-        at: runs[turn + 1]?.startedAt ?? null,
+        at: turns[turn + 1]?.run?.startedAt ?? null,
         workLogs: [],
       });
     }

@@ -39,6 +39,8 @@ export type Execution = ExecutionUsage &
     exitCode: number | null;
     summary: string | null;
     sessionId?: string | null;
+    /** How many follow-up instructions the request had when this run began. */
+    instructionRevision?: number;
   }>;
 
 /** `toolName` of a request to change agents or settings. Its detail must be read before allowing. */

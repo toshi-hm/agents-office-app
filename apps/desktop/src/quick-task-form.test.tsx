@@ -131,6 +131,38 @@ describe('quick task form (#76)', () => {
     expect(created[1]).not.toHaveProperty('relay');
   });
 
+  test('assign leaves the form only once the request was accepted', async () => {
+    const steps: string[] = [];
+    let accept = false;
+    const useCases = createTaskUseCases({
+      api: {
+        createTask: async () => {
+          steps.push('create');
+          if (!accept) throw new Error('worktree を作れませんでした');
+          return { id: 't1' };
+        },
+      } as unknown as OfficeRepository,
+      store: { refresh: async () => {} } as never,
+      bridge: {} as never,
+      run: async (_key, action) =>
+        action().then(
+          () => true,
+          () => false,
+        ),
+      push: () => {},
+      visitDesk: () => steps.push('visit'),
+      showTask: () => steps.push('show'),
+      navigationMark: () => 0,
+      select: () => {},
+    });
+    // Moving to the agent unmounts the form, so a refused request must not do it.
+    expect(await useCases.assign('p1', '長い依頼文')).toBe(false);
+    expect(steps).toEqual(['create']);
+    accept = true;
+    expect(await useCases.assign('p1', '長い依頼文')).toBe(true);
+    expect(steps).toEqual(['create', 'create', 'visit', 'show']);
+  });
+
   test('renders with agents and teams for relay templates without showing relay steps initially', () => {
     const html = renderToStaticMarkup(
       createElement(QuickTaskForm, {
@@ -153,8 +185,10 @@ describe('quick task form (#76)', () => {
     const idle = renderForm(false);
     expect(idle).toContain('依頼する');
     expect(idle).not.toContain('aria-busy');
+    expect(idle).not.toContain('readonly');
     const sending = renderForm(true);
     expect(sending).toContain('aria-busy="true"');
     expect(sending).toContain('送信中…');
+    expect(sending).toContain('readOnly');
   });
 });

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useContext } from 'react';
 import type { ReactNode } from 'react';
 import type { Agent, ExecutionLog, OfficeSnapshot } from '@agents-office-app/domain';
 import type { OfficeActions } from '../../application/actions/office-actions.ts';
@@ -14,6 +14,7 @@ import { InspectorTabs, inspectorPanelId, inspectorTabId } from '../molecules/In
 import { QuickTaskForm } from '../molecules/QuickTaskForm.tsx';
 import type { VoiceSlot } from '../molecules/voice-slot.ts';
 import { renderAttachments } from './AttachmentBar.tsx';
+import { PlanDraftsContext } from './plan-drafts.ts';
 import { renderVoice } from './VoiceButton.tsx';
 import { CurrentTaskCard } from './CurrentTaskCard.tsx';
 
@@ -67,6 +68,7 @@ export const AgentInspectorBody = ({
   /** For deterministic tests; otherwise follows the clock once a minute. */
   now?: number | undefined;
 }) => {
+  const drafts = useContext(PlanDraftsContext);
   const statsClock = useNow(fixedNow === undefined, 60_000);
   const now = fixedNow ?? statsClock;
   const approvals = getPendingApprovals(snapshot.approvals, agent.id);
@@ -113,6 +115,7 @@ export const AgentInspectorBody = ({
               key={approval.id}
               approval={approval}
               agents={snapshot.agents}
+              drafts={drafts}
               busy={actions.isBusy(`approval:${approval.id}`)}
               onDecide={actions.decide}
             />

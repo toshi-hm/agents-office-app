@@ -18,6 +18,8 @@ import { useTraySync } from '../../application/hooks/useTraySync.ts';
 import { useVoiceSetup } from '../../application/hooks/useVoiceSetup.ts';
 import { useWindowMode } from '../../application/hooks/useWindowMode.ts';
 import { stepAgentId } from '../../domain/agent/group-agents.ts';
+import { dropSettledDrafts } from '../../domain/approval/delegation-plan.ts';
+import type { PlanDrafts } from '../../domain/approval/delegation-plan.ts';
 import { getPendingApprovals } from '../../domain/approval/pending-approvals.ts';
 import type { TauriBridge } from '../../domain/ports/desktop-bridge.ts';
 import type { PaletteItem } from '../../domain/shell/command-palette.ts';
@@ -33,6 +35,7 @@ import { UpdateNotice } from '../molecules/UpdateNotice.tsx';
 import { CommandPalette } from '../organisms/CommandPalette.tsx';
 import { AttachmentContext } from '../organisms/AttachmentBar.tsx';
 import { OfficeDialogs } from '../organisms/OfficeDialogs.tsx';
+import { PlanDraftsContext } from '../organisms/plan-drafts.ts';
 import { ShortcutsModal } from '../organisms/ShortcutsModal.tsx';
 import { VoiceContext } from '../organisms/VoiceButton.tsx';
 import { FullOfficePage } from './FullOfficePage.tsx';
@@ -47,6 +50,10 @@ export const OfficePage = ({ bridge }: { bridge: TauriBridge }) => {
   const notify = useNotifications(bridge, push);
   const { api, store, state } = useOffice(bridge, notify);
   const { snapshot, connection, error } = state;
+  const [planDrafts] = useState<PlanDrafts>(() => new Map());
+  useEffect(() => {
+    if (snapshot) dropSettledDrafts(planDrafts, snapshot.approvals);
+  }, [planDrafts, snapshot]);
   const speeches = useSpeeches(snapshot, state.logs);
   const { busy, run, fail } = useActionRunner(push);
   const {
@@ -258,7 +265,9 @@ export const OfficePage = ({ bridge }: { bridge: TauriBridge }) => {
   );
   return (
     <TemplateContext value={{ api, agents: snapshot?.agents ?? [], teams: snapshot?.teams ?? [] }}>
-      <AttachmentContext value={attachments}>{page}</AttachmentContext>
+      <AttachmentContext value={attachments}>
+        <PlanDraftsContext value={planDrafts}>{page}</PlanDraftsContext>
+      </AttachmentContext>
     </TemplateContext>
   );
 };

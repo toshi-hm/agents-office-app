@@ -1,7 +1,21 @@
 import { MAX_DELEGATIONS, getDelegates } from '@agents-office-app/domain';
-import type { Agent, DelegationPlanItem } from '@agents-office-app/domain';
+import type { Agent, ApprovalRequest, DelegationPlanItem } from '@agents-office-app/domain';
 
 export type EditableDelegationRow = DelegationPlanItem & Readonly<{ key: number }>;
+
+/** Edited rows by approval id. */
+export type PlanDrafts = Map<string, readonly EditableDelegationRow[]>;
+
+/** Forgets the edits of approvals that were answered or expired. */
+export const dropSettledDrafts = (
+  drafts: PlanDrafts,
+  approvals: readonly Pick<ApprovalRequest, 'id' | 'status'>[],
+): void => {
+  const pending = new Set(
+    approvals.flatMap(({ id, status }) => (status === 'pending' ? [id] : [])),
+  );
+  for (const id of drafts.keys()) if (!pending.has(id)) drafts.delete(id);
+};
 
 export const createDelegationRows = (
   items: readonly DelegationPlanItem[],

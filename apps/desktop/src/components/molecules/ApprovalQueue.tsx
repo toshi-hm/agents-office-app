@@ -5,18 +5,21 @@ import type {
   ApprovalRequest,
   DelegationPlanItem,
 } from '@agents-office-app/domain';
+import type { PlanDrafts } from '../../domain/approval/delegation-plan.ts';
 import { ApprovalCard } from './ApprovalCard.tsx';
 
 /** Every pending approval in the office, oldest first. */
 export const ApprovalQueue = ({
   approvals,
   agents,
+  drafts,
   isApprovalBusy,
   onDecide,
   onSelectAgent,
 }: {
   approvals: readonly ApprovalRequest[];
   agents: readonly Agent[];
+  drafts?: PlanDrafts | undefined;
   isApprovalBusy: (approvalId: string) => boolean;
   onDecide: (
     approvalId: string,
@@ -41,6 +44,7 @@ export const ApprovalQueue = ({
             approval={approval}
             agents={agents}
             agentName={names.get(approval.agentId) ?? '社員'}
+            drafts={drafts}
             busy={isApprovalBusy(approval.id)}
             onDecide={onDecide}
             onSelectAgent={onSelectAgent}

@@ -29,6 +29,81 @@ const run = (id: string, patch: Partial<Execution> = {}): Execution => ({
 });
 
 describe('buildConversation', () => {
+  const handedOut = {
+    task: task('t1', {
+      prompt: '調べて',
+      status: 'succeeded',
+      resultSummary: '追加への答え',
+      messages: [
+        { id: 1, kind: 'reply', text: '詳しい前置き\n最終回答' },
+        { id: 2, kind: 'instruction', text: '追加指示A' },
+      ],
+    }),
+    // The first run handed work out and the second reported: two runs before the instruction.
+    executions: [
+      run('e1', { summary: '分担しました', instructionRevision: 0 }),
+      run('e2', {
+        startedAt: '2026-11-30T00:02:00.000Z',
+        summary: '最終回答',
+        instructionRevision: 0,
+      }),
+      run('e3', {
+        startedAt: '2026-11-30T00:04:00.000Z',
+        summary: '追加への答え',
+        instructionRevision: 1,
+      }),
+    ],
+    subtasks: [],
+  };
+
+  test('puts an instruction after the answer it replies to when a request took several runs', () => {
+    const texts = (logs: Parameters<typeof buildConversation>[0]['logs']) =>
+      buildConversation({ ...handedOut, logs }).map((entry) => entry.kind === 'message' && entry);
+    expect(
+      texts([
+        log(1, { executionId: 'e1', text: '分担しました' }),
+        log(2, { executionId: 'e2', text: '最終回答' }),
+        log(3, { executionId: 'e3', text: '追加への答え' }),
+      ]),
+    ).toMatchObject([
+      { text: '調べて' },
+      { text: '分担しました' },
+      { text: '最終回答' },
+      { text: '追加指示A', at: '2026-11-30T00:04:00.000Z' },
+      { text: '追加への答え' },
+    ]);
+    // Without logs each run keeps its own answer, in full where a stored reply has it.
+    expect(texts([])).toMatchObject([
+      { text: '調べて' },
+      { text: '分担しました' },
+      { text: '詳しい前置き\n最終回答' },
+      { text: '追加指示A' },
+      { text: '追加への答え' },
+    ]);
+  });
+
+  test('shows instructions sent before the first run and those still waiting', () => {
+    const entries = buildConversation({
+      task: task('t1', {
+        prompt: '調べて',
+        status: 'running',
+        messages: [
+          { id: 1, kind: 'instruction', text: '開始前の補足' },
+          { id: 2, kind: 'instruction', text: '作業中の補足' },
+        ],
+      }),
+      executions: [run('e1', { status: 'active', finishedAt: null, instructionRevision: 1 })],
+      logs: [],
+      subtasks: [],
+    });
+    expect(entries.map((e) => (e.kind === 'message' ? e.text : e.kind))).toEqual([
+      '調べて',
+      '開始前の補足',
+      'typing',
+      '作業中の補足',
+    ]);
+  });
+
   test('alternates the request, answers and follow-up instructions with their speakers', () => {
     const entries = buildConversation({
       task: task('t1', {
