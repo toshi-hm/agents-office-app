@@ -268,7 +268,7 @@ export const buildResumePrompt = (
   // Reopening a stopped request resets its rounds, but subtasks that ended meanwhile are unseen.
   const unseen = db
     .listChildren(task.id)
-    .some((child) => child.completedAt !== null && child.completedAt >= previous.startedAt);
+    .some((child) => child.completedAt !== null && child.completedAt > previous.startedAt);
   const reports =
     rounds > 0 || unseen
       ? subtaskReports(
