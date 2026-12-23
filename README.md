@@ -234,6 +234,8 @@ bun run lint
 bun run fmt:check
 ```
 
+画面のクリックや入力を確かめるテストは、`apps/desktop/src/app-interaction.test.ts` にあります。`test-app.ts` の `mountApp` で実際の `App` を happy-dom にマウントし、バックエンドの応答はテスト側で用意します。DOM が必要なテストファイルにだけ、先頭に `// @vitest-environment happy-dom` を書きます。表示内容だけを確かめるテストは、これまでどおり DOM なしで `renderToStaticMarkup` を使います。WKWebView 固有の動作は対象外です。
+
 コードを整形するときは `bun run fmt`（または `bun fmt`）を実行します。lint と整形の設定はリポジトリ直下の `bunfig.toml` で管理しています。
 
 ## ライセンス
