@@ -15,8 +15,8 @@ import { canonicalPath, type ProjectWorktreeTaskRow } from '../db/tasks.ts';
 import { withWorktreeLock } from '../http/routes/changes.ts';
 import {
   cleanupMergedWorktree,
-  hasIgnoredUntrackedFiles,
   hasUnmergedStagedChanges,
+  listIgnoredEntries,
   snapshotWorktree,
 } from './changes.ts';
 import { gitAsync, isInsideDirectory } from './git.ts';
@@ -103,12 +103,9 @@ const readDirty = async (target: string, mergedCommit?: string): Promise<boolean
       const merged = await gitAsync(['-C', target, 'rev-parse', `${mergedCommit}^{tree}`]);
       if (!merged.success) return true;
       if ((await snapshotWorktree(target)) !== merged.stdout.trim()) return true;
-      // Ignored files and staged index changes are invisible to the snapshot, but deleting the
-      // worktree would destroy them.
-      return (
-        (await hasUnmergedStagedChanges(target, mergedCommit)) ||
-        (await hasIgnoredUntrackedFiles(target))
-      );
+      // Staged index changes are invisible to the snapshot, but deleting the worktree would
+      // destroy them. Ignored files are too; they are reported apart, in `ignored`.
+      return await hasUnmergedStagedChanges(target, mergedCommit);
     } catch {
       return true;
     }
@@ -337,11 +334,11 @@ export const listProjectWorktrees = async (
   const { candidates, repoGithub } = await collectCandidates(project, tasks);
   const items = await Promise.all(
     [...candidates.values()].map(async (candidate): Promise<ProjectWorktree> => {
-      const [dirty, divergence, fallbackCreatedAt, lastActivityAt] = await Promise.all([
-        readDirty(
-          candidate.target,
-          candidate.resolved === 'merge' ? candidate.mergedCommit : undefined,
-        ),
+      const mergedCommit = candidate.resolved === 'merge' ? candidate.mergedCommit : undefined;
+      const [dirty, ignored, divergence, fallbackCreatedAt, lastActivityAt] = await Promise.all([
+        readDirty(candidate.target, mergedCommit),
+        // Null when git cannot tell, which counts as unsafe to delete.
+        mergedCommit ? listIgnoredEntries(candidate.target).catch(() => null) : [],
         readAheadBehind(candidate.target, candidate.original),
         candidate.tasks.size > 0 ? Promise.resolve('') : readCreatedAtFallback(candidate.target),
         readLastActivityAt(candidate.target, [...candidate.tasks.values()]),
@@ -367,7 +364,8 @@ export const listProjectWorktrees = async (
         ...(lastActivityAt ? { lastActivityAt } : {}),
         resolved: candidate.resolved,
         mergedCommit: candidate.mergedCommit,
-        dirty,
+        dirty: dirty || ignored === null,
+        ...(ignored?.length ? { ignored } : {}),
         ahead: divergence.ahead,
         behind: divergence.behind,
         ...(unreachable !== undefined ? { unreachable } : {}),
@@ -383,7 +381,8 @@ export const listProjectWorktrees = async (
 
 /**
  * Merged worktrees untouched for at least `olderThanDays` days and still safe to delete: the
- * merged snapshot matches, no unmerged commits remain, and no active request uses them.
+ * merged snapshot matches, no unmerged commits or ignored files remain, and no active request uses
+ * them.
  */
 export const staleMergedWorktrees = (
   worktrees: readonly ProjectWorktree[],
@@ -398,6 +397,7 @@ export const staleMergedWorktrees = (
         Boolean(worktree.original) &&
         !worktree.inUse &&
         !worktree.dirty &&
+        !worktree.ignored?.length &&
         worktree.ahead === 0 &&
         !worktree.otherProject?.name &&
         Boolean(worktree.lastActivityAt) &&
@@ -517,6 +517,12 @@ export const deleteProjectWorktree = async (
     throw new OfficeError(
       409,
       'この worktree には未コミットの変更か未マージのコミットがあります。失われてもよいことを確認してから削除してください',
+    );
+  }
+  if (!force && found.ignored?.length) {
+    throw new OfficeError(
+      409,
+      'この worktree には Git の管理対象外のファイルがあります。失われてもよいことを確認してから削除してください',
     );
   }
   await withWorktreeLock(found.target, async () => {

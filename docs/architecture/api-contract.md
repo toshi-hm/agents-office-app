@@ -58,7 +58,7 @@ CLI 自身の出力や未知の診断文は翻訳せず、調査用のログに�
 | `POST` | `/api/tasks/:id/retry` | Yes | - | `201 { task: Task }` / `404` if the original is missing / `409` if ineligible |
 | `GET` | `/api/tasks/:id/logs` | Yes | `?limit=200` | `200 { logs: ExecutionLog[] }` |
 | `GET` | `/api/tasks/:id/changes` | Yes | - | `200 ChangeSummary[]` (one per worktree; merged worktrees include `canCleanup` only when the tree still matches the merged commit with no unmerged commits) / `409` unless the task succeeded |
-| `POST` | `/api/tasks/:id/changes` | Yes | `ChangeAction` `{ action: "open" \| "diff" \| "merge" \| "discard" \| "cleanup", branch, version, file? }` | `200 ChangeSummary[]` (the acted-on worktree; `cleanup` removes a merged worktree and its `agents-office/*` branch after re-verifying it matches the merged commit) / `404` if the worktree is missing / `409` unless the task succeeded, while another task uses the worktree, or while another change is in progress |
+| `POST` | `/api/tasks/:id/changes` | Yes | `ChangeAction` `{ action: "open" \| "diff" \| "merge" \| "discard" \| "cleanup", branch, version, file?, discardIgnored? }` | `200 ChangeSummary[]` (the acted-on worktree; `cleanup` removes a merged worktree and its `agents-office/*` branch after re-verifying it matches the merged commit) / `404` if the worktree is missing / `409` unless the task succeeded, while another task uses the worktree, or while another change is in progress |
 | `GET` | `/api/agents/:id/logs` | Yes | `?limit=200` | `200 { logs: ExecutionLog[] }` |
 | `POST` | `/api/approvals/:id/decide` | Yes | `DecideApprovalInput` (`decision`, and optional `delegations` when allowing `delegation.plan`) | `200 { approval: ApprovalRequest }` |
 | `GET` | `/api/templates` | Yes | - | `200 { templates: PromptTemplate[] }` (each template includes `relay: RelayStep[]`; steps whose agent was deleted are omitted) |
@@ -98,8 +98,8 @@ so the agent can read the attached content. These fallback paths refer to the or
 edits to them affect that checkout.
 
 `ProjectWorktree` includes the optional DB `resolved` and `mergedCommit` fields. For a resolved
-merge with a recorded commit, `dirty` compares the current working tree (including untracked and
-ignored files) with that commit's tree using a temporary index, leaving the real index and HEAD
+merge with a recorded commit, `dirty` compares the current working tree (including untracked
+files, but not ignored ones) with that commit's tree using a temporary index, leaving the real index and HEAD
 unchanged. Equal trees are shown as merged and can be deleted without a loss warning when no
 unmerged commits remain.
 Later edits, missing merge objects, or a failed comparison remain unsafe to delete without force.
@@ -114,9 +114,12 @@ is `false`, the UI omits the loss warning and deletes without `force=1`; when `u
 greater than `0` or `null`, deletion warns and requires `force=1`.
 
 Merged worktrees are cleaned up only after re-verifying that the current branch, repository, and
-working tree (including untracked and ignored files) still match the recorded `mergedCommit` with
-zero commits ahead of the original branch; a worktree containing ignored untracked files is never
-cleaned up. A merged `ChangeSummary` carries `canCleanup` (and a fresh `version`) only in that
+working tree (including untracked files) still match the recorded `mergedCommit` with
+zero commits ahead of the original branch. Untracked files that Git ignores (`node_modules/`, `.env`)
+are not part of the merge, so they are listed in `ignored` (on `ChangeSummary` and `ProjectWorktree`,
+a wholly ignored folder as one entry) instead of counting as uncommitted changes: automatic and bulk
+cleanup skip such a worktree, `cleanup` needs `discardIgnored: true` with a `version` that covers the
+listed entries, and `DELETE` needs `force=1`. A merged `ChangeSummary` carries `canCleanup` (and a fresh `version`) only in that
 state, so the UI offers one-click `cleanup`; when `settings.autoDeleteMergedWorktree` is on, a
 successful `merge` deletes the worktree and its `agents-office/*` branch immediately if it is safe
 (a failed auto-delete leaves the merge and the one-click option intact). `ProjectWorktree` carries

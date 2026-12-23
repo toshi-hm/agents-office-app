@@ -42,6 +42,7 @@ export const staleMergedWorktrees = (
         Boolean(worktree.original) &&
         !worktree.inUse &&
         !worktree.dirty &&
+        !worktree.ignored?.length &&
         worktree.ahead === 0 &&
         !worktree.otherProject?.name &&
         Boolean(worktree.lastActivityAt) &&
@@ -53,12 +54,28 @@ export const staleMergedWorktrees = (
 export const defaultWorktreePrTitle = (worktree: ProjectWorktree): string =>
   worktree.tasks[0]?.title || worktree.branch;
 
+/** Names the ignored entries a deletion would lose, with the count when there are many. */
+export const describeIgnored = (ignored: readonly string[]): string => {
+  const names = ignored.slice(0, 3).join('、');
+  return `Git の管理対象外のファイル（${names}${ignored.length > 3 ? ` ほか ${ignored.length - 3} 件` : ''}）`;
+};
+
 /**
  * What deleting a worktree would also throw away, or null when nothing would be lost. Deleting
  * removes the worktree with `--force` and its branch with `-D`, so uncommitted changes and commits
  * not on the original branch are gone for good (#100).
  */
 export const worktreeDeleteLoss = (
+  worktree: Pick<ProjectWorktree, 'dirty' | 'ahead' | 'unreachable' | 'ignored'>,
+): string | null => {
+  const losses = [
+    trackedLoss(worktree),
+    worktree.ignored?.length ? describeIgnored(worktree.ignored) : null,
+  ].filter((loss) => loss !== null);
+  return losses.length ? losses.join('と、') : null;
+};
+
+const trackedLoss = (
   worktree: Pick<ProjectWorktree, 'dirty' | 'ahead' | 'unreachable'>,
 ): string | null => {
   // #133, #150: without an original branch to compare with, rely on `unreachable` (commits that
