@@ -158,10 +158,11 @@ export const createExecutionQueries = (
           workspacePath: string;
           sessionId: string | null;
           instructionRevision: number;
+          startedAt: string;
         },
         [string, string]
       >(
-        `SELECT provider, model, workspacePath, sessionId, instructionRevision
+        `SELECT provider, model, workspacePath, sessionId, instructionRevision, startedAt
         FROM executions
         WHERE taskId = ? AND id != ?
         ORDER BY startedAt DESC, rowid DESC`,
@@ -179,6 +180,7 @@ export const createExecutionQueries = (
         return {
           sessionId: row.sessionId,
           instructionRevision: row.instructionRevision,
+          startedAt: row.startedAt,
         };
       }
     }

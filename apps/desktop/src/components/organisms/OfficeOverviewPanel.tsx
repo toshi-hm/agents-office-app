@@ -1,3 +1,4 @@
+import { useContext } from 'react';
 import { formatUsage } from '../../domain/shared/format-usage.ts';
 import { TemplatePicker } from './TemplatePicker.tsx';
 import type { OfficeSnapshot } from '@agents-office-app/domain';
@@ -9,6 +10,7 @@ import { DemoCard } from '../molecules/DemoCard.tsx';
 import { OfficeStats } from '../molecules/OfficeStats.tsx';
 import { QuickTaskForm } from '../molecules/QuickTaskForm.tsx';
 import { renderAttachments } from './AttachmentBar.tsx';
+import { PlanDraftsContext } from './plan-drafts.ts';
 import { renderVoice } from './VoiceButton.tsx';
 
 /** Shown in the inspector while no agent is selected. */
@@ -19,6 +21,7 @@ export const OfficeOverviewPanel = ({
   snapshot: OfficeSnapshot;
   actions: OfficeActions;
 }) => {
+  const drafts = useContext(PlanDraftsContext);
   const approvals = getPendingApprovals(snapshot.approvals);
   const counts = countByActivity(snapshot);
   const president = snapshot.agents.find((agent) => agent.role === 'president');
@@ -63,6 +66,7 @@ export const OfficeOverviewPanel = ({
       <ApprovalQueue
         approvals={approvals}
         agents={snapshot.agents}
+        drafts={drafts}
         isApprovalBusy={(approvalId) => actions.isBusy(`approval:${approvalId}`)}
         onDecide={actions.decide}
         onSelectAgent={actions.select}

@@ -1300,6 +1300,9 @@ describe('stale merged worktree cleanup (#146)', () => {
     expect(staleMergedWorktrees([staleCandidate()], now, 7)).toHaveLength(1);
     expect(staleMergedWorktrees([staleCandidate()], now, 30)).toHaveLength(0);
     expect(staleMergedWorktrees([staleCandidate({ dirty: true })], now, 7)).toHaveLength(0);
+    expect(
+      staleMergedWorktrees([staleCandidate({ ignored: ['node_modules/'] })], now, 7),
+    ).toHaveLength(0);
     expect(staleMergedWorktrees([staleCandidate({ ahead: 1 })], now, 7)).toHaveLength(0);
     expect(staleMergedWorktrees([staleCandidate({ inUse: true })], now, 7)).toHaveLength(0);
     expect(staleMergedWorktrees([staleCandidate({ resolved: undefined })], now, 7)).toHaveLength(0);
@@ -1356,7 +1359,7 @@ describe('stale merged worktree cleanup (#146)', () => {
         db.listTasksForWorktrees(),
         db.worktreesInUse,
       );
-      expect(listed[0]).toMatchObject({ resolved: 'merge', dirty: true });
+      expect(listed[0]).toMatchObject({ resolved: 'merge', dirty: false, ignored: ['local.txt'] });
       const result = await bulkCleanupMergedWorktrees(
         project,
         db.listTasksForWorktrees(),
@@ -1367,6 +1370,20 @@ describe('stale merged worktree cleanup (#146)', () => {
       expect(result.deleted).toEqual([]);
       expect(existsSync(tree.target)).toBe(true);
       expect(existsSync(join(tree.target, 'local.txt'))).toBe(true);
+
+      const remove = (force: boolean) =>
+        deleteProjectWorktree(
+          project,
+          tree.target,
+          db.listTasksForWorktrees(),
+          db.worktreesInUse,
+          () => {},
+          force,
+        );
+      await expect(remove(false)).rejects.toThrow('管理対象外のファイル');
+      expect(existsSync(join(tree.target, 'local.txt'))).toBe(true);
+      await remove(true);
+      expect(existsSync(tree.target)).toBe(false);
     } finally {
       db.close();
     }

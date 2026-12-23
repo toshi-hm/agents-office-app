@@ -88,7 +88,6 @@ export const createTaskUseCases = ({
     }),
   assign: (agentId, prompt, projectId, relay) =>
     run(`assign:${agentId}`, async () => {
-      visitDesk(agentId);
       const mark = navigationMark();
       const text = prompt.trim();
       const title = deriveTaskTitle(text);
@@ -106,7 +105,11 @@ export const createTaskUseCases = ({
       push({ tone: 'success', title: '仕事を依頼しました', body: title, agentId });
       // A follow-up instruction should go to the request just sent, not to older work, unless the
       // user has moved on to something else meanwhile. It shows as loading until the refresh.
-      if (navigationMark() === mark) showTask(agentId, task.id);
+      // Moving there only now keeps the form, with everything typed, when sending fails.
+      if (navigationMark() === mark) {
+        visitDesk(agentId);
+        showTask(agentId, task.id);
+      }
       await store.refresh();
     }),
 });

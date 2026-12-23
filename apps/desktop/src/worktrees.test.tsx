@@ -110,6 +110,7 @@ describe('stale merged worktree selection (#146)', () => {
     expect(staleMergedWorktrees([merged], now, 30)).toEqual([]);
     expect(staleMergedWorktrees([{ ...merged, dirty: true }], now, 7)).toEqual([]);
     expect(staleMergedWorktrees([{ ...merged, inUse: true }], now, 7)).toEqual([]);
+    expect(staleMergedWorktrees([{ ...merged, ignored: ['node_modules/'] }], now, 7)).toEqual([]);
   });
 });
 
@@ -143,6 +144,15 @@ describe('worktree deletion warnings (#100)', () => {
     expect(worktreeDeleteLoss({ dirty: true, ahead: 3 })).toBe(
       '未コミットの変更と未マージの 3 コミット',
     );
+  });
+
+  test('names ignored files apart from uncommitted changes', () => {
+    expect(worktreeDeleteLoss({ dirty: false, ahead: 0, ignored: ['node_modules/'] })).toBe(
+      'Git の管理対象外のファイル（node_modules/）',
+    );
+    expect(
+      worktreeDeleteLoss({ dirty: true, ahead: 0, ignored: ['.env', 'a/', 'b/', 'c/', 'd/'] }),
+    ).toBe('未コミットの変更と、Git の管理対象外のファイル（.env、a/、b/ ほか 2 件）');
   });
 
   test('the delete button says what is lost', () => {

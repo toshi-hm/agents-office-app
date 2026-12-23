@@ -15,12 +15,14 @@ import {
   toDelegationPlan,
   updateDelegationRow,
 } from '../../domain/approval/delegation-plan.ts';
+import type { EditableDelegationRow, PlanDrafts } from '../../domain/approval/delegation-plan.ts';
 import { formatRelativeTime } from '../../domain/shared/format-utils.ts';
 
 export const ApprovalCard = ({
   approval,
   agents = [],
   agentName,
+  drafts,
   busy,
   onDecide,
   onSelectAgent,
@@ -30,6 +32,8 @@ export const ApprovalCard = ({
   agents?: readonly Agent[] | undefined;
   /** Shown as a link to the agent when the card is outside that agent's inspector. */
   agentName?: string | undefined;
+  /** Where edits to a plan outlive this card, which goes away with the selected agent. */
+  drafts?: PlanDrafts | undefined;
   busy: boolean;
   onDecide: (
     approvalId: string,
@@ -40,7 +44,13 @@ export const ApprovalCard = ({
 }) => {
   const initialPlan =
     approval.toolName === PLAN_APPROVAL_TOOL ? parseDelegationPlan(approval.detail) : null;
-  const [rows, setRows] = useState(() => (initialPlan ? createDelegationRows(initialPlan) : null));
+  const [rows, setRows] = useState<readonly EditableDelegationRow[] | null>(() =>
+    initialPlan ? (drafts?.get(approval.id) ?? createDelegationRows(initialPlan)) : null,
+  );
+  const saveRows = (next: readonly EditableDelegationRow[]) => {
+    drafts?.set(approval.id, next);
+    setRows(next);
+  };
   const isPlan = rows !== null;
   const canAllow = !busy && (!isPlan || canApproveDelegationRows(rows));
 
@@ -79,12 +89,8 @@ export const ApprovalCard = ({
                       value={row.to}
                       disabled={busy}
                       onChange={(event) =>
-                        setRows((current) =>
-                          current
-                            ? updateDelegationRow(current, row.key, {
-                                to: event.currentTarget.value,
-                              })
-                            : current,
+                        saveRows(
+                          updateDelegationRow(rows, row.key, { to: event.currentTarget.value }),
                         )
                       }
                     >
@@ -103,11 +109,7 @@ export const ApprovalCard = ({
                       className="button button--danger-quiet approval__plan-remove"
                       aria-label="この割り当てを削除"
                       disabled={busy}
-                      onClick={() =>
-                        setRows((current) =>
-                          current ? removeDelegationRow(current, row.key) : current,
-                        )
-                      }
+                      onClick={() => saveRows(removeDelegationRow(rows, row.key))}
                     >
                       <Trash2 size={13} aria-hidden="true" />
                     </button>
@@ -121,12 +123,8 @@ export const ApprovalCard = ({
                     aria-invalid={row.title.trim().length === 0}
                     disabled={busy}
                     onChange={(event) =>
-                      setRows((current) =>
-                        current
-                          ? updateDelegationRow(current, row.key, {
-                              title: event.currentTarget.value,
-                            })
-                          : current,
+                      saveRows(
+                        updateDelegationRow(rows, row.key, { title: event.currentTarget.value }),
                       )
                     }
                   />
@@ -138,12 +136,10 @@ export const ApprovalCard = ({
                     aria-invalid={row.instructions.trim().length === 0}
                     disabled={busy}
                     onChange={(event) =>
-                      setRows((current) =>
-                        current
-                          ? updateDelegationRow(current, row.key, {
-                              instructions: event.currentTarget.value,
-                            })
-                          : current,
+                      saveRows(
+                        updateDelegationRow(rows, row.key, {
+                          instructions: event.currentTarget.value,
+                        }),
                       )
                     }
                   />

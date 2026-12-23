@@ -4,6 +4,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { PLAN_APPROVAL_TOOL, serializeDelegationPlan } from '@agents-office-app/domain';
 import type { OfficeActions } from './application/actions/office-actions.ts';
 import { ApprovalCard } from './components/molecules/ApprovalCard.tsx';
+import { dropSettledDrafts, type PlanDrafts } from './domain/approval/delegation-plan.ts';
 import { ChatComposer } from './components/molecules/ChatComposer.tsx';
 import { MiniPopoverActions } from './components/molecules/MiniPopoverActions.tsx';
 import { AttachmentBar, AttachmentContext } from './components/organisms/AttachmentBar.tsx';
@@ -696,6 +697,37 @@ describe('delegation plan approval UI', () => {
     expect(html).toContain('仕様確認');
     expect(html).toContain('API 仕様を確認する');
     expect(html).toContain('aria-label="この割り当てを削除"');
+  });
+
+  test('a card that comes back shows the edited plan, until the approval is settled', () => {
+    const plan = approval('ap-plan', {
+      toolName: PLAN_APPROVAL_TOOL,
+      detail: serializeDelegationPlan([
+        { to: 'a1', title: '残す仕事', instructions: 'x' },
+        { to: 'a1', title: '消した仕事', instructions: 'y' },
+      ]),
+    });
+    const drafts: PlanDrafts = new Map([
+      ['ap-plan', [{ key: 0, to: 'a1', title: '直した件名', instructions: 'x' }]],
+    ]);
+    const render = () =>
+      renderToStaticMarkup(
+        createElement(ApprovalCard, {
+          approval: plan,
+          agents: busy.agents,
+          drafts,
+          busy: false,
+          onDecide: noop,
+        }),
+      );
+    expect(render()).toContain('直した件名');
+    expect(render()).not.toContain('消した仕事');
+
+    dropSettledDrafts(drafts, [plan]);
+    expect(drafts.size).toBe(1);
+    dropSettledDrafts(drafts, [{ ...plan, status: 'approved' }]);
+    expect(drafts.size).toBe(0);
+    expect(render()).toContain('消した仕事');
   });
 
   test('opens full office review from MiniPopoverActions for delegation.plan approvals', () => {

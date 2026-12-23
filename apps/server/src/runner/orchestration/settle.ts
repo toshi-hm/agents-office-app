@@ -12,6 +12,7 @@ import type {
   Execution,
   Task,
 } from '@agents-office-app/domain';
+import { localDayKey } from '../../local-day.ts';
 import type { ProfileStore } from '../../profiles/profile-store.ts';
 import { isModelUnavailable } from '../detect-unavailable.ts';
 import type { ExecutionResult, RunContext } from '../types.ts';
@@ -59,7 +60,7 @@ const journal = (
   if (!profiles) return;
   record(context, execution, () => {
     const agent = context.db.requireAgent(execution.agentId);
-    const date = new Date().toISOString().slice(0, 10);
+    const date = localDayKey(new Date());
     profiles.append(
       agent,
       'memory/journal.md',

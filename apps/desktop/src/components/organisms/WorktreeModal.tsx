@@ -139,6 +139,12 @@ export const WorktreeModal = ({
   };
 
   const stale = staleMergedWorktrees(worktrees, new Date(), staleDays);
+  const keptForIgnored =
+    staleMergedWorktrees(
+      worktrees.map(({ ignored: _, ...worktree }) => worktree),
+      new Date(),
+      staleDays,
+    ).length - stale.length;
 
   const handleCleanupStale = async () => {
     const result = await runOnTarget('', () =>
@@ -227,6 +233,12 @@ export const WorktreeModal = ({
               {stale.length} 件をまとめて削除
             </ConfirmButton>
           </div>
+          {keptForIgnored > 0 && (
+            <p className="field-hint">
+              Git の管理対象外のファイル（node_modules など）が残っている {keptForIgnored}{' '}
+              件は、まとめて削除されません。下の一覧から個別に削除できます。
+            </p>
+          )}
           {stale.length > 0 && (
             <ul className="worktree-list">
               {stale.map((worktree) => (

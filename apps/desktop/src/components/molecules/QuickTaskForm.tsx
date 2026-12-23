@@ -73,8 +73,9 @@ export const QuickTaskForm = ({
         relay.length ? relay : undefined,
       )
     ) {
-      setDraft({ prompt: '', relay: [] });
-      setAttached([]);
+      // Only what was sent: anything added meanwhile is for the next request.
+      setDraft((current) => (current === draft ? { prompt: '', relay: [] } : current));
+      setAttached((current) => (current === attached ? [] : current));
     }
   };
   return (
@@ -83,6 +84,8 @@ export const QuickTaskForm = ({
       <textarea
         value={prompt}
         rows={3}
+        // Success may move on to the request's conversation, which would drop a new draft.
+        readOnly={busy}
         placeholder={`${agent.displayName}にお願いしたいこと…`}
         aria-label={`${agent.displayName}への依頼内容`}
         onChange={(event) => setPrompt(event.currentTarget.value)}

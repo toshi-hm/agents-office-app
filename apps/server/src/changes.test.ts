@@ -591,10 +591,16 @@ test('ignored untracked files block merged cleanup like untracked ones (#173)', 
   expect(merged).toMatchObject({ resolved: 'merge', canCleanup: true, worktreeDeleted: false });
   // `git add -A` skips ignored files, so without an explicit check this would pass the hash.
   await writeFile(join(tree.target, 'local.txt'), 'secret\n');
-  expect(await reviewChanges(tree)).toMatchObject({ resolved: 'merge', canCleanup: false });
+  const blocked = await reviewChanges(tree);
+  expect(blocked).toMatchObject({ resolved: 'merge', canCleanup: false, ignored: ['local.txt'] });
+  const cleanup = { branch: tree.branch, action: 'cleanup' } as const;
+  // What the person saw did not include the ignored file.
   await expect(
-    reviewChanges(tree, { branch: tree.branch, version: merged.version, action: 'cleanup' }),
-  ).rejects.toThrow('未マージの変更');
+    reviewChanges(tree, { ...cleanup, version: merged.version, discardIgnored: true }),
+  ).rejects.toThrow('変更内容が更新されました');
+  await expect(reviewChanges(tree, { ...cleanup, version: blocked.version })).rejects.toThrow(
+    '管理対象外のファイル',
+  );
   expect(existsSync(tree.target)).toBe(true);
   expect(existsSync(join(tree.target, 'local.txt'))).toBe(true);
   await rm(join(tree.target, 'local.txt'));
@@ -605,6 +611,39 @@ test('ignored untracked files block merged cleanup like untracked ones (#173)', 
     action: 'cleanup',
   });
   expect(deleted).toMatchObject({ resolved: 'merge', worktreeDeleted: true, canCleanup: false });
+  expect(existsSync(tree.target)).toBe(false);
+});
+
+test('a merged worktree with ignored folders is deleted once the person agrees', async () => {
+  const repo = await initRepo();
+  await writeFile(join(repo, '.gitignore'), 'node_modules/\n.env\n');
+  await git(repo, 'add', '.gitignore');
+  await git(repo, 'commit', '-m', 'ignore');
+  const { worktrees } = await checkoutWorktrees([repo], join(root, 'trees'));
+  const tree = worktrees[0]!;
+  await writeFile(join(tree.target, 'a'), 'merged\n');
+  await mkdir(join(tree.target, 'node_modules', 'pkg'), { recursive: true });
+  await writeFile(join(tree.target, 'node_modules', 'pkg', 'index.js'), '1\n');
+  const card = await reviewChanges(tree);
+  // Automatic deletion must not take the ignored files with it.
+  const merged = await reviewChanges(tree, { ...card, action: 'merge' }, { autoDelete: true });
+  expect(merged).toMatchObject({
+    canCleanup: false,
+    worktreeDeleted: false,
+    ignored: ['node_modules/'],
+  });
+  tree.resolved = 'merge';
+  const cleanup = { branch: tree.branch, action: 'cleanup', discardIgnored: true } as const;
+  // Another ignored file after the confirmation was shown needs a new confirmation.
+  await writeFile(join(tree.target, '.env'), 'KEY=1\n');
+  await expect(reviewChanges(tree, { ...cleanup, version: merged.version })).rejects.toThrow(
+    '変更内容が更新されました',
+  );
+  const listed = await reviewChanges(tree);
+  expect(listed.ignored).toEqual(['.env', 'node_modules/']);
+  expect(await reviewChanges(tree, { ...cleanup, version: listed.version })).toMatchObject({
+    worktreeDeleted: true,
+  });
   expect(existsSync(tree.target)).toBe(false);
 });
 

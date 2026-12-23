@@ -42,14 +42,16 @@ const openText = async (path: string) => {
 };
 
 type MergedCleanupState =
-  Readonly<{ safe: true; head: string; version: string }> | Readonly<{ safe: false }>;
+  | Readonly<{ safe: true; head: string; version: string; ignored: string[] }>
+  | Readonly<{ safe: false }>;
 
 /**
- * True when the worktree contains ignored untracked files. `snapshotWorktree` stages with
- * `git add -A`, which respects `.gitignore`, so ignored files would otherwise pass the tree-hash
- * check and be destroyed by `worktree remove --force`. Fails closed when git cannot tell.
+ * Ignored untracked entries, with a wholly ignored folder as one entry (`node_modules/`).
+ * `snapshotWorktree` stages with `git add -A`, which respects `.gitignore`, so ignored files would
+ * otherwise pass the tree-hash check and be destroyed by `worktree remove --force`. Throws when
+ * git cannot tell, which callers treat as unsafe.
  */
-export const hasIgnoredUntrackedFiles = async (target: string): Promise<boolean> => {
+export const listIgnoredEntries = async (target: string): Promise<string[]> => {
   const result = await gitAsync([
     '-C',
     target,
@@ -57,10 +59,12 @@ export const hasIgnoredUntrackedFiles = async (target: string): Promise<boolean>
     '--others',
     '--ignored',
     '--exclude-standard',
+    '--directory',
+    '--no-empty-directory',
     '-z',
   ]);
-  if (!result.success) return true;
-  return result.stdout.length > 0;
+  if (!result.success) throw new OfficeError(409, result.stderr || 'Git の操作に失敗しました');
+  return result.stdout.split('\0').filter(Boolean);
 };
 
 /**
@@ -85,8 +89,9 @@ export const hasUnmergedStagedChanges = async (
 
 /**
  * Verifies that a merged worktree still matches its recorded `mergedCommit` tree, has zero
- * unmerged commits ahead of `original`, contains no ignored untracked files or staged index
- * changes, and points to the expected repo/branch before allowing lossless deletion (#144, #146).
+ * unmerged commits ahead of `original`, contains no staged index changes, and points to the
+ * expected repo/branch (#144, #146). Ignored entries are returned, and are part of `version`, so
+ * deleting is lossless only when there are none or the person agreed to lose exactly those.
  */
 const inspectMergedCleanupState = async (tree: TaskWorktree): Promise<MergedCleanupState> => {
   const { top, target, branch, original, mergedCommit } = tree;
@@ -113,29 +118,43 @@ const inspectMergedCleanupState = async (tree: TaskWorktree): Promise<MergedClea
     ) {
       return { safe: false };
     }
-    const [mergedTreeRes, aheadRes, head, hash, indexTree, hasIgnored, staged] = await Promise.all([
+    const [mergedTreeRes, aheadRes, head, hash, indexTree, ignored, staged] = await Promise.all([
       gitAsync(['-C', target, 'rev-parse', `${mergedCommit}^{tree}`]),
       gitAsync(['-C', target, 'rev-list', '--count', `refs/heads/${original}..HEAD`]),
       git('rev-parse', 'HEAD'),
       snapshotWorktree(target),
       git('write-tree'),
-      hasIgnoredUntrackedFiles(target),
+      listIgnoredEntries(target),
       hasUnmergedStagedChanges(target, mergedCommit),
     ]);
     // A staged-only change not in the merge is invisible to the snapshot hash above but
     // would be destroyed by `worktree remove --force`.
-    if (hasIgnored || staged) return { safe: false };
+    if (staged) return { safe: false };
     if (!mergedTreeRes.success || hash !== mergedTreeRes.stdout.trim()) {
       return { safe: false };
     }
     if (!aheadRes.success) return { safe: false };
     const ahead = Number.parseInt(aheadRes.stdout.trim(), 10);
     if (!Number.isFinite(ahead) || ahead !== 0) return { safe: false };
-    return { safe: true, head, version: [head, hash, indexTree].join(':') };
+    const version = [head, hash, indexTree];
+    if (ignored.length) version.push(Bun.hash(ignored.join('\0')).toString(16));
+    return { safe: true, head, version: version.join(':'), ignored };
   } catch {
     return { safe: false };
   }
 };
+
+/** What the change card needs to offer deletion, asking first about ignored entries. */
+const cleanupSummary = (
+  state: MergedCleanupState,
+): Pick<ChangeSummary, 'version' | 'canCleanup' | 'ignored'> =>
+  state.safe
+    ? {
+        version: state.version,
+        canCleanup: state.ignored.length === 0,
+        ...(state.ignored.length ? { ignored: state.ignored } : {}),
+      }
+    : { version: '', canCleanup: false };
 
 /**
  * Removes a merged worktree and its dedicated `agents-office/*` branch only after verifying it
@@ -144,6 +163,7 @@ const inspectMergedCleanupState = async (tree: TaskWorktree): Promise<MergedClea
 export const cleanupMergedWorktree = async (
   tree: TaskWorktree,
   expectedVersion?: string,
+  discardIgnored = false,
 ): Promise<boolean> => {
   if (!existsSync(tree.target)) return true;
   const state = await inspectMergedCleanupState(tree);
@@ -152,6 +172,9 @@ export const cleanupMergedWorktree = async (
   }
   if (expectedVersion !== undefined && expectedVersion !== state.version) {
     throw new OfficeError(409, '変更内容が更新されました。もう一度確認してください');
+  }
+  if (state.ignored.length && !discardIgnored) {
+    throw new OfficeError(409, 'Git の管理対象外のファイルが残っているため削除できません');
   }
   await run(tree.top, ['worktree', 'remove', '--force', tree.target]);
   if (tree.branch.startsWith(AGENTS_OFFICE_BRANCH_PREFIX)) {
@@ -194,20 +217,14 @@ export const reviewChanges = async (
         if (command.branch !== branch) {
           throw new OfficeError(409, '変更内容が更新されました。もう一度確認してください');
         }
-        await cleanupMergedWorktree(tree, command.version);
+        await cleanupMergedWorktree(tree, command.version, command.discardIgnored);
         return { ...summary, resolved, canCleanup: false, worktreeDeleted: true };
       }
       if (options?.inUse) {
         return { ...summary, resolved, canCleanup: false, worktreeDeleted: false };
       }
       const cleanup = await inspectMergedCleanupState(tree);
-      return {
-        ...summary,
-        resolved,
-        version: cleanup.safe ? cleanup.version : '',
-        canCleanup: cleanup.safe,
-        worktreeDeleted: false,
-      };
+      return { ...summary, resolved, ...cleanupSummary(cleanup), worktreeDeleted: false };
     }
     if (command) throw new OfficeError(409, '操作済みです');
     return { ...summary, resolved };
@@ -324,9 +341,9 @@ export const reviewChanges = async (
       summary.canCleanup = false;
     } else {
       const cleanup = await inspectMergedCleanupState(tree);
-      summary.canCleanup = cleanup.safe;
-      if (cleanup.safe) summary.version = cleanup.version;
-      if (options?.autoDelete && cleanup.safe) {
+      const { version, ...cleanupState } = cleanupSummary(cleanup);
+      Object.assign(summary, cleanupState, version ? { version } : {});
+      if (options?.autoDelete && cleanup.safe && cleanupState.canCleanup) {
         try {
           await cleanupMergedWorktree(tree, cleanup.version);
           summary.canCleanup = false;

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { ChangeSummary, ChangeAction } from '@agents-office-app/domain';
 import type { OfficeRepository } from '../../domain/ports/office-repository.ts';
+import { describeIgnored } from '../../domain/project/worktree-format.ts';
 import { ConfirmButton } from '../atoms/ConfirmButton.tsx';
 
 export const ChangeCards = ({
@@ -30,14 +31,21 @@ export const ChangeCards = ({
     };
   }, [id, request, revision]);
   const act = async (
-    { branch, version }: ChangeSummary,
+    { branch, version, ignored }: ChangeSummary,
     action: ChangeAction['action'],
     file?: string,
   ) => {
     setBusy(true);
     setError('');
     try {
-      const [updated] = await request(id, { branch, version, action, ...(file ? { file } : {}) });
+      const [updated] = await request(id, {
+        branch,
+        version,
+        action,
+        ...(file ? { file } : {}),
+        // The confirm button named them, so the server may delete them too.
+        ...(action === 'cleanup' && ignored?.length ? { discardIgnored: true } : {}),
+      });
       if (updated)
         setCards((items) => items.map((item) => (item.branch === branch ? updated : item)));
     } catch (reason) {
@@ -62,10 +70,14 @@ export const ChangeCards = ({
                 (card.worktreeDeleted ? (
                   <p>worktree を削除しました</p>
                 ) : (
-                  card.canCleanup && (
+                  (card.canCleanup || Boolean(card.ignored?.length)) && (
                     <ConfirmButton
                       disabled={busy}
-                      confirmLabel="worktree と専用ブランチを削除しますか？"
+                      confirmLabel={
+                        card.ignored?.length
+                          ? `${describeIgnored(card.ignored)}も失われます。削除する`
+                          : 'worktree と専用ブランチを削除しますか？'
+                      }
                       onConfirm={() => void act(card, 'cleanup')}
                     >
                       worktree を削除

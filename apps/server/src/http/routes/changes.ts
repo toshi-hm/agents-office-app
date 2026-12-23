@@ -42,6 +42,7 @@ export const taskChanges = async (
             branch: text,
             version: text,
             file: text,
+            discardIgnored: (value) => typeof value === 'boolean',
           },
           ['action', 'branch', 'version'],
         )

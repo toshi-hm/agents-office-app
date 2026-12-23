@@ -250,12 +250,13 @@ export const buildTaskPrompt = (
 export const buildResumePrompt = (
   db: OfficeDb,
   task: Task,
-  previousInstructionRevision: number,
+  /** The latest run of the session: what came after it is news to the session. */
+  previous: Readonly<{ instructionRevision: number; startedAt: string }>,
 ): string => {
   const currentRevision = db.getInstructionRevision(task.id);
   const newInstructions = db.listRecentInstructions(
     task.id,
-    currentRevision - previousInstructionRevision,
+    currentRevision - previous.instructionRevision,
   );
   const instruction = newInstructions.length
     ? `## 利用者からの追加指示\nこれまでに実施した操作は繰り返さず、続きとして対応してください。\n\n${newInstructions.join('\n\n')}`
@@ -264,8 +265,12 @@ export const buildResumePrompt = (
   const feedback = rounds > 0 ? orchestrationFeedback(db.getLatestOrchestrationNote(task.id)) : '';
   const fixed = byteLength([feedback, instruction].join(''));
   const room = Math.max(0, PROMPT_BYTE_LIMIT - fixed - MARGIN_BYTES);
+  // Reopening a stopped request resets its rounds, but subtasks that ended meanwhile are unseen.
+  const unseen = db
+    .listChildren(task.id)
+    .some((child) => child.completedAt !== null && child.completedAt > previous.startedAt);
   const reports =
-    rounds > 0
+    rounds > 0 || unseen
       ? subtaskReports(
           db,
           task,

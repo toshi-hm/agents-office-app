@@ -58,6 +58,11 @@ export type ProjectWorktree = Readonly<{
   mergedCommit?: string;
   /** True when current files differ from the merged snapshot, or otherwise have uncommitted changes. */
   dirty: boolean;
+  /**
+   * Untracked entries that Git ignores (folders end with `/`, e.g. `node_modules/`), listed only for
+   * a merged worktree that has some. The merge does not hold them, so deleting loses them.
+   */
+  ignored?: readonly string[];
   /** Commits ahead of the original branch, or null if comparison is unavailable. */
   ahead: number | null;
   /** Commits behind the original branch, or null if comparison is unavailable. */

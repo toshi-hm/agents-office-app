@@ -37,8 +37,9 @@ export const ChatComposer = ({
   const send = async () => {
     if (busy || speaking || !prompt.trim() || overLimit) return;
     if (await onSend(appendAttachments(prompt, attached))) {
-      setPrompt('');
-      setAttached([]);
+      // Only what was sent: anything added meanwhile is for the next instruction.
+      setPrompt((current) => (current === prompt ? '' : current));
+      setAttached((current) => (current === attached ? [] : current));
     }
   };
   return (

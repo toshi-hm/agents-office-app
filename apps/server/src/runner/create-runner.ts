@@ -17,6 +17,7 @@ import type {
 } from '@agents-office-app/domain';
 import { OfficeError, type OfficeDb } from '../db.ts';
 import type { IntegrationChecker } from '../integrations/create-integration-checker.ts';
+import { localDayKey } from '../local-day.ts';
 import { refreshCodexServers } from '../integrations/refresh-codex-servers.ts';
 import type { ProfileStore } from '../profiles/profile-store.ts';
 import { buildResumePrompt, buildTaskPrompt } from './orchestration/prompt.ts';
@@ -30,9 +31,6 @@ import { runCliExecution } from './run-cli.ts';
 import { runDemoExecution } from './run-demo.ts';
 import { stopTask } from './stop-task.ts';
 import type { ApprovalResolution, ExecutionResult, Run, RunContext } from './types.ts';
-
-const localDayKey = (at: Date): string =>
-  `${at.getFullYear()}-${String(at.getMonth() + 1).padStart(2, '0')}-${String(at.getDate()).padStart(2, '0')}`;
 
 export const createRunner = (
   db: OfficeDb,
@@ -162,7 +160,7 @@ export const createRunner = (
               if (resumable) {
                 return runCliExecution(
                   run,
-                  buildResumePrompt(db, task, resumable.instructionRevision),
+                  buildResumePrompt(db, task, resumable),
                   context,
                   report,
                   { sessionId: resumable.sessionId, fallbackPrompt: fullPrompt },
