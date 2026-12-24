@@ -1,7 +1,11 @@
 /** Keeps the live office state: REST snapshots plus the SSE stream. */
 import { applyEvent } from '../../domain/office/office-events.ts';
 import type { EventContext } from '../../domain/office/office-events.ts';
-import { createNotifier, createBudgetNotifier } from '../../domain/office/office-notifications.ts';
+import {
+  createBudgetNotifier,
+  createNotifier,
+  snapshotNotifications,
+} from '../../domain/office/office-notifications.ts';
 import type { OfficeNotification } from '../../domain/office/office-notifications.ts';
 import { appendLogs } from '../../domain/office/office-state.ts';
 import type { OfficeRepository, OfficeStore } from '../../domain/ports/office-repository.ts';
@@ -31,9 +35,15 @@ export const createOfficeStore = ({
   const container = createStateContainer();
   const { getState, set } = container;
   const notifyBudget = createBudgetNotifier(onNotify);
+  const notifyOnce = createNotifier(onNotify);
   const applySnapshot = (snapshot: Parameters<typeof container.applySnapshot>[0]) => {
+    const previous = getState().snapshot;
     container.applySnapshot(snapshot);
-    if (getState().snapshot === snapshot) notifyBudget(snapshot);
+    if (getState().snapshot !== snapshot) return;
+    notifyBudget(snapshot);
+    for (const [key, notification] of snapshotNotifications(previous, snapshot)) {
+      notifyOnce(key, notification);
+    }
   };
 
   const refresh = async (): Promise<void> => {
@@ -60,7 +70,7 @@ export const createOfficeStore = ({
     setSnapshot: (snapshot) => set({ snapshot }),
     applySnapshot,
     queueLog: logQueue.push,
-    notifyOnce: createNotifier(onNotify),
+    notifyOnce,
     scheduleRefresh: scheduledRefresh.schedule,
   };
   const connection = createSseConnection({

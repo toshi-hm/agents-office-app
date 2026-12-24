@@ -136,7 +136,7 @@ export const OfficeDialogs = ({
       canBrowse={bridge.isNative}
       onPickDirectory={pickDirectory}
       onClose={context.close}
-      onSubmit={(form) => submitAgent(editing, form)}
+      onSubmit={(form, created) => submitAgent(editing, form, created)}
     />
   );
 };

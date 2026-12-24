@@ -32,6 +32,19 @@ import { runDemoExecution } from './run-demo.ts';
 import { stopTask } from './stop-task.ts';
 import type { ApprovalResolution, ExecutionResult, Run, RunContext } from './types.ts';
 
+/** The value of `work`, or a rejection as soon as `signal` aborts; `work` itself goes on. */
+const untilAborted = async <T>(work: Promise<T>, signal: AbortSignal): Promise<T> => {
+  const aborted = Promise.withResolvers<never>();
+  const stop = () => aborted.reject(signal.reason);
+  signal.addEventListener('abort', stop, { once: true });
+  try {
+    signal.throwIfAborted();
+    return await Promise.race([work, aborted.promise]);
+  } finally {
+    signal.removeEventListener('abort', stop);
+  }
+};
+
 export const createRunner = (
   db: OfficeDb,
   publish: (event: OfficeSseEvent) => void,
@@ -146,8 +159,10 @@ export const createRunner = (
           ? await runDemoExecution(run, task, context, demoStepMs)
           : await (async () => {
               // A check started at launch is waited for, so a service the user switched off stays off.
-              const checked = (await integrations?.ready()) ?? null;
-              abort.signal.throwIfAborted();
+              // Stopping must not wait for that check, which can take a minute (#187).
+              const checked = integrations
+                ? await untilAborted(integrations.ready(), abort.signal)
+                : null;
               // codex will not start when a server it no longer has is switched off by name, and a
               // server added since the check must be both offered and switched off correctly.
               const report =

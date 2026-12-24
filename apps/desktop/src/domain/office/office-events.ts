@@ -1,5 +1,10 @@
 import type { ExecutionLog, OfficeSnapshot, OfficeSseEvent } from '@agents-office-app/domain';
-import { approvalNotification, taskNotification } from './office-notifications.ts';
+import {
+  approvalKey,
+  approvalNotification,
+  taskKey,
+  taskNotification,
+} from './office-notifications.ts';
 import type { OfficeNotification } from './office-notifications.ts';
 import { upsert } from './office-state.ts';
 
@@ -55,7 +60,7 @@ export const applyEvent = (event: OfficeSseEvent, context: EventContext): void =
       }
       if (event.type === 'approval_requested' && approval.status === 'pending') {
         context.notifyOnce(
-          `approval:${approval.id}`,
+          approvalKey(approval),
           approvalNotification(approval, agentName(approval.agentId)),
         );
       }
@@ -73,10 +78,7 @@ export const applyEvent = (event: OfficeSseEvent, context: EventContext): void =
       }
       // Subtasks report to their parent; the user hears once the whole request is over.
       if (!task.parentTaskId) {
-        context.notifyOnce(
-          `task:${task.id}:${task.completedAt ?? task.updatedAt}`,
-          taskNotification(task, agentName(task.agentId)),
-        );
+        context.notifyOnce(taskKey(task), taskNotification(task, agentName(task.agentId)));
       }
       context.scheduleRefresh();
       break;

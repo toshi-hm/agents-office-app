@@ -139,7 +139,12 @@ export const runCliExecution = async (
     if (run.stopChild) await run.stopChild;
     delete run.child;
     const usage = reader.usage();
-    if (usage) db.recordUsage(execution.id, usage);
+    if (usage) {
+      // A resumed codex thread reports its total so far, not this run alone (#190).
+      const isTotal = execution.provider === 'codex' && resumeSessionId !== undefined;
+      const own = isTotal ? db.withoutEarlierUsage(execution, resumeSessionId, usage) : usage;
+      db.recordUsage(execution.id, own);
+    }
     if (exit.status === 'rejected') throw exit.reason;
     if (abort.signal.aborted) {
       return {

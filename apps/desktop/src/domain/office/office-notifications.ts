@@ -58,6 +58,39 @@ export const taskNotification = (task: Task, agentName: string): OfficeNotificat
   };
 };
 
+export const approvalKey = (approval: ApprovalRequest): string => `approval:${approval.id}`;
+
+export const taskKey = (task: Task): string =>
+  `task:${task.id}:${task.completedAt ?? task.updatedAt}`;
+
+/**
+ * What a snapshot shows that its event may never have told, because the stream was down (#188):
+ * approvals still waiting, and requests that ended since the `previous` snapshot. The keys are the
+ * events' own, so nothing is told twice.
+ */
+export const snapshotNotifications = (
+  previous: OfficeSnapshot | null,
+  snapshot: OfficeSnapshot,
+): readonly (readonly [key: string, notification: OfficeNotification])[] => {
+  const names = new Map(snapshot.agents.map((agent) => [agent.id, agent.displayName]));
+  const nameOf = (agentId: string) => names.get(agentId) ?? '社員';
+  const approvals = snapshot.approvals.filter((approval) => approval.status === 'pending');
+  const ended = snapshot.tasks.filter(
+    (task) =>
+      previous !== null &&
+      !task.parentTaskId &&
+      task.completedAt !== null &&
+      task.completedAt > previous.observedAt,
+  );
+  return [
+    ...approvals.map(
+      (approval) =>
+        [approvalKey(approval), approvalNotification(approval, nameOf(approval.agentId))] as const,
+    ),
+    ...ended.map((task) => [taskKey(task), taskNotification(task, nameOf(task.agentId))] as const),
+  ];
+};
+
 /** Delivers each keyed notification at most once, even when the stream replays events. */
 export const createNotifier = (onNotify?: (notification: OfficeNotification) => void) => {
   const notified = new Set<string>();

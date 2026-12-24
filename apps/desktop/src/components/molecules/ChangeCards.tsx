@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import type { ChangeSummary, ChangeAction } from '@agents-office-app/domain';
 import type { OfficeRepository } from '../../domain/ports/office-repository.ts';
 import { describeIgnored } from '../../domain/project/worktree-format.ts';
+import { describeError } from '../../domain/shared/error-utils.ts';
 import { ConfirmButton } from '../atoms/ConfirmButton.tsx';
 
 export const ChangeCards = ({
@@ -23,7 +24,7 @@ export const ChangeCards = ({
         if (active) setCards(data);
       },
       (reason: unknown) => {
-        if (active) setError(String(reason));
+        if (active) setError(describeError(reason));
       },
     );
     return () => {
@@ -49,7 +50,7 @@ export const ChangeCards = ({
       if (updated)
         setCards((items) => items.map((item) => (item.branch === branch ? updated : item)));
     } catch (reason) {
-      setError(String(reason));
+      setError(describeError(reason));
     } finally {
       setBusy(false);
     }

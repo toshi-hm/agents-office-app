@@ -187,7 +187,33 @@ export const createExecutionQueries = (
     return null;
   };
 
+  /**
+   * Turns a session's running total into what `execution` used itself. Runs recorded before #190
+   * hold running totals, whose sum exceeds the new total; the largest is the previous total then.
+   */
+  const withoutEarlierUsage = (
+    execution: Execution,
+    sessionId: string,
+    total: ExecutionUsage,
+  ): ExecutionUsage => {
+    const earlier = sql
+      .query<Pick<ExecutionUsage, 'inputTokens' | 'outputTokens'>, [string, string, string]>(
+        `SELECT inputTokens, outputTokens FROM executions
+        WHERE taskId = ? AND sessionId = ? AND id != ?`,
+      )
+      .all(execution.taskId, sessionId, execution.id);
+    const own = (key: 'inputTokens' | 'outputTokens') => {
+      const value = total[key];
+      if (value === null) return null;
+      const known = earlier.map((run) => run[key] ?? 0);
+      const sum = known.reduce((acc, count) => acc + count, 0);
+      return Math.max(0, value - (sum <= value ? sum : Math.max(...known)));
+    };
+    return { ...total, inputTokens: own('inputTokens'), outputTokens: own('outputTokens') };
+  };
+
   return {
+    withoutEarlierUsage,
     recordUsage: (id: string, usage: ExecutionUsage) => {
       sql.run('UPDATE executions SET inputTokens = ?, outputTokens = ?, costUsd = ? WHERE id = ?', [
         usage.inputTokens,
