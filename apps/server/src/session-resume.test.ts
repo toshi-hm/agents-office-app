@@ -10,7 +10,7 @@ import { createOfficeServer } from './server.ts';
 type RecordedCall = { cli: string; args: string[] };
 
 const makeSessionCli = (logPath: string) => `#!/usr/bin/env bun
-import { appendFileSync } from 'node:fs';
+import { appendFileSync, readFileSync } from 'node:fs';
 const cli = process.argv[1].split('/').at(-1);
 const args = process.argv.slice(2);
 if (args.join(' ') === 'mcp list --json') { console.log('[]'); process.exit(0); }
@@ -65,9 +65,11 @@ if (cli === 'claude') {
     console.error('transient failure');
     process.exit(1);
   }
+  // Like codex 0.172, a resumed thread reports the usage of all its runs together.
+  const total = readFileSync(${JSON.stringify(logPath)}, 'utf8').split('\\n').filter((line) => line.includes('"cli":"codex"')).length;
   const answer = resumeId ? 'codex-resumed:' + resumeId : 'codex-fresh';
   console.log(JSON.stringify({ type: 'item.completed', item: { type: 'agent_message', text: answer } }));
-  console.log(JSON.stringify({ type: 'turn.completed', usage: { input_tokens: 10, output_tokens: 5 } }));
+  console.log(JSON.stringify({ type: 'turn.completed', usage: { input_tokens: 10 * total, output_tokens: 5 * total } }));
 } else {
   console.log(JSON.stringify({ event: 'init', init: { model: 'test-model', conversation_id: 'agy-conv-1' } }));
   console.log(JSON.stringify({ event: 'result', result: { status: 'SUCCESS', response: 'agy-ok' } }));
@@ -215,6 +217,31 @@ describe('CLI session resume (#138)', () => {
     const followUp = readCalls().at(-1)!.args.at(-1)!;
     expect(followUp).toContain('AFTER_REPORTS');
     expect(followUp).not.toContain('## 部下の報告');
+  });
+
+  test('counts only its own tokens for each run of a resumed codex thread (#190)', async () => {
+    const [task] = runner.enqueue([
+      {
+        agentId: 'agent-president',
+        title: 'トークン',
+        prompt: 'COUNT',
+        provider: 'codex',
+        model: 'test-model',
+        workspacePath: directory,
+      },
+    ]);
+    const done = () => db.requireTask(task!.id).status === 'succeeded';
+    await waitUntil(done);
+    for (const text of ['二回目', '三回目']) {
+      runner.instruct(task!.id, text);
+      await waitUntil(done);
+    }
+    const runs = db.snapshot().executions.filter((run) => run.taskId === task!.id);
+    expect(runs.map((run) => [run.inputTokens, run.outputTokens])).toEqual([
+      [10, 5],
+      [10, 5],
+      [10, 5],
+    ]);
   });
 
   test('saves codex thread_id and resumes a failed task via runner.resume', async () => {
@@ -405,5 +432,31 @@ describe('CLI session resume (#138)', () => {
     } finally {
       await server.close();
     }
+  });
+
+  test('stopping does not wait for the integration check (#187)', async () => {
+    const waiting = createRunner(
+      db,
+      () => {},
+      () => {},
+      1,
+      profiles,
+      { ready: () => new Promise(() => {}) },
+    );
+    const [task] = waiting.enqueue([
+      {
+        agentId: 'agent-president',
+        title: '停止',
+        prompt: 'STOP',
+        provider: 'claude',
+        model: 'test-model',
+        workspacePath: directory,
+      },
+    ]);
+    await waitUntil(() => db.requireTask(task!.id).status === 'running');
+    const stopped = await Promise.race([waiting.stop(task!.id), Bun.sleep(1000)]);
+    expect(stopped?.status).toBe('cancelled');
+    expect(readCalls()).toHaveLength(0);
+    await waiting.close();
   });
 });

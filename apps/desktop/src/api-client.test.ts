@@ -304,6 +304,44 @@ describe('createOfficeStore', () => {
     store.stop();
   });
 
+  test('a snapshot tells what happened while the stream was down (#188)', async () => {
+    const { store, sources, notifications } = await startStore();
+    const missed = snapshot({
+      observedAt: '2026-11-26T11:00:00.000Z',
+      approvals: [approval('ap1')],
+      tasks: [
+        task('t1', { status: 'failed', completedAt: '2026-11-26T10:59:00.000Z' }),
+        task('sub', {
+          status: 'succeeded',
+          parentTaskId: 't1',
+          completedAt: '2026-11-26T10:59:00.000Z',
+        }),
+        task('old', { status: 'succeeded', completedAt: '2020-01-01T00:00:00.000Z' }),
+      ],
+    });
+    sources[0]!.emit({ type: 'snapshot', snapshot: missed });
+    sources[0]!.emit({
+      type: 'snapshot',
+      snapshot: { ...missed, observedAt: '2026-11-26T11:00:01.000Z' },
+    });
+    sources[0]!.emit({ type: 'approval_requested', approval: missed.approvals[0]! });
+    sources[0]!.emit({ type: 'task_finished', task: missed.tasks[0]! });
+    expect(notifications.map((n) => [n.kind, n.taskId])).toEqual([
+      ['approval', missed.approvals[0]!.taskId],
+      ['task', 't1'],
+    ]);
+    store.stop();
+  });
+
+  test('the first snapshot does not announce work that ended before', async () => {
+    const finished = task('t1', { status: 'succeeded', completedAt: '2026-11-26T09:00:00.000Z' });
+    const { store, notifications } = await startStore(() =>
+      Response.json(snapshot({ tasks: [finished] })),
+    );
+    expect(notifications).toHaveLength(0);
+    store.stop();
+  });
+
   test('does not notify for decisions or already decided requests', async () => {
     const { store, sources, notifications } = await startStore();
     const decided = approval('ap2', { status: 'approved', decision: 'allow' });

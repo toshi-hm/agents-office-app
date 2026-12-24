@@ -60,6 +60,7 @@ export const openOfficeDb = (path = ':memory:') => {
     requireAgent,
     ...avatars,
     recordUsage: executions.recordUsage,
+    withoutEarlierUsage: executions.withoutEarlierUsage,
     recordSessionId: executions.recordSessionId,
     clearSessionId: executions.clearSessionId,
     findResumableSession: executions.findResumableSession,

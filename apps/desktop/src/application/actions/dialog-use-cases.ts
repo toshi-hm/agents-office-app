@@ -63,10 +63,17 @@ export const createDialogUseCases = ({
       close();
       await notifySaved('依頼を予約しました', schedule.title);
     },
-    submitAgent: async (editing: Agent | undefined, form: AgentForm) => {
-      const saved = editing
-        ? await api.updateAgent(editing.id, buildUpdateAgentInput(editing, form))
+    /** `created` keeps an agent whose picture failed to save, so trying again adds no second one. */
+    submitAgent: async (
+      editing: Agent | undefined,
+      form: AgentForm,
+      created: { current: Agent | null },
+    ) => {
+      const existing = editing ?? created.current;
+      const saved = existing
+        ? await api.updateAgent(existing.id, buildUpdateAgentInput(existing, form))
         : await api.createAgent(buildCreateAgentInput(form));
+      if (!editing) created.current = saved;
       if (form.avatar.kind === 'set') await api.setAgentAvatar(saved.id, form.avatar.image);
       if (form.avatar.kind === 'remove') await api.clearAgentAvatar(saved.id);
       await store.refresh();

@@ -152,3 +152,44 @@ describe('switching agents', () => {
     expect(() => app.field('社員a1への依頼内容')).toThrow('0 on screen');
   });
 });
+
+describe('managing worktrees', () => {
+  test("switching projects never shows the other project's rows (#191)", async () => {
+    const project = (id: string) => ({
+      id,
+      name: `企画${id}`,
+      directories: [{ path: `/repo/${id}`, git: true, github: false }],
+      useWorktree: true,
+      createdAt: '2026-12-01T00:00:00.000Z',
+      updatedAt: '2026-12-01T00:00:00.000Z',
+    });
+    const worktree = {
+      target: '/worktrees/one',
+      top: '/repo/1',
+      branch: 'agents-office/one',
+      original: 'main',
+      createdAt: '2026-12-01T00:00:00.000Z',
+      dirty: false,
+      ahead: 1,
+      behind: 0,
+      github: false,
+      inUse: false,
+      tasks: [],
+    };
+    await open(snapshot({ projects: [project('1'), project('2')] }), {
+      'GET /api/projects/1/worktrees': () => ({ worktrees: [worktree] }),
+      'GET /api/projects/2/worktrees': serverError,
+    });
+    await app.click('プロジェクト');
+    await app.click('「企画1」の worktree を管理');
+    expect(app.text()).toContain('agents-office/one');
+
+    const select = document.querySelector<HTMLSelectElement>('#worktree-project-select')!;
+    await app.step(() => {
+      select.value = '2';
+      select.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    expect(app.text()).toContain('保存できません');
+    expect(app.text()).not.toContain('agents-office/one');
+  });
+});

@@ -190,7 +190,11 @@ export const WorktreeModal = ({
             id="worktree-project-select"
             value={projectId}
             disabled={loading || busyTarget !== null}
-            onChange={(event) => setProjectId(event.currentTarget.value)}
+            onChange={(event) => {
+              setProjectId(event.currentTarget.value);
+              // Another project's rows must not stay under this one's name (#191).
+              setWorktrees([]);
+            }}
           >
             {projects.map((project) => (
               <option key={project.id} value={project.id}>
