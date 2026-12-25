@@ -1,4 +1,4 @@
-import { useId, useRef } from 'react';
+import { useEffect, useId, useRef } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import { X } from 'lucide-react';
 import { useAutoFocus } from '../../application/hooks/useAutoFocus.ts';
@@ -12,6 +12,7 @@ export const ModalDialog = ({
   title,
   submitLabel,
   canSubmit,
+  busy = false,
   error,
   onSubmit,
   onClose,
@@ -20,6 +21,8 @@ export const ModalDialog = ({
   title: string;
   submitLabel: string;
   canSubmit: boolean;
+  /** While a request is on its way: closing would hide its failure and lose what was typed. */
+  busy?: boolean;
   error: string | null;
   onSubmit: () => void;
   onClose: () => void;
@@ -28,6 +31,16 @@ export const ModalDialog = ({
   const titleId = useId();
   const panel = useRef<HTMLFormElement>(null);
   useAutoFocus(panel);
+
+  // The focus may be outside the dialog: the button that was pressed is disabled meanwhile.
+  useEffect(() => {
+    if (!busy) return;
+    const keepOpen = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') event.preventDefault();
+    };
+    window.addEventListener('keydown', keepOpen, true);
+    return () => window.removeEventListener('keydown', keepOpen, true);
+  }, [busy]);
 
   const submit = (event?: FormEvent) => {
     event?.preventDefault();
@@ -54,7 +67,7 @@ export const ModalDialog = ({
       >
         <header className="modal__header">
           <h2 id={titleId}>{title}</h2>
-          <IconButton aria-label="閉じる" onClick={onClose}>
+          <IconButton aria-label="閉じる" disabled={busy} onClick={onClose}>
             <X size={15} aria-hidden="true" />
           </IconButton>
         </header>
@@ -64,7 +77,12 @@ export const ModalDialog = ({
             {error}
           </p>
         )}
-        <ModalFooter submitLabel={submitLabel} canSubmit={canSubmit} onClose={onClose} />
+        <ModalFooter
+          submitLabel={submitLabel}
+          canSubmit={canSubmit}
+          busy={busy}
+          onClose={onClose}
+        />
       </form>
     </div>
   );

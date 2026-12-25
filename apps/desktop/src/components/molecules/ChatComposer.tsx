@@ -32,10 +32,11 @@ export const ChatComposer = ({
   const [prompt, setPrompt] = useState(initialPrompt);
   const [speaking, setSpeaking] = useState(false);
   const [attached, setAttached] = useState<readonly string[]>(initialAttachments);
+  const [attaching, setAttaching] = useState(false);
   const totalLength = promptLengthWithAttachments(prompt, attached);
   const overLimit = totalLength > INSTRUCTION_PROMPT_LIMIT;
   const send = async () => {
-    if (busy || speaking || !prompt.trim() || overLimit) return;
+    if (busy || speaking || attaching || !prompt.trim() || overLimit) return;
     if (await onSend(appendAttachments(prompt, attached))) {
       // Only what was sent: anything added meanwhile is for the next instruction.
       setPrompt((current) => (current === prompt ? '' : current));
@@ -77,12 +78,12 @@ export const ChatComposer = ({
           type="submit"
           className="button button--primary chat-composer__send"
           aria-label="送信"
-          disabled={busy || speaking || !prompt.trim() || overLimit}
+          disabled={busy || speaking || attaching || !prompt.trim() || overLimit}
         >
           <SendHorizontal size={15} aria-hidden="true" />
         </button>
       </form>
-      {attachments?.(attached, setAttached, [workspacePath])}
+      {attachments?.(attached, setAttached, [workspacePath], setAttaching)}
       <PromptLengthHint
         length={totalLength}
         limit={INSTRUCTION_PROMPT_LIMIT}

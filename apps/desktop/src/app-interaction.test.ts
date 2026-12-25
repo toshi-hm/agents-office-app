@@ -193,3 +193,111 @@ describe('managing worktrees', () => {
     expect(app.text()).not.toContain('agents-office/one');
   });
 });
+
+/** The text box of the open dialog; its label is not an aria-label. */
+const dialogText = () => document.querySelector<HTMLTextAreaElement>('[role=dialog] textarea')!;
+const press = (key: string) =>
+  app.step(() => {
+    document.body.dispatchEvent(
+      new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }),
+    );
+  });
+const write = (field: HTMLTextAreaElement, value: string) =>
+  app.step(() => {
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(
+      field,
+      value,
+    );
+    field.dispatchEvent(new InputEvent('input', { bubbles: true }));
+  });
+
+describe('closing a dialog while it is sending (#195)', () => {
+  const buttons = () =>
+    [...document.querySelectorAll<HTMLButtonElement>('[role=dialog] button')].filter((button) =>
+      ['閉じる', 'キャンセル'].includes(button.getAttribute('aria-label') ?? button.textContent),
+    );
+
+  test.each([
+    ['仕事を依頼', 'POST /api/tasks', '依頼する'],
+    ['定期依頼', 'POST /api/schedules', '追加する'],
+  ])('%s stays open until the answer, and shows a failure', async (name, route, submit) => {
+    const reply = Promise.withResolvers<Response>();
+    await open(snapshot(), { [route]: () => reply.promise });
+    await app.click(name, '.titlebar');
+    await write(dialogText(), '長い依頼');
+    await app.click(submit, '[role=dialog]');
+    expect(buttons().map((button) => button.disabled)).toEqual([true, true]);
+    await press('Escape');
+    expect(dialogText().value).toBe('長い依頼');
+
+    await app.step(() => reply.resolve(serverError()));
+    expect(app.text()).toContain('保存できません');
+    expect(dialogText().value).toBe('長い依頼');
+    expect(buttons().map((button) => button.disabled)).toEqual([false, false]);
+    await press('Escape');
+    expect(document.querySelector('[role=dialog]')).toBeNull();
+  });
+});
+
+describe('sending while a pasted picture is being saved (#196)', () => {
+  const forms = [
+    ['quick request', 'POST /api/tasks', '依頼する', '.inspector'],
+    ['instruction', 'POST /api/tasks/t1/instruct', '送信', '.inspector'],
+    ['task dialog', 'POST /api/tasks', '依頼する', '[role=dialog]'],
+  ] as const;
+
+  test.each(forms)('%s waits for it', async (form, route, submit, within) => {
+    const uploads = [Promise.withResolvers<Response>(), Promise.withResolvers<Response>()];
+    let next = 0;
+    await open(form === 'instruction' ? snapshot({ tasks: [task('t1')] }) : snapshot(), {
+      'POST /api/attachments': () => uploads[next++]!.promise,
+      [route]: () => ({ task: task('t2') }),
+    });
+    if (form === 'task dialog') await app.click('仕事を依頼', '.titlebar');
+    if (form === 'instruction') await app.click('社員a1', '.sidebar');
+    const field =
+      form === 'task dialog'
+        ? dialogText()
+        : app.field(form === 'instruction' ? '追加指示' : '社長さんへの依頼内容');
+    await write(field as HTMLTextAreaElement, 'この画像を見て');
+    const paste = () =>
+      app.step(() => {
+        const event = new Event('paste', { bubbles: true, cancelable: true });
+        Object.assign(event, { clipboardData: { files: [new File(['x'], 'image.png')] } });
+        field.dispatchEvent(event);
+      });
+    const submitKey = () =>
+      app.step(() => {
+        field.dispatchEvent(
+          new KeyboardEvent('keydown', { key: 'Enter', metaKey: true, bubbles: true }),
+        );
+      });
+
+    // A failed save does not leave the form shut.
+    await paste();
+    expect(app.text()).toContain('添付を保存中…');
+    await expect(app.click(submit, within)).rejects.toThrow('disabled');
+    await app.step(() => uploads[0]!.resolve(serverError()));
+    expect(app.text()).not.toContain('添付を保存中…');
+
+    await paste();
+    await submitKey();
+    expect(sent(route)).toEqual([]);
+    await app.step(() => uploads[1]!.resolve(Response.json({ path: '/files/image.png' })));
+    await submitKey();
+    expect(sent(route)).toEqual([
+      expect.objectContaining({ prompt: expect.stringContaining('- /files/image.png') }),
+    ]);
+  });
+});
+
+test('looking at the task dialog keeps the selected agent and its draft (#197)', async () => {
+  await open(snapshot());
+  await app.click('社員a1', '.sidebar');
+  await app.type('社員a1への依頼内容', '書きかけ');
+  await app.click('仕事を依頼', '.titlebar');
+  await press('Escape');
+
+  expect(document.querySelector('[role=dialog]')).toBeNull();
+  expect(app.field('社員a1への依頼内容').value).toBe('書きかけ');
+});

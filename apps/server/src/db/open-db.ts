@@ -64,6 +64,7 @@ export const openOfficeDb = (path = ':memory:') => {
     recordSessionId: executions.recordSessionId,
     clearSessionId: executions.clearSessionId,
     findResumableSession: executions.findResumableSession,
+    markInstructionsGiven: executions.markInstructionsGiven,
     beginExecution,
     setExecutionStatus,
     finishExecution,

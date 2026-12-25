@@ -11,7 +11,8 @@ export const describeTaskTiming = (
   logs: readonly ExecutionLog[],
   now: number,
 ): string => {
-  if (task.status === 'queued') return `順番待ち ${between(task.createdAt, now)}`;
+  // `updatedAt` is when it was queued: a reopened request has not waited since it was made (#198).
+  if (task.status === 'queued') return `順番待ち ${between(task.updatedAt, now)}`;
   if (task.status === 'delegated') return `依頼から ${between(task.createdAt, now)}`;
   if (!execution) return '';
   if (!isTaskActive(task.status)) {

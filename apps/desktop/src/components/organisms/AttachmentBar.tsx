@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useRef } from 'react';
+import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { Paperclip, X } from 'lucide-react';
 import {
   attachmentName,
@@ -31,25 +31,36 @@ export const AttachmentBar = ({
   paths,
   onChange,
   folders,
+  onSaving,
 }: {
   paths: Parameters<AttachmentSlot>[0];
   onChange: Parameters<AttachmentSlot>[1];
   folders: Parameters<AttachmentSlot>[2];
+  onSaving?: Parameters<AttachmentSlot>[3];
 }) => {
   const host = useContext(AttachmentContext);
   const bar = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
+  /** How many batches of files are being saved. */
+  const [savingCount, setSavingCount] = useState(0);
+  const saving = savingCount > 0;
+  useEffect(() => {
+    if (!saving) return;
+    onSaving?.(true);
+    return () => onSaving?.(false);
+  }, [saving, onSaving]);
 
   useEffect(() => {
     const area = bar.current?.parentElement;
     if (!host || !area) return;
     const add = (added: readonly string[]) =>
       onChange((current) => mergeAttachments(current, added));
-    const save = (files: readonly File[]) =>
-      Promise.all(files.map((file) => host.save(file, file.name || 'image.png'))).then(
-        add,
-        host.onError,
-      );
+    const save = (files: readonly File[]) => {
+      setSavingCount((count) => count + 1);
+      return Promise.all(files.map((file) => host.save(file, file.name || 'image.png')))
+        .then(add, host.onError)
+        .finally(() => setSavingCount((count) => count - 1));
+    };
     // The browser hands over file contents only; the app's own drops come from `onDrop` with paths.
     const over = (event: DragEvent) => {
       if (event.dataTransfer?.types.includes('Files')) event.preventDefault();
@@ -127,6 +138,11 @@ export const AttachmentBar = ({
           );
         })}
       </div>
+      {saving && (
+        <p className="field-hint attachment-bar__note" role="status">
+          添付を保存中…
+        </p>
+      )}
       {!host.macFileAccess && hasOutsideAttachment(paths, folders) && (
         <p className="field-hint attachment-bar__note">
           作業フォルダの外のファイルがあります。Antigravity は、設定の「Mac
@@ -137,6 +153,6 @@ export const AttachmentBar = ({
   );
 };
 
-export const renderAttachments: AttachmentSlot = (paths, onChange, folders) => (
-  <AttachmentBar paths={paths} onChange={onChange} folders={folders} />
+export const renderAttachments: AttachmentSlot = (paths, onChange, folders, onSaving) => (
+  <AttachmentBar paths={paths} onChange={onChange} folders={folders} onSaving={onSaving} />
 );

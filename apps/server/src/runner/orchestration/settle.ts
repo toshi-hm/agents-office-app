@@ -4,6 +4,7 @@ import {
   getDelegates,
   getNextFallback,
   serializeDelegationPlan,
+  truncateText,
 } from '@agents-office-app/domain';
 import type {
   ApprovalDecision,
@@ -22,6 +23,7 @@ import { parseReport } from './report.ts';
 
 const SUMMARY_LIMIT = 2_000;
 const MAX_FALLBACKS = 4;
+const DELEGATED_TITLE_LIMIT = 80;
 
 /** Whether the task ended with this run, or goes on in a later one. */
 export type Settlement =
@@ -122,7 +124,7 @@ const delegate = (
     db.createTask(
       {
         agentId: assignee.id,
-        title: item.title.slice(0, 80),
+        title: truncateText(item.title, DELEGATED_TITLE_LIMIT),
         prompt: item.instructions,
         workspacePath: task.workspacePath,
         projectId: task.projectId ?? null,

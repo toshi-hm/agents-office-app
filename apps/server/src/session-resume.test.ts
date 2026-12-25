@@ -159,6 +159,44 @@ describe('CLI session resume (#138)', () => {
     expect(resumedPrompt).not.toContain('INITIAL_REQUEST_MARKER');
   });
 
+  test('runs an instruction sent before the CLI starts only once (#194)', async () => {
+    const checked = Promise.withResolvers<null>();
+    await runner.close();
+    runner = createRunner(
+      db,
+      () => {},
+      () => {},
+      1,
+      profiles,
+      { ready: () => checked.promise },
+    );
+    const [task] = runner.enqueue([
+      {
+        agentId: 'agent-president',
+        title: '依頼',
+        prompt: 'INITIAL_REQUEST_MARKER',
+        provider: 'claude',
+        model: 'test-model',
+        workspacePath: directory,
+      },
+    ]);
+    await waitUntil(() => db.requireTask(task!.id).status === 'running');
+    runner.instruct(task!.id, 'EARLY_MARKER');
+    checked.resolve(null);
+    await waitUntil(() => db.requireTask(task!.id).status === 'succeeded');
+
+    expect(readCalls()).toHaveLength(1);
+    expect(readCalls()[0]!.args.at(-1)).toContain('EARLY_MARKER');
+    const runs = db.snapshot().executions.filter((run) => run.taskId === task!.id);
+    expect(runs.map((run) => run.instructionRevision)).toEqual([1]);
+
+    // Nor is it repeated to the session with the next instruction.
+    runner.instruct(task!.id, 'LATER_MARKER');
+    await waitUntil(() => db.requireTask(task!.id).status === 'succeeded');
+    expect(readCalls()[1]!.args.at(-1)).toContain('LATER_MARKER');
+    expect(readCalls()[1]!.args.at(-1)).not.toContain('EARLY_MARKER');
+  });
+
   test('resumes parent session on delegation re-round with subtask reports only', async () => {
     const [task] = runner.enqueue([
       {

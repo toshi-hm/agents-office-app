@@ -58,6 +58,13 @@ export const createExecutionQueries = (
     else sql.run('UPDATE executions SET status = ? WHERE id = ?', [status, id]);
   };
 
+  /** Notes that a run was given every instruction so far, and returns that revision. */
+  const markInstructionsGiven = (execution: Execution) => {
+    const revision = getInstructionRevision(execution.taskId);
+    sql.run('UPDATE executions SET instructionRevision = ? WHERE id = ?', [revision, execution.id]);
+    return revision;
+  };
+
   const finishExecution = sql.transaction(
     (
       execution: Execution,
@@ -228,6 +235,7 @@ export const createExecutionQueries = (
     getExecution,
     beginExecution,
     setExecutionStatus,
+    markInstructionsGiven,
     finishExecution,
     continueTask,
     recover,

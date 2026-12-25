@@ -84,6 +84,7 @@ export const ProjectModal = ({
       title="プロジェクト"
       submitLabel={busy ? '保存中…' : editingId ? '変更を保存' : '追加する'}
       canSubmit={!busy && Boolean(form.name.trim())}
+      busy={busy}
       error={error}
       onSubmit={save}
       onClose={onClose}

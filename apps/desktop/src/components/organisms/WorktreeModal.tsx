@@ -179,6 +179,7 @@ export const WorktreeModal = ({
       title={selectedProject ? `worktree 管理 — ${selectedProject.name}` : 'worktree 管理'}
       submitLabel={loading ? '読み込み中…' : '再読み込み'}
       canSubmit={!loading && busyTarget === null && Boolean(projectId)}
+      busy={busyTarget !== null}
       error={error}
       onSubmit={reload}
       onClose={onClose}

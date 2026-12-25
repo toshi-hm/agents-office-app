@@ -35,7 +35,12 @@ describe('task timing', () => {
     expect(describeTaskTiming(task('t1', { status: 'succeeded' }), done, [], at('01:00:00'))).toBe(
       '所要 2分40秒',
     );
-    const queued = task('t2', { status: 'queued', createdAt: '2026-01-01T00:00:00.000Z' });
+    // Waiting starts when it was queued, not when it was first asked (#198).
+    const queued = task('t2', {
+      status: 'queued',
+      createdAt: '2025-12-29T00:00:00.000Z',
+      updatedAt: '2026-01-01T00:00:00.000Z',
+    });
     expect(describeTaskTiming(queued, undefined, [], at('00:00:07'))).toBe('順番待ち 7秒');
   });
 });
