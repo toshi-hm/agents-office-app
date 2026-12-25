@@ -18,6 +18,7 @@ export type DialogSubmitContext = Readonly<{
   store: OfficeStore;
   push: PushToast;
   select: (agentId: string) => void;
+  visitDesk: (agentId: string) => void;
   /** Opens the conversation of a request just created. */
   showTask: (agentId: string, taskId: string) => void;
   /** Changes whenever the user navigates; compare before and after awaiting to respect it. */
@@ -31,6 +32,7 @@ export const createDialogUseCases = ({
   store,
   push,
   select,
+  visitDesk,
   showTask,
   navigationMark,
   close,
@@ -55,7 +57,10 @@ export const createDialogUseCases = ({
       push({ tone: 'success', title: '仕事を依頼しました', body: task.title });
       // Open it before the refresh so no older reply box stays usable meanwhile; the inspector shows
       // it as loading until it arrives. A choice made while waiting wins over the new request.
-      if (navigationMark() === mark) showTask(task.agentId, task.id);
+      if (navigationMark() === mark) {
+        visitDesk(task.agentId);
+        showTask(task.agentId, task.id);
+      }
       await store.refresh();
     },
     reserveTask: async (input: CreateReservationInput) => {

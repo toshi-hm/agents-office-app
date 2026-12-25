@@ -38,6 +38,7 @@ export const AgentModal = ({
       title={agent ? '社員を編集' : '社員を追加'}
       submitLabel={busy ? '保存中…' : agent ? '保存する' : '追加する'}
       canSubmit={!busy && validateAgentForm(form) === null}
+      busy={busy}
       error={error}
       onSubmit={() => void submit(() => onSubmit(form, created))}
       onClose={onClose}

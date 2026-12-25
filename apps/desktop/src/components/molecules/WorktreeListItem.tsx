@@ -143,6 +143,7 @@ export const WorktreeListItem = ({
               key={linked.id}
               type="button"
               className="link worktree-item__task-link"
+              disabled={busy}
               onClick={() => onOpenTask(linked.id)}
             >
               <TaskStatusBadge status={linked.status} />

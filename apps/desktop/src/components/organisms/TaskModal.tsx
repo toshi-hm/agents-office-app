@@ -1,5 +1,5 @@
 import { TemplateContext, TemplatePicker } from './TemplatePicker.tsx';
-import { useContext, useEffect, useState } from 'react';
+import { useContext, useState } from 'react';
 import { SCHEDULE_PROMPT_LIMIT } from '@agents-office-app/domain';
 import type {
   CreateReservationInput,
@@ -34,7 +34,6 @@ export const TaskModal = ({
   onPickDirectory,
   onSubmit,
   onReserve,
-  onVisitDesk,
   onClose,
   initialForm,
   initialAttachments = [],
@@ -43,7 +42,6 @@ export const TaskModal = ({
   agentId: string;
   canBrowse: boolean;
   onPickDirectory: (current: string) => Promise<string | null>;
-  onVisitDesk?: (id: string) => void;
   onSubmit: (input: CreateTaskInput) => Promise<void>;
   onReserve: (input: CreateReservationInput) => Promise<void>;
   onClose: () => void;
@@ -60,9 +58,9 @@ export const TaskModal = ({
   const { busy, error, submit, browse } = useDialogForm(onPickDirectory);
   const [speaking, setSpeaking] = useState(false);
   const [attachments, setAttachments] = useState<readonly string[]>(initialAttachments);
+  const [attaching, setAttaching] = useState(false);
   const project = snapshot.projects?.find(({ id }) => id === form.projectId);
   const agent = find(form.agentId);
-  const targetId = agent?.id;
   const reserving = form.runAt !== null;
   const problem = reservationProblem(form, new Date(useNow(reserving, 15_000)), attachments);
   const relayReady = isRelayComplete(form.relay);
@@ -77,9 +75,6 @@ export const TaskModal = ({
         setTemplateVersion((current) => current + 1);
       }
     : undefined;
-  useEffect(() => {
-    if (targetId) onVisitDesk?.(targetId);
-  }, [targetId, onVisitDesk]);
 
   return (
     <ModalDialog
@@ -88,11 +83,13 @@ export const TaskModal = ({
       canSubmit={
         !busy &&
         !speaking &&
+        !attaching &&
         Boolean(form.prompt.trim()) &&
         Boolean(agent) &&
         relayReady &&
         !problem
       }
+      busy={busy}
       error={error}
       onSubmit={() =>
         void submit(() => {
@@ -130,6 +127,7 @@ export const TaskModal = ({
           <AttachmentBar
             paths={attachments}
             onChange={setAttachments}
+            onSaving={setAttaching}
             folders={
               project?.directories.length
                 ? project.directories.map(({ path }) => path)

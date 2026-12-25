@@ -61,10 +61,11 @@ export const QuickTaskForm = ({
   // Kept after sending: the next request usually belongs to the same project.
   const [projectId, setProjectId] = useState('');
   const [attached, setAttached] = useState<readonly string[]>([]);
+  const [attaching, setAttaching] = useState(false);
   const { project, value: selectedProjectId } = resolveProjectSelection(projects, projectId);
   const submit = async (event?: FormEvent) => {
     event?.preventDefault();
-    if (!prompt.trim() || busy || speaking || !isRelayComplete(relay)) return;
+    if (!prompt.trim() || busy || speaking || attaching || !isRelayComplete(relay)) return;
     if (
       await onAssign(
         agent.id,
@@ -109,6 +110,7 @@ export const QuickTaskForm = ({
         project?.directories.length
           ? project.directories.map(({ path }) => path)
           : [agent.workspacePath],
+        setAttaching,
       )}
       <ProjectSelectField projects={projects} value={selectedProjectId} onChange={setProjectId} />
       <div className="button-row button-row--between">
@@ -127,7 +129,7 @@ export const QuickTaskForm = ({
           <button
             type="submit"
             className="button button--primary"
-            disabled={!prompt.trim() || busy || speaking || !isRelayComplete(relay)}
+            disabled={!prompt.trim() || busy || speaking || attaching || !isRelayComplete(relay)}
             aria-busy={busy || undefined}
           >
             <Send size={13} aria-hidden="true" />

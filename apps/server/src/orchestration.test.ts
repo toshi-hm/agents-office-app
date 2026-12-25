@@ -48,6 +48,10 @@ if (request.includes('## 部下の報告')) {
     { to: 'agent-note-lead', title: 'note調査', instructions: '調べる' },
     { to: 'agent-yt-analyst', title: 'YouTube調査', instructions: '調べる' },
   ] });
+} else if (request.includes('LONGTITLE')) {
+  reply('頼みます。', { delegate: [
+    { to: 'agent-note-lead', title: 'あ'.repeat(78) + '😀😀😀', instructions: '調べる' },
+  ] });
 } else if (request.includes('DELEGATE')) {
   const instructions = ['BLOCK', 'LIMIT', 'FORGE'].find((word) => request.includes(word)) ?? '調べる';
   reply('分担します。', { delegate: [
@@ -163,6 +167,12 @@ describe('orchestration', () => {
       expect(db.listChildren(task.id)).toEqual([]);
       expect(db.requireTask(task.id).status).toBe('succeeded');
     }
+  });
+
+  test('never splits an emoji when a subtask title is cut (#199)', async () => {
+    const root = ask('LONGTITLE');
+    await waitUntil(() => ended(root.id));
+    expect(db.listChildren(root.id)[0]!.title).toBe(`${'あ'.repeat(78)}😀…`);
   });
 
   test('tells the parent what a subtask could not do', async () => {

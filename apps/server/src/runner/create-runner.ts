@@ -150,7 +150,7 @@ export const createRunner = (
 
   const execute = async (run: Run, task: Task) => {
     const { execution, abort } = run;
-    const revision = db.getInstructionRevision(task.id);
+    let revision = db.getInstructionRevision(task.id);
     let result: ExecutionResult;
     try {
       abort.signal.throwIfAborted();
@@ -170,6 +170,8 @@ export const createRunner = (
                   ? await refreshCodexServers(execution.workspacePath, checked, abort.signal)
                   : checked;
               abort.signal.throwIfAborted();
+              // The prompt has the instructions sent while waiting, so they must not run again (#194).
+              revision = db.markInstructionsGiven(execution);
               const fullPrompt = buildTaskPrompt(db, profiles, task, report);
               const resumable = db.findResumableSession(execution);
               if (resumable) {

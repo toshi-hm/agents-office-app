@@ -106,6 +106,7 @@ export const ScheduleModal = ({
       title="定期依頼"
       submitLabel={saving ? '保存中…' : editingId ? '変更を保存' : '追加する'}
       canSubmit={!saving && !speaking && problem === null}
+      busy={saving || pending.size > 0}
       error={error}
       onSubmit={save}
       onClose={onClose}

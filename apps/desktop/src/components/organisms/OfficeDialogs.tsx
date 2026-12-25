@@ -18,7 +18,6 @@ export const OfficeDialogs = ({
   avatarUrls,
   modal,
   bridge,
-  visitDesk,
   openTask,
   openWorktreesModal,
   ...context
@@ -28,7 +27,6 @@ export const OfficeDialogs = ({
   /** The shortcuts dialog and the palette are shown by the page on their own. */
   modal: Exclude<NonNullable<ModalState>, { type: 'shortcuts' | 'palette' }>;
   bridge: TauriBridge;
-  visitDesk: (agentId: string) => void;
   openTask: (taskId: string) => void;
   openWorktreesModal: (projectId: string, focusTarget?: string) => void;
 }) => {
@@ -58,7 +56,6 @@ export const OfficeDialogs = ({
         onClose={context.close}
         onSubmit={submitTask}
         onReserve={reserveTask}
-        onVisitDesk={visitDesk}
       />
     );
   }

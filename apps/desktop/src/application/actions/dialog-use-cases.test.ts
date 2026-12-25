@@ -21,6 +21,7 @@ describe('submitAgent', () => {
       store: { refresh: async () => {} },
       push: ({ title }: { title: string }) => toasts.push(title),
       select: () => {},
+      visitDesk: () => {},
       close: () => {},
     } as unknown as DialogSubmitContext);
     const form = {

@@ -88,6 +88,7 @@ export const SettingsModal = ({
       title="設定"
       submitLabel={busy ? '保存中…' : '保存する'}
       canSubmit={!busy && validRetention && isCostLimits(costLimits)}
+      busy={busy}
       error={error}
       onSubmit={() =>
         void submit(() =>
