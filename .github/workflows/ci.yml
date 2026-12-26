@@ -137,7 +137,7 @@ jobs:
       - name: Cache git ${{ matrix.git_tag }}
         if: matrix.git_tag != ''
         id: cache-git
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.local/git-${{ matrix.git_tag }}
           key: git-build-${{ runner.os }}-${{ runner.arch }}-${{ matrix.git_tag }}-std-gnu11
