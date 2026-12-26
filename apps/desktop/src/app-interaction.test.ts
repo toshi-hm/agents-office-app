@@ -301,3 +301,29 @@ test('looking at the task dialog keeps the selected agent and its draft (#197)',
   expect(document.querySelector('[role=dialog]')).toBeNull();
   expect(app.field('社員a1への依頼内容').value).toBe('書きかけ');
 });
+
+test('a request that starts meanwhile takes neither the draft nor the reply box', async () => {
+  const done = task('t1', { status: 'succeeded', completedAt: '2026-11-26T10:00:00.000Z' });
+  const first = snapshot({ tasks: [done] });
+  await open(first, { 'POST /api/tasks/t1/instruct': () => ({ ok: true }) });
+  await app.click('社員a1', '.sidebar');
+  await app.type('追加指示', '表も付');
+  office = {
+    ...first,
+    observedAt: '2026-11-26T11:00:01.000Z',
+    tasks: [task('t2', { createdAt: '2026-11-26T11:00:00.000Z' }), done],
+  };
+  await app.push({ type: 'snapshot', snapshot: office });
+
+  expect(app.field('追加指示').value).toBe('表も付');
+  await app.type('追加指示', 'けて');
+  await app.click('送信');
+  expect(sent('POST /api/tasks/t1/instruct')).toEqual([{ prompt: '表も付けて' }]);
+  expect(sent('POST /api/tasks/t2/instruct')).toEqual([]);
+});
+
+test('the open request loads its own logs even when it was not chosen from a list', async () => {
+  await open(snapshot({ tasks: [task('t1', { status: 'succeeded' })] }));
+  await app.click('社員a1', '.sidebar');
+  expect(app.requests.map(({ route }) => route)).toContain('GET /api/tasks/t1/logs');
+});

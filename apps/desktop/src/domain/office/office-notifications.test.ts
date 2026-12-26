@@ -1,6 +1,10 @@
 import { describe, expect, test } from 'bun:test';
-import type { OfficeSnapshot } from '@agents-office-app/domain';
-import { createBudgetNotifier, type OfficeNotification } from './office-notifications.ts';
+import type { OfficeSnapshot, TaskSchedule } from '@agents-office-app/domain';
+import {
+  createBudgetNotifier,
+  snapshotNotifications,
+  type OfficeNotification,
+} from './office-notifications.ts';
 
 const makeSnapshot = (costBudget?: OfficeSnapshot['costBudget']): OfficeSnapshot =>
   ({
@@ -45,5 +49,42 @@ describe('createBudgetNotifier', () => {
     );
     notify(blocked);
     expect(sent).toHaveLength(4);
+  });
+});
+
+describe('skipped weekly requests (#192)', () => {
+  const minute = (value: number) => new Date(2026, 11, 1, 12, value).toISOString();
+  const missed = (id: string, patch: Partial<TaskSchedule> = {}) =>
+    ({
+      id,
+      title: `定期${id}`,
+      missedAt: new Date(2026, 11, 1, 9).toISOString(),
+      missedNoticedAt: minute(10),
+      lastRunAt: null,
+      lastTaskId: null,
+      ...patch,
+    }) as TaskSchedule;
+  const office = (observedAt: string, schedules: TaskSchedule[] = []) =>
+    ({ agents: [], approvals: [], tasks: [], schedules, observedAt }) as unknown as OfficeSnapshot;
+  const news = (previous: OfficeSnapshot | null, next: OfficeSnapshot) =>
+    snapshotNotifications(previous, next).map(([, notification]) => notification);
+
+  test('are told together, once', () => {
+    const next = office(minute(11), [missed('1'), missed('2')]);
+    expect(news(office(minute(9)), next)).toEqual([
+      {
+        kind: 'schedule',
+        title: '定期依頼を2件送れませんでした',
+        body: '「定期1」ほか1件。「定期依頼」の一覧から今すぐ依頼できます。',
+      },
+    ]);
+    expect(news(next, office(minute(12), [missed('1'), missed('2')]))).toEqual([]);
+  });
+
+  test('are told on launch only when just noticed, and not once sent', () => {
+    expect(news(null, office(minute(11), [missed('1')]))).toHaveLength(1);
+    expect(news(null, office(minute(30), [missed('1')]))).toEqual([]);
+    const sent = missed('1', { lastRunAt: minute(10), lastTaskId: 't1' });
+    expect(news(office(minute(9)), office(minute(11), [sent]))).toEqual([]);
   });
 });

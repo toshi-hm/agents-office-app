@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { isReservationWaiting, type ExecutionLog } from '@agents-office-app/domain';
 import { getPendingApprovals } from '../../domain/approval/pending-approvals.ts';
 import type { OfficeState } from '../../domain/office/office-state.ts';
+import { getCurrentTask } from '../../domain/task/task-filter.ts';
 import type { OfficeStore } from '../../domain/ports/office-repository.ts';
 import type { SidebarTab } from '../../domain/shell/ui-state.ts';
 
@@ -52,6 +53,11 @@ export const useOfficeSelection = (store: OfficeStore, state: OfficeState) => {
     setTaskId(id);
     setTaskOpens((count) => count + 1);
   }, []);
+  /**
+   * While nothing is chosen the view follows the agent's current request. Once a reply is being
+   * written it stays, so a request that starts meanwhile takes neither the draft nor the reply box.
+   */
+  const holdTask = useCallback((id: string) => setTaskId((current) => current ?? id), []);
   const visitDesk = useCallback((agentId: string) => {
     navigation.current += 1;
     setDeskVisit({ agentId });
@@ -72,14 +78,16 @@ export const useOfficeSelection = (store: OfficeStore, state: OfficeState) => {
     if (selectedId && snapshot && !selected) setSelectedId(null);
   }, [selectedId, snapshot, selected]);
 
+  const shownTaskId =
+    taskId ?? (selectedId && tasks ? getCurrentTask(tasks, selectedId)?.id : null) ?? null;
   const live = connection === 'live';
   useEffect(() => {
     if (selectedId) void store.loadAgentLogs(selectedId);
   }, [selectedId, live, store]);
 
   useEffect(() => {
-    if (taskId) void store.loadTaskLogs(taskId);
-  }, [taskId, live, store]);
+    if (shownTaskId) void store.loadTaskLogs(shownTaskId);
+  }, [shownTaskId, live, store]);
 
   const showNextApproval = () => {
     const next = snapshot ? getPendingApprovals(snapshot.approvals)[0] : undefined;
@@ -96,6 +104,7 @@ export const useOfficeSelection = (store: OfficeStore, state: OfficeState) => {
     taskOpens,
     openTask,
     showTask,
+    holdTask,
     navigationMark,
     noteNavigation,
     selectedLogs: (selectedId ? state.logs[selectedId] : undefined) ?? NO_LOGS,

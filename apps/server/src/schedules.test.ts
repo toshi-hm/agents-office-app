@@ -2,6 +2,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, test } from 'bun:test';
+import { isMissedRunOpen } from '@agents-office-app/domain';
 import type { OfficeSnapshot, Task, TaskSchedule } from '@agents-office-app/domain';
 import { openOfficeDb } from './db.ts';
 import { createScheduler } from './scheduler/create-scheduler.ts';
@@ -183,6 +184,7 @@ test('a failing check is logged and the timer keeps going', async () => {
         throw new Error('unused');
       },
       markScheduleMissed: () => {},
+      markWeeklyRunMissed: () => {},
       deleteSchedule: () => {},
       markScheduleRun: () => {},
       requireAgent: () => {
@@ -219,6 +221,41 @@ test('a schedule whose agent has left records the miss and keeps the others goin
     });
     expect(office.db.requireSchedule(kept.id).lastTaskId).toBe(office.sent[0]!.id);
     expect(office.scheduler.tick()).toBe(0);
+  } finally {
+    office.scheduler.close();
+    office.db.close();
+  }
+});
+
+test('a weekly run skipped while asleep is recorded once and settled by sending it (#192)', () => {
+  const office = setupScheduler(at(1, 8));
+  try {
+    const { id } = office.db.createSchedule({
+      title: '朝の確認',
+      prompt: '確認する',
+      agentId: 'agent-demo',
+      time: '09:00',
+      weekdays: [1, 2, 3, 4, 5],
+    });
+    office.db.sql.run('UPDATE schedules SET updatedAt = ?', [at(1, 8).toISOString()]);
+    office.setClock(at(1, 12));
+    expect(office.scheduler.tick()).toBe(0);
+    expect(office.sent).toHaveLength(0);
+    const missed = office.db.requireSchedule(id);
+    expect(missed.missedAt).toBe(at(1, 9).toISOString());
+    expect(missed.missedNoticedAt).toBe(at(1, 12).toISOString());
+    expect(isMissedRunOpen(missed)).toBe(true);
+    office.setClock(at(1, 12, 1));
+    office.scheduler.tick();
+    expect(office.changes()).toBe(1);
+
+    office.scheduler.runNow(id);
+    office.scheduler.tick();
+    expect(isMissedRunOpen(office.db.requireSchedule(id))).toBe(false);
+    // The next day still runs on time.
+    office.setClock(at(2, 9));
+    expect(office.scheduler.tick()).toBe(1);
+    expect(office.sent).toHaveLength(2);
   } finally {
     office.scheduler.close();
     office.db.close();

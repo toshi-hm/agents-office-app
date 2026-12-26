@@ -96,6 +96,9 @@ export const initializeSchema = (sql: Database) => {
   // A reservation's one-off time, and its run settings as JSON.
   addColumn(sql, 'schedules', 'runAt', 'TEXT');
   addColumn(sql, 'schedules', 'settings', 'TEXT');
+  // The latest weekly time that was skipped, and when that was noticed.
+  addColumn(sql, 'schedules', 'missedAt', 'TEXT');
+  addColumn(sql, 'schedules', 'missedNoticedAt', 'TEXT');
   // Relay steps saved with a prompt template, as a JSON array of `{ agentId, prompt }`.
   addColumn(sql, 'prompt_templates', 'relay', 'TEXT');
   detachPresident(sql);

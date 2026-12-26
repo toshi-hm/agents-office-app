@@ -60,14 +60,39 @@ export const isScheduleDue = (
     const late = now.getTime() - Date.parse(schedule.runAt);
     return !schedule.lastScheduledAt && late >= 0 && late <= graceMs;
   }
+  const slot = unsentRun(schedule, now);
+  return slot !== null && now.getTime() - slot.getTime() <= graceMs;
+};
+
+/** The latest weekly time, if it has not run on time and came after the schedule was saved. */
+const unsentRun = (schedule: TaskSchedule, now: Date): Date | null => {
   const slot = latestScheduledRun(schedule, now);
-  if (!slot) return false;
   const since = Math.max(
     Date.parse(schedule.updatedAt),
     schedule.lastScheduledAt ? Date.parse(schedule.lastScheduledAt) : 0,
   );
-  return slot.getTime() > since && now.getTime() - slot.getTime() <= graceMs;
+  return slot && slot.getTime() > since ? slot : null;
 };
+
+/**
+ * The weekly time that was skipped, whatever the reason (asleep, closed, over budget), and is not
+ * recorded in `missedAt` yet. Only the latest one: older ones are not worth catching up on.
+ */
+export const newlyMissedRun = (
+  schedule: TaskSchedule,
+  now: Date,
+  graceMs = SCHEDULE_GRACE_MS,
+): Date | null => {
+  if (!schedule.enabled || schedule.runAt !== null) return null;
+  const slot = unsentRun(schedule, now);
+  if (!slot || now.getTime() - slot.getTime() <= graceMs) return null;
+  return schedule.missedAt && Date.parse(schedule.missedAt) >= slot.getTime() ? null : slot;
+};
+
+/** Whether a skipped run still needs the user: nothing was sent since, on time or by hand. */
+export const isMissedRunOpen = (schedule: TaskSchedule): boolean =>
+  schedule.missedAt !== null &&
+  !(schedule.lastTaskId && schedule.lastRunAt && schedule.lastRunAt > schedule.missedAt);
 
 /**
  * Whether a reservation's time passed while it could not be sent on time: before the office

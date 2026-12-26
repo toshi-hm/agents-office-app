@@ -1,5 +1,5 @@
 import { Pencil, Play, Trash2 } from 'lucide-react';
-import { nextScheduledRun } from '@agents-office-app/domain';
+import { isMissedRunOpen, nextScheduledRun } from '@agents-office-app/domain';
 import type { TaskSchedule } from '@agents-office-app/domain';
 import { describeWeekdays, formatScheduledTime } from '../../domain/schedule/schedule-format.ts';
 import { formatRelativeTime } from '../../domain/shared/format-utils.ts';
@@ -59,6 +59,11 @@ export const ScheduleListItem = ({
           {schedule.lastRunAt && `・前回 ${formatRelativeTime(schedule.lastRunAt, now.getTime())}`}
           {missed && <span className="schedule-item__missed">(依頼できませんでした)</span>}
         </span>
+        {schedule.missedAt && isMissedRunOpen(schedule) && (
+          <span className="schedule-item__missed">
+            {formatScheduledTime(new Date(schedule.missedAt), now)} の回は送れませんでした
+          </span>
+        )}
       </div>
       <div className="schedule-item__actions">
         <IconButton

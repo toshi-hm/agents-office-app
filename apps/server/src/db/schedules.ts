@@ -137,12 +137,22 @@ export const createScheduleQueries = (sql: Database, requireAgent: (id: string) 
     sql.run('UPDATE schedules SET lastScheduledAt = ? WHERE id = ?', [at, id]);
   };
 
+  /** Records that the weekly time `missedAt` was skipped, noticed at `at`. */
+  const markWeeklyRunMissed = (id: string, missedAt: string, at: string) => {
+    sql.run('UPDATE schedules SET missedAt = ?, missedNoticedAt = ? WHERE id = ?', [
+      missedAt,
+      at,
+      id,
+    ]);
+  };
+
   return {
     listSchedules,
     requireSchedule,
     createSchedule,
     createReservation,
     markScheduleMissed,
+    markWeeklyRunMissed,
     updateSchedule,
     deleteSchedule,
     markScheduleRun,

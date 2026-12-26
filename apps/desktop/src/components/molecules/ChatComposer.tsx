@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useEffectEvent, useState } from 'react';
 import { INSTRUCTION_PROMPT_LIMIT } from '@agents-office-app/domain';
 import { SendHorizontal } from 'lucide-react';
 import { replaceSpeech } from '../../domain/task/append-speech.ts';
@@ -11,6 +11,7 @@ import type { VoiceSlot } from './voice-slot.ts';
 export const ChatComposer = ({
   busy,
   onSend,
+  onDraft,
   voice,
   attachments,
   workspacePath = '',
@@ -19,6 +20,8 @@ export const ChatComposer = ({
 }: {
   busy: boolean;
   onSend: (prompt: string) => Promise<boolean>;
+  /** Told when something unsent is in the box, so the view does not move to another request. */
+  onDraft?: (() => void) | undefined;
   voice: VoiceSlot;
   /** The attach button; none where the form takes no files. */
   attachments?: AttachmentSlot;
@@ -33,6 +36,11 @@ export const ChatComposer = ({
   const [speaking, setSpeaking] = useState(false);
   const [attached, setAttached] = useState<readonly string[]>(initialAttachments);
   const [attaching, setAttaching] = useState(false);
+  const drafting = prompt !== '' || attached.length > 0 || speaking || attaching;
+  const reportDraft = useEffectEvent(() => onDraft?.());
+  useEffect(() => {
+    if (drafting) reportDraft();
+  }, [drafting]);
   const totalLength = promptLengthWithAttachments(prompt, attached);
   const overLimit = totalLength > INSTRUCTION_PROMPT_LIMIT;
   const send = async () => {

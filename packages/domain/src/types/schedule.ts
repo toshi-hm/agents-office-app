@@ -24,6 +24,10 @@ export type TaskSchedule = Readonly<{
   lastScheduledAt: string | null;
   /** The request it sent last; null before the first run or when the agent could not take it. */
   lastTaskId: string | null;
+  /** The latest weekly time that passed without sending. Kept after a later run; see `isMissedRunOpen`. */
+  missedAt: string | null;
+  /** When the office noticed `missedAt`, e.g. on waking up hours later. */
+  missedNoticedAt: string | null;
   /** When a reservation sends its request, once. Null for a weekly schedule. */
   runAt: string | null;
   /** How a reservation runs its request; null for a weekly schedule, which follows the agent. */

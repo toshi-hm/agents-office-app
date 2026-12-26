@@ -90,6 +90,7 @@ export const FullOfficePage = (props: {
           taskId={selection.taskId}
           taskOpens={selection.taskOpens}
           onNavigate={selection.noteNavigation}
+          onHoldTask={selection.holdTask}
           logs={selectedLogs}
           actions={actions}
         />

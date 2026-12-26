@@ -28,6 +28,7 @@ export const upsert = <T extends { id: string }>(items: readonly T[], item: T): 
 export const appendLogs = (
   current: OfficeState['logs'],
   incoming: readonly ExecutionLog[],
+  shownTaskId: string | null = null,
 ): OfficeState['logs'] | null => {
   const byAgent = new Map<string, ExecutionLog[]>();
   for (const log of incoming) {
@@ -39,7 +40,7 @@ export const appendLogs = (
   let changed = false;
   for (const [agentId, lines] of byAgent) {
     const before = logs[agentId] ?? [];
-    const after = mergeLogs(before, lines);
+    const after = mergeLogs(before, lines, undefined, shownTaskId);
     if (after !== before) {
       logs[agentId] = after;
       changed = true;

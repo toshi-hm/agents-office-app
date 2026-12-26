@@ -11,6 +11,7 @@ export const AgentInspector = ({
   taskId,
   taskOpens = 0,
   onNavigate,
+  onHoldTask,
   logs,
   actions,
 }: {
@@ -22,6 +23,8 @@ export const AgentInspector = ({
   taskOpens?: number;
   /** Told when the user switches tabs, so a late result does not override that choice. */
   onNavigate?: () => void;
+  /** Keeps showing this request while a reply to it is being written. */
+  onHoldTask?: ((taskId: string) => void) | undefined;
   logs: readonly ExecutionLog[];
   actions: OfficeActions;
 }) => (
@@ -45,6 +48,7 @@ export const AgentInspector = ({
           taskId={taskId}
           taskOpens={taskOpens}
           onNavigate={onNavigate}
+          onHoldTask={onHoldTask}
           logs={logs}
           actions={actions}
         />

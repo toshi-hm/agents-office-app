@@ -702,3 +702,27 @@ test('autoDelete setting removes a merged worktree right after merge, dirty tree
     db.close();
   }
 });
+
+test.each(['commit-msg', 'pre-merge-commit'])(
+  'a merge rejected by the %s hook leaves the original branch as it was',
+  async (hook) => {
+    const tree = await setup();
+    await writeFile(join(tree.target, 'new.txt'), 'agent');
+    await writeFile(join(tree.top, 'other'), 'moved on');
+    await git(tree.top, 'add', '.');
+    await git(tree.top, 'commit', '-m', 'moved on');
+    const path = join(tree.top, '.git', 'hooks', hook);
+    await mkdir(join(tree.top, '.git', 'hooks'), { recursive: true });
+    await writeFile(path, '#!/bin/sh\necho rejected >&2\nexit 1\n', { mode: 0o755 });
+    const card = await reviewChanges(tree);
+    const merge = () =>
+      reviewChanges(tree, { action: 'merge', branch: card.branch, version: card.version });
+
+    await expectOfficeError(merge(), 409, 'rejected');
+    expect(await git(tree.top, 'status', '--porcelain')).toBe('');
+    expect(existsSync(join(tree.top, '.git', 'MERGE_HEAD'))).toBe(false);
+
+    await rm(path);
+    expect((await merge()).resolved).toBe('merge');
+  },
+);

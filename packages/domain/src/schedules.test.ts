@@ -1,11 +1,13 @@
 import { describe, expect, test } from 'bun:test';
 import {
   SCHEDULE_GRACE_MS,
+  isMissedRunOpen,
   isReservationOverdue,
   isScheduleDue,
   isScheduleTime,
   isWeekdayList,
   latestScheduledRun,
+  newlyMissedRun,
   nextScheduledRun,
   sortWeekdays,
 } from './schedules/index.ts';
@@ -28,6 +30,8 @@ const schedule = (patch: Partial<TaskSchedule> = {}): TaskSchedule => ({
   lastRunAt: null,
   lastScheduledAt: null,
   lastTaskId: null,
+  missedAt: null,
+  missedNoticedAt: null,
   createdAt: at(1, 8).toISOString(),
   updatedAt: at(1, 8).toISOString(),
   ...patch,
@@ -109,4 +113,37 @@ test('one-time requests wait for confirmation if missed, even just before startu
   expect(isScheduleDue({ ...request, lastScheduledAt: at(1, 9).toISOString() }, at(1, 9, 1))).toBe(
     false,
   );
+});
+
+describe('skipped weekly runs (#192)', () => {
+  const missedAt = at(1, 9).toISOString();
+
+  test('a run counts as skipped once, after its grace period', () => {
+    expect(newlyMissedRun(schedule(), at(1, 9, 15))).toBeNull();
+    expect(newlyMissedRun(schedule(), at(1, 9, 16))).toEqual(at(1, 9));
+    expect(newlyMissedRun(schedule({ missedAt }), at(1, 9, 16))).toBeNull();
+    // Closed over two runs: only the latest is reported.
+    expect(newlyMissedRun(schedule({ missedAt }), at(3, 12))).toEqual(at(3, 9));
+  });
+
+  test('a run that was sent, turned off, or came before saving is not skipped', () => {
+    const cases: Partial<TaskSchedule>[] = [
+      { lastScheduledAt: at(1, 9, 1).toISOString() },
+      { enabled: false },
+      { updatedAt: at(1, 9, 1).toISOString() },
+      { runAt: missedAt, weekdays: [] },
+    ];
+    for (const patch of cases) expect(newlyMissedRun(schedule(patch), at(1, 12))).toBeNull();
+  });
+
+  test('stays open until a request is sent after it', () => {
+    const later = at(1, 12).toISOString();
+    expect(isMissedRunOpen(schedule())).toBe(false);
+    expect(isMissedRunOpen(schedule({ missedAt }))).toBe(true);
+    expect(
+      isMissedRunOpen(schedule({ missedAt, lastRunAt: at(0, 9).toISOString(), lastTaskId: 't' })),
+    ).toBe(true);
+    expect(isMissedRunOpen(schedule({ missedAt, lastRunAt: later, lastTaskId: null }))).toBe(true);
+    expect(isMissedRunOpen(schedule({ missedAt, lastRunAt: later, lastTaskId: 't' }))).toBe(false);
+  });
 });

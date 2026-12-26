@@ -58,8 +58,10 @@ export const createOfficeStore = ({
     }
   };
 
+  /** The request whose conversation is open; its older lines stay loaded. */
+  let shownTaskId: string | null = null;
   const addLogs = (incoming: Parameters<typeof appendLogs>[1]) => {
-    const logs = appendLogs(getState().logs, incoming);
+    const logs = appendLogs(getState().logs, incoming, shownTaskId);
     if (logs) set({ logs });
   };
 
@@ -102,6 +104,7 @@ export const createOfficeStore = ({
     },
     /** Older output of one request, for its conversation. */
     loadTaskLogs: async (taskId: string) => {
+      shownTaskId = taskId;
       try {
         addLogs(await api.getTaskLogs(taskId, 1000));
       } catch (error) {

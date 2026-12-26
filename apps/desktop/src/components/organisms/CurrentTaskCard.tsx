@@ -31,6 +31,7 @@ export const CurrentTaskCard = ({
   now: fixedNow,
   voice = renderVoice,
   onAskNew,
+  onHoldTask,
 }: {
   task: Task | null;
   /** The agent's requests, newest first, for the picker. */
@@ -50,6 +51,8 @@ export const CurrentTaskCard = ({
   voice?: VoiceSlot;
   /** Leads to asking for work when there is no request to talk about yet. */
   onAskNew?: () => void;
+  /** Told that the reply box of this request has something unsent. */
+  onHoldTask?: ((taskId: string) => void) | undefined;
 }) => {
   const live = task ? isTaskActive(task.status) : false;
   // Read on every render so the picker's relative times stay fresh after a refresh, even when no
@@ -144,6 +147,7 @@ export const CurrentTaskCard = ({
               workspacePath={task.workspacePath}
               attachments={renderAttachments}
               onSend={(prompt) => actions.instructTask(task.id, prompt)}
+              onDraft={() => onHoldTask?.(task.id)}
             />
           )}
         </>

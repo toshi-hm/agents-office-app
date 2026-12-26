@@ -338,7 +338,7 @@ export const listProjectWorktrees = async (
       const [dirty, ignored, divergence, fallbackCreatedAt, lastActivityAt] = await Promise.all([
         readDirty(candidate.target, mergedCommit),
         // Null when git cannot tell, which counts as unsafe to delete.
-        mergedCommit ? listIgnoredEntries(candidate.target).catch(() => null) : [],
+        listIgnoredEntries(candidate.target).catch(() => null),
         readAheadBehind(candidate.target, candidate.original),
         candidate.tasks.size > 0 ? Promise.resolve('') : readCreatedAtFallback(candidate.target),
         readLastActivityAt(candidate.target, [...candidate.tasks.values()]),
