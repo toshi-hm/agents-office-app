@@ -1,7 +1,8 @@
+import { isMissedRunOpen } from '@agents-office-app/domain';
 import type { ApprovalRequest, Task, OfficeSnapshot } from '@agents-office-app/domain';
 
 export type OfficeNotification = Readonly<{
-  kind: 'approval' | 'task' | 'budget';
+  kind: 'approval' | 'task' | 'budget' | 'schedule';
   title: string;
   body: string;
   agentId?: string | undefined;
@@ -63,10 +64,40 @@ export const approvalKey = (approval: ApprovalRequest): string => `approval:${ap
 export const taskKey = (task: Task): string =>
   `task:${task.id}:${task.completedAt ?? task.updatedAt}`;
 
+/** On the first snapshot, a skipped run is news only if it was noticed this recently: on launch. */
+const MISSED_NEWS_MS = 5 * 60_000;
+
+/** One notification for every weekly request found skipped since the `previous` snapshot. */
+const missedSchedules = (
+  previous: OfficeSnapshot | null,
+  { schedules = [], observedAt }: OfficeSnapshot,
+): readonly (readonly [key: string, notification: OfficeNotification])[] => {
+  const since =
+    previous?.observedAt ?? new Date(Date.parse(observedAt) - MISSED_NEWS_MS).toISOString();
+  const missed = schedules.filter(
+    (schedule) =>
+      schedule.missedNoticedAt !== null &&
+      schedule.missedNoticedAt > since &&
+      isMissedRunOpen(schedule),
+  );
+  const [first, ...others] = missed;
+  if (!first) return [];
+  return [
+    [
+      `missed:${missed.map(({ id, missedAt }) => `${id}@${missedAt}`).join()}`,
+      {
+        kind: 'schedule',
+        title: `定期依頼を${missed.length}件送れませんでした`,
+        body: `「${first.title}」${others.length ? `ほか${others.length}件` : ''}。「定期依頼」の一覧から今すぐ依頼できます。`,
+      },
+    ],
+  ];
+};
+
 /**
  * What a snapshot shows that its event may never have told, because the stream was down (#188):
- * approvals still waiting, and requests that ended since the `previous` snapshot. The keys are the
- * events' own, so nothing is told twice.
+ * approvals still waiting, requests that ended since the `previous` snapshot, and weekly requests
+ * that were skipped (these have no event). The keys are the events' own, so nothing is told twice.
  */
 export const snapshotNotifications = (
   previous: OfficeSnapshot | null,
@@ -87,6 +118,7 @@ export const snapshotNotifications = (
       (approval) =>
         [approvalKey(approval), approvalNotification(approval, nameOf(approval.agentId))] as const,
     ),
+    ...missedSchedules(previous, snapshot),
     ...ended.map((task) => [taskKey(task), taskNotification(task, nameOf(task.agentId))] as const),
   ];
 };

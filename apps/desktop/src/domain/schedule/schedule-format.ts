@@ -34,10 +34,11 @@ const clock = (time: Date) => `${time.getHours()}:${String(time.getMinutes()).pa
 const startOfDay = (time: Date) =>
   new Date(time.getFullYear(), time.getMonth(), time.getDate()).getTime();
 
-/** `今日 9:00`, `明日 9:00`, or `12/4(金) 9:00`. */
+/** `昨日 9:00`, `今日 9:00`, `明日 9:00`, or `12/4(金) 9:00`. */
 export const formatScheduledTime = (time: Date, now: Date): string => {
   const days = Math.round((startOfDay(time) - startOfDay(now)) / 86_400_000);
   if (days === 0) return `今日 ${clock(time)}`;
+  if (days === -1) return `昨日 ${clock(time)}`;
   if (days === 1) return `明日 ${clock(time)}`;
   return `${time.getMonth() + 1}/${time.getDate()}(${WEEKDAY_NAMES[time.getDay() as Weekday]}) ${clock(time)}`;
 };

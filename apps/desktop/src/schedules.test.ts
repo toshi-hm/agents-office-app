@@ -28,6 +28,8 @@ const schedule = (id: string, patch: Partial<TaskSchedule> = {}): TaskSchedule =
   lastRunAt: null,
   lastScheduledAt: null,
   lastTaskId: null,
+  missedAt: null,
+  missedNoticedAt: null,
   createdAt: NOW.toISOString(),
   updatedAt: NOW.toISOString(),
   ...patch,
@@ -44,6 +46,7 @@ describe('schedule helpers', () => {
   test('says today and tomorrow, and the date and weekday after that', () => {
     expect(formatScheduledTime(new Date(2026, 11, 1, 17, 5), NOW)).toBe('今日 17:05');
     expect(formatScheduledTime(new Date(2026, 11, 2, 9, 0), NOW)).toBe('明日 9:00');
+    expect(formatScheduledTime(new Date(2026, 10, 30, 9, 0), NOW)).toBe('昨日 9:00');
     expect(formatScheduledTime(new Date(2026, 11, 4, 9, 0), NOW)).toBe('12/4(金) 9:00');
   });
 
@@ -136,6 +139,25 @@ describe('schedule dialog', () => {
     expect(html).toContain('担当者がいません');
     expect(html).toContain('依頼できませんでした');
     expect(html).toContain('新しい定期依頼');
+  });
+
+  test('says which run was skipped until a later request (#192)', () => {
+    const missedAt = new Date(2026, 11, 1, 9, 0).toISOString();
+    const render = (patch: Partial<TaskSchedule>) =>
+      renderToStaticMarkup(
+        createElement(ScheduleModal, {
+          ...handlers,
+          schedules: [schedule('s1', { missedAt, missedNoticedAt: missedAt, ...patch })],
+          agents: [agent('a1')],
+          teams: TEAMS,
+          defaultAgentId: 'a1',
+          now: NOW,
+        }),
+      );
+    expect(render({})).toContain('今日 9:00 の回は送れませんでした');
+    expect(render({ lastRunAt: NOW.toISOString(), lastTaskId: 't1' })).not.toContain(
+      'の回は送れませんでした',
+    );
   });
 
   test('with none yet, offers only the form', () => {

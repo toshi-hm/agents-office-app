@@ -113,7 +113,7 @@ export const ScheduleModal = ({
     >
       <p className="field-hint">
         決まった曜日と時刻に、社員へ同じ依頼を送ります。アプリが起動している間だけ動きます。 Mac
-        のスリープなどで15分以上遅れた回は飛ばします。
+        のスリープなどで15分以上遅れた回は飛ばし、下の一覧と通知でお知らせします。
       </p>
       {schedules.length === 0 ? (
         <p className="empty">まだ定期依頼はありません</p>

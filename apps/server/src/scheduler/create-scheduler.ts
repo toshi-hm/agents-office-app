@@ -1,4 +1,4 @@
-import { isReservationOverdue, isScheduleDue } from '@agents-office-app/domain';
+import { isReservationOverdue, isScheduleDue, newlyMissedRun } from '@agents-office-app/domain';
 import type { CreateTaskInput, Task, TaskSchedule } from '@agents-office-app/domain';
 import type { OfficeDb } from '../db.ts';
 import { OfficeError } from '../db/error.ts';
@@ -11,6 +11,7 @@ export type SchedulerOptions = Readonly<{
     | 'requireSchedule'
     | 'markScheduleRun'
     | 'markScheduleMissed'
+    | 'markWeeklyRunMissed'
     | 'deleteSchedule'
     | 'requireAgent'
     | 'getBudgetBlockReason'
@@ -86,6 +87,12 @@ export const createScheduler = ({
     for (const schedule of db.listSchedules()) {
       if (isReservationOverdue(schedule, at, startedAt)) {
         db.markScheduleMissed(schedule.id, at.toISOString());
+        missed++;
+        continue;
+      }
+      const missedRun = newlyMissedRun(schedule, at);
+      if (missedRun) {
+        db.markWeeklyRunMissed(schedule.id, missedRun.toISOString(), at.toISOString());
         missed++;
         continue;
       }

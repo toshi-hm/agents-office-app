@@ -149,8 +149,10 @@ or more than 15 minutes ago, `lastScheduledAt` marks it as waiting for explicit 
 
 Weekly schedules (`OfficeSnapshot.schedules`) send their request to the agent at the given local time on the
 chosen days, checked every 20 seconds while the backend runs. A time missed by more than 15 minutes
-(the Mac was asleep or the app closed) is skipped, and a time that passed before the schedule was
-last saved never counts.
+(the Mac was asleep, the app closed or the cost budget used up) is skipped, and a time that passed
+before the schedule was last saved never counts. `missedAt` holds the latest skipped time and
+`missedNoticedAt` when the backend noticed it; both stay after a later run, so a skipped time still
+needs the user only while `lastRunAt` is earlier or `lastTaskId` is null.
 
 ## 2. Tauri v2 IPC Commands (`src-tauri` <-> `apps/desktop`)
 
