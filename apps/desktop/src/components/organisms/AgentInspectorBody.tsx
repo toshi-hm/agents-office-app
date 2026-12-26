@@ -50,6 +50,7 @@ export const AgentInspectorBody = ({
   taskId,
   taskOpens = 0,
   onNavigate,
+  onHoldTask,
   logs,
   actions,
   now: fixedNow,
@@ -63,6 +64,8 @@ export const AgentInspectorBody = ({
   taskOpens?: number;
   /** Told when the user switches tabs, so a late result does not override that choice. */
   onNavigate?: () => void;
+  /** Keeps showing this request while a reply to it is being written. */
+  onHoldTask?: ((taskId: string) => void) | undefined;
   logs: readonly ExecutionLog[];
   actions: OfficeActions;
   /** For deterministic tests; otherwise follows the clock once a minute. */
@@ -149,6 +152,7 @@ export const AgentInspectorBody = ({
           voice={voiceOn('conversation')}
           now={fixedNow}
           onAskNew={() => choose('quick')}
+          onHoldTask={onHoldTask}
         />
       </Panel>
       <Panel id="settings" active={tab === 'settings'}>

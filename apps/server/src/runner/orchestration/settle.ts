@@ -242,6 +242,7 @@ export const settleRun = (
       log(execution, 'system', `◆ ${refused}\n`);
       const answer = [report.text, refused].filter(Boolean).join('\n\n');
       db.saveResult(task.id, answer);
+      db.addOutcome(task.id, refused);
       journal(profiles, context, execution, task, '設定の変更は却下');
       return { done: true, status: 'succeeded', summary: answer.slice(-SUMMARY_LIMIT) };
     }
@@ -255,14 +256,13 @@ export const settleRun = (
   if (decisions?.planDecision === 'deny') {
     const refused = '割り当て計画は承認されなかったため、子タスクは作成していません。';
     log(execution, 'system', `◆ ${refused}\n`);
-    const answer = [
-      report.text,
+    const outcome = [
       applied.length ? `反映した変更:\n${applied.map((l) => `- ${l}`).join('\n')}` : '',
       refused,
-    ]
-      .filter(Boolean)
-      .join('\n\n');
+    ];
+    const answer = [report.text, ...outcome].filter(Boolean).join('\n\n');
     db.saveResult(task.id, answer);
+    db.addOutcome(task.id, outcome.filter(Boolean).join('\n\n'));
     journal(profiles, context, execution, task, '割り当て計画は却下');
     return { done: true, status: 'succeeded', summary: answer.slice(-SUMMARY_LIMIT) };
   }
@@ -310,6 +310,10 @@ export const settleRun = (
   }
   journal(profiles, context, execution, task, errors.length ? '一部未反映' : '成功');
   const unresolved = errors.length ? `\n\n反映できなかったこと:\n${errors.join('\n')}` : '';
+  if (applied.length || unresolved) {
+    const done = applied.length ? `反映した変更（再実行しないこと）:\n${applied.join('\n')}` : '';
+    db.addOutcome(task.id, `${done}${unresolved}`.trim());
+  }
   // A parent reads the saved result, so it has to learn what did not happen from there.
   if (unresolved) db.saveResult(task.id, `${answer}${unresolved}`);
   return {

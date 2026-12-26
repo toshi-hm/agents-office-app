@@ -254,16 +254,17 @@ export const buildResumePrompt = (
   previous: Readonly<{ instructionRevision: number; startedAt: string }>,
 ): string => {
   const currentRevision = db.getInstructionRevision(task.id);
-  const newInstructions = db.listRecentInstructions(
-    task.id,
-    currentRevision - previous.instructionRevision,
-  );
+  const newCount = currentRevision - previous.instructionRevision;
+  const newInstructions = db.listRecentInstructions(task.id, newCount);
+  // The session ended believing its plan was carried out; tell it what really happened.
+  const outcomes = db.listOutcomes(task.id, newCount);
+  const outcome = outcomes.length ? `## 前回の返答の結果\n${outcomes.join('\n\n')}` : '';
   const instruction = newInstructions.length
     ? `## 利用者からの追加指示\nこれまでに実施した操作は繰り返さず、続きとして対応してください。\n\n${newInstructions.join('\n\n')}`
     : '';
   const rounds = db.getRounds(task.id);
   const feedback = rounds > 0 ? orchestrationFeedback(db.getLatestOrchestrationNote(task.id)) : '';
-  const fixed = byteLength([feedback, instruction].join(''));
+  const fixed = byteLength([outcome, feedback, instruction].join(''));
   const room = Math.max(0, PROMPT_BYTE_LIMIT - fixed - MARGIN_BYTES);
   // Reopening a stopped request resets its rounds, but subtasks that ended meanwhile are unseen.
   const unseen = db
@@ -280,9 +281,12 @@ export const buildResumePrompt = (
       : '';
   const parts = [
     reports,
+    outcome,
     feedback,
     instruction,
-    !instruction && (reports || feedback) ? '上記の状況を踏まえて、続きを進めてください。' : '',
+    !instruction && (reports || outcome || feedback)
+      ? '上記の状況を踏まえて、続きを進めてください。'
+      : '',
   ].filter(Boolean);
   const prompt =
     parts.join('\n\n') ||

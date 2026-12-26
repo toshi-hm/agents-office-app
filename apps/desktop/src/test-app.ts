@@ -10,10 +10,13 @@ const DEFAULT_BACKEND: Backend = {
   }),
 };
 
-/** The live stream: it opens and then stays silent. */
+/** The live stream: it opens and then stays silent, unless a test pushes an event. */
 class QuietEventSource {
+  static latest: QuietEventSource | null = null;
   onopen: (() => void) | null = null;
+  onmessage: ((event: { data: string }) => void) | null = null;
   constructor() {
+    QuietEventSource.latest = this;
     queueMicrotask(() => this.onopen?.());
   }
   addEventListener() {}
@@ -115,6 +118,9 @@ export const mountApp = async (backend: Backend) => {
         await step(() => setValue(target, target.value + key));
       }
     },
+    /** Delivers an event on the live stream. */
+    push: (event: unknown) =>
+      step(() => QuietEventSource.latest?.onmessage?.({ data: JSON.stringify(event) })),
     unmount: async () => {
       await step(() => root.unmount());
       container.remove();

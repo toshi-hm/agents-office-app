@@ -58,7 +58,7 @@ export const buildOfficeSnapshot = (
   const messages = new Map<string, TaskMessage[]>();
   for (const { taskId, ...message } of sql
     .query<TaskMessage & { taskId: string }, []>(
-      'SELECT id, taskId, kind, text FROM task_context WHERE kind IS NOT NULL ORDER BY id',
+      "SELECT id, taskId, kind, text FROM task_context WHERE kind IN ('instruction', 'reply') ORDER BY id",
     )
     .all()) {
     const thread = messages.get(taskId) ?? [];

@@ -235,6 +235,41 @@ describe('project worktree management', () => {
     }
   });
 
+  test('does not drop Git-ignored files of an unmerged worktree without force', async () => {
+    const db = openOfficeDb();
+    try {
+      const { repo, treesDir } = await initRepo();
+      const project = await db.createProject({
+        name: 'unmerged-ignored',
+        directories: [repo],
+        useWorktree: true,
+      });
+      const { worktrees } = await checkoutWorktrees([repo], treesDir);
+      const { target } = worktrees[0]!;
+      await writeFile(join(repo, '.git', 'info', 'exclude'), 'out/\n');
+      await mkdir(join(target, 'out'));
+      await writeFile(join(target, 'out', 'report.md'), 'the only copy');
+      const remove = (force = false) =>
+        deleteProjectWorktree(
+          project,
+          target,
+          db.listTasksForWorktrees(),
+          db.worktreesInUse,
+          db.markWorktreeDiscarded,
+          force,
+        );
+
+      const [listed] = await listProjectWorktrees(project, [], () => false);
+      expect(listed).toMatchObject({ dirty: false, ignored: ['out/'] });
+      await expect(remove()).rejects.toThrow('Git の管理対象外');
+      expect(existsSync(join(target, 'out', 'report.md'))).toBe(true);
+      await remove(true);
+      expect(existsSync(target)).toBe(false);
+    } finally {
+      db.close();
+    }
+  });
+
   test('deletes a worktree with an unknown original branch when every commit is on another branch (#133)', async () => {
     const db = openOfficeDb();
     try {

@@ -48,11 +48,32 @@ export const createTaskFlowQueries = (sql: Database) => ({
   addContext: (taskId: string, text: string) => {
     sql.run('INSERT INTO task_context (taskId, text) VALUES (?, ?)', [taskId, text]);
   },
+  /**
+   * How the last answer's plan or office changes turned out, once the request has ended. Only a
+   * resumed CLI session needs it: any other prompt carries the saved answer, which says the same.
+   */
+  addOutcome: (taskId: string, text: string) => {
+    sql.run("INSERT INTO task_context (taskId, text, kind) VALUES (?, ?, 'outcome')", [
+      taskId,
+      text,
+    ]);
+  },
+  /** Outcomes recorded since the instruction before the newest `newInstructions` ones. */
+  listOutcomes: (taskId: string, newInstructions: number) =>
+    sql
+      .query<{ text: string }, [string, string, number]>(
+        `SELECT text FROM task_context WHERE taskId = ? AND kind = 'outcome' AND id > COALESCE((
+          SELECT id FROM task_context WHERE taskId = ? AND kind = 'instruction'
+          ORDER BY id DESC LIMIT 1 OFFSET ?), 0) ORDER BY id`,
+      )
+      .all(taskId, taskId, Math.max(0, newInstructions))
+      .map((row) => row.text),
   listContext: (taskId: string) =>
     sql
       .query<{ heading: string; text: string }, [string]>(
         `SELECT CASE kind WHEN 'instruction' THEN '利用者からの追加指示:'
-      WHEN 'reply' THEN '前回の返答:' ELSE '' END AS heading, text FROM task_context WHERE taskId = ? ORDER BY id`,
+      WHEN 'reply' THEN '前回の返答:' ELSE '' END AS heading, text FROM task_context
+      WHERE taskId = ? AND kind IS NOT 'outcome' ORDER BY id`,
       )
       .all(taskId)
       .map(({ heading, text }) => (heading ? `${heading}\n${text}` : text)),

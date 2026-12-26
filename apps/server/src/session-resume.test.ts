@@ -32,6 +32,10 @@ if (cli === 'claude') {
     }) + '\\n\`\`\`';
     console.log(JSON.stringify({ type: 'assistant', message: { content: [{ type: 'text', text }] } }));
     console.log(JSON.stringify({ type: 'result', subtype: 'success', is_error: false, result: text, session_id: sid }));
+  } else if (prompt.includes('LEAVE_CHILD')) {
+    Bun.spawn(['sleep', '20'], { stdio: ['ignore', 'inherit', 'inherit'] }).unref();
+    console.log(JSON.stringify({ type: 'result', subtype: 'success', is_error: false, result: 'done', session_id: sid }));
+    process.exit(0);
   } else if (prompt.includes('SUB_HANG')) {
     await Bun.sleep(60_000);
   } else if (prompt.includes('DELEGATE_TWO') && !resumeId) {
@@ -497,4 +501,54 @@ describe('CLI session resume (#138)', () => {
     expect(readCalls()).toHaveLength(0);
     await waiting.close();
   });
+
+  test('a resumed session is told that its plan was denied, once', async () => {
+    db.updateSettings({ planApproval: true });
+    const [task] = runner.enqueue([
+      {
+        agentId: 'agent-president',
+        title: '分担',
+        prompt: 'DELEGATE_TEST',
+        provider: 'claude',
+        model: 'test-model',
+        workspacePath: directory,
+      },
+    ]);
+    const pending = () => db.snapshot().approvals.find(({ status }) => status === 'pending');
+    const finished = () => db.requireTask(task!.id).status === 'succeeded';
+    await waitUntil(() => pending() !== undefined);
+    runner.decide(pending()!.id, 'deny');
+    await waitUntil(finished);
+
+    runner.instruct(task!.id, 'FIRST_FOLLOW_UP');
+    await waitUntil(finished);
+    runner.instruct(task!.id, 'SECOND_FOLLOW_UP');
+    await waitUntil(finished);
+
+    const [first, second] = readCalls()
+      .filter(({ args }) => args.includes('--resume'))
+      .map(({ args }) => args.at(-1)!);
+    expect(first).toContain('割り当て計画は承認されなかったため、子タスクは作成していません');
+    expect(first).toContain('FIRST_FOLLOW_UP');
+    expect(second).not.toContain('割り当て計画は承認されなかった');
+    // The record is for the CLI only; the conversation already shows the answer that says so.
+    const shown = db.snapshot().tasks.find(({ id }) => id === task!.id);
+    expect(shown?.messages?.every(({ kind }) => kind !== ('outcome' as string))).toBe(true);
+  });
+
+  test('a process left behind with the output open does not keep the request running', async () => {
+    const [task] = runner.enqueue([
+      {
+        agentId: 'agent-president',
+        title: '起動したまま',
+        prompt: 'LEAVE_CHILD',
+        provider: 'claude',
+        model: 'test-model',
+        workspacePath: directory,
+      },
+    ]);
+    // `waitUntil` gives up after about 5 seconds; the child lives for 20.
+    await waitUntil(() => db.requireTask(task!.id).status === 'succeeded');
+    expect(db.getResult(task!.id)).toBe('done');
+  }, 10_000);
 });

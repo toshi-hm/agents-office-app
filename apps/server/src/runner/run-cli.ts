@@ -11,6 +11,8 @@ import type { Child, ExecutionResult, Run, RunContext } from './types.ts';
 /** Large enough for the biggest valid agents-office block (40 actions of 20,000 characters). */
 const ANSWER_LIMIT = 1_000_000;
 const ERROR_LIMIT = 4_000;
+/** How long the output may stay open after the CLI itself has exited. */
+const DRAIN_MS = 2_000;
 
 const RESUME_ERROR =
   /no conversation found|session(?:\s+id)?\s+not\s+found|thread(?:\s+id)?\s+not\s+found|conversation(?:\s+id)?\s+not\s+found|no rollout found|invalid session|unknown (?:option|flag)[^.\n]*--resume|unrecognized (?:option|subcommand)[^.\n]*resume/i;
@@ -128,14 +130,23 @@ export const runCliExecution = async (
         db.recordSessionId(execution.id, sessionId);
       },
     );
+    // A process the CLI left behind (a dev server, a watcher) can hold the output open for as long
+    // as it lives. The answer is complete once the CLI exits, so stop reading shortly after.
+    const drained = new AbortController();
+    const reading = AbortSignal.any([abort.signal, drained.signal]);
+    let drainTimer: ReturnType<typeof setTimeout> | undefined;
+    const exited = child.exited.finally(() => {
+      drainTimer = setTimeout(() => drained.abort(), DRAIN_MS);
+    });
     const [exit, stdout, stderr] = await Promise.allSettled([
-      child.exited,
-      consumeProcessStream(child.stdout, abort.signal, reader.push).then(reader.end),
-      consumeProcessStream(child.stderr, abort.signal, (value) => {
+      exited,
+      consumeProcessStream(child.stdout, reading, reader.push).then(reader.end),
+      consumeProcessStream(child.stderr, reading, (value) => {
         log(execution, 'stderr', value);
         diagnostics = (diagnostics + value).slice(-ERROR_LIMIT);
       }),
     ]);
+    clearTimeout(drainTimer);
     if (run.stopChild) await run.stopChild;
     delete run.child;
     const usage = reader.usage();

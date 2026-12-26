@@ -152,6 +152,17 @@ describe('log buffering', () => {
     expect(mergeLogs(merged, [log(4)], 2).map((l) => l.id)).toEqual([3, 4]);
   });
 
+  test('newer work of the same agent does not push out the request on screen', () => {
+    const old = [log(1), log(2)];
+    const newer = Array.from({ length: 500 }, (_, index) => log(100 + index, { taskId: 't2' }));
+    const merged = mergeLogs(newer, old, undefined, 't1');
+    expect(merged.slice(0, 2).map(({ id }) => id)).toEqual([1, 2]);
+    expect(mergeLogs(newer, old)).toHaveLength(500);
+    // Once another request is open, the older one counts as usual again.
+    const next = mergeLogs(merged, [log(900, { taskId: 't2' })], undefined, 't3');
+    expect(next.some(({ taskId }) => taskId === 't1')).toBe(false);
+  });
+
   test('keeps identity when nothing is new', () => {
     const current = mergeLogs([], [log(1)]);
     expect(mergeLogs(current, [log(1)])).toBe(current);
