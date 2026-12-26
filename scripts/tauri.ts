@@ -16,7 +16,7 @@ const root = resolve(import.meta.dir, '..');
 
 let cmd: string[];
 if (hasCargo) {
-  cmd = ['bunx', 'tauri', ...args];
+  cmd = ['bunx', '--bun', 'tauri', ...args];
 } else if (Bun.which('nix') !== null) {
   const hmFlake = resolve(homedir(), '.config/home-manager');
   const inputsFrom = existsSync(resolve(hmFlake, 'flake.nix')) ? ['--inputs-from', hmFlake] : [];
@@ -28,6 +28,7 @@ if (hasCargo) {
     'nixpkgs#cargo',
     '-c',
     'bunx',
+    '--bun',
     'tauri',
     ...args,
   ];

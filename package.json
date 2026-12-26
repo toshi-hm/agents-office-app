@@ -28,7 +28,7 @@
     "lint": "bun lint",
     "fmt": "bun fmt",
     "fmt:check": "bun fmt --check",
-    "typecheck": "bunx tsc --noEmit -p tsconfig.typecheck.json",
+    "typecheck": "bunx --bun tsc --noEmit -p tsconfig.typecheck.json",
     "test": "bun test packages apps scripts"
   },
   "devDependencies": {

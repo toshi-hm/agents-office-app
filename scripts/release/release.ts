@@ -91,7 +91,7 @@ const main = () => {
     ? (process.env.TAURI_SIGNING_PRIVATE_KEY ?? '').trim()
     : read(['security', 'find-generic-password', '-s', UPDATER_KEY, '-w']).trim();
   if (!key) throw new Error(`更新用の署名鍵「${UPDATER_KEY}」を読み出せません。`);
-  run(['bunx', 'tauri', 'signer', 'sign', '--app-version', version, archive], {
+  run(['bunx', '--bun', 'tauri', 'signer', 'sign', '--app-version', version, archive], {
     TAURI_SIGNING_PRIVATE_KEY: key,
     TAURI_SIGNING_PRIVATE_KEY_PASSWORD: '',
   });
