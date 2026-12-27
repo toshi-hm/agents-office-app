@@ -17,11 +17,11 @@ const findSpeech = (current: string, spoken: string): number => {
  */
 export const replaceSpeech = (current: string, previous: string, spoken: string): string => {
   if (!previous) return spoken ? appendSpeech(current, spoken) : current;
-  if (current.endsWith(previous)) {
-    const base = current.slice(0, -previous.length);
-    return spoken ? appendSpeech(base, spoken) : base;
-  }
   const at = findSpeech(current, previous);
   if (at < 0) return spoken ? appendSpeech(current, spoken) : current;
+  if (at + previous.length === current.length) {
+    const base = current.slice(0, at);
+    return spoken ? appendSpeech(base, spoken) : base;
+  }
   return current.slice(0, at) + spoken + current.slice(at + previous.length);
 };
