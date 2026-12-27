@@ -269,3 +269,12 @@ describe('session ID capture', () => {
     expect(reader.sessionId()).toBeNull();
   });
 });
+
+test('a long tool detail is not cut through an emoji (#214)', () => {
+  const { send, text } = collect('claude');
+  const command = `${'a'.repeat(158)}😀😀`;
+  send(assistant({ type: 'tool_use', name: 'Bash', input: { command } }));
+  expect(text()).toBe(`▶ Bash: ${command}\n`);
+  send(assistant({ type: 'tool_use', name: 'Bash', input: { command: `${command}b` } }));
+  expect(text()).toEndWith(`▶ Bash: ${'a'.repeat(158)}😀…\n`);
+});

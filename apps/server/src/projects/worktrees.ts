@@ -1,6 +1,7 @@
 import { existsSync, statSync } from 'node:fs';
 import { lstat, readdir, stat } from 'node:fs/promises';
 import { join } from 'node:path';
+import { truncateText } from '@agents-office-app/domain';
 import type {
   CreateWorktreePrInput,
   OpenWorktreeApp,
@@ -701,7 +702,7 @@ export const createProjectWorktreePr = async (
     if (!pushed.success) {
       throw new OfficeError(409, 'push に失敗しました: ' + (pushed.stderr || 'git push error'));
     }
-    const title = (input.title?.trim() || found.tasks[0]?.title || found.branch).slice(0, 200);
+    const title = truncateText(input.title?.trim() || found.tasks[0]?.title || found.branch, 200);
     const body =
       input.body !== undefined
         ? input.body

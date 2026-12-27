@@ -7,6 +7,10 @@ export const truncateText = (text: string, limit: number): string => {
   return characters.length > limit ? `${characters.slice(0, limit - 1).join('')}…` : text;
 };
 
+/** The end of `text`, up to `limit` UTF-16 units, never starting with half an emoji (#214). */
+export const tailText = (text: string, limit: number): string =>
+  text.length > limit ? text.slice(-limit).replace(/^[\uDC00-\uDFFF]/, '') : text;
+
 /**
  * A task's title from its prompt: the first non-blank line, cut to {@link TITLE_LIMIT}
  * characters. Shared by the request form and relay steps made by the server (#157).

@@ -4,6 +4,7 @@ import {
   getDelegates,
   getNextFallback,
   serializeDelegationPlan,
+  tailText,
   truncateText,
 } from '@agents-office-app/domain';
 import type {
@@ -89,7 +90,7 @@ const switchModel = (
   db.switchModel(task.id, next.provider, next.model);
   db.addContext(
     task.id,
-    `前の実行（${execution.provider} ${execution.model || '既定'}）は利用制限などで途中停止しました。作業フォルダの状態を確認してから続けてください。\n途中の出力:\n${db.getResult(task.id).slice(-4_000) || '（なし）'}`,
+    `前の実行（${execution.provider} ${execution.model || '既定'}）は利用制限などで途中停止しました。作業フォルダの状態を確認してから続けてください。\n途中の出力:\n${tailText(db.getResult(task.id), 4_000) || '（なし）'}`,
   );
   log(
     execution,
@@ -215,7 +216,7 @@ export const settleRun = (
         profiles.append(
           db.requireAgent(execution.agentId),
           'memory/lessons.md',
-          `- 失敗した仕事「${task.title}」: ${(result.summary ?? '原因不明').slice(0, 500)}`,
+          `- 失敗した仕事「${task.title}」: ${truncateText(result.summary ?? '原因不明', 500)}`,
         ),
       );
     }
@@ -244,7 +245,7 @@ export const settleRun = (
       db.saveResult(task.id, answer);
       db.addOutcome(task.id, refused);
       journal(profiles, context, execution, task, '設定の変更は却下');
-      return { done: true, status: 'succeeded', summary: answer.slice(-SUMMARY_LIMIT) };
+      return { done: true, status: 'succeeded', summary: tailText(answer, SUMMARY_LIMIT) };
     }
   }
   for (const line of applied) log(execution, 'system', `◆ ${line}\n`);
@@ -264,7 +265,7 @@ export const settleRun = (
     db.saveResult(task.id, answer);
     db.addOutcome(task.id, outcome.filter(Boolean).join('\n\n'));
     journal(profiles, context, execution, task, '割り当て計画は却下');
-    return { done: true, status: 'succeeded', summary: answer.slice(-SUMMARY_LIMIT) };
+    return { done: true, status: 'succeeded', summary: tailText(answer, SUMMARY_LIMIT) };
   }
 
   const delegations =
@@ -282,14 +283,14 @@ export const settleRun = (
     .filter(Boolean)
     .join('\n\n');
   db.saveResult(task.id, answer);
-  const summary = answer.slice(-SUMMARY_LIMIT) || '作業が完了しました。';
+  const summary = tailText(answer, SUMMARY_LIMIT) || '作業が完了しました。';
   const round = db.getRounds(task.id) + 1;
   const remember = () => {
     db.addRound(task.id);
     db.addContext(
       task.id,
       [
-        `第${round}回のあなたの返答:\n${report.text.slice(-6_000) || '（本文なし）'}`,
+        `第${round}回のあなたの返答:\n${tailText(report.text, 6_000) || '（本文なし）'}`,
         applied.length ? `反映した変更（再実行しないこと）:\n${applied.join('\n')}` : '',
         errors.length ? `反映できなかったこと:\n${errors.join('\n')}` : '',
       ]
@@ -319,6 +320,6 @@ export const settleRun = (
   return {
     done: true,
     status: 'succeeded',
-    summary: `${summary}${unresolved}`.slice(-SUMMARY_LIMIT),
+    summary: tailText(`${summary}${unresolved}`, SUMMARY_LIMIT),
   };
 };

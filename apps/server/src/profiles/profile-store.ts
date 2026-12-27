@@ -7,6 +7,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { tailText } from '@agents-office-app/domain';
 import type { Agent } from '@agents-office-app/domain';
 import { byteLength, tailBytes } from '../text-bytes.ts';
 import { describeRole, initialProfile } from './templates.ts';
@@ -30,7 +31,7 @@ export const isProfileFile = (file: string): boolean => file === 'AGENTS.md' || 
 /** Long files keep their newest part, since notes are appended at the end. */
 const tail = (text: string, limit: number): string =>
   text.length > limit
-    ? `（前半を省略。長くなったら整理して書き直すこと）\n${text.slice(-limit)}`
+    ? `（前半を省略。長くなったら整理して書き直すこと）\n${tailText(text, limit)}`
     : text;
 
 /**

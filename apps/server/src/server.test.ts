@@ -465,6 +465,14 @@ test('keeps a pasted file in the attachments folder and answers its path', async
     // The same name again gets a folder of its own.
     const again = (await (await send('スクショ.png')).json()) as { path: string };
     expect(again.path).not.toBe(path);
+    // Too long for a file system: the type of the file is still in its name (#213).
+    const long = await send(`${'あ'.repeat(130)}😀.png`);
+    expect(long.status).toBe(200);
+    const longPath = ((await long.json()) as { path: string }).path;
+    expect(longPath).toMatch(/\/あ+\.png$/);
+    expect(new Uint8Array(await Bun.file(longPath).arrayBuffer())).toEqual(
+      new Uint8Array([1, 2, 3]),
+    );
     expect(
       (await fetch(`${office.baseUrl}/api/attachments`, { method: 'POST', body: 'x' })).status,
     ).toBe(401);
