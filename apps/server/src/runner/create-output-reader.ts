@@ -1,3 +1,4 @@
+import { truncateText } from '@agents-office-app/domain';
 import type { ExecutionUsage, LogStream, ProviderKind } from '@agents-office-app/domain';
 
 type Json = Readonly<Record<string, unknown>>;
@@ -27,10 +28,8 @@ const asText = (value: unknown): string => (typeof value === 'string' ? value : 
 const asList = (value: unknown): readonly Json[] =>
   Array.isArray(value) ? value.filter(isObject) : [];
 
-const oneLine = (value: string): string => {
-  const line = value.replace(/\s+/g, ' ').trim();
-  return line.length > DETAIL_LIMIT ? `${line.slice(0, DETAIL_LIMIT - 1)}…` : line;
-};
+const oneLine = (value: string): string =>
+  truncateText(value.replace(/\s+/g, ' ').trim(), DETAIL_LIMIT);
 
 const parseLine = (line: string): Json | null => {
   try {

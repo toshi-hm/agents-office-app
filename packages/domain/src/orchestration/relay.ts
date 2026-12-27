@@ -1,3 +1,4 @@
+import { tailText } from '../task-title.ts';
 import type { Task } from '../types/task.ts';
 
 /** How much of the previous result is passed on; the latest part matters most. */
@@ -9,6 +10,6 @@ export const shouldStartRelay = (task: Pick<Task, 'status' | 'relay'>): boolean 
 
 /** The next request: what the user asked of it, followed by the previous result. */
 export const composeRelayPrompt = (prompt: string, result: string): string => {
-  const passed = result.trim().slice(-RELAY_RESULT_LIMIT);
+  const passed = tailText(result.trim(), RELAY_RESULT_LIMIT);
   return `${prompt.trim()}\n\n## 前の仕事の結果\n${passed || '（結果の本文はありません）'}`;
 };

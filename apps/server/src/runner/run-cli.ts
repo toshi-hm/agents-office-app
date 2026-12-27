@@ -1,4 +1,4 @@
-import { blockedServers } from '@agents-office-app/domain';
+import { blockedServers, tailText } from '@agents-office-app/domain';
 import type { IntegrationReport } from '@agents-office-app/domain';
 import { readCliProcessIdentity } from '../cli-process-group.ts';
 import { buildCliCommand } from './build-cli-command.ts';
@@ -191,7 +191,7 @@ export const runCliExecution = async (
     }
     // Leading indentation stays: it tells a quoted example from a real agents-office block.
     const answer = (report?.text ?? output).trimEnd();
-    const summary = answer.slice(-2000).trim() || '作業が完了しました。';
+    const summary = tailText(answer, 2000).trim() || '作業が完了しました。';
     return {
       result: { status: 'succeeded', summary, answer, exitCode: exit.value },
       hasProgress: reader.hasProgress(),

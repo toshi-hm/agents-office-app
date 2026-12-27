@@ -1,15 +1,35 @@
 import { randomUUID } from 'node:crypto';
 import { mkdir, writeFile } from 'node:fs/promises';
-import { basename, join } from 'node:path';
+import { basename, extname, join } from 'node:path';
 import { OfficeError } from '../../db/error.ts';
+import { byteLength } from '../../text-bytes.ts';
 import type { JsonResponse } from './types.ts';
 
 export const ATTACHMENT_MAX_BYTES = 20 * 1024 * 1024;
 
+/** The longest file name the usual file systems take, in bytes; Japanese needs 3 per character. */
+const NAME_BYTES = 255;
+
+/** Shortens a name between characters, keeping the extension the CLI tells the type by (#213). */
+const shortenName = (name: string): string => {
+  if (byteLength(name) <= NAME_BYTES) return name;
+  const found = extname(name);
+  // Anything longer is part of the name after a stray dot.
+  const extension = byteLength(found) <= 20 ? found : '';
+  let stem = '';
+  let room = NAME_BYTES - byteLength(extension);
+  for (const character of name.slice(0, name.length - extension.length)) {
+    room -= byteLength(character);
+    if (room < 0) break;
+    stem += character;
+  }
+  return stem + extension;
+};
+
 /** A file name that cannot leave its folder. */
 export const safeAttachmentName = (name: string | null): string => {
   const cleaned = basename((name ?? '').replaceAll('\0', '')).trim();
-  return cleaned && cleaned !== '.' && cleaned !== '..' ? cleaned.slice(0, 120) : 'attachment';
+  return cleaned && cleaned !== '.' && cleaned !== '..' ? shortenName(cleaned) : 'attachment';
 };
 
 /**

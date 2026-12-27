@@ -1,4 +1,5 @@
 import type { Database } from 'bun:sqlite';
+import { tailText } from '@agents-office-app/domain';
 import type { ProviderKind, Task } from '@agents-office-app/domain';
 import { now } from './error.ts';
 
@@ -38,7 +39,7 @@ export const createTaskFlowQueries = (sql: Database) => ({
     sql.run(
       `INSERT INTO task_results (taskId, text) VALUES (?, ?)
       ON CONFLICT (taskId) DO UPDATE SET text = excluded.text`,
-      [taskId, text.slice(-RESULT_LIMIT)],
+      [taskId, tailText(text, RESULT_LIMIT)],
     );
   },
   getResult: (taskId: string) =>

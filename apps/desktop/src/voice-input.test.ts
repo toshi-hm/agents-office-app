@@ -41,3 +41,16 @@ test('each reading of the speech replaces the last, keeping what was typed', () 
     '今日は雨\n今日は晴れです',
   );
 });
+
+test('words typed after the speech stay, and the speech is not repeated (#215)', () => {
+  let field = replaceSpeech('書いた', '', '会議の');
+  field = replaceSpeech(`${field}（明日）`, '会議の', '会議の資料');
+  expect(field).toBe('書いた\n会議の資料（明日）');
+  expect(replaceSpeech(field, '会議の資料', '会議の資料です')).toBe(
+    '書いた\n会議の資料です（明日）',
+  );
+  // Thrown away: only the speech goes.
+  expect(replaceSpeech(field, '会議の資料', '')).toBe('書いた\n（明日）');
+  // The same words inside a typed line are not the speech.
+  expect(replaceSpeech('明日の会議は', '会議', '会議室')).toBe('明日の会議は\n会議室');
+});

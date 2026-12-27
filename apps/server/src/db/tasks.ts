@@ -2,6 +2,7 @@ import { existsSync, realpathSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import { isInsideDirectory, isInsideWorktreeRoot, type TaskWorktree } from '../projects/git.ts';
 import type { Database } from 'bun:sqlite';
+import { tailText } from '@agents-office-app/domain';
 import type { Agent, CreateTaskInput, Task, TaskCompletionStatus } from '@agents-office-app/domain';
 import { OfficeError, now } from './error.ts';
 import { saveRelay } from './task-relay.ts';
@@ -271,7 +272,7 @@ export const createTaskQueries = (sql: Database, requireAgent: (id: string) => A
     if (reply) {
       sql.run("INSERT INTO task_context (taskId, text, kind) VALUES (?, ?, 'reply')", [
         task.id,
-        reply.slice(-6000),
+        tailText(reply, 6000),
       ]);
     }
   };

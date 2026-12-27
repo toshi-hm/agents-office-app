@@ -600,7 +600,7 @@ describe('project worktree management', () => {
       const ghCalls: Array<{ cwd: string; args: readonly string[] }> = [];
       const result = await createProjectWorktreePr(
         project,
-        { target: tree.target, title: 'PR タイトル', body: '本文', draft: true },
+        { target: tree.target, title: `${'あ'.repeat(199)}😀😀`, body: '本文', draft: true },
         db.listTasksForWorktrees(),
         db.worktreesInUse,
         async (cwd, args) => {
@@ -629,7 +629,8 @@ describe('project worktree management', () => {
         '--base',
         'main',
         '--title',
-        'PR タイトル',
+        // Cut to 200 characters, never through an emoji (#214).
+        `${'あ'.repeat(199)}…`,
         '--body',
         '本文',
         '--draft',
