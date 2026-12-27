@@ -54,3 +54,11 @@ test('words typed after the speech stay, and the speech is not repeated (#215)',
   // The same words inside a typed line are not the speech.
   expect(replaceSpeech('明日の会議は', '会議', '会議室')).toBe('明日の会議は\n会議室');
 });
+
+test('a matching suffix of typed text is not replaced as speech', () => {
+  expect(replaceSpeech('明日の会議', '会議', '会議室')).toBe('明日の会議\n会議室');
+  expect(replaceSpeech('明日の会議', '会議', '')).toBe('明日の会議');
+  expect(replaceSpeech('会議\n明日の会議', '会議', '会議室')).toBe('会議室\n明日の会議');
+  expect(replaceSpeech('書いた\n会議\n資料', '会議\n資料', '準備')).toBe('書いた\n準備');
+  expect(replaceSpeech('書いた', '', '')).toBe('書いた');
+});
