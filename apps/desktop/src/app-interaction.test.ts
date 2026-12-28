@@ -327,3 +327,36 @@ test('the open request loads its own logs even when it was not chosen from a lis
   await app.click('社員a1', '.sidebar');
   expect(app.requests.map(({ route }) => route)).toContain('GET /api/tasks/t1/logs');
 });
+
+test('the request of a deleted agent opens to be read, and closes again (#221)', async () => {
+  const done = { status: 'succeeded' as const, completedAt: '2026-11-26T10:05:00.000Z' };
+  await open(
+    snapshot({
+      tasks: [
+        task('gone', {
+          ...done,
+          agentId: 'left',
+          title: '前任の調査',
+          resultSummary: '調査の結果',
+        }),
+        task('failed', { agentId: 'left', title: '前任の失敗', status: 'failed' }),
+        task('t1', { ...done, title: '現職の仕事' }),
+      ],
+    }),
+  );
+  await app.click('仕事', '.sidebar [role="tablist"]');
+  await app.click('現職の仕事', '.sidebar');
+  expect(app.field('追加指示').value).toBe('');
+
+  await app.click('前任の調査', '.sidebar');
+  expect(app.text()).toContain('調査の結果');
+  expect(app.text()).toContain('担当の社員が退職しているため');
+  expect(() => app.field('追加指示')).toThrow('0 on screen');
+
+  await app.click('前任の失敗', '.sidebar');
+  await expect(app.click('続きから再開')).rejects.toThrow('0 on screen');
+  await expect(app.click('もう一度依頼')).rejects.toThrow('0 on screen');
+
+  await app.click('依頼の表示を閉じる');
+  expect(app.text()).not.toContain('担当の社員が退職しているため');
+});

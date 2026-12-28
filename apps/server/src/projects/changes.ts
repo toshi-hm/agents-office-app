@@ -183,6 +183,13 @@ export const cleanupMergedWorktree = async (
   return true;
 };
 
+/**
+ * A follow-up reopens a merged worktree. When it ends without a change the tree is still merged, so
+ * it is reported, reviewed and cleaned up as such (#220).
+ */
+export const isStillMerged = async (tree: TaskWorktree): Promise<boolean> =>
+  !tree.resolved && Boolean(tree.mergedCommit) && (await inspectMergedCleanupState(tree)).safe;
+
 export type ReviewChangesOptions = Readonly<{
   /** Whether an active request uses the worktree. */
   inUse?: boolean;
@@ -197,7 +204,11 @@ export const reviewChanges = async (
   command?: ChangeAction,
   options?: ReviewChangesOptions,
 ): Promise<ChangeSummary> => {
-  const { top, target, branch, original, base, resolved } = tree;
+  const { top, target, branch, original, base } = tree;
+  const resolved =
+    tree.resolved ?? (!options?.inUse && (await isStillMerged(tree)) ? 'merge' : undefined);
+  // Changes up to the last merge are already in the original branch.
+  const reviewed = tree.mergedCommit ?? base;
   const summary: ChangeSummary = {
     branch,
     original,
@@ -244,7 +255,7 @@ export const reviewChanges = async (
   const head = await git('rev-parse', 'HEAD');
   const hash = await snapshotWorktree(target);
   summary.version = [head, hash, await git('write-tree')].join(':');
-  const stats = await git('diff', '--numstat', '-z', '--no-renames', base, hash, '--');
+  const stats = await git('diff', '--numstat', '-z', '--no-renames', reviewed, hash, '--');
   for (const row of stats.split('\0')) {
     if (!row) continue;
     const [added, deleted, ...name] = row.split('\t');
@@ -263,7 +274,7 @@ export const reviewChanges = async (
       throw new OfficeError(409, '削除済みか作業ツリー外のファイルです');
     await openText(path);
   } else if (command.action === 'diff') {
-    const patch = await git('diff', '--no-ext-diff', '--no-textconv', base, hash, '--');
+    const patch = await git('diff', '--no-ext-diff', '--no-textconv', reviewed, hash, '--');
     const dir = await mkdtemp(join(tmpdir(), 'office-diff-'));
     const path = join(dir, 'changes.diff');
     await writeFile(path, patch + '\n', { mode: 0o600 });

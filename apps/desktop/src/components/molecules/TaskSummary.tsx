@@ -6,6 +6,7 @@ import { TaskStatusBadge } from '../atoms/TaskStatusBadge.tsx';
 
 export const TaskSummary = ({
   task,
+  agentDeleted = false,
   queuedCount,
   stopBusy,
   onStop,
@@ -15,6 +16,8 @@ export const TaskSummary = ({
   onResume,
 }: {
   task: Task;
+  /** Nobody is left to resume or repeat it. */
+  agentDeleted?: boolean;
   queuedCount: number;
   stopBusy: boolean;
   onStop: (taskId: string) => void;
@@ -44,7 +47,7 @@ export const TaskSummary = ({
           停止
         </button>
       )}
-      {canResumeTask(task) && (
+      {!agentDeleted && canResumeTask(task) && (
         <button
           type="button"
           className="button button--primary"
@@ -54,7 +57,7 @@ export const TaskSummary = ({
           続きから再開
         </button>
       )}
-      {canRetryTask(task) && (
+      {!agentDeleted && canRetryTask(task) && (
         <button
           type="button"
           className="button"

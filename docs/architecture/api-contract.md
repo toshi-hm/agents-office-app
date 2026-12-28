@@ -102,6 +102,8 @@ merge with a recorded commit, `dirty` compares the current working tree (includi
 files, but not ignored ones) with that commit's tree using a temporary index, leaving the real index and HEAD
 unchanged. Equal trees are shown as merged and can be deleted without a loss warning when no
 unmerged commits remain.
+A follow-up instruction reopens a merged worktree: afterwards only changes since the last merge are
+listed, and a worktree the follow-up left unchanged is still reported as merged (#220).
 Later edits, missing merge objects, or a failed comparison remain unsafe to delete without force.
 PR creation still requires commits ahead of the original branch; an already merged snapshot is not
 reported as an uncommitted-change blocker.

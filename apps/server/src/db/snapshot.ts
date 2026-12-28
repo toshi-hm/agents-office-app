@@ -82,7 +82,7 @@ export const buildOfficeSnapshot = (
     .query<Task & { worktrees?: string | null }, []>(
       `SELECT id, title, prompt, kind, status, agentId, provider, model,
     effort, workspacePath, createdAt, updatedAt, completedAt, resultSummary, errorMessage,
-    parentTaskId, archivedAt, projectId, worktrees FROM tasks ORDER BY createdAt DESC, rowid DESC`,
+    parentTaskId, archivedAt, projectId, instructionRevision, worktrees FROM tasks ORDER BY createdAt DESC, rowid DESC`,
     )
     .all()
     .map(({ worktrees, ...task }) => {

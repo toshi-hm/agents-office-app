@@ -173,10 +173,20 @@ export const createOfficeServer = (options: OfficeServerOptions) => {
   runner.dispatch();
   widgets?.schedule();
 
+  // An agent's error mark runs out with time alone, so no change announces it (#223).
+  const failingAgents = () =>
+    Object.entries(snapshot().agentActivities)
+      .filter(([, activity]) => activity === 'error')
+      .map(([id]) => id);
+  let failing: readonly string[] = [];
+
   // The widget feed is rewritten on each beat so a stale timestamp means the backend is gone.
   const heartbeat = setInterval(() => {
     publish({ type: 'heartbeat', timestamp: now() });
-    widgets?.schedule();
+    const current = failingAgents();
+    if (failing.some((id) => !current.includes(id))) changed();
+    else widgets?.schedule();
+    failing = current;
   }, options.heartbeatMs ?? 20_000);
   const port = server.port!;
   return {

@@ -9,6 +9,7 @@ import { reviewChanges } from './projects/changes.ts';
 import { OfficeError } from './db/error.ts';
 import { openOfficeDb } from './db/open-db.ts';
 import { taskChanges } from './http/routes/changes.ts';
+import { listProjectWorktrees } from './projects/worktrees.ts';
 import { retryTask } from './http/routes/retry-task.ts';
 import { createRunner } from './runner.ts';
 
@@ -402,6 +403,62 @@ test('multi-repo shared worktrees sync merge and discard independently per targe
     db.close();
   }
 });
+
+for (const committed of [true, false]) {
+  test(`a follow-up without changes stays merged, and a later one shows only its own (${committed ? 'committed' : 'uncommitted'} work, #220)`, async () => {
+    const db = openOfficeDb();
+    try {
+      const tree = await setup();
+      const project = await db.createProject({
+        name: 'question',
+        directories: [tree.top],
+        useWorktree: true,
+      });
+      const { id } = db.createTask({
+        title: 'A',
+        prompt: 'implement',
+        agentId: 'agent-demo',
+        projectId: project.id,
+        workspacePath: tree.target,
+      });
+      db.saveWorktrees(id, [tree]);
+      await writeFile(join(tree.target, 'a'), 'first\n');
+      if (committed) await git(tree.target, 'commit', '-am', 'work');
+      db.finishTask(id, 'succeeded', 'done');
+      const services = { db, requireOpen: () => {} };
+      const card = async () =>
+        (await taskChanges(id, new Request('http://localhost'), services))[0]!;
+      const send = async (action: 'merge' | 'cleanup') => {
+        const { branch, version } = await card();
+        return (await postChange(id, { action, branch, version }, services))[0]!;
+      };
+      const listed = async () =>
+        (await listProjectWorktrees(project, db.listTasksForWorktrees(), db.worktreesInUse))[0];
+      await send('merge');
+
+      db.addTaskInstruction(id, '何を変えましたか？');
+      expect((await listed())?.resolved).toBeUndefined();
+      db.finishTask(id, 'succeeded', 'a を変えました');
+      expect(await card()).toMatchObject({ resolved: 'merge', files: [], canCleanup: true });
+      expect(await listed()).toMatchObject({ resolved: 'merge', dirty: false, ahead: 0 });
+
+      db.addTaskInstruction(id, 'b も作って');
+      await writeFile(join(tree.target, 'b'), 'new\n');
+      db.finishTask(id, 'succeeded', 'b を作りました');
+      expect(await card()).toMatchObject({ files: ['b'], additions: 1, deletions: 0 });
+      expect((await card()).resolved).toBeUndefined();
+      await send('merge');
+      expect(await readFile(join(tree.top, 'b'), 'utf8')).toBe('new\n');
+
+      db.addTaskInstruction(id, 'ありがとう');
+      db.finishTask(id, 'succeeded', 'どういたしまして');
+      expect(await send('cleanup')).toMatchObject({ worktreeDeleted: true });
+      expect(existsSync(tree.target)).toBe(false);
+    } finally {
+      db.close();
+    }
+  });
+}
 
 test('follow-up instruction on sibling reopens merged worktree for all shared tasks', async () => {
   const db = openOfficeDb();

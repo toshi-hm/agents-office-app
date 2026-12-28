@@ -82,8 +82,13 @@ const planTurns = (
   instructions: readonly TaskMessage[],
   replies: readonly TaskMessage[],
 ): readonly Turn[] => {
-  // Runs from before revisions were recorded all say 0: assume one run per instruction.
-  if (!runs.some((run) => run.instructionRevision)) {
+  // Runs from before revisions were recorded all say 0: assume one run per instruction. Newer runs
+  // say 0 too while the first instruction waits, but then the request itself counted it (#222).
+  const counted =
+    runs.length > 0 &&
+    instructions.length > 0 &&
+    (task.instructionRevision ?? 0) >= instructions.length;
+  if (!counted && !runs.some((run) => run.instructionRevision)) {
     const count = Math.max(runs.length, instructions.length + 1);
     return Array.from({ length: count }, (_, turn) => ({
       run: runs[turn],

@@ -106,7 +106,7 @@ export const createTaskFlowQueries = (sql: Database) => ({
   markUnavailable: (executionId: string) => {
     sql.run("UPDATE executions SET failureReason = 'unavailable' WHERE id = ?", [executionId]);
   },
-  /** Models that could not run this task. */
+  /** Models that could not run this task since it was last reopened. */
   listUnavailable: (taskId: string) =>
     sql
       .query<{ provider: ProviderKind; model: string }, [string]>(

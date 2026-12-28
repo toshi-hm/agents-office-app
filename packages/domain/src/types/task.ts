@@ -45,6 +45,8 @@ export type Task = Readonly<{
   /** The request whose success made this one. */
   relayFromTaskId?: string | null;
   messages?: readonly TaskMessage[];
+  /** How many instructions were counted; fewer than `messages` holds for older requests. */
+  instructionRevision?: number;
 }>;
 
 export type ChangeSummary = {

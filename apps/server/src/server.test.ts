@@ -1,4 +1,4 @@
-import { expect, test } from 'bun:test';
+import { expect, setSystemTime, test } from 'bun:test';
 import { version as appVersion } from '../../../package.json';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -516,5 +516,47 @@ test('stores, serves and clears an agent face picture', async () => {
     expect((await fetch(path, { headers: auth })).status).toBe(404);
   } finally {
     await office.close();
+  }
+});
+
+test('announces that an error mark has run out, although nothing changed (#223)', async () => {
+  const office = setup({ heartbeatMs: 20 });
+  const stream = await office.api('/events');
+  const activities: (string | undefined)[] = [];
+  const reading = (async () => {
+    const decoder = new TextDecoder();
+    let buffer = '';
+    for await (const chunk of stream.body!) {
+      buffer += decoder.decode(chunk, { stream: true });
+      const parts = buffer.split('\n\n');
+      buffer = parts.pop()!;
+      for (const part of parts) {
+        const event = JSON.parse(part.replace(/^data: /, '')) as OfficeSseEvent;
+        if (event.type === 'snapshot')
+          activities.push(event.snapshot.agentActivities['agent-dev-claude']);
+      }
+    }
+  })().catch(() => {});
+  const pushed = async (activity: string) => {
+    for (let attempt = 0; attempt < 400 && activities.at(-1) !== activity; attempt++)
+      await Bun.sleep(5);
+    expect(activities.at(-1)).toBe(activity);
+  };
+  try {
+    await office.api('/tasks', 'POST', {
+      title: 'Task',
+      prompt: 'x',
+      agentId: 'agent-dev-claude',
+      workspacePath: '/no-such-directory',
+    });
+    await pushed('error');
+    // Let a beat see the error before the clock moves on.
+    await Bun.sleep(100);
+    setSystemTime(new Date(Date.now() + 6 * 60_000));
+    await pushed('idle');
+  } finally {
+    setSystemTime();
+    await office.close();
+    await reading;
   }
 });
