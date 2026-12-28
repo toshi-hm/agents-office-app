@@ -270,7 +270,8 @@ jobs:
           fi
 
           for res in "$RES_DOCS" "$RES_LINT" "$RES_FMT" "$RES_TYPECHECK" "$RES_DOMAIN" "$RES_SERVER" "$RES_UI" "$RES_BUILD_JS" "$RES_TAURI"; do
-            if [ "$res" = "failure" ] || [ "$res" = "cancelled" ]; then
+            # Only these pass: a job no runner picked up ends as "abandoned" (#226).
+            if [ "$res" != "success" ] && [ "$res" != "skipped" ]; then
               echo "CI failed: job result was $res"
               exit 1
             fi
