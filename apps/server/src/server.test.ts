@@ -560,3 +560,54 @@ test('announces that an error mark has run out, although nothing changed (#223)'
     await reading;
   }
 });
+
+test('announces that a published error mark has expired before the first heartbeat', async () => {
+  const office = setup({ heartbeatMs: 1000 });
+  const stream = await office.api('/events');
+  const activities: (string | undefined)[] = [];
+  const reading = (async () => {
+    const decoder = new TextDecoder();
+    let buffer = '';
+    for await (const chunk of stream.body!) {
+      buffer += decoder.decode(chunk, { stream: true });
+      const parts = buffer.split('\n\n');
+      buffer = parts.pop()!;
+      for (const part of parts) {
+        const event = JSON.parse(part.replace(/^data: /, '')) as OfficeSseEvent;
+        if (event.type === 'snapshot')
+          activities.push(event.snapshot.agentActivities['agent-dev-claude']);
+      }
+    }
+  })().catch(() => {});
+  const pushed = async (activity: string) => {
+    for (let attempt = 0; attempt < 400 && activities.at(-1) !== activity; attempt++)
+      await Bun.sleep(5);
+    expect(activities.at(-1)).toBe(activity);
+  };
+  try {
+    await office.api('/tasks', 'POST', {
+      title: 'Task',
+      prompt: 'x',
+      agentId: 'agent-dev-claude',
+      workspacePath: '/no-such-directory',
+    });
+    await pushed('error');
+    // Simulate sleep or a clock change before a heartbeat observes the error.
+    setSystemTime(new Date(Date.now() + 6 * 60_000));
+    // A fresh subscriber sees idle immediately, but must not erase the older client's error mark.
+    const fresh = await office.api('/events');
+    const freshReader = fresh.body!.getReader();
+    const initial = JSON.parse(
+      new TextDecoder().decode((await freshReader.read()).value).replace(/^data: /, ''),
+    ) as OfficeSseEvent;
+    expect(
+      initial.type === 'snapshot' && initial.snapshot.agentActivities['agent-dev-claude'],
+    ).toBe('idle');
+    await freshReader.cancel();
+    await pushed('idle');
+  } finally {
+    setSystemTime();
+    await office.close();
+    await reading;
+  }
+});
