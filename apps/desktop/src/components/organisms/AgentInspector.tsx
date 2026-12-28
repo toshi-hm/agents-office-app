@@ -2,6 +2,7 @@ import type { Agent, ExecutionLog, OfficeSnapshot } from '@agents-office-app/dom
 import type { OfficeActions } from '../../application/actions/office-actions.ts';
 import { AgentInspectorBody } from './AgentInspectorBody.tsx';
 import { AgentInspectorHeader } from './AgentInspectorHeader.tsx';
+import { DeletedAgentTask } from './DeletedAgentTask.tsx';
 import { OfficeOverviewPanel } from './OfficeOverviewPanel.tsx';
 
 export const AgentInspector = ({
@@ -27,34 +28,54 @@ export const AgentInspector = ({
   onHoldTask?: ((taskId: string) => void) | undefined;
   logs: readonly ExecutionLog[];
   actions: OfficeActions;
-}) => (
-  <aside className="inspector panel" aria-label={agent ? '社員の詳細' : 'オフィスの概要'}>
-    {!snapshot ? (
-      <p className="empty">読み込み中…</p>
-    ) : agent ? (
-      // Keyed so drafts and confirmations never carry over to another agent.
-      <div key={agent.id} className="inspector__agent">
-        <AgentInspectorHeader
-          agent={agent}
-          avatarUrl={avatarUrls?.[agent.id]}
-          activity={snapshot.agentActivities[agent.id] ?? 'idle'}
-          externalSession={snapshot.agentExternalSessions?.[agent.id]}
-          onClose={() => actions.select(null)}
-        />
-        <AgentInspectorBody
+}) => {
+  const deletedAgentTask =
+    snapshot && !agent && taskId
+      ? snapshot.tasks.find(
+          (task) =>
+            task.id === taskId && !snapshot.agents.some((other) => other.id === task.agentId),
+        )
+      : undefined;
+  return (
+    <aside
+      className="inspector panel"
+      aria-label={agent ? '社員の詳細' : deletedAgentTask ? '退職した社員の依頼' : 'オフィスの概要'}
+    >
+      {!snapshot ? (
+        <p className="empty">読み込み中…</p>
+      ) : agent ? (
+        // Keyed so drafts and confirmations never carry over to another agent.
+        <div key={agent.id} className="inspector__agent">
+          <AgentInspectorHeader
+            agent={agent}
+            avatarUrl={avatarUrls?.[agent.id]}
+            activity={snapshot.agentActivities[agent.id] ?? 'idle'}
+            externalSession={snapshot.agentExternalSessions?.[agent.id]}
+            onClose={() => actions.select(null)}
+          />
+          <AgentInspectorBody
+            snapshot={snapshot}
+            agent={agent}
+            avatarUrls={avatarUrls}
+            taskId={taskId}
+            taskOpens={taskOpens}
+            onNavigate={onNavigate}
+            onHoldTask={onHoldTask}
+            logs={logs}
+            actions={actions}
+          />
+        </div>
+      ) : deletedAgentTask ? (
+        <DeletedAgentTask
           snapshot={snapshot}
-          agent={agent}
+          task={deletedAgentTask}
           avatarUrls={avatarUrls}
-          taskId={taskId}
-          taskOpens={taskOpens}
-          onNavigate={onNavigate}
-          onHoldTask={onHoldTask}
           logs={logs}
           actions={actions}
         />
-      </div>
-    ) : (
-      <OfficeOverviewPanel snapshot={snapshot} actions={actions} />
-    )}
-  </aside>
-);
+      ) : (
+        <OfficeOverviewPanel snapshot={snapshot} actions={actions} />
+      )}
+    </aside>
+  );
+};

@@ -82,6 +82,23 @@ describe('buildConversation', () => {
     ]);
   });
 
+  test('keeps a first instruction that still waits after the last answer (#222)', () => {
+    const { executions, task: base, subtasks } = handedOut;
+    const texts = (instructionRevision?: number) =>
+      buildConversation({
+        task: { ...base, status: 'queued', resultSummary: null, instructionRevision },
+        executions: executions.slice(0, 2),
+        logs: [
+          log(1, { executionId: 'e1', text: '分担しました' }),
+          log(2, { executionId: 'e2', text: '最終回答' }),
+        ],
+        subtasks,
+      }).map((entry) => (entry.kind === 'message' ? entry.text : entry.kind));
+    expect(texts(1).slice(0, 4)).toEqual(['調べて', '分担しました', '最終回答', '追加指示A']);
+    // Requests from before instructions were counted took one run per instruction.
+    expect(texts(0).slice(0, 4)).toEqual(['調べて', '分担しました', '追加指示A', '最終回答']);
+  });
+
   test('shows instructions sent before the first run and those still waiting', () => {
     const entries = buildConversation({
       task: task('t1', {

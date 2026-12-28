@@ -28,22 +28,25 @@ export const useOfficeSelection = (store: OfficeStore, state: OfficeState) => {
     navigation.current += 1;
     setDeskVisit(null);
     setSelectedId((current) => {
-      if (current !== id) setTaskId(null);
+      // Without an agent, a request of a deleted one may still be open.
+      if (current !== id || id === null) setTaskId(null);
       return id;
     });
   }, []);
   const tasks = snapshot?.tasks;
+  const agents = snapshot?.agents;
   const openTask = useCallback(
     (id: string) => {
       const task = tasks?.find((candidate) => candidate.id === id);
       if (!task) return;
       navigation.current += 1;
       setDeskVisit(null);
-      setSelectedId(task.agentId);
+      // The request of a deleted agent opens on its own, to be read (#221).
+      setSelectedId(agents?.some((agent) => agent.id === task.agentId) ? task.agentId : null);
       setTaskId(task.id);
       setTaskOpens((count) => count + 1);
     },
-    [tasks],
+    [tasks, agents],
   );
   /** Shows a request that may not be in the snapshot yet, such as one just created. */
   // The desk visit stays: the camera keeps following the agent who just received the work.
@@ -75,11 +78,14 @@ export const useOfficeSelection = (store: OfficeStore, state: OfficeState) => {
   const selected = snapshot?.agents.find((agent) => agent.id === selectedId) ?? null;
   // Drop a selection that points at an agent which no longer exists.
   useEffect(() => {
-    if (selectedId && snapshot && !selected) setSelectedId(null);
+    if (!selectedId || !snapshot || selected) return;
+    setSelectedId(null);
+    setTaskId(null);
   }, [selectedId, snapshot, selected]);
 
   const shownTaskId =
     taskId ?? (selectedId && tasks ? getCurrentTask(tasks, selectedId)?.id : null) ?? null;
+  const logOwner = selectedId ?? tasks?.find((task) => task.id === taskId)?.agentId;
   const live = connection === 'live';
   useEffect(() => {
     if (selectedId) void store.loadAgentLogs(selectedId);
@@ -107,7 +113,7 @@ export const useOfficeSelection = (store: OfficeStore, state: OfficeState) => {
     holdTask,
     navigationMark,
     noteNavigation,
-    selectedLogs: (selectedId ? state.logs[selectedId] : undefined) ?? NO_LOGS,
+    selectedLogs: (logOwner ? state.logs[logOwner] : undefined) ?? NO_LOGS,
     tab,
     setTab,
     showNextApproval,

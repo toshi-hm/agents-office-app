@@ -17,6 +17,7 @@ import { withWorktreeLock } from '../http/routes/changes.ts';
 import {
   cleanupMergedWorktree,
   hasUnmergedStagedChanges,
+  isStillMerged,
   listIgnoredEntries,
   snapshotWorktree,
 } from './changes.ts';
@@ -187,6 +188,7 @@ type WorktreeCandidate = {
   top: string;
   branch: string;
   original: string;
+  base: string;
   resolved?: ProjectWorktree['resolved'];
   mergedCommit?: string;
   tasks: Map<string, ProjectWorktreeTaskRow>;
@@ -248,6 +250,7 @@ const collectCandidates = async (
           top,
           branch: tree.branch,
           original: tree.original,
+          base: tree.base,
           resolved: tree.resolved,
           mergedCommit: tree.mergedCommit,
           tasks: new Map(),
@@ -318,6 +321,7 @@ const collectCandidates = async (
         top,
         branch: parsed.branch,
         original: '',
+        base: '',
         tasks: linked,
       });
     }
@@ -335,7 +339,10 @@ export const listProjectWorktrees = async (
   const { candidates, repoGithub } = await collectCandidates(project, tasks);
   const items = await Promise.all(
     [...candidates.values()].map(async (candidate): Promise<ProjectWorktree> => {
-      const mergedCommit = candidate.resolved === 'merge' ? candidate.mergedCommit : undefined;
+      const inUse = isTargetInUse(candidate.target);
+      const resolved =
+        candidate.resolved ?? (!inUse && (await isStillMerged(candidate)) ? 'merge' : undefined);
+      const mergedCommit = resolved === 'merge' ? candidate.mergedCommit : undefined;
       const [dirty, ignored, divergence, fallbackCreatedAt, lastActivityAt] = await Promise.all([
         readDirty(candidate.target, mergedCommit),
         // Null when git cannot tell, which counts as unsafe to delete.
@@ -363,7 +370,7 @@ export const listProjectWorktrees = async (
         original: candidate.original,
         createdAt,
         ...(lastActivityAt ? { lastActivityAt } : {}),
-        resolved: candidate.resolved,
+        resolved,
         mergedCommit: candidate.mergedCommit,
         dirty: dirty || ignored === null,
         ...(ignored?.length ? { ignored } : {}),
@@ -371,7 +378,7 @@ export const listProjectWorktrees = async (
         behind: divergence.behind,
         ...(unreachable !== undefined ? { unreachable } : {}),
         github: repoGithub.get(candidate.top) ?? false,
-        inUse: isTargetInUse(candidate.target),
+        inUse,
         tasks: linkedTasks,
         ...(otherProject ? { otherProject } : {}),
       };

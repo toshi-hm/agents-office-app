@@ -378,6 +378,12 @@ export const createTaskQueries = (sql: Database, requireAgent: (id: string) => A
       [now(), id],
     );
     sql.run('DELETE FROM task_results WHERE taskId = ?', [id]);
+    // A limit may have been lifted since, so models that could not run get another chance (#219).
+    sql.run(
+      `UPDATE executions SET failureReason = 'unavailable_before_reopen'
+      WHERE taskId = ? AND failureReason = 'unavailable'`,
+      [id],
+    );
   };
 
   return {

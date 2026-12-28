@@ -25,7 +25,10 @@ const prompt = process.argv.at(-1).replace(/^--print=/, '');
 const request = prompt.split('【依頼内容】').at(-1).replace(/^\\s*依頼元:.*$/m, '');
 const reply = (text, body) =>
   console.log(text + (body ? '\\n\\n\`\`\`agents-office\\n' + JSON.stringify(body) + '\\n\`\`\`' : ''));
-if (request.includes('## 部下の報告')) {
+if (request.includes('EVERYVENDOR') && !require('node:fs').existsSync(process.argv[1] + '.reset')) {
+  console.error("ERROR: You've hit your usage limit.");
+  process.exit(1);
+} else if (request.includes('## 部下の報告')) {
   reply('FINAL ' + (request.match(/done by \\w+/g) ?? []).join(' / '), {
     notes: [{ file: 'memory/knowledge.md', text: '- 統合の学び' }],
   });
@@ -192,6 +195,31 @@ describe('orchestration', () => {
       resultSummary: 'done by claude',
     });
     expect(logText(task.id)).toContain('切り替えて続けます');
+  });
+
+  test('tries the other models again once a request that ran out of them goes on (#219)', async () => {
+    const task = ask('EVERYVENDOR', 'agent-note-lead');
+    const failed = async () => {
+      await waitUntil(() => ended(task.id));
+      expect(db.requireTask(task.id).status).toBe('failed');
+    };
+    await failed();
+    const lastTried = db.requireTask(task.id).provider;
+    const other = ['claude', 'codex', 'agy'].find((cli) => cli !== lastTried)!;
+    // Only a vendor that already failed is available again.
+    await Bun.write(join(directory, `${other}.reset`), '');
+
+    runner.resume(task.id);
+    await waitUntil(() => ended(task.id));
+    expect(db.requireTask(task.id)).toMatchObject({ status: 'succeeded', provider: other });
+
+    rmSync(join(directory, `${other}.reset`));
+    runner.instruct(task.id, 'もう一度');
+    await failed();
+    await Bun.write(join(directory, `${other}.reset`), '');
+    runner.instruct(task.id, 'さらに');
+    await waitUntil(() => ended(task.id));
+    expect(db.requireTask(task.id)).toMatchObject({ status: 'succeeded', provider: other });
   });
 
   const pendingApproval = (taskId: string) =>

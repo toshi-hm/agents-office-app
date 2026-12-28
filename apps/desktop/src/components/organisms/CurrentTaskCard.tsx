@@ -63,6 +63,8 @@ export const CurrentTaskCard = ({
   const runs = task ? executions.filter((run) => run.taskId === task.id) : [];
   // Subtasks read best in the order they were handed out.
   const subtasks = task ? allTasks.filter((t) => t.parentTaskId === task.id).reverse() : [];
+  /** Its agent was deleted: nobody can continue it, so it is only for reading. */
+  const agentDeleted = task ? !agents.some((agent) => agent.id === task.agentId) : false;
   const worktreeTarget = task ? taskWorktreeTarget(task) : null;
 
   return (
@@ -90,6 +92,7 @@ export const CurrentTaskCard = ({
           <div className="conversation-meta">
             <TaskSummary
               task={task}
+              agentDeleted={agentDeleted}
               queuedCount={queuedCount}
               stopBusy={actions.isBusy(`stop:${task.id}`)}
               onStop={actions.stopTask}
@@ -133,11 +136,13 @@ export const CurrentTaskCard = ({
               <ChangeCards id={task.id} request={actions.taskChanges} />
             )}
           </TaskConversation>
-          {task.parentTaskId || task.archivedAt ? (
+          {agentDeleted || task.parentTaskId || task.archivedAt ? (
             <p className="chat-composer__note">
-              {task.archivedAt
-                ? 'アーカイブした依頼には追加の指示を送れません'
-                : '社員どうしの依頼には追加の指示を送れません'}
+              {agentDeleted
+                ? '担当の社員が退職しているため、追加の指示は送れません'
+                : task.archivedAt
+                  ? 'アーカイブした依頼には追加の指示を送れません'
+                  : '社員どうしの依頼には追加の指示を送れません'}
             </p>
           ) : (
             <ChatComposer
