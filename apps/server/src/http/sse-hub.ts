@@ -6,9 +6,24 @@ const eventData = (event: OfficeSseEvent) =>
 
 export const createSseHub = () => {
   const subscribers = new Set<ReadableStreamDefaultController<Uint8Array>>();
+  // Include errors seen in an initial snapshot as well as broadcasts. A new subscriber may see a
+  // newer snapshot than an existing one, so adding a subscriber must not forget older errors.
+  const observedErrors = new Set<string>();
+  const rememberErrors = (snapshot: OfficeSnapshot) => {
+    for (const [id, activity] of Object.entries(snapshot.agentActivities)) {
+      if (activity === 'error') observedErrors.add(id);
+    }
+  };
+  const hasExpiredError = (snapshot: OfficeSnapshot) =>
+    subscribers.size > 0 &&
+    [...observedErrors].some((id) => snapshot.agentActivities[id] !== 'error');
 
   const publish = (event: OfficeSseEvent) => {
     if (!subscribers.size) return;
+    if (event.type === 'snapshot') {
+      observedErrors.clear();
+      rememberErrors(event.snapshot);
+    }
     const data = eventData(event);
     for (const subscriber of subscribers) {
       // Disconnect stalled clients so reconnecting can load the current snapshot.
@@ -26,7 +41,10 @@ export const createSseHub = () => {
     const stream = new ReadableStream<Uint8Array>({
       start(subscriber) {
         controller = subscriber;
-        subscriber.enqueue(eventData({ type: 'snapshot', snapshot: snapshot() }));
+        const initial = snapshot();
+        subscriber.enqueue(eventData({ type: 'snapshot', snapshot: initial }));
+        if (!subscribers.size) observedErrors.clear();
+        rememberErrors(initial);
         subscribers.add(subscriber);
       },
       cancel() {
@@ -43,5 +61,5 @@ export const createSseHub = () => {
     subscribers.clear();
   };
 
-  return { publish, events, close, hasSubscribers: () => subscribers.size > 0 };
+  return { publish, events, close, hasSubscribers: () => subscribers.size > 0, hasExpiredError };
 };
