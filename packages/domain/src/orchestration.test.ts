@@ -36,6 +36,17 @@ describe('delegation', () => {
     expect(reach('president')).toContain('secretary');
     expect(reach('secretary')).toEqual([]);
   });
+
+  test('lets the president reach the staff of a department whose head is a demo', () => {
+    const agents = office.map((other) =>
+      other.id === 'note-lead' ? { ...other, provider: 'demo' as const } : other,
+    );
+    expect(getDelegates(agents[0]!, agents).map((a) => a.id)).toEqual([
+      'secretary',
+      'dev-lead',
+      'note-1',
+    ]);
+  });
 });
 
 describe('model fallback', () => {

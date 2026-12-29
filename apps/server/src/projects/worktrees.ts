@@ -413,13 +413,16 @@ export const staleMergedWorktrees = (
     )
     .sort((a, b) => (a.lastActivityAt ?? '').localeCompare(b.lastActivityAt ?? ''));
 
+/** Told what was deleted; `mergedCommit` is set when its changes had been merged before. */
+type OnRemoved = (target: string, mergedCommit: string | null) => void;
+
 /** Deletes every stale merged worktree, re-verifying each one under its lock; failures are reported, not fatal. */
 export const bulkCleanupMergedWorktrees = async (
   project: Project,
   tasks: readonly ProjectWorktreeTaskRow[],
   isTargetInUse: (target: string) => boolean,
   olderThanDays: number,
-  onDiscarded: (target: string) => void,
+  onRemoved: OnRemoved,
   now: Date = new Date(),
 ): Promise<WorktreeBulkCleanupResult> => {
   const deleted: string[] = [];
@@ -443,7 +446,7 @@ export const bulkCleanupMergedWorktrees = async (
         });
       });
       deleted.push(worktree.target);
-      onDiscarded(worktree.target);
+      onRemoved(worktree.target, worktree.mergedCommit ?? null);
     } catch (reason: unknown) {
       skipped.push({
         target: worktree.target,
@@ -505,7 +508,7 @@ export const deleteProjectWorktree = async (
   target: string,
   tasks: readonly ProjectWorktreeTaskRow[],
   isTargetInUse: (target: string) => boolean,
-  onDiscarded: (target: string) => void,
+  onRemoved: OnRemoved,
   force = false,
 ): Promise<void> => {
   const found = await findProjectWorktree(project, target, tasks, isTargetInUse);
@@ -582,7 +585,7 @@ export const deleteProjectWorktree = async (
         }
       }
     }
-    onDiscarded(found.target);
+    onRemoved(found.target, (found.resolved === 'merge' && found.mergedCommit) || null);
   });
 };
 

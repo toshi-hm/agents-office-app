@@ -1483,4 +1483,64 @@ describe('stale merged worktree cleanup (#146)', () => {
       db.close();
     }
   });
+
+  test.each(['bulk', 'single'] as const)(
+    'the change card still says merged after a no-change follow-up and a %s deletion',
+    async (how) => {
+      const { repo, treesDir } = await initRepo();
+      const dbPath = join(root, `${crypto.randomUUID()}.db`);
+      const db = openOfficeDb(dbPath);
+      const project = await db.createProject({
+        name: 'merged-then-asked',
+        directories: [repo],
+        useWorktree: true,
+      });
+      const { worktrees } = await checkoutWorktrees([repo], treesDir);
+      const tree = worktrees[0]!;
+      const task = db.createTask({
+        title: 'merged',
+        prompt: 'implement',
+        agentId: 'agent-demo',
+        projectId: project.id,
+        workspacePath: tree.target,
+      });
+      db.saveWorktrees(task.id, [tree]);
+      await writeFile(join(tree.target, 'README.md'), 'merged\n');
+      db.finishTask(task.id, 'succeeded', 'done');
+      const card = await reviewChanges(tree);
+      await reviewChanges(tree, { ...card, action: 'merge' });
+      db.markWorktreeMerged(tree.target, tree.mergedCommit!);
+      // What a follow-up does when it starts; this one then changes no file.
+      db.reopenMergedWorktrees([tree.target]);
+      db.close();
+
+      const server = createOfficeServer({ port: 0, token: 'tok', dbPath });
+      const api = (path: string, method: string, body?: unknown) =>
+        fetch(server.baseUrl + '/api' + path, {
+          method,
+          headers: {
+            Authorization: 'Bearer tok',
+            ...(body ? { 'Content-Type': 'application/json' } : {}),
+          },
+          ...(body ? { body: JSON.stringify(body) } : {}),
+        });
+      try {
+        const path = `/projects/${project.id}/worktrees`;
+        const removed =
+          how === 'bulk'
+            ? await api(path, 'POST', { action: 'cleanup', olderThanDays: 0 })
+            : await api(`${path}?target=${encodeURIComponent(tree.target)}`, 'DELETE');
+        expect(removed.status).toBe(200);
+        expect(existsSync(tree.target)).toBe(false);
+
+        const changes = await api(`/tasks/${task.id}/changes`, 'GET');
+        expect(changes.status).toBe(200);
+        expect(JSON.stringify(await changes.json())).toContain(
+          '"resolved":"merge","canCleanup":false,"worktreeDeleted":true',
+        );
+      } finally {
+        await server.close();
+      }
+    },
+  );
 });

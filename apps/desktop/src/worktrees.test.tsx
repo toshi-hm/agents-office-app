@@ -9,6 +9,7 @@ import { ProjectModal } from './components/organisms/ProjectModal.tsx';
 import {
   defaultWorktreePrTitle,
   formatAheadBehind,
+  formatWorktreeTime,
   staleMergedWorktrees,
   taskWorktreeTarget,
   worktreeDeleteLoss,
@@ -69,6 +70,13 @@ describe('worktree domain formatters', () => {
     expect(formatAheadBehind('main', 0, 0)).toBe('main と差分なし');
     expect(formatAheadBehind('', 0, 0)).toBe('元ブランチと比較できません');
     expect(formatAheadBehind('main', null, null)).toBe('元ブランチと比較できません');
+  });
+
+  test('shows times in local time, not as they are stored', () => {
+    const local = new Date(2026, 11, 1, 9, 5);
+    expect(formatWorktreeTime(local.toISOString())).toBe('2026/12/01 09:05');
+    expect(formatWorktreeTime(undefined)).toBe('不明');
+    expect(formatWorktreeTime(new Date(0).toISOString())).toBe('不明');
   });
 
   test('resolves worktree target from task metadata or legacy path', () => {

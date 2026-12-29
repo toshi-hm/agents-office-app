@@ -8,23 +8,12 @@ import type {
 import {
   defaultWorktreePrTitle,
   formatAheadBehind,
+  formatWorktreeTime,
   worktreeDeleteLoss,
 } from '../../domain/project/worktree-format.ts';
 import { shortenPath } from '../../domain/shared/format-utils.ts';
 import { ConfirmButton } from '../atoms/ConfirmButton.tsx';
 import { TaskStatusBadge } from '../atoms/TaskStatusBadge.tsx';
-
-const formatCreatedAt = (iso: string): string => {
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime()) || date.getTime() === 0) return '不明';
-  return date.toLocaleString('ja-JP', {
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
-};
 
 const prDisabledReason = (worktree: ProjectWorktree): string | null => {
   if (worktree.otherProject?.name) {
@@ -48,6 +37,7 @@ export const WorktreeListItem = ({
   defaultPrOpen = false,
   onOpen,
   onCreatePr,
+  onOpenPr,
   onDelete,
   onOpenTask,
 }: {
@@ -58,6 +48,8 @@ export const WorktreeListItem = ({
   defaultPrOpen?: boolean;
   onOpen: (app: OpenWorktreeApp) => void;
   onCreatePr: (input: Omit<CreateWorktreePrInput, 'target'>) => Promise<boolean>;
+  /** Opens the PR in the browser. The app window follows no links itself; a browser does. */
+  onOpenPr?: ((url: string) => void) | undefined;
   onDelete: () => void;
   onOpenTask: (taskId: string) => void;
 }) => {
@@ -124,7 +116,7 @@ export const WorktreeListItem = ({
                 : '未コミットなし'}
           </span>
         </div>
-        <span className="worktree-item__time">作成: {formatCreatedAt(worktree.createdAt)}</span>
+        <span className="worktree-item__time">作成: {formatWorktreeTime(worktree.createdAt)}</span>
       </div>
 
       <div className="worktree-item__meta">
@@ -252,7 +244,17 @@ export const WorktreeListItem = ({
       {prUrl && (
         <p className="worktree-item__pr-result">
           PR を作成しました:{' '}
-          <a href={prUrl} target="_blank" rel="noreferrer" className="link">
+          <a
+            href={prUrl}
+            target="_blank"
+            rel="noreferrer"
+            className="link"
+            onClick={(event) => {
+              if (!onOpenPr) return;
+              event.preventDefault();
+              onOpenPr(prUrl);
+            }}
+          >
             {prUrl}
             <ExternalLink size={11} aria-hidden="true" />
           </a>

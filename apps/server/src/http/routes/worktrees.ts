@@ -39,6 +39,14 @@ export const projectWorktrees = async (
   const project = db.requireProject(projectId);
   const tasks = db.listTasksForWorktrees();
 
+  // The request's change card reads this once the folder is gone. A merged worktree may have been
+  // reopened by a follow-up that changed nothing, so its merge has to be recorded again.
+  const onRemoved = (target: string, mergedCommit: string | null) => {
+    if (mergedCommit) db.markWorktreeMerged(target, mergedCommit);
+    else db.markWorktreeDiscarded(target);
+    changed();
+  };
+
   if (request.method === 'GET') {
     const worktrees = await listProjectWorktrees(project, tasks, db.worktreesInUse);
     return json({ worktrees });
@@ -53,17 +61,7 @@ export const projectWorktrees = async (
     if (!nonEmptyPath(target)) throw new OfficeError(400, '対象のパスが正しくありません');
     // `force=1` is sent once the person has been told what the deletion loses (#100).
     const force = url.searchParams.get('force') === '1';
-    await deleteProjectWorktree(
-      project,
-      target,
-      tasks,
-      db.worktreesInUse,
-      (discarded) => {
-        db.markWorktreeDiscarded(discarded);
-        changed();
-      },
-      force,
-    );
+    await deleteProjectWorktree(project, target, tasks, db.worktreesInUse, onRemoved, force);
     return json({ ok: true });
   }
 
@@ -89,7 +87,7 @@ export const projectWorktrees = async (
           tasks,
           db.worktreesInUse,
           command.olderThanDays ?? 7,
-          () => changed(),
+          onRemoved,
         ),
       );
     }

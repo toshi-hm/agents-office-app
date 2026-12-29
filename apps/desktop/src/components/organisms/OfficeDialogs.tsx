@@ -100,6 +100,7 @@ export const OfficeDialogs = ({
         focusTarget={modal.focusTarget}
         api={context.api}
         onRefreshSnapshot={() => context.store.refresh()}
+        onOpenPr={bridge.isNative ? bridge.openPullRequest : undefined}
         onOpenTask={openTask}
         onNotify={(title, body) => context.push({ tone: 'success', title, body })}
         onClose={context.close}

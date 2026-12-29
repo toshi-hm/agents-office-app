@@ -190,7 +190,7 @@ export const runCliExecution = async (
       };
     }
     // Leading indentation stays: it tells a quoted example from a real agents-office block.
-    const answer = (report?.text ?? output).trimEnd();
+    const answer = (report?.text || output).trimEnd();
     const summary = tailText(answer, 2000).trim() || '作業が完了しました。';
     return {
       result: { status: 'succeeded', summary, answer, exitCode: exit.value },

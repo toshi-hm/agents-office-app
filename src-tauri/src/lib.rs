@@ -10,7 +10,7 @@ use tauri_plugin_autostart::MacosLauncher;
 
 use backend::{get_backend_config, reload_widgets, ManagedBackend};
 use native_ops::{
-    open_full_disk_access_settings, open_path_in_finder, open_path_in_terminal,
+    open_full_disk_access_settings, open_path_in_finder, open_path_in_terminal, open_pull_request,
     pick_attachment_files, pick_workspace_directory, send_native_notification,
 };
 use tray::{
@@ -75,6 +75,7 @@ pub fn run() {
             send_native_notification,
             open_path_in_finder,
             open_path_in_terminal,
+            open_pull_request,
             open_full_disk_access_settings,
             pick_workspace_directory,
             pick_attachment_files,

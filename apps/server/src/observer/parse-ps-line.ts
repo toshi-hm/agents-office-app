@@ -14,12 +14,13 @@ export const parseProcessLine = (
   managedPids: ReadonlySet<number>,
   observedAt: string,
 ): ExternalSession | undefined => {
-  const match = /^\s*(\d+)\s+(\S+)(?:\s+(.+))?$/.exec(line);
+  const match = /^\s*(\d+)\s+(\d+)\s+(\S+)(?:\s+(.+))?$/.exec(line);
   if (!match) return undefined;
   const pid = Number(match[1]);
-  const executable = match[2]!;
-  const command = match[3]?.trim() || executable;
-  if (managedPids.has(pid)) return undefined;
+  const executable = match[3]!;
+  const command = match[4]?.trim() || executable;
+  // A managed CLI leads its own process group; npm's codex runs the real binary as a child of it.
+  if (managedPids.has(pid) || managedPids.has(Number(match[2]))) return undefined;
   const args = command.match(/"[^"]*"|'[^']*'|\S+/g) ?? [];
   const first = args[0]?.replace(/^['"]|['"]$/g, '') ?? '';
   const script = args[1]?.replace(/^['"]|['"]$/g, '') ?? '';

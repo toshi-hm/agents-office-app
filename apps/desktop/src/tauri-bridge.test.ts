@@ -52,6 +52,7 @@ describe('native bridge', () => {
     await bridge.sendNativeNotification('題', '本文');
     expect(await bridge.openPathInFinder('/a')).toBe(true);
     expect(await bridge.openPathInTerminal('/b')).toBe(true);
+    expect(await bridge.openPullRequest('https://github.com/o/r/pull/1')).toBe(true);
     expect(await bridge.openFullDiskAccessSettings()).toBe(true);
     expect(await bridge.pickWorkspaceDirectory('/c')).toBe('/picked');
     await bridge.pickWorkspaceDirectory();
@@ -84,6 +85,7 @@ describe('native bridge', () => {
       ['send_native_notification', { title: '題', body: '本文' }],
       ['open_path_in_finder', { path: '/a' }],
       ['open_path_in_terminal', { path: '/b' }],
+      ['open_pull_request', { url: 'https://github.com/o/r/pull/1' }],
       ['open_full_disk_access_settings', {}],
       ['pick_workspace_directory', { defaultPath: '/c' }],
       ['pick_workspace_directory', {}],
@@ -170,6 +172,7 @@ describe('browser fallback', () => {
     expect(await bridge.checkForUpdate()).toBeNull();
     expect(await bridge.openPathInFinder('/a')).toBe(false);
     expect(await bridge.openPathInTerminal('/a')).toBe(false);
+    expect(await bridge.openPullRequest('https://github.com/o/r/pull/1')).toBe(false);
     expect(await bridge.pickWorkspaceDirectory()).toBeNull();
     expect(await bridge.pickAttachmentFiles()).toBeNull();
     bridge.onFileDrop(() => {})();

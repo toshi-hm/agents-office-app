@@ -41,6 +41,11 @@ export const createNativeBridge = (invoke: InvokeFn, listen: ListenFn): BridgeCo
     return true;
   },
 
+  openPullRequest: async (url) => {
+    await invoke('open_pull_request', { url });
+    return true;
+  },
+
   openFullDiskAccessSettings: async () => {
     await invoke('open_full_disk_access_settings', {});
     return true;
