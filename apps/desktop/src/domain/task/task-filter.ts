@@ -32,16 +32,23 @@ export const getCurrentTask = (tasks: readonly Task[], agentId: string): Task | 
   return [...mine].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0] ?? null;
 };
 
-export type TaskFilter = 'all' | 'active' | 'finished' | 'archived';
+export type TaskFilter = 'all' | 'active' | 'finished' | 'unread' | 'archived';
 
-export const filterTasks = (tasks: readonly Task[], filter: TaskFilter): readonly Task[] => {
+export const filterTasks = (
+  tasks: readonly Task[],
+  filter: TaskFilter,
+  isUnread: (task: Task) => boolean = () => false,
+): readonly Task[] => {
   const isArchived = createArchivedCheck(tasks);
   return tasks
     .filter((task) =>
       filter === 'archived'
         ? isArchived(task)
         : !isArchived(task) &&
-          (filter === 'all' || isTaskActive(task.status) === (filter === 'active')),
+          (filter === 'all' ||
+            (filter === 'unread'
+              ? isUnread(task)
+              : isTaskActive(task.status) === (filter === 'active'))),
     )
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 };

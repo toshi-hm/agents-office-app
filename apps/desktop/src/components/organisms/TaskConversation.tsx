@@ -1,8 +1,9 @@
-import { useMemo } from 'react';
+import { useContext, useEffect, useMemo } from 'react';
 import type { Agent, Execution, ExecutionLog, Task } from '@agents-office-app/domain';
 import { buildConversation } from '../../domain/conversation/build-conversation.ts';
 import { getTaskLogs } from '../../domain/conversation/log-segments.ts';
 import { Conversation } from './Conversation.tsx';
+import { ReadResultsContext } from './read-results.ts';
 
 /**
  * Builds one request's conversation and shows it. The entries are rebuilt only when the request's
@@ -17,6 +18,7 @@ export const TaskConversation = ({
   agents,
   avatarUrls,
   live,
+  visible = true,
   children,
   onOpenTask,
   onSelectAgent,
@@ -28,10 +30,24 @@ export const TaskConversation = ({
   agents: readonly Agent[];
   avatarUrls?: Readonly<Record<string, string>> | undefined;
   live: boolean;
+  /** False in a hidden tab, where a result that arrives stays unread. */
+  visible?: boolean;
   children?: React.ReactNode;
   onOpenTask: (taskId: string) => void;
   onSelectAgent: (agentId: string) => void;
 }) => {
+  const { unreadIds, markRead } = useContext(ReadResultsContext);
+  const unread = visible && unreadIds.has(task.id);
+  // A result that arrives while the window is hidden is read once the window shows it.
+  useEffect(() => {
+    if (!unread) return;
+    const readIfShown = () => {
+      if (document.visibilityState === 'visible') markRead(task.id);
+    };
+    readIfShown();
+    document.addEventListener('visibilitychange', readIfShown);
+    return () => document.removeEventListener('visibilitychange', readIfShown);
+  }, [unread, task.id, markRead]);
   const agentsById = useMemo(() => new Map(agents.map((agent) => [agent.id, agent])), [agents]);
   const entries = useMemo(() => {
     // Subtasks read best in the order they were handed out.

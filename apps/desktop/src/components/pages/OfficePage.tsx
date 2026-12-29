@@ -9,6 +9,7 @@ import { useNotifications } from '../../application/hooks/useNotifications.ts';
 import { useOffice } from '../../application/hooks/useOffice.ts';
 import { useOfficeActions } from '../../application/hooks/useOfficeActions.ts';
 import { useOfficeSelection } from '../../application/hooks/useOfficeSelection.ts';
+import { useReadResults } from '../../application/hooks/useReadResults.ts';
 import { useShortcutBindings } from '../../application/hooks/useShortcutBindings.ts';
 import { useShortcuts } from '../../application/hooks/useShortcuts.ts';
 import { useSpeeches } from '../../application/hooks/useSpeeches.ts';
@@ -26,6 +27,7 @@ import type { PaletteItem } from '../../domain/shell/command-palette.ts';
 import { runCommand } from '../../domain/shell/commands.ts';
 import type { CommandContext } from '../../domain/shell/commands.ts';
 import { nextTheme } from '../../domain/shell/theme.ts';
+import type { Toast } from '../../domain/shell/toast.ts';
 import { createAvatarSource } from '../../infrastructure/avatar/avatar-cache.ts';
 import { focusTaskSearch, isSidebarVisible } from '../../infrastructure/dom/focus-trap.ts';
 import { hasUnsentInput } from '../../infrastructure/dom/unsent-input.ts';
@@ -36,6 +38,7 @@ import { CommandPalette } from '../organisms/CommandPalette.tsx';
 import { AttachmentContext } from '../organisms/AttachmentBar.tsx';
 import { OfficeDialogs } from '../organisms/OfficeDialogs.tsx';
 import { PlanDraftsContext } from '../organisms/plan-drafts.ts';
+import { ReadResultsContext } from '../organisms/read-results.ts';
 import { ShortcutsModal } from '../organisms/ShortcutsModal.tsx';
 import { VoiceContext } from '../organisms/VoiceButton.tsx';
 import { FullOfficePage } from './FullOfficePage.tsx';
@@ -54,6 +57,7 @@ export const OfficePage = ({ bridge }: { bridge: TauriBridge }) => {
   useEffect(() => {
     if (snapshot) dropSettledDrafts(planDrafts, snapshot.approvals);
   }, [planDrafts, snapshot]);
+  const readResults = useReadResults(snapshot?.tasks);
   const speeches = useSpeeches(snapshot, state.logs);
   const { busy, run, fail } = useActionRunner(push);
   const {
@@ -134,6 +138,13 @@ export const OfficePage = ({ bridge }: { bridge: TauriBridge }) => {
     if (item.kind === 'command') runCommand(item.id, { ...commandContext, modalOpen: false });
     else if (item.kind === 'agent') select(item.id);
     else selection.openTask(item.id);
+  };
+  const openToast = ({ taskId, agentId }: Toast) => {
+    if (taskId && snapshot?.tasks.some((task) => task.id === taskId)) {
+      selection.openTask(taskId);
+      // The mini office has no conversation to show.
+      if (mode === 'mini') changeMode('full', closeModal);
+    } else if (agentId) select(agentId);
   };
   useTraySync(bridge, snapshot, connection);
 
@@ -259,14 +270,16 @@ export const OfficePage = ({ bridge }: { bridge: TauriBridge }) => {
             onDismiss={appUpdate.dismiss}
           />
         )}
-        <ToastStack toasts={toasts} onSelectAgent={select} onDismiss={dismiss} />
+        <ToastStack toasts={toasts} onOpen={openToast} onDismiss={dismiss} />
       </div>
     </VoiceContext>
   );
   return (
     <TemplateContext value={{ api, agents: snapshot?.agents ?? [], teams: snapshot?.teams ?? [] }}>
       <AttachmentContext value={attachments}>
-        <PlanDraftsContext value={planDrafts}>{page}</PlanDraftsContext>
+        <PlanDraftsContext value={planDrafts}>
+          <ReadResultsContext value={readResults}>{page}</ReadResultsContext>
+        </PlanDraftsContext>
       </AttachmentContext>
     </TemplateContext>
   );
