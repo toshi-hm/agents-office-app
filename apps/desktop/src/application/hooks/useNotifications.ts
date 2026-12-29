@@ -12,6 +12,7 @@ export const useNotifications = (bridge: TauriBridge, push: PushToast) =>
         title: notification.title,
         body: notification.body,
         agentId: notification.agentId,
+        taskId: notification.taskId,
       });
       bridge
         .sendNativeNotification(notification.title, notification.body)

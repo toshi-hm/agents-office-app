@@ -9,6 +9,7 @@ export const TaskListItem = ({
   task,
   agentName,
   selected,
+  unread,
   stopBusy,
   archiveBusy,
   inArchive,
@@ -19,6 +20,8 @@ export const TaskListItem = ({
   task: Task;
   agentName: string;
   selected: boolean;
+  /** It ended and its conversation has not been opened since. */
+  unread: boolean;
   stopBusy: boolean;
   archiveBusy: boolean;
   inArchive: boolean;
@@ -31,6 +34,7 @@ export const TaskListItem = ({
       <span className="row__main">
         <span className="row__title">{task.title}</span>
         <span className="row__meta">
+          {unread && <span className="chip chip--unread">未確認</span>}
           <TaskStatusBadge status={task.status} />
           {agentName}・{formatRelativeTime(task.createdAt)}
         </span>
