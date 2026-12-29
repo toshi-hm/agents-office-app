@@ -7,6 +7,7 @@ import { ConfirmButton } from '../atoms/ConfirmButton.tsx';
 export const ReservationListItem = ({
   reservation,
   agentName,
+  projectName,
   now,
   busy,
   onSend,
@@ -15,6 +16,8 @@ export const ReservationListItem = ({
   reservation: TaskSchedule;
   /** Null when the agent has left the office. */
   agentName: string | null;
+  /** Null when it has no project. */
+  projectName: string | null;
   now: Date;
   busy: boolean;
   onSend: () => void;
@@ -28,10 +31,12 @@ export const ReservationListItem = ({
         <span className="schedule-item__meta">
           {formatScheduledTime(new Date(reservation.runAt ?? ''), now)}・
           {agentName ?? '担当者がいません'}
+          {projectName && `・${projectName}`}
         </span>
-        {waiting && (
+        {(waiting || reservation.lastError) && (
           <span className="schedule-item__missed">
-            予定の時刻に送れませんでした。送信しますか？
+            {waiting ? '予定の時刻に送れませんでした' : '送れませんでした'}
+            {reservation.lastError && `（${reservation.lastError}）`}。{waiting && '送信しますか？'}
           </span>
         )}
       </div>

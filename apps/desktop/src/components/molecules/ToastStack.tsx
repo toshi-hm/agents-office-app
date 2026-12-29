@@ -1,13 +1,13 @@
 import type { Toast } from '../../domain/shell/toast.ts';
 
-/** Clicking a toast dismisses it and, when it names an agent, selects that agent. */
+/** Clicking a toast dismisses it and, when it names a request or an agent, goes there. */
 export const ToastStack = ({
   toasts,
-  onSelectAgent,
+  onOpen,
   onDismiss,
 }: {
   toasts: readonly Toast[];
-  onSelectAgent: (agentId: string) => void;
+  onOpen: (toast: Toast) => void;
   onDismiss: (id: number) => void;
 }) => (
   <div className="toasts" aria-live="polite">
@@ -18,7 +18,7 @@ export const ToastStack = ({
         className="toast"
         data-tone={toast.tone}
         onClick={() => {
-          if (toast.agentId) onSelectAgent(toast.agentId);
+          onOpen(toast);
           onDismiss(toast.id);
         }}
       >

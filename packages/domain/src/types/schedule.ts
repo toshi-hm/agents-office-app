@@ -13,6 +13,8 @@ export type TaskSchedule = Readonly<{
   title: string;
   prompt: string;
   agentId: string;
+  /** The project it is sent under; null for none. Kept when the project is deleted. */
+  projectId: string | null;
   /** Local time of day, `HH:MM` on the 24-hour clock. */
   time: string;
   /** The days it runs on, sorted; empty only for a reservation. */
@@ -24,6 +26,8 @@ export type TaskSchedule = Readonly<{
   lastScheduledAt: string | null;
   /** The request it sent last; null before the first run or when the agent could not take it. */
   lastTaskId: string | null;
+  /** Why the last run could not send its request; null when it did. */
+  lastError: string | null;
   /** The latest weekly time that passed without sending. Kept after a later run; see `isMissedRunOpen`. */
   missedAt: string | null;
   /** When the office noticed `missedAt`, e.g. on waking up hours later. */
@@ -41,9 +45,10 @@ export type ReservationSettings = Pick<
   'kind' | 'provider' | 'model' | 'effort' | 'workspacePath' | 'relay'
 >;
 
-/** A request sent once at `runAt`. Projects are not supported: their worktrees are made on sending. */
+/** A request sent once at `runAt`. A project's worktrees are made then, not on saving. */
 export type CreateReservationInput = Readonly<
-  Pick<CreateTaskInput, 'title' | 'prompt' | 'agentId'> & ReservationSettings & { runAt: string }
+  Pick<CreateTaskInput, 'title' | 'prompt' | 'agentId' | 'projectId'> &
+    ReservationSettings & { runAt: string }
 >;
 
 export type CreateScheduleInput = Readonly<{
@@ -52,6 +57,7 @@ export type CreateScheduleInput = Readonly<{
   agentId: string;
   time: string;
   weekdays: readonly Weekday[];
+  projectId?: string | null;
   enabled?: boolean;
 }>;
 

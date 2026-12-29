@@ -37,6 +37,10 @@
 .chip[data-activity='external'] {
   color: var(--teal);
 }
+.chip--unread {
+  background: var(--accent);
+  color: var(--accent-text);
+}
 .provider-badge {
   display: inline-flex;
   align-items: center;

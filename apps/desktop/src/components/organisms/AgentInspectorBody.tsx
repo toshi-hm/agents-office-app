@@ -149,6 +149,7 @@ export const AgentInspectorBody = ({
           logs={logs}
           actions={actions}
           loading={loading}
+          visible={tab === 'conversation'}
           voice={voiceOn('conversation')}
           now={fixedNow}
           onAskNew={() => choose('quick')}

@@ -30,6 +30,8 @@ const schedule = (patch: Partial<TaskSchedule> = {}): TaskSchedule => ({
   lastRunAt: null,
   lastScheduledAt: null,
   lastTaskId: null,
+  projectId: null,
+  lastError: null,
   missedAt: null,
   missedNoticedAt: null,
   createdAt: at(1, 8).toISOString(),

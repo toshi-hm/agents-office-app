@@ -7,6 +7,8 @@ export type Toast = Readonly<{
   body?: string | undefined;
   /** Selecting the toast focuses this agent. */
   agentId?: string | undefined;
+  /** Selecting the toast opens this request's conversation instead. */
+  taskId?: string | undefined;
 }>;
 
 export type ToastInput = Omit<Toast, 'id'>;

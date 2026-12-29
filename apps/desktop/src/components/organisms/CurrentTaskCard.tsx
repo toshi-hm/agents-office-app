@@ -28,6 +28,7 @@ export const CurrentTaskCard = ({
   logs,
   actions,
   loading = false,
+  visible = true,
   now: fixedNow,
   voice = renderVoice,
   onAskNew,
@@ -45,6 +46,8 @@ export const CurrentTaskCard = ({
   actions: OfficeActions;
   /** The chosen request has not reached the snapshot yet. */
   loading?: boolean;
+  /** False in a hidden tab, where a result that arrives stays unread. */
+  visible?: boolean;
   /** For deterministic tests; otherwise the time of each render, and the timing line keeps its own clock. */
   now?: number | undefined;
   /** Where the reply box gets its voice button; the inspector withholds it in a hidden tab. */
@@ -130,6 +133,7 @@ export const CurrentTaskCard = ({
             agents={agents}
             avatarUrls={avatarUrls}
             live={live}
+            visible={visible}
             onOpenTask={actions.openTask}
             onSelectAgent={actions.select}
           >

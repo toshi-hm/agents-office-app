@@ -118,7 +118,6 @@ export const reservationProblem = (
   attachments: readonly string[] = [],
 ): string | null => {
   if (form.runAt === null) return null;
-  if (form.projectId) return '予約した依頼ではプロジェクトを選べません';
   if (promptLengthWithAttachments(form.prompt, attachments) > SCHEDULE_PROMPT_LIMIT) {
     return `依頼内容は${SCHEDULE_PROMPT_LIMIT}文字までです`;
   }
@@ -128,10 +127,12 @@ export const reservationProblem = (
   return null;
 };
 
-/** The same request, kept by the server until `runAt`. Projects are not supported here. */
-export const buildReservationInput = (form: TaskForm): CreateReservationInput => ({
-  // Without the project list no projectId is added.
-  ...buildTaskInput(form),
+/** The same request, kept by the server until `runAt`. */
+export const buildReservationInput = (
+  form: TaskForm,
+  projects: readonly Project[] = [],
+): CreateReservationInput => ({
+  ...buildTaskInput(form, projects),
   runAt: new Date(form.runAt ?? '').toISOString(),
 });
 /** Every lined-up request needs someone and something to do before the form may be sent. */

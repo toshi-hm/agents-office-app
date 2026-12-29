@@ -4,6 +4,7 @@ import type {
   Agent,
   CreateReservationInput,
   CreateScheduleInput,
+  Project,
   TaskSchedule,
   UpdateScheduleInput,
   Weekday,
@@ -30,7 +31,11 @@ export const readSchedules = (sql: Database): TaskSchedule[] =>
     .all()
     .map(toSchedule);
 
-export const createScheduleQueries = (sql: Database, requireAgent: (id: string) => Agent) => {
+export const createScheduleQueries = (
+  sql: Database,
+  requireAgent: (id: string) => Agent,
+  requireProject: (id: string) => Project,
+) => {
   const getSchedule = (id: string) => {
     const row = sql.query<ScheduleRow, [string]>('SELECT * FROM schedules WHERE id = ?').get(id);
     return row ? toSchedule(row) : null;
@@ -44,16 +49,18 @@ export const createScheduleQueries = (sql: Database, requireAgent: (id: string) 
 
   const createSchedule = (input: CreateScheduleInput): TaskSchedule => {
     requireAgent(input.agentId);
+    if (input.projectId) requireProject(input.projectId);
     const id = crypto.randomUUID();
     const timestamp = now();
     sql.run(
-      `INSERT INTO schedules (id, title, prompt, agentId, time, weekdays, enabled, createdAt, updatedAt)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO schedules (id, title, prompt, agentId, projectId, time, weekdays, enabled,
+      createdAt, updatedAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         id,
         input.title.trim(),
         input.prompt.trim(),
         input.agentId,
+        input.projectId ?? null,
         input.time,
         sortWeekdays(input.weekdays).join(','),
         input.enabled === false ? 0 : 1,
@@ -69,21 +76,24 @@ export const createScheduleQueries = (sql: Database, requireAgent: (id: string) 
     title,
     prompt,
     agentId,
+    projectId,
     runAt,
     ...settings
   }: CreateReservationInput): TaskSchedule => {
     requireAgent(agentId);
+    if (projectId) requireProject(projectId);
     for (const step of settings.relay ?? []) requireAgent(step.agentId);
     const id = crypto.randomUUID();
     const timestamp = now();
     sql.run(
-      `INSERT INTO schedules (id, title, prompt, agentId, time, weekdays, enabled, runAt, settings,
-      createdAt, updatedAt) VALUES (?, ?, ?, ?, '', '', 1, ?, ?, ?, ?)`,
+      `INSERT INTO schedules (id, title, prompt, agentId, projectId, time, weekdays, enabled, runAt,
+      settings, createdAt, updatedAt) VALUES (?, ?, ?, ?, ?, '', '', 1, ?, ?, ?, ?)`,
       [
         id,
         title.trim(),
         prompt.trim(),
         agentId,
+        projectId ?? null,
         new Date(runAt).toISOString(),
         JSON.stringify(settings),
         timestamp,
@@ -97,14 +107,16 @@ export const createScheduleQueries = (sql: Database, requireAgent: (id: string) 
     const current = requireSchedule(id);
     if (current.runAt !== null) throw new OfficeError(400, '予約は変更できません');
     if (input.agentId !== undefined) requireAgent(input.agentId);
+    if (input.projectId) requireProject(input.projectId);
     const next = { ...current, ...input };
     sql.run(
-      `UPDATE schedules SET title = ?, prompt = ?, agentId = ?, time = ?, weekdays = ?, enabled = ?,
-      updatedAt = ? WHERE id = ?`,
+      `UPDATE schedules SET title = ?, prompt = ?, agentId = ?, projectId = ?, time = ?, weekdays = ?,
+      enabled = ?, updatedAt = ? WHERE id = ?`,
       [
         next.title.trim(),
         next.prompt.trim(),
         next.agentId,
+        next.projectId,
         next.time,
         sortWeekdays(next.weekdays).join(','),
         next.enabled ? 1 : 0,
@@ -121,14 +133,26 @@ export const createScheduleQueries = (sql: Database, requireAgent: (id: string) 
   };
 
   /**
-   * Records a run. `taskId` is null when the request could not be sent. Only an on-time run
+   * Records a run: the task it made, or why the request could not be sent. Only an on-time run
    * (`onTime`) uses up the scheduled time.
    */
-  const markScheduleRun = (id: string, at: string, taskId: string | null, onTime: boolean) => {
+  const markScheduleRun = (
+    id: string,
+    at: string,
+    result: Readonly<{ taskId: string } | { error: string }>,
+    onTime: boolean,
+  ) => {
     sql.run(
-      `UPDATE schedules SET lastRunAt = ?, lastTaskId = ?,
+      `UPDATE schedules SET lastRunAt = ?, lastTaskId = ?, lastError = ?,
       lastScheduledAt = CASE WHEN ? THEN ? ELSE lastScheduledAt END WHERE id = ?`,
-      [at, taskId, onTime ? 1 : 0, at, id],
+      [
+        at,
+        'taskId' in result ? result.taskId : null,
+        'error' in result ? result.error : null,
+        onTime ? 1 : 0,
+        at,
+        id,
+      ],
     );
   };
 

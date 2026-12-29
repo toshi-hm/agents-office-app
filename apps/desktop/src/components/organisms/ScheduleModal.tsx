@@ -3,12 +3,14 @@ import { SCHEDULE_PROMPT_LIMIT } from '@agents-office-app/domain';
 import type {
   Agent,
   CreateScheduleInput,
+  Project,
   TaskSchedule,
   Team,
   UpdateScheduleInput,
 } from '@agents-office-app/domain';
 import { useDialogForm } from '../../application/hooks/useDialogForm.ts';
 import { useNow } from '../../application/hooks/useNow.ts';
+import { projectNameOf } from '../../domain/project/project-format.ts';
 import {
   buildScheduleInput,
   createScheduleForm,
@@ -22,6 +24,7 @@ import { FieldGroup } from '../atoms/FieldGroup.tsx';
 import { PromptLengthHint } from '../atoms/PromptLengthHint.tsx';
 import { TextAreaField } from '../atoms/TextAreaField.tsx';
 import { TextField } from '../atoms/TextField.tsx';
+import { ProjectSelectField } from '../molecules/ProjectSelectField.tsx';
 import { ScheduleListItem } from '../molecules/ScheduleListItem.tsx';
 import { TaskAssigneeField } from '../molecules/TaskAssigneeField.tsx';
 import { ModalDialog } from './ModalDialog.tsx';
@@ -39,6 +42,7 @@ export const ScheduleModal = ({
   schedules,
   agents,
   teams,
+  projects,
   defaultAgentId,
   onClose,
   now: fixedNow,
@@ -47,6 +51,7 @@ export const ScheduleModal = ({
   schedules: readonly TaskSchedule[];
   agents: readonly Agent[];
   teams: readonly Team[];
+  projects: readonly Project[];
   defaultAgentId: string;
   onClose: () => void;
   /** For tests; the dialog otherwise follows the clock. */
@@ -65,7 +70,8 @@ export const ScheduleModal = ({
   const [speaking, setSpeaking] = useState(false);
   const names = new Map(agents.map((agent) => [agent.id, agent.displayName]));
   const agentIds = new Set(names.keys());
-  const problem = validateScheduleForm(form, agentIds);
+  const problem = validateScheduleForm(form, agentIds, new Set(projects.map(({ id }) => id)));
+  const project = projects.find(({ id }) => id === form.projectId);
   const update = (patch: Partial<ScheduleForm>) => setForm((current) => ({ ...current, ...patch }));
 
   const startEditing = (schedule: TaskSchedule) => {
@@ -124,6 +130,7 @@ export const ScheduleModal = ({
               key={schedule.id}
               schedule={schedule}
               agentName={names.get(schedule.agentId) ?? null}
+              projectName={projectNameOf(projects, schedule.projectId)}
               now={now}
               editing={editingId === schedule.id}
               // While the form is saving, nothing may switch or remove what it is saving.
@@ -189,6 +196,17 @@ export const ScheduleModal = ({
             />
           </FieldGroup>
         </div>
+        <ProjectSelectField
+          projects={projects}
+          value={form.projectId}
+          onChange={(projectId) => update({ projectId })}
+        />
+        {project?.useWorktree && project.directories.some(({ git }) => git) && (
+          <p className="field-hint">
+            送るたびに新しい worktree を作ります。マージ済みのものは「プロジェクト」の worktree
+            管理からまとめて削除できます。
+          </p>
+        )}
         <div className="weekday-picker" role="group" aria-label="曜日">
           {WEEKDAY_ORDER.map((day) => (
             <button

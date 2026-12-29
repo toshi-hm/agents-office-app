@@ -1,5 +1,14 @@
 import type { Project, ProjectDirectory } from '@agents-office-app/domain';
 
+/** The project's name; one deleted since says so, and none is null. */
+export const projectNameOf = (
+  projects: readonly Pick<Project, 'id' | 'name'>[],
+  projectId: string | null,
+): string | null =>
+  projectId
+    ? (projects.find(({ id }) => id === projectId)?.name ?? '削除されたプロジェクト')
+    : null;
+
 /** One line per folder: its path and what a request will do with it. */
 export const describeDirectory = (directory: ProjectDirectory, useWorktree: boolean): string => {
   const kind = directory.github ? 'GitHub' : directory.git ? 'Git' : '';

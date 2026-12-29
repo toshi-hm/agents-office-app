@@ -107,6 +107,7 @@ export const useOfficeSelection = (store: OfficeStore, state: OfficeState) => {
     visitDesk,
     selected,
     taskId,
+    shownTaskId,
     taskOpens,
     openTask,
     showTask,

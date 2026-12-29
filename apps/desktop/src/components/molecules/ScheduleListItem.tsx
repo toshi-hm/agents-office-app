@@ -9,6 +9,7 @@ import { IconButton } from '../atoms/IconButton.tsx';
 export const ScheduleListItem = ({
   schedule,
   agentName,
+  projectName,
   now,
   editing,
   busy,
@@ -20,6 +21,8 @@ export const ScheduleListItem = ({
   schedule: TaskSchedule;
   /** Null when the agent has left the office. */
   agentName: string | null;
+  /** Null when it has no project. */
+  projectName: string | null;
   now: Date;
   editing: boolean;
   busy: boolean;
@@ -49,6 +52,7 @@ export const ScheduleListItem = ({
         <span className="schedule-item__title">{schedule.title}</span>
         <span className="schedule-item__meta">
           {describeWeekdays(schedule.weekdays)} {schedule.time}・{agentName ?? '担当者がいません'}
+          {projectName && `・${projectName}`}
         </span>
         <span className="schedule-item__meta">
           {next
@@ -57,7 +61,11 @@ export const ScheduleListItem = ({
               ? '担当者を選び直してください'
               : '停止中'}
           {schedule.lastRunAt && `・前回 ${formatRelativeTime(schedule.lastRunAt, now.getTime())}`}
-          {missed && <span className="schedule-item__missed">(依頼できませんでした)</span>}
+          {missed && (
+            <span className="schedule-item__missed">
+              (依頼できませんでした{schedule.lastError && `: ${schedule.lastError}`})
+            </span>
+          )}
         </span>
         {schedule.missedAt && isMissedRunOpen(schedule) && (
           <span className="schedule-item__missed">
