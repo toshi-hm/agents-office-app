@@ -699,7 +699,10 @@ describe('schedules under a project (#238)', () => {
       meanwhile = () => office.db.deleteSchedule(reserved);
       await expect(office.scheduler.runNow(reserved)).rejects.toThrow('取り消し');
 
-      office.db.updateSchedule(id, { enabled: true });
+      // Nor is what was there before an edit sent, even by hand.
+      meanwhile = () => office.db.updateSchedule(id, { enabled: true, prompt: '新しい内容' });
+      await expect(office.scheduler.runNow(id)).rejects.toThrow('変更されたため');
+
       office.db.sql.run('UPDATE schedules SET updatedAt = ?', [at(1, 8).toISOString()]);
       const started = Promise.withResolvers<void>();
       meanwhile = started.resolve;
@@ -710,7 +713,7 @@ describe('schedules under a project (#238)', () => {
       // Left as it was, so that the next start may still send it.
       expect(office.db.requireSchedule(id)).toMatchObject({ lastRunAt: null, lastError: null });
 
-      expect(made).toHaveLength(3);
+      expect(made).toHaveLength(4);
       expect(made.filter(existsSync)).toEqual([]);
       expect(state()).toEqual(before);
       expect(office.sent).toEqual([]);
@@ -752,6 +755,15 @@ describe('schedules under a project (#238)', () => {
       const sent = await api(`/schedules/${reserved.body.schedule.id}/run`, 'POST');
       expect(sent.status).toBe(201);
       expect(sent.body.task).toMatchObject({ projectId, workspacePath: plain });
+
+      // A folder that is gone keeps the reservation, although this project makes no worktrees.
+      const kept = (await api('/schedules', 'POST', { ...reservationInput, projectId })).body;
+      rmSync(plain, { recursive: true });
+      expect((await api(`/schedules/${kept.schedule.id}/run`, 'POST')).status).toBe(400);
+      expect(((await api('/snapshot')).body as OfficeSnapshot).schedules).toMatchObject([
+        { id: kept.schedule.id, lastError: expect.stringContaining('フォルダが見つかりません') },
+      ]);
+      await api(`/schedules/${kept.schedule.id}`, 'DELETE');
 
       const { id } = (await api('/schedules', 'POST', input)).body.schedule;
       const changed = await api(`/schedules/${id}`, 'PATCH', { projectId });

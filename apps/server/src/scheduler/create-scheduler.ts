@@ -92,10 +92,8 @@ export const createScheduler = ({
   };
 
   /** The user may cancel, stop or change a schedule while its worktrees are being made. */
-  const isStillWanted = (id: string, at: Date, onTime: boolean) => {
-    const current = db.listSchedules().find((schedule) => schedule.id === id);
-    return current !== undefined && (!onTime || isScheduleDue(current, at));
-  };
+  const isUnchanged = ({ id, updatedAt }: TaskSchedule) =>
+    db.listSchedules().some((current) => current.id === id && current.updatedAt === updatedAt);
 
   const deliver = async (schedule: TaskSchedule, at: Date, onTime: boolean): Promise<Task> => {
     const reason = db.getBudgetBlockReason(schedule.agentId, at);
@@ -111,7 +109,7 @@ export const createScheduler = ({
       });
       undo = prepared.undo;
       if (closed) throw closing();
-      if (!isStillWanted(schedule.id, at, onTime)) {
+      if (!isUnchanged(schedule)) {
         throw new OfficeError(409, '送る前に取り消しまたは変更されたため、依頼しませんでした');
       }
       // The run is recorded with the task, so a restart cannot send the same time twice.
@@ -126,7 +124,7 @@ export const createScheduler = ({
       // Even if this fails the run must be recorded, or the next check would start over.
       await undo().catch((cause: unknown) => logServerError('Could not undo a checkout', cause));
       // It waits for its next time, or for the user. One cut off by closing is left as it was.
-      if (!closed && isStillWanted(schedule.id, at, onTime)) {
+      if (!closed && isUnchanged(schedule)) {
         const message =
           error instanceof OfficeError ? error.message : 'バックエンドでエラーが発生しました';
         // Recorded as of now, not `at`: snapshots sent meanwhile must not hide it as old news.

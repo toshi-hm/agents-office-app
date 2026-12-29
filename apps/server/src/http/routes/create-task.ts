@@ -15,10 +15,12 @@ export const withProject = async (input: CreateTaskInput, db: RouteServices['db'
   db.requireAgent(input.agentId);
   const project = db.requireProject(input.projectId);
   // Looked at again: a folder may have become a repository since the project was saved.
+  // One that is gone is refused, worktrees or not, rather than queued to fail.
+  const directories = await Promise.all(
+    project.directories.map(({ path }) => inspectDirectory(path)),
+  );
   const paths = project.useWorktree
-    ? (await Promise.all(project.directories.map(({ path }) => inspectDirectory(path)))).flatMap(
-        ({ path, git }) => (git ? [path] : []),
-      )
+    ? directories.flatMap(({ path, git }) => (git ? [path] : []))
     : [];
   const checkout = paths.length
     ? await checkoutWorktrees(paths)
