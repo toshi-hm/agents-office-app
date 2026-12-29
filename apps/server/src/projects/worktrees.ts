@@ -21,7 +21,7 @@ import {
   listIgnoredEntries,
   snapshotWorktree,
 } from './changes.ts';
-import { gitAsync, isInsideDirectory } from './git.ts';
+import { deleteUnattachedBranch, gitAsync, isInsideDirectory } from './git.ts';
 
 const AGENTS_OFFICE_BRANCH_PREFIX = 'agents-office/';
 const GITHUB_REMOTE_PATTERN = /github\.com[:/]/;
@@ -575,21 +575,22 @@ export const deleteProjectWorktree = async (
       const head = await gitAsync(['-C', found.target, 'rev-parse', 'HEAD']);
       expectedHead = head.success ? head.stdout.trim() : undefined;
       if (!expectedHead) throw new OfficeError(409, '作業ツリーが変更されています');
-      const [dirty, ignored, divergence] = await Promise.all([
+      const [dirty, divergence] = await Promise.all([
         readDirty(found.target),
-        listIgnoredEntries(found.target).catch(() => null),
         readAheadBehind(found.target, found.original, expectedHead),
       ]);
       const unreachable =
         divergence.ahead === null && found.branch.startsWith(AGENTS_OFFICE_BRANCH_PREFIX)
           ? await countUnreachableCommits(found.top, found.branch, expectedHead)
           : 0;
-      if (dirty || ignored === null || (divergence.ahead ?? 0) > 0 || unreachable !== 0) {
+      if (dirty || (divergence.ahead ?? 0) > 0 || unreachable !== 0) {
         throw new OfficeError(
           409,
           'この worktree には未コミットの変更か未マージのコミットがあります。失われてもよいことを確認してから削除してください',
         );
       }
+      // Git's normal remove still deletes ignored files, so inspect those last.
+      const ignored = await listIgnoredEntries(found.target);
       if (ignored.length) {
         throw new OfficeError(
           409,
@@ -620,13 +621,13 @@ export const deleteProjectWorktree = async (
         `refs/heads/${found.branch}`,
       ]);
       if (exists.success) {
-        const deleted = await gitAsync(
-          expectedHead
-            ? ['-C', found.top, 'update-ref', '-d', `refs/heads/${found.branch}`, expectedHead]
-            : ['-C', found.top, 'branch', '-D', found.branch],
-        );
-        if (!deleted.success) {
-          throw new OfficeError(409, deleted.stderr || 'ブランチを削除できませんでした');
+        if (expectedHead) {
+          await deleteUnattachedBranch(found.top, found.branch, expectedHead);
+        } else {
+          const deleted = await gitAsync(['-C', found.top, 'branch', '-D', found.branch]);
+          if (!deleted.success) {
+            throw new OfficeError(409, deleted.stderr || 'ブランチを削除できませんでした');
+          }
         }
       }
     }
