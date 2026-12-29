@@ -172,7 +172,11 @@ export const HTTP_ROUTES = {
   'PATCH /api/schedules/:id': ({ id, request, json, services }) =>
     updateSchedule(id, request, json, services),
   'DELETE /api/schedules/:id': ({ id, json, services }) => deleteSchedule(id, json, services),
-  'POST /api/schedules/:id/run': ({ id, json, services }) => runSchedule(id, json, services),
+  'POST /api/schedules/:id/run': ({ id, json, services, disableIdleTimeout }) => {
+    // Its project's worktrees are made first, which can take minutes, as for `POST /api/tasks`.
+    disableIdleTimeout();
+    return runSchedule(id, json, services);
+  },
   'PATCH /api/projects/:id': ({ id, request, json, services }) =>
     updateProject(id, request, json, services),
   'DELETE /api/projects/:id': ({ id, json, services }) => deleteProject(id, json, services),

@@ -107,7 +107,7 @@ describe('cost budget', () => {
     }
   });
 
-  test('scheduler skips due schedules and reservations when over budget, and rejects manual send', () => {
+  test('scheduler skips due schedules and reservations when over budget, and rejects manual send', async () => {
     const db = openOfficeDb();
     try {
       const at = new Date(2026, 4, 11, 9, 1, 0); // Monday
@@ -143,18 +143,19 @@ describe('cost budget', () => {
           enqueued.push(...tasks.map((t) => t.title));
           return tasks;
         },
+        prepare: async (input) => ({ input, worktrees: [], undo: async () => {} }),
         changed: () => {},
         now: () => at,
       });
 
       try {
-        scheduler.tick();
+        await scheduler.tick();
         expect(enqueued).toEqual([]);
         expect(db.requireSchedule(weekly.id).lastRunAt).toBeNull();
         expect(db.requireSchedule(reservation.id).lastRunAt).toBeNull();
 
-        expect(() => scheduler.runNow(weekly.id)).toThrow('社員の 1 日の費用上限 $4');
-        expect(() => scheduler.runNow(reservation.id)).toThrow('社員の 1 日の費用上限 $4');
+        await expect(scheduler.runNow(weekly.id)).rejects.toThrow('社員の 1 日の費用上限 $4');
+        await expect(scheduler.runNow(reservation.id)).rejects.toThrow('社員の 1 日の費用上限 $4');
       } finally {
         scheduler.close();
       }

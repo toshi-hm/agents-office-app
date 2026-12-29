@@ -50,6 +50,7 @@ export const openOfficeDb = (path = ':memory:') => {
   );
   const logs = createLogQueries(sql, requireTask, requireAgent);
   const { getSettings, updateSettings } = createSettingsQueries(sql);
+  const projects = createProjectQueries(sql);
 
   return {
     sql,
@@ -85,8 +86,8 @@ export const openOfficeDb = (path = ':memory:') => {
     ...flow,
     ...createRelayQueries(sql, tasks, flow.getResult, requireAgent),
     ...createTemplateQueries(sql, requireAgent),
-    ...createScheduleQueries(sql, requireAgent),
-    ...createProjectQueries(sql),
+    ...createScheduleQueries(sql, requireAgent, projects.requireProject),
+    ...projects,
     snapshot: (externalSessions: readonly ExternalSession[] = []) =>
       buildOfficeSnapshot(sql, externalSessions),
   };

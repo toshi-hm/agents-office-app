@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react';
 import type { OfficeSnapshot, Task } from '@agents-office-app/domain';
 import type { OfficeActions } from '../../application/actions/office-actions.ts';
 import { useNow } from '../../application/hooks/useNow.ts';
+import { projectNameOf } from '../../domain/project/project-format.ts';
 import { filterTasks } from '../../domain/task/task-filter.ts';
 import type { TaskFilter } from '../../domain/task/task-filter.ts';
 import { searchTasks } from '../../domain/task/task-search.ts';
@@ -83,6 +84,7 @@ export const TaskListPanel = ({
                 key={reservation.id}
                 reservation={reservation}
                 agentName={names.get(reservation.agentId) ?? null}
+                projectName={projectNameOf(snapshot.projects ?? [], reservation.projectId)}
                 now={now}
                 busy={actions.isBusy(`reservation:${reservation.id}`)}
                 onSend={() => actions.sendReservation(reservation.id)}

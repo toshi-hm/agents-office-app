@@ -13,6 +13,7 @@ import { createProfileStore } from '../profiles/profile-store.ts';
 import { detectGitVersion } from '../projects/git.ts';
 import { createRunner } from '../runner.ts';
 import { createScheduler } from '../scheduler/create-scheduler.ts';
+import { withProject } from './routes/create-task.ts';
 import {
   createWidgetFeedWriter,
   type WidgetFeedWriterOptions,
@@ -94,6 +95,7 @@ export const createOfficeServer = (options: OfficeServerOptions) => {
   const scheduler = createScheduler({
     db,
     enqueue: runner.enqueue,
+    prepare: (input) => withProject(input, db),
     changed,
     now: options.schedules?.now,
     intervalMs: options.schedules?.intervalMs ?? 20_000,
@@ -149,7 +151,7 @@ export const createOfficeServer = (options: OfficeServerOptions) => {
       },
     });
   } catch (error) {
-    scheduler.close();
+    void scheduler.close();
     void observer.close();
     db.close();
     throw error;
@@ -194,11 +196,13 @@ export const createOfficeServer = (options: OfficeServerOptions) => {
       return (closing ??= Promise.resolve().then(async () => {
         clearInterval(heartbeat);
         stopLogRetention();
-        scheduler.close();
+        // A request still being prepared takes its worktrees back before the database closes.
+        const sending = scheduler.close();
         sse.close();
         const stopped = server.stop(true);
         try {
           await Promise.all([
+            sending,
             stopAttachmentRetention(),
             observer.close(),
             runner.close(),

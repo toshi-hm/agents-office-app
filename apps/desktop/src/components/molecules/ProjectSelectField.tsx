@@ -1,7 +1,10 @@
 import type { Project } from '@agents-office-app/domain';
 import { SelectField } from '../atoms/SelectField.tsx';
 
-/** Which project a request belongs to; hidden while there are none. */
+/**
+ * Which project a request belongs to; hidden while there are none. A chosen project that has been
+ * deleted stays visible, so that it is not taken for none.
+ */
 export const ProjectSelectField = ({
   projects,
   value,
@@ -11,10 +14,12 @@ export const ProjectSelectField = ({
   /** Empty for none. */
   value: string;
   onChange: (projectId: string) => void;
-}) =>
-  projects.length === 0 ? null : (
+}) => {
+  const deleted = value !== '' && !projects.some(({ id }) => id === value);
+  return projects.length === 0 && !deleted ? null : (
     <SelectField label="プロジェクト" value={value} onChange={onChange}>
       <option value="">なし</option>
+      {deleted && <option value={value}>削除されたプロジェクト</option>}
       {projects.map((project) => (
         <option key={project.id} value={project.id}>
           {project.name}
@@ -23,3 +28,4 @@ export const ProjectSelectField = ({
       ))}
     </SelectField>
   );
+};

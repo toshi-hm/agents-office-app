@@ -95,7 +95,7 @@ export const TaskModal = ({
         void submit(() => {
           const request = { ...form, prompt: appendAttachments(form.prompt, attachments) };
           return reserving
-            ? onReserve(buildReservationInput(request))
+            ? onReserve(buildReservationInput(request, snapshot.projects))
             : onSubmit(buildTaskInput(request, snapshot.projects));
         })
       }

@@ -69,6 +69,7 @@ export const OfficeDialogs = ({
         schedules={(snapshot.schedules ?? []).filter((schedule) => schedule.runAt === null)}
         agents={snapshot.agents}
         teams={snapshot.teams}
+        projects={snapshot.projects ?? []}
         defaultAgentId={getDefaultTargetAgentId(snapshot.agents, null)}
         onClose={context.close}
         onCreate={createSchedule}

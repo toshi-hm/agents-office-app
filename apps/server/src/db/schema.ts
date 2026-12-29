@@ -99,6 +99,9 @@ export const initializeSchema = (sql: Database) => {
   // The latest weekly time that was skipped, and when that was noticed.
   addColumn(sql, 'schedules', 'missedAt', 'TEXT');
   addColumn(sql, 'schedules', 'missedNoticedAt', 'TEXT');
+  // No foreign key: a schedule outlives its project, and says so when it cannot be sent.
+  addColumn(sql, 'schedules', 'projectId', 'TEXT');
+  addColumn(sql, 'schedules', 'lastError', 'TEXT');
   // Relay steps saved with a prompt template, as a JSON array of `{ agentId, prompt }`.
   addColumn(sql, 'prompt_templates', 'relay', 'TEXT');
   detachPresident(sql);
