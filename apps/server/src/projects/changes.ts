@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join, sep } from 'node:path';
 import type { ChangeAction, ChangeSummary } from '@agents-office-app/domain';
 import { OfficeError } from '../db/error.ts';
-import { detectGitVersion, gitAsync, type TaskWorktree } from './git.ts';
+import { deleteUnattachedBranch, detectGitVersion, gitAsync, type TaskWorktree } from './git.ts';
 
 /** Whether a merge is already in progress in `cwd` (a `MERGE_HEAD` exists). */
 const hasMergeHead = async (cwd: string) =>
@@ -166,6 +166,8 @@ export const cleanupMergedWorktree = async (
   discardIgnored = false,
 ): Promise<boolean> => {
   if (!existsSync(tree.target)) return true;
+  // When Git sees a clean tree, let its normal remove operation guard late changes too.
+  const status = await run(tree.target, ['status', '--porcelain']);
   const state = await inspectMergedCleanupState(tree);
   if (!state.safe) {
     throw new OfficeError(409, '作業ツリーに未マージの変更があるため削除できません');
@@ -176,9 +178,22 @@ export const cleanupMergedWorktree = async (
   if (state.ignored.length && !discardIgnored) {
     throw new OfficeError(409, 'Git の管理対象外のファイルが残っているため削除できません');
   }
-  await run(tree.top, ['worktree', 'remove', '--force', tree.target]);
+  // Even Git's normal remove deletes ignored files. Inspect them again immediately before remove.
+  const ignored = await listIgnoredEntries(tree.target);
+  if (expectedVersion !== undefined && ignored.join('\0') !== state.ignored.join('\0')) {
+    throw new OfficeError(409, '変更内容が更新されました。もう一度確認してください');
+  }
+  if (ignored.length && !discardIgnored) {
+    throw new OfficeError(409, 'Git の管理対象外のファイルが残っているため削除できません');
+  }
+  await run(tree.top, [
+    'worktree',
+    'remove',
+    ...(status || ignored.length ? ['--force'] : []),
+    tree.target,
+  ]);
   if (tree.branch.startsWith(AGENTS_OFFICE_BRANCH_PREFIX)) {
-    await run(tree.top, ['update-ref', '-d', 'refs/heads/' + tree.branch, state.head]);
+    await deleteUnattachedBranch(tree.top, tree.branch, state.head);
   }
   return true;
 };

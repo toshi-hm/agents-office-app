@@ -1,6 +1,6 @@
 import { afterAll, describe, expect, test } from 'bun:test';
-import { existsSync } from 'node:fs';
-import { mkdir, mkdtemp, realpath, rm, symlink, utimes, writeFile } from 'node:fs/promises';
+import { existsSync, writeFileSync } from 'node:fs';
+import { chmod, mkdir, mkdtemp, realpath, rm, symlink, utimes, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { ProjectWorktree } from '@agents-office-app/domain';
@@ -384,6 +384,130 @@ describe('project worktree management', () => {
       db.close();
     }
   });
+
+  test.each(['untracked', 'ignored', 'committed'] as const)(
+    'protects a %s change after the initial worktree deletion check',
+    async (kind) => {
+      const db = openOfficeDb();
+      try {
+        const { repo, treesDir } = await initRepo();
+        if (kind === 'ignored') {
+          await writeFile(join(repo, '.gitignore'), 'late-edit.txt\n');
+          await git(repo, 'add', '.gitignore');
+          await git(repo, 'commit', '-m', 'ignore fixture');
+        }
+        const project = await db.createProject({
+          name: 'race',
+          directories: [repo],
+          useWorktree: true,
+        });
+        const { worktrees } = await checkoutWorktrees([repo], treesDir);
+        const tree = worktrees[0]!;
+        const task = db.createTask({
+          title: '作業',
+          prompt: 'p',
+          agentId: 'agent-demo',
+          projectId: project.id,
+          workspacePath: tree.target,
+        });
+        db.saveWorktrees(task.id, [tree]);
+        db.finishTask(task.id, 'succeeded', 'ok');
+        const edited = join(tree.target, 'late-edit.txt');
+        let calls = 0;
+        const isInUse = (target: string) => {
+          // The first call is while listing the tree; the second follows the completed safety check.
+          if (++calls === 2) {
+            writeFileSync(edited, 'do not lose this file');
+            if (kind === 'committed') {
+              expect(
+                Bun.spawnSync(['git', '-C', tree.target, 'add', 'late-edit.txt']).exitCode,
+              ).toBe(0);
+              expect(
+                Bun.spawnSync(['git', '-C', tree.target, 'commit', '-m', 'late commit']).exitCode,
+              ).toBe(0);
+            }
+          }
+          return db.worktreesInUse(target);
+        };
+        await expect(
+          deleteProjectWorktree(
+            project,
+            tree.target,
+            db.listTasksForWorktrees(),
+            isInUse,
+            db.markWorktreeDiscarded,
+          ),
+        ).rejects.toThrow(kind === 'ignored' ? 'Git の管理対象外' : '未コミットの変更');
+        expect(existsSync(edited)).toBe(true);
+        expect((await git(repo, 'branch', '--list', tree.branch)).trim()).not.toBe('');
+      } finally {
+        db.close();
+      }
+    },
+  );
+
+  test.each(['plain', 'merged', 'plain-list-fails', 'merged-list-fails'] as const)(
+    'preserves a branch reattached after %s worktree removal',
+    async (kind) => {
+      const db = openOfficeDb();
+      const oldPath = process.env.PATH;
+      try {
+        const { repo, treesDir } = await initRepo();
+        const project = await db.createProject({
+          name: 'reattach',
+          directories: [repo],
+          useWorktree: true,
+        });
+        const tree = (await checkoutWorktrees([repo], treesDir)).worktrees[0]!;
+        const task = db.createTask({
+          title: '作業',
+          prompt: 'p',
+          agentId: 'agent-demo',
+          projectId: project.id,
+          workspacePath: tree.target,
+        });
+        db.saveWorktrees(task.id, [tree]);
+        db.finishTask(task.id, 'succeeded', 'ok');
+        if (kind.startsWith('merged')) {
+          await writeFile(join(tree.target, 'README.md'), 'merged\n');
+          const card = await reviewChanges(tree);
+          await reviewChanges(tree, { ...card, action: 'merge' });
+          db.markWorktreeMerged(tree.target, tree.mergedCommit!);
+        }
+        const head = (await git(tree.target, 'rev-parse', 'HEAD')).trim();
+        const reattached = join(treesDir, 'reattached');
+        const bin = await mkdtemp(join(root, 'reattach-git-'));
+        const realGit = Bun.which('git')!;
+        const wrapper = join(bin, 'git');
+        const failList = kind.endsWith('list-fails');
+        const failCheck = failList
+          ? `if [ "$3" = worktree ] && [ "$4" = list ] && [ -d ${JSON.stringify(reattached)} ]; then exit 1; fi\n`
+          : '';
+        await writeFile(
+          wrapper,
+          `#!/bin/sh\n${failCheck}if [ "$3" = worktree ] && [ "$4" = remove ]; then\n  ${JSON.stringify(realGit)} "$@" || exit $?\n  ${JSON.stringify(realGit)} -C "$2" worktree add ${JSON.stringify(reattached)} ${JSON.stringify(tree.branch)} >&2 || exit $?\n  exit 0\nfi\nexec ${JSON.stringify(realGit)} "$@"\n`,
+        );
+        await chmod(wrapper, 0o755);
+        process.env.PATH = bin + ':' + (oldPath ?? '');
+        await expect(
+          deleteProjectWorktree(
+            project,
+            tree.target,
+            db.listTasksForWorktrees(),
+            db.worktreesInUse,
+            db.markWorktreeDiscarded,
+          ),
+        ).rejects.toThrow(failList ? 'worktree の使用状況を確認できません' : '別の worktree');
+        expect(existsSync(reattached)).toBe(true);
+        expect((await git(reattached, 'rev-parse', 'HEAD')).trim()).toBe(head);
+        expect((await git(repo, 'branch', '--list', tree.branch)).trim()).not.toBe('');
+      } finally {
+        if (oldPath === undefined) delete process.env.PATH;
+        else process.env.PATH = oldPath;
+        db.close();
+      }
+    },
+  );
 
   test('blocks deleting in-use worktrees and removes unused worktree + branch', async () => {
     const db = openOfficeDb();

@@ -63,6 +63,20 @@ export const gitAsync = async (args: readonly string[], timeout = 120_000, env =
   return { stdout, success: code === 0, stderr: stderr.trim() };
 };
 
+/** Retire the verified ref only if it has not been checked out elsewhere in the meantime. */
+export const deleteUnattachedBranch = async (top: string, branch: string, expectedHead: string) => {
+  const ref = `refs/heads/${branch}`;
+  const worktrees = await gitAsync(['-C', top, 'worktree', 'list', '--porcelain']);
+  if (!worktrees.success) throw new OfficeError(409, 'worktree の使用状況を確認できません');
+  if (worktrees.stdout.split(/\r?\n/).includes(`branch ${ref}`)) {
+    throw new OfficeError(409, '別の worktree が使用しているためブランチを削除できません');
+  }
+  // An external process can still race the listing; the expected OID protects an advanced ref.
+  const deleted = await gitAsync(['-C', top, 'update-ref', '-d', ref, expectedHead]);
+  if (!deleted.success)
+    throw new OfficeError(409, deleted.stderr || 'ブランチを削除できませんでした');
+};
+
 /** Checks the installed git version via `git --version`. Never throws. */
 export const detectGitVersion = async (): Promise<GitVersionStatus> => {
   try {
