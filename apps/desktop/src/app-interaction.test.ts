@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, test } from 'bun:test';
 import { PLAN_APPROVAL_TOOL, serializeDelegationPlan } from '@agents-office-app/domain';
-import type { OfficeSnapshot } from '@agents-office-app/domain';
+import type { OfficeSnapshot, TaskSchedule } from '@agents-office-app/domain';
 import { mountApp } from './test-app.ts';
 import { agent, approval, snapshot, task } from './test-fixtures.ts';
 
@@ -359,4 +359,127 @@ test('the request of a deleted agent opens to be read, and closes again (#221)',
 
   await app.click('依頼の表示を閉じる');
   expect(app.text()).not.toContain('担当の社員が退職しているため');
+});
+
+describe('choosing a project for later requests (#238)', () => {
+  const AT = '2026-12-01T00:00:00.000Z';
+  const projects = [
+    {
+      id: 'p',
+      name: '企画',
+      directories: [{ path: '/repo', git: true, github: false }],
+      useWorktree: true,
+      createdAt: AT,
+      updatedAt: AT,
+    },
+  ];
+  const schedule = (patch: Partial<TaskSchedule> = {}): TaskSchedule => ({
+    id: 's1',
+    title: '朝の更新',
+    prompt: '更新する',
+    agentId: 'a1',
+    projectId: 'p',
+    time: '09:00',
+    weekdays: [1],
+    enabled: true,
+    lastRunAt: null,
+    lastScheduledAt: null,
+    lastTaskId: null,
+    lastError: null,
+    missedAt: null,
+    missedNoticedAt: null,
+    runAt: null,
+    settings: null,
+    createdAt: AT,
+    updatedAt: AT,
+    ...patch,
+  });
+  const labelled = <T extends HTMLElement>(label: string) => {
+    const found = [...document.querySelectorAll('[role=dialog] label')].find(({ textContent }) =>
+      textContent?.startsWith(label),
+    );
+    return (found as HTMLLabelElement).control as T;
+  };
+  const pick = (id: string) =>
+    app.step(() => {
+      const select = labelled<HTMLSelectElement>('プロジェクト');
+      select.value = id;
+      select.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+
+  test('a weekly request is saved with it, lists it and can be changed', async () => {
+    await open(snapshot({ projects }), {
+      'POST /api/schedules': () => {
+        office = { ...office, schedules: [schedule()] };
+        return { schedule: schedule() };
+      },
+      'PATCH /api/schedules/s1': () => ({ schedule: schedule({ projectId: null }) }),
+    });
+    await app.click('定期依頼', '.titlebar');
+    await write(dialogText(), '更新する');
+    await pick('p');
+    expect(app.text()).toContain('送るたびに新しい worktree を作ります');
+    await app.click('追加する', '[role=dialog]');
+    expect(sent('POST /api/schedules')).toEqual([expect.objectContaining({ projectId: 'p' })]);
+    expect(app.text()).toContain('・企画');
+
+    await app.click('「朝の更新」を編集');
+    expect(labelled<HTMLSelectElement>('プロジェクト').value).toBe('p');
+    await pick('');
+    await app.click('変更を保存', '[role=dialog]');
+    expect(sent('PATCH /api/schedules/s1')).toEqual([expect.objectContaining({ projectId: null })]);
+  });
+
+  test('a deleted project is named as such and must be chosen again', async () => {
+    const failed = {
+      lastRunAt: AT,
+      lastScheduledAt: AT,
+      lastError: 'プロジェクトが見つかりません',
+    };
+    await open(
+      snapshot({
+        projects: [],
+        schedules: [schedule(failed), schedule({ ...failed, id: 'r1', runAt: AT })],
+      }),
+    );
+    await app.click('仕事', '.sidebar [role="tablist"]');
+    expect(app.text()).toContain('予定の時刻に送れませんでした（プロジェクトが見つかりません）');
+    await app.click('定期依頼', '.titlebar');
+    expect(app.text()).toContain('依頼できませんでした: プロジェクトが見つかりません');
+    expect(app.text()).toContain('・削除されたプロジェクト');
+
+    await app.click('「朝の更新」を編集');
+    expect(app.text()).toContain('プロジェクトが削除されています。選び直してください');
+    await expect(app.click('変更を保存', '[role=dialog]')).rejects.toThrow('disabled');
+    await pick('');
+    expect(app.text()).not.toContain('プロジェクトが削除されています');
+  });
+
+  test('a reservation is made with it', async () => {
+    const reserved = schedule({ id: 'r1', runAt: '2099-01-01T01:00:00.000Z' });
+    await open(snapshot({ projects }), {
+      'POST /api/schedules': () => {
+        office = { ...office, schedules: [reserved] };
+        return { schedule: reserved };
+      },
+    });
+    await app.click('仕事を依頼', '.titlebar');
+    await write(dialogText(), '更新する');
+    await pick('p');
+    await app.step(() => labelled<HTMLInputElement>('送信日時を指定').click());
+    await app.step(() => {
+      const field = document.querySelector<HTMLInputElement>('input[type=datetime-local]')!;
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(
+        field,
+        '2099-01-01T10:00',
+      );
+      field.dispatchEvent(new InputEvent('input', { bubbles: true }));
+    });
+    await app.click('予約する', '[role=dialog]');
+    expect(sent('POST /api/schedules')).toEqual([
+      expect.objectContaining({ projectId: 'p', runAt: expect.any(String) }),
+    ]);
+    await app.click('仕事', '.sidebar [role="tablist"]');
+    expect(app.text()).toContain('・企画');
+  });
 });

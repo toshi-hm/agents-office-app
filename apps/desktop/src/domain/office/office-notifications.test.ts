@@ -87,4 +87,38 @@ describe('skipped weekly requests (#192)', () => {
     const sent = missed('1', { lastRunAt: minute(10), lastTaskId: 't1' });
     expect(news(office(minute(9)), office(minute(11), [sent]))).toEqual([]);
   });
+
+  test('requests that failed at their time tell why, once; one sent by hand does not (#238)', () => {
+    const failed = (id: string, patch: Partial<TaskSchedule> = {}) =>
+      missed(id, {
+        missedAt: null,
+        missedNoticedAt: null,
+        runAt: null,
+        lastRunAt: minute(10),
+        lastScheduledAt: minute(10),
+        lastError: 'プロジェクトが見つかりません',
+        ...patch,
+      });
+    const schedules = [
+      failed('1'),
+      failed('2', { runAt: minute(10) }),
+      failed('3', { lastScheduledAt: null }),
+    ];
+    const next = office(minute(11), schedules);
+    // The previous snapshot was made in the same millisecond, just before the failure.
+    expect(news(office(minute(10)), next)).toEqual([
+      {
+        kind: 'schedule',
+        title: '定期依頼を送れませんでした',
+        body: '「定期1」: プロジェクトが見つかりません',
+      },
+      {
+        kind: 'schedule',
+        title: '予約した依頼を送れませんでした',
+        body: '「定期2」: プロジェクトが見つかりません',
+      },
+    ]);
+    expect(news(next, office(minute(12), schedules))).toEqual([]);
+    expect(news(null, office(minute(30), schedules))).toEqual([]);
+  });
 });

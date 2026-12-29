@@ -26,12 +26,12 @@ const scheduleFields = {
   agentId: filled(200),
   time: isScheduleTime,
   weekdays: isWeekdayList,
+  projectId: taskFields.projectId,
   enabled: (value: unknown) => typeof value === 'boolean',
 };
 
-const { projectId: _project, ...reservationTaskFields } = taskFields;
 const reservationFields = {
-  ...reservationTaskFields,
+  ...taskFields,
   prompt: filled(
     SCHEDULE_PROMPT_LIMIT,
     `依頼内容は${SCHEDULE_PROMPT_LIMIT}文字までです（添付ファイルのパスを含みます）`,
@@ -87,11 +87,11 @@ export const deleteSchedule = (id: string, json: JsonResponse, { db, changed }: 
   return json({ ok: true });
 };
 
-export const runSchedule = (
+export const runSchedule = async (
   id: string,
   json: JsonResponse,
   { scheduler, requireOpen }: Services,
 ) => {
   requireOpen();
-  return json({ task: scheduler.runNow(id) }, 201);
+  return json({ task: await scheduler.runNow(id) }, 201);
 };

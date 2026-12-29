@@ -65,10 +65,10 @@ CLI 自身の出力や未知の診断文は翻訳せず、調査用のログに�
 | `POST` | `/api/templates` | Yes | `{ name: string, prompt: string, agentId?: string \| null, relay?: RelayStep[] }` (`relay`: up to 5 `{ agentId, prompt }` steps; `{{...}}` placeholders are allowed in step prompts) | `201 { template: PromptTemplate }` |
 | `PATCH` | `/api/templates/:id` | Yes | Same as POST (omitting `agentId` clears the default; omitting `relay` clears relay steps) | `200 { template: PromptTemplate }` |
 | `DELETE` | `/api/templates/:id` | Yes | - | `200 { ok: true }` |
-| `POST` | `/api/schedules` | Yes | `CreateScheduleInput` (`time`: `HH:MM`, `weekdays`: 0 = Sunday … 6) or `CreateReservationInput` | `201 { schedule: TaskSchedule }` |
-| `PATCH` | `/api/schedules/:id` | Yes | `UpdateScheduleInput` | `200 { schedule: TaskSchedule }` |
+| `POST` | `/api/schedules` | Yes | `CreateScheduleInput` (`time`: `HH:MM`, `weekdays`: 0 = Sunday … 6) or `CreateReservationInput`; both take an optional `projectId` | `201 { schedule: TaskSchedule }` / `404` if the agent or project is missing |
+| `PATCH` | `/api/schedules/:id` | Yes | `UpdateScheduleInput` (`projectId: null` clears the project) | `200 { schedule: TaskSchedule }` / `404` if the schedule, agent or project is missing |
 | `DELETE` | `/api/schedules/:id` | Yes | - | `200 { ok: true }` |
-| `POST` | `/api/schedules/:id/run` | Yes | - | `201 { task: Task }` (sends the request now) / `409` if over cost budget |
+| `POST` | `/api/schedules/:id/run` | Yes | - | `201 { task: Task }` (sends the request now; a project's worktrees are made first, which can take minutes) / `404` if the agent or project is gone / `400` if a project folder is missing / `409` if over cost budget, already being sent, cancelled meanwhile, or a worktree could not be made. A failed send leaves its reason in `TaskSchedule.lastError` |
 | `POST` | `/api/projects` | Yes | `CreateProjectInput` (absolute folder paths, may be empty) | `201 { project: Project }` / `400` if a folder is missing |
 | `PATCH` | `/api/projects/:id` | Yes | `UpdateProjectInput` | `200 { project: Project }` |
 | `DELETE` | `/api/projects/:id` | Yes | - | `200 { ok: true }` |

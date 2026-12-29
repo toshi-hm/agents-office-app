@@ -64,17 +64,47 @@ export const approvalKey = (approval: ApprovalRequest): string => `approval:${ap
 export const taskKey = (task: Task): string =>
   `task:${task.id}:${task.completedAt ?? task.updatedAt}`;
 
-/** On the first snapshot, a skipped run is news only if it was noticed this recently: on launch. */
+/** On the first snapshot, a skipped or failed run is news only if it is this recent: on launch. */
 const MISSED_NEWS_MS = 5 * 60_000;
+
+const newsSince = (previous: OfficeSnapshot | null, { observedAt }: OfficeSnapshot): string =>
+  previous?.observedAt ?? new Date(Date.parse(observedAt) - MISSED_NEWS_MS).toISOString();
+
+/**
+ * Requests that failed at their time. One sent by hand has already told the user why. Compared with
+ * the previous snapshot, not its time: a run can fail in the very millisecond that one was made.
+ */
+const failedSchedules = (
+  previous: OfficeSnapshot | null,
+  snapshot: OfficeSnapshot,
+): readonly (readonly [key: string, notification: OfficeNotification])[] => {
+  const lastRuns = new Map(previous?.schedules?.map(({ id, lastRunAt }) => [id, lastRunAt]));
+  const isNews = (id: string, failedAt: string) =>
+    previous ? lastRuns.get(id) !== failedAt : failedAt > newsSince(null, snapshot);
+  return (snapshot.schedules ?? []).flatMap(
+    ({ id, title, runAt, lastError, lastRunAt, lastScheduledAt }) =>
+      lastError && lastRunAt && lastRunAt === lastScheduledAt && isNews(id, lastRunAt)
+        ? [
+            [
+              `failed:${id}@${lastRunAt}`,
+              {
+                kind: 'schedule',
+                title: `${runAt ? '予約した依頼' : '定期依頼'}を送れませんでした`,
+                body: `「${title}」: ${lastError}`,
+              },
+            ] as const,
+          ]
+        : [],
+  );
+};
 
 /** One notification for every weekly request found skipped since the `previous` snapshot. */
 const missedSchedules = (
   previous: OfficeSnapshot | null,
-  { schedules = [], observedAt }: OfficeSnapshot,
+  snapshot: OfficeSnapshot,
 ): readonly (readonly [key: string, notification: OfficeNotification])[] => {
-  const since =
-    previous?.observedAt ?? new Date(Date.parse(observedAt) - MISSED_NEWS_MS).toISOString();
-  const missed = schedules.filter(
+  const since = newsSince(previous, snapshot);
+  const missed = (snapshot.schedules ?? []).filter(
     (schedule) =>
       schedule.missedNoticedAt !== null &&
       schedule.missedNoticedAt > since &&
@@ -97,7 +127,7 @@ const missedSchedules = (
 /**
  * What a snapshot shows that its event may never have told, because the stream was down (#188):
  * approvals still waiting, requests that ended since the `previous` snapshot, and weekly requests
- * that were skipped (these have no event). The keys are the events' own, so nothing is told twice.
+ * that were skipped or could not be sent (these have no event). The keys are the events' own, so nothing is told twice.
  */
 export const snapshotNotifications = (
   previous: OfficeSnapshot | null,
@@ -119,6 +149,7 @@ export const snapshotNotifications = (
         [approvalKey(approval), approvalNotification(approval, nameOf(approval.agentId))] as const,
     ),
     ...missedSchedules(previous, snapshot),
+    ...failedSchedules(previous, snapshot),
     ...ended.map((task) => [taskKey(task), taskNotification(task, nameOf(task.agentId))] as const),
   ];
 };

@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import type { Agent, Project } from '@agents-office-app/domain';
-import { describeDirectory } from '../../domain/project/project-format.ts';
+import { describeDirectory, resolveProjectSelection } from '../../domain/project/project-format.ts';
 import { replaceSpeech } from '../../domain/task/append-speech.ts';
 import { TITLE_LIMIT, changeTaskProvider, deriveTaskTitle } from '../../domain/task/task-form.ts';
 import type { TaskForm } from '../../domain/task/task-form.ts';
@@ -44,7 +44,7 @@ export const TaskFormFields = ({
   hasAttachments?: boolean;
 }) => {
   const patch = (next: Partial<TaskForm>) => onUpdate((current) => ({ ...current, ...next }));
-  const project = projects.find(({ id }) => id === form.projectId);
+  const { project, value: projectId } = resolveProjectSelection(projects, form.projectId);
   const effectiveLength = promptLength ?? form.prompt.length;
   const overLimit = promptLimit !== undefined && effectiveLength > promptLimit;
   return (
@@ -95,7 +95,7 @@ export const TaskFormFields = ({
       />
       <ProjectSelectField
         projects={projects}
-        value={form.projectId}
+        value={projectId}
         onChange={(projectId) => patch({ projectId })}
       />
       {project?.directories.length ? (
