@@ -1,5 +1,7 @@
+import type { TaskForm } from '../task/task-form.ts';
+
 export type ModalState =
-  | Readonly<{ type: 'task'; agentId?: string | undefined }>
+  | Readonly<{ type: 'task'; agentId?: string | undefined; initialForm?: TaskForm }>
   | Readonly<{ type: 'agent'; agentId?: string | undefined }>
   | Readonly<{ type: 'settings' }>
   | Readonly<{ type: 'schedules' }>

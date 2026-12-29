@@ -14,6 +14,7 @@ export const TaskSummary = ({
   onRetry,
   resumeBusy,
   onResume,
+  onEditRequest,
 }: {
   task: Task;
   /** Nobody is left to resume or repeat it. */
@@ -25,6 +26,7 @@ export const TaskSummary = ({
   onRetry: (taskId: string) => void;
   resumeBusy: boolean;
   onResume: (taskId: string) => void;
+  onEditRequest: () => void;
 }) => (
   <div className="current-task">
     <div>
@@ -36,6 +38,11 @@ export const TaskSummary = ({
       </p>
     </div>
     <div className="current-task__actions">
+      {!task.parentTaskId && !isTaskActive(task.status) && (
+        <button type="button" className="button" onClick={onEditRequest}>
+          内容を変えて依頼
+        </button>
+      )}
       {isTaskActive(task.status) && (
         <button
           type="button"

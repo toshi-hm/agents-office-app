@@ -88,8 +88,15 @@ export const mountApp = async (backend: Backend) => {
   const field = (label: string) =>
     only(
       label,
-      container.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>(
-        `input[aria-label="${label}"], textarea[aria-label="${label}"]`,
+      [
+        ...container.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>('input, textarea'),
+      ].filter(
+        (element) =>
+          element.getAttribute('aria-label') === label ||
+          [...(element.labels ?? [])].some(
+            (item) =>
+              (item.querySelector('span')?.textContent ?? item.textContent)?.trim() === label,
+          ),
       ),
     );
 

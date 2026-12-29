@@ -1,5 +1,5 @@
 /** Files handed to a CLI by path: the request names them, their contents are not copied. */
-import { ATTACHMENTS_HEADING } from '@agents-office-app/domain';
+import { ATTACHMENTS_HEADING, mapAttachmentPaths } from '@agents-office-app/domain';
 
 /** The request with a list of attached files at the end. No files leaves it as it is. */
 export const appendAttachments = (prompt: string, paths: readonly string[]): string =>
@@ -33,4 +33,19 @@ export const hasOutsideAttachment = (
 ): boolean => {
   const known = folders.filter(Boolean);
   return known.length > 0 && paths.some((path) => !known.some((folder) => isInside(path, folder)));
+};
+
+/** Only the app's trailing list becomes chips; quoted lists in the body remain text. */
+export const splitAttachments = (prompt: string) => {
+  const paths: string[] = [];
+  mapAttachmentPaths(prompt, (path) => {
+    paths.push(path);
+    return path;
+  });
+  return {
+    prompt: paths.length
+      ? prompt.slice(0, prompt.lastIndexOf(`\n\n${ATTACHMENTS_HEADING}\n`))
+      : prompt,
+    paths,
+  };
 };

@@ -7,6 +7,7 @@ import type {
   ProviderKind,
   ReasoningEffort,
   RelayStep,
+  Task,
 } from '@agents-office-app/domain';
 import { getModelForProvider } from '../agent/provider-models.ts';
 import { promptLengthWithAttachments } from './attachments.ts';
@@ -39,6 +40,20 @@ export const createTaskForm = (agent: Agent | undefined): TaskForm => ({
   effort: agent?.effort ?? 'medium',
   workspacePath: agent?.workspacePath ?? '',
   projectId: '',
+  runAt: null,
+  relay: [],
+});
+
+/** A new request keeps the saved settings, never the old worktree's temporary folder. */
+export const taskFormFromTask = (task: Task): TaskForm => ({
+  title: task.title,
+  prompt: task.prompt,
+  agentId: task.agentId,
+  provider: task.provider,
+  model: task.model,
+  effort: task.effort,
+  workspacePath: task.worktreeTargets?.length ? '' : task.workspacePath,
+  projectId: task.projectId ?? '',
   runAt: null,
   relay: [],
 });

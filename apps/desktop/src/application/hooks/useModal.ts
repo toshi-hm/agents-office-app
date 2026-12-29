@@ -1,5 +1,6 @@
 import { useCallback, useState } from 'react';
-import type { OfficeSnapshot } from '@agents-office-app/domain';
+import type { OfficeSnapshot, Task } from '@agents-office-app/domain';
+import { taskFormFromTask } from '../../domain/task/task-form.ts';
 import type { ModalState } from '../../domain/shell/ui-state.ts';
 
 export type { ModalState };
@@ -8,9 +9,13 @@ export type { ModalState };
 export const useModal = (snapshot: OfficeSnapshot | null) => {
   const [modal, setModal] = useState<ModalState>(null);
   const openTaskModal = useCallback(
-    (agentId?: string) => {
+    (agentId?: string, source?: Task) => {
       if (!snapshot) return;
-      setModal({ type: 'task', agentId });
+      setModal({
+        type: 'task',
+        agentId,
+        ...(source ? { initialForm: taskFormFromTask(source) } : {}),
+      });
     },
     [snapshot],
   );

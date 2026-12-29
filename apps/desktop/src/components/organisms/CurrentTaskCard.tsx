@@ -100,6 +100,7 @@ export const CurrentTaskCard = ({
               onRetry={actions.retryTask}
               resumeBusy={actions.isBusy(`resume:${task.id}`)}
               onResume={actions.resumeTask}
+              onEditRequest={() => actions.openTaskModal(undefined, task)}
             />
             <LiveTaskTiming task={task} execution={runs[0]} logs={taskLogs} now={fixedNow} />
             {task.projectId && worktreeTarget && (

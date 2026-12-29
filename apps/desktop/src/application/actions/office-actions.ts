@@ -1,4 +1,9 @@
-import type { ApprovalDecision, DelegationPlanItem, RelayStep } from '@agents-office-app/domain';
+import type {
+  ApprovalDecision,
+  DelegationPlanItem,
+  RelayStep,
+  Task,
+} from '@agents-office-app/domain';
 import type { DemoKind, OfficeRepository } from '../../domain/ports/office-repository.ts';
 
 /** User intents shared across full and mini office pages/organisms. `isBusy` guards double submission. */
@@ -26,7 +31,7 @@ export type OfficeActions = Readonly<{
     projectId?: string,
     relay?: readonly RelayStep[],
   ) => Promise<boolean>;
-  openTaskModal: (agentId?: string) => void;
+  openTaskModal: (agentId?: string, source?: Task) => void;
   openAgentModal: (agentId?: string) => void;
   openSettingsModal: () => void;
   openWorktreesModal: (projectId: string, focusTarget?: string) => void;
