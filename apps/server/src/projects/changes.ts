@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join, sep } from 'node:path';
 import type { ChangeAction, ChangeSummary } from '@agents-office-app/domain';
 import { OfficeError } from '../db/error.ts';
+import { byteLength, headBytes } from '../text-bytes.ts';
 import { deleteUnattachedBranch, detectGitVersion, gitAsync, type TaskWorktree } from './git.ts';
 
 /** Whether a merge is already in progress in `cwd` (a `MERGE_HEAD` exists). */
@@ -271,17 +272,50 @@ export const reviewChanges = async (
   const hash = await snapshotWorktree(target);
   summary.version = [head, hash, await git('write-tree')].join(':');
   const stats = await git('diff', '--numstat', '-z', '--no-renames', reviewed, hash, '--');
+  const binaryFiles = new Set<string>();
   for (const row of stats.split('\0')) {
     if (!row) continue;
     const [added, deleted, ...name] = row.split('\t');
     summary.files.push(name.join('\t'));
+    if (added === '-' || deleted === '-') binaryFiles.add(name.join('\t'));
     summary.additions += Number(added) || 0;
     summary.deletions += Number(deleted) || 0;
   }
   if (!command) return summary;
   if (command.version !== summary.version || command.branch !== branch)
     throw new OfficeError(409, '変更内容が更新されました。もう一度確認してください');
-  if (command.action === 'open') {
+  if (command.action === 'preview') {
+    const preview: NonNullable<ChangeSummary['preview']> = { files: [], truncated: false };
+    let remaining = 256 * 1024;
+    for (const file of summary.files.slice(0, 100)) {
+      if (remaining <= 0) break;
+      const binary = binaryFiles.has(file);
+      const patch = binary
+        ? ''
+        : await git(
+            '--literal-pathspecs',
+            'diff',
+            '--no-ext-diff',
+            '--no-textconv',
+            '--no-color',
+            '--no-renames',
+            reviewed,
+            hash,
+            '--',
+            file,
+          );
+      const text = headBytes(patch, remaining);
+      const truncated = text !== patch;
+      preview.files.push({ file, patch: text, binary, truncated });
+      remaining -= byteLength(text);
+      if (truncated) {
+        preview.truncated = true;
+        break;
+      }
+    }
+    preview.truncated ||= preview.files.length < summary.files.length;
+    summary.preview = preview;
+  } else if (command.action === 'open') {
     const file = command.file;
     if (!file || !summary.files.includes(file)) throw new OfficeError(400, '対象外のファイルです');
     const path = await realpath(join(target, file)).catch(() => null);

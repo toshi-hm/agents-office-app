@@ -58,7 +58,7 @@ CLI 自身の出力や未知の診断文は翻訳せず、調査用のログに�
 | `POST` | `/api/tasks/:id/retry` | Yes | - | `201 { task: Task }` / `404` if the original is missing / `409` if ineligible |
 | `GET` | `/api/tasks/:id/logs` | Yes | `?limit=200` | `200 { logs: ExecutionLog[] }` |
 | `GET` | `/api/tasks/:id/changes` | Yes | - | `200 ChangeSummary[]` (one per worktree; merged worktrees include `canCleanup` only when the tree still matches the merged commit with no unmerged commits) / `409` unless the task succeeded |
-| `POST` | `/api/tasks/:id/changes` | Yes | `ChangeAction` `{ action: "open" \| "diff" \| "merge" \| "discard" \| "cleanup", branch, version, file?, discardIgnored? }` | `200 ChangeSummary[]` (the acted-on worktree; `cleanup` removes a merged worktree and its `agents-office/*` branch after re-verifying it matches the merged commit) / `404` if the worktree is missing / `409` unless the task succeeded, while another task uses the worktree, or while another change is in progress |
+| `POST` | `/api/tasks/:id/changes` | Yes | `ChangeAction` `{ action: "open" \| "diff" \| "preview" \| "merge" \| "discard" \| "cleanup", branch, version, file?, discardIgnored? }` | `200 ChangeSummary[]` (the acted-on worktree; `preview` adds the bounded inline diff described below; `cleanup` removes a merged worktree and its `agents-office/*` branch after re-verifying it matches the merged commit) / `404` if the worktree is missing / `409` unless the task succeeded, while another task uses the worktree, or while another change is in progress |
 | `GET` | `/api/agents/:id/logs` | Yes | `?limit=200` | `200 { logs: ExecutionLog[] }` |
 | `POST` | `/api/approvals/:id/decide` | Yes | `DecideApprovalInput` (`decision`, and optional `delegations` when allowing `delegation.plan`) | `200 { approval: ApprovalRequest }` |
 | `GET` | `/api/templates` | Yes | - | `200 { templates: PromptTemplate[] }` (each template includes `relay: RelayStep[]`; steps whose agent was deleted are omitted) |
@@ -76,6 +76,16 @@ CLI 自身の出力や未知の診断文は翻訳せず、調査用のログに�
 | `POST` | `/api/projects/:id/worktrees` | Yes | `{ action: "open", target, app: "finder" \| "editor" }` or `{ action: "pr", target, title?, body?, draft? }` or `{ action: "cleanup", olderThanDays? }` (default 7) | `200 { ok: true }` / `200 WorktreePrResult` / `200 WorktreeBulkCleanupResult` (merged worktrees untouched for at least `olderThanDays` days that still match their merged commit; per-target failures are in `skipped`, not fatal) / `404` / `409` |
 | `DELETE` | `/api/projects/:id/worktrees` | Yes | `?target=<path>` (or JSON `{ target }`), `&force=1` | `200 { ok: true }` / `404` / `409` if in use or busy, or without `force=1` when the worktree has uncommitted changes or unmerged commits, or, for a worktree whose original branch is unknown, commits that no other branch, remote or tag contains. `force=1` deletes them for good |
 | `POST` | `/api/demo/scenario` | Yes | `{ kind?: "kickoff" \| "approval" \| "stop_all" }` | `200 { ok: true, startedTaskIds: string[] }` |
+
+`preview` は `diff` と同じ worktree・branch・version の検証を通し、前回のマージ
+（なければ作成時の base）と現在のスナップショットを比較します。古い version は `409` です。
+返す `ChangeSummary` の `preview` は `{ files: [{ file, patch, binary, truncated }], truncated }`
+です。最大 100 ファイル・`patch` の UTF-8 合計 256 KiB まで返し、文字の途中では切りません。
+ファイル単位の `truncated` は本文の省略、全体の `truncated` は本文またはファイルの省略を示します。
+バイナリは `binary: true, patch: ""` です。ファイル名を literal pathspec として渡し、
+`--no-ext-diff --no-textconv --no-color --no-renames` で取得します。既存の `diff` は外部エディタを開きます。
+`preview` は取得時の version にだけ対応する表示用データで、ほかの操作や GET には付けません。
+クライアントは再取得・操作開始・取得失敗・version 更新時に古い表示を消します。
 
 Tasks handed over by another task carry `parentTaskId` (clients cannot set it). A task in status
 `delegated` waits for those subtasks and holds no slot; stopping it stops them. Agents carry

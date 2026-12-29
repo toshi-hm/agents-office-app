@@ -3,7 +3,7 @@ import { existsSync } from 'node:fs';
 import { mkdtemp, realpath, rm, writeFile, readFile, mkdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { Task } from '@agents-office-app/domain';
+import type { ChangeAction, Task } from '@agents-office-app/domain';
 import { checkoutWorktrees, gitAsync } from './projects/git.ts';
 import { reviewChanges } from './projects/changes.ts';
 import { OfficeError } from './db/error.ts';
@@ -40,7 +40,7 @@ const setup = async () => {
 
 const postChange = (
   id: string,
-  body: { action: 'merge' | 'discard' | 'cleanup'; branch: string; version: string },
+  body: ChangeAction,
   services: { db: ReturnType<typeof openOfficeDb>; requireOpen: () => void },
 ) =>
   taskChanges(
@@ -62,6 +62,97 @@ const expectOfficeError = async (promise: Promise<unknown>, status: number, mess
     expect((error as OfficeError).message).toContain(message);
   }
 };
+
+test('preview returns literal file paths, additions, deletions, empty files and binary notices', async () => {
+  const tree = await setup();
+  await rm(join(tree.target, 'a'));
+  await writeFile(join(tree.target, '日本語 空白.txt'), '<script>alert(1)</script>\n');
+  await writeFile(join(tree.target, '[a].txt'), 'literal wildcard\n');
+  await writeFile(join(tree.target, ':(glob)*'), 'literal magic\n');
+  await writeFile(join(tree.target, 'empty'), '');
+  await writeFile(join(tree.target, 'binary'), Buffer.from([0, 1, 2, 3]));
+  const before = await git(tree.target, 'status', '--porcelain');
+  const card = await reviewChanges(tree);
+  const result = await reviewChanges(tree, { ...card, action: 'preview' });
+  expect(result.version).toBe(card.version);
+  expect(result.preview?.truncated).toBe(false);
+  const files = result.preview!.files;
+  expect(files.map(({ file }) => file)).toEqual(card.files);
+  expect(files.find(({ file }) => file === 'a')?.patch).toContain('-before');
+  expect(files.find(({ file }) => file === '日本語 空白.txt')?.patch).toContain(
+    '+<script>alert(1)</script>',
+  );
+  expect(files.find(({ file }) => file === '[a].txt')?.patch).toContain('+literal wildcard');
+  expect(files.find(({ file }) => file === ':(glob)*')?.patch).toContain('+literal magic');
+  expect(files.find(({ file }) => file === 'empty')?.patch).toContain('new file mode');
+  expect(files.find(({ file }) => file === 'binary')).toMatchObject({ binary: true, patch: '' });
+  expect(await git(tree.target, 'status', '--porcelain')).toBe(before);
+});
+
+test('preview ignores external diff, textconv and color settings and reviews only follow-up changes', async () => {
+  const tree = await setup();
+  await writeFile(join(tree.target, 'a'), 'first\n');
+  await reviewChanges(tree, { ...(await reviewChanges(tree)), action: 'merge' });
+  await writeFile(join(tree.target, 'a'), 'second\n');
+  await writeFile(join(tree.target, '.gitattributes'), 'a diff=custom\n');
+  await git(tree.target, 'config', 'diff.external', 'false');
+  await git(tree.target, 'config', 'diff.custom.textconv', 'false');
+  await git(tree.target, 'config', 'color.ui', 'always');
+  const card = await reviewChanges(tree);
+  const result = await reviewChanges(tree, { ...card, action: 'preview' });
+  const patch = result.preview!.files.find(({ file }) => file === 'a')!.patch;
+  expect(patch).toContain('-first\n+second');
+  expect(patch).not.toContain('before');
+  expect(patch).not.toContain('\u001b');
+});
+
+test('preview bounds patch bytes without splitting UTF-8 and limits the number of files', async () => {
+  const tree = await setup();
+  await writeFile(join(tree.target, 'a'), '日本語😀'.repeat(30000));
+  const result = await reviewChanges(tree, { ...(await reviewChanges(tree)), action: 'preview' });
+  expect(result.preview?.truncated).toBe(true);
+  expect(result.preview?.files[0]?.truncated).toBe(true);
+  const patch = result.preview!.files[0]!.patch;
+  expect(Buffer.byteLength(patch, 'utf8')).toBeLessThanOrEqual(256 * 1024);
+  expect(patch).not.toContain('\ufffd');
+  await writeFile(join(tree.target, 'a'), 'before\n');
+  await Promise.all(
+    Array.from({ length: 101 }, (_, index) => writeFile(join(tree.target, `file-${index}`), '')),
+  );
+  const many = await reviewChanges(tree, { ...(await reviewChanges(tree)), action: 'preview' });
+  expect(many.preview?.files).toHaveLength(100);
+  expect(many.preview?.truncated).toBe(true);
+});
+
+test('preview route requires an idle succeeded task and rejects stale versions with 409', async () => {
+  const tree = await setup();
+  const db = openOfficeDb();
+  try {
+    const { id } = db.createTask({ title: 't', prompt: 'p', agentId: 'agent-demo' });
+    db.saveWorktrees(id, [tree]);
+    await writeFile(join(tree.target, 'a'), 'preview\n');
+    const services = { db, requireOpen: () => {} };
+    const card = await reviewChanges(tree);
+    const send = () =>
+      postChange(id, { branch: card.branch, version: card.version, action: 'preview' }, services);
+    await expectOfficeError(send(), 409, '完了');
+    db.finishTask(id, 'succeeded', 'done');
+    expect((await send())[0]?.preview?.files[0]?.patch).toContain('+preview');
+    const sibling = db.createTask({ title: 'other', prompt: 'p', agentId: 'agent-demo' });
+    db.saveWorktrees(sibling.id, [tree]);
+    await expectOfficeError(send(), 409, '使用中');
+    db.finishTask(sibling.id, 'succeeded', 'done');
+    await writeFile(join(tree.target, 'a'), 'changed\n');
+    await expectOfficeError(send(), 409, '更新');
+    await expectOfficeError(
+      reviewChanges(tree, { ...(await reviewChanges(tree)), branch: 'wrong', action: 'preview' }),
+      409,
+      '更新',
+    );
+  } finally {
+    db.close();
+  }
+});
 
 test('review includes commits, staged edits and new files without changing the index', async () => {
   const tree = await setup();

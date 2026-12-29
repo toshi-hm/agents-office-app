@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import type { ChangeSummary, ChangeAction } from '@agents-office-app/domain';
 import type { OfficeRepository } from '../../domain/ports/office-repository.ts';
 import { describeIgnored } from '../../domain/project/worktree-format.ts';
@@ -16,8 +16,10 @@ export const ChangeCards = ({
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [revision, reload] = useState(0);
+  const previewId = useId();
   useEffect(() => {
     let active = true;
+    setCards([]);
     setError('');
     void request(id).then(
       (data) => {
@@ -38,6 +40,10 @@ export const ChangeCards = ({
   ) => {
     setBusy(true);
     setError('');
+    // A failed version check must not leave an old preview on screen.
+    setCards((items) =>
+      items.map((item) => (item.branch === branch ? { ...item, preview: undefined } : item)),
+    );
     try {
       const [updated] = await request(id, {
         branch,
@@ -57,7 +63,7 @@ export const ChangeCards = ({
   };
   return (
     <>
-      {cards.map((card) => (
+      {cards.map((card, index) => (
         <section className="change-card" key={card.branch}>
           <strong>{card.branch}</strong>
           {card.resolved ? (
@@ -110,6 +116,26 @@ export const ChangeCards = ({
                       type="button"
                       className="button"
                       disabled={busy}
+                      aria-expanded={Boolean(card.preview)}
+                      aria-controls={`${previewId}-${index}`}
+                      onClick={() =>
+                        card.preview
+                          ? setCards((items) =>
+                              items.map((item) =>
+                                item.branch === card.branch
+                                  ? { ...item, preview: undefined }
+                                  : item,
+                              ),
+                            )
+                          : void act(card, 'preview')
+                      }
+                    >
+                      {card.preview ? '差分を閉じる' : '差分を見る'}
+                    </button>
+                    <button
+                      type="button"
+                      className="button"
+                      disabled={busy}
                       onClick={() => void act(card, 'diff')}
                     >
                       差分をエディタで開く
@@ -133,6 +159,48 @@ export const ChangeCards = ({
                 >
                   破棄
                 </ConfirmButton>
+              </div>
+              <div id={`${previewId}-${index}`}>
+                {card.preview && (
+                  <div className="change-preview" key={card.version}>
+                    <p>追加行は +、削除行は - で表示します。</p>
+                    {card.preview.truncated && (
+                      <p role="status">
+                        差分の表示上限（100 ファイル・256
+                        KiB）で省略しました。続きは「差分をエディタで開く」で確認してください。
+                      </p>
+                    )}
+                    {card.preview.files.map(({ file, patch, binary, truncated }) => (
+                      <details key={file}>
+                        <summary>{file}</summary>
+                        {binary ? (
+                          <p>バイナリファイルの差分は表示できません。</p>
+                        ) : (
+                          <pre tabIndex={0} aria-label={`${file} の差分`}>
+                            <code>
+                              {patch.split('\n').map((line, lineIndex) => (
+                                <span
+                                  key={lineIndex}
+                                  className={
+                                    line.startsWith('+')
+                                      ? 'change-preview__added'
+                                      : line.startsWith('-')
+                                        ? 'change-preview__deleted'
+                                        : undefined
+                                  }
+                                >
+                                  {line}
+                                  {'\n'}
+                                </span>
+                              ))}
+                            </code>
+                          </pre>
+                        )}
+                        {truncated && <p>このファイルの差分は途中で省略しました。</p>}
+                      </details>
+                    ))}
+                  </div>
+                )}
               </div>
             </>
           )}

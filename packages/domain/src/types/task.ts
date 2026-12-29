@@ -56,6 +56,11 @@ export type ChangeSummary = {
   files: string[];
   additions: number;
   deletions: number;
+  /** Present only in the response to `preview`; bound to this summary's version. */
+  preview?: {
+    files: { file: string; patch: string; binary: boolean; truncated: boolean }[];
+    truncated: boolean;
+  };
   resolved?: 'merge' | 'discard';
   /** True when a merged worktree still exists and matches the merged commit with no unmerged commits. */
   canCleanup?: boolean;
@@ -71,7 +76,7 @@ export type ChangeSummary = {
 export type ChangeAction = {
   branch: string;
   version: string;
-  action: 'open' | 'diff' | 'merge' | 'discard' | 'cleanup';
+  action: 'open' | 'diff' | 'preview' | 'merge' | 'discard' | 'cleanup';
   file?: string;
   /** `cleanup` only: the person agreed to lose the listed `ignored` entries. */
   discardIgnored?: boolean;

@@ -331,6 +331,30 @@
   gap: 6px;
   flex-wrap: wrap;
 }
+.change-preview details {
+  margin-top: 6px;
+}
+.change-preview summary {
+  cursor: pointer;
+}
+.change-preview pre {
+  max-height: 360px;
+  overflow: auto;
+  white-space: pre;
+  overflow-wrap: normal;
+  padding: 8px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+.change-preview__added {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+.change-preview__deleted {
+  color: var(--danger);
+  background: var(--danger-soft);
+}
 
 .chat-composer-box {
   display: flex;
