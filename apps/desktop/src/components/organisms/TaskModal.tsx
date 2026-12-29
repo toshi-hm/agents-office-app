@@ -80,16 +80,19 @@ export const TaskModal = ({
     new Date(useNow(reserving, 15_000)),
     attachments,
   );
-  const selectionProblem = !agent
-    ? '担当する社員を選び直してください'
-    : form.projectId && !project
-      ? 'プロジェクトが削除されています。選び直してください'
-      : initialForm &&
-          !getModelOptions(form.provider, agent.provider === form.provider ? agent.model : '').some(
-            ({ value }) => value === form.model,
-          )
-        ? 'モデルが選択肢にありません。選び直してください'
-        : null;
+  const selectionProblem =
+    !agent && (initialForm || form.agentId)
+      ? '担当する社員を選び直してください'
+      : form.projectId && !project
+        ? 'プロジェクトが削除されています。選び直してください'
+        : initialForm &&
+            agent &&
+            !getModelOptions(
+              form.provider,
+              agent.provider === form.provider ? agent.model : '',
+            ).some(({ value }) => value === form.model)
+          ? 'モデルが選択肢にありません。選び直してください'
+          : null;
   const problem = selectionProblem ?? reservationError;
   const relayReady = isRelayComplete(form.relay);
   const saveWorkflow = templateContext
@@ -134,16 +137,34 @@ export const TaskModal = ({
         agents={snapshot.agents}
         value={agent ? form.agentId : ''}
         placeholder="担当する社員を選んでください"
-        onChange={(id) => setForm((current) => retargetTaskForm(current, find(id)))}
+        onChange={(id) =>
+          setForm((current) => ({
+            ...retargetTaskForm(current, find(id)),
+            ...(initialForm ? { workspacePath: current.workspacePath } : {}),
+          }))
+        }
       />
+      {initialForm?.omittedAttachments?.length ? (
+        <p className="notice" role="status">
+          元の場所を確認できないため、次の添付を外しました。必要なファイルを添付し直してください。
+          {'\n'}
+          {initialForm.omittedAttachments.join('\n')}
+        </p>
+      ) : null}
+      {initial.paths.some((path) => attachments.includes(path)) && (
+        <p className="notice" role="status">
+          引き継いだ添付の元のファイルが残っているか確認してください。削除されている場合は添付し直してください。
+        </p>
+      )}
       <TaskFormFields
         templates={
           <TemplatePicker
             refreshKey={templateVersion}
             onInsert={(text, id, relay) =>
-              setForm((current) =>
-                applyTemplateToTaskForm(current, snapshot.agents, text, id, relay),
-              )
+              setForm((current) => ({
+                ...applyTemplateToTaskForm(current, snapshot.agents, text, id, relay),
+                ...(initialForm ? { workspacePath: current.workspacePath } : {}),
+              }))
             }
           />
         }

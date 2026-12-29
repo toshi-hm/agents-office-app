@@ -269,3 +269,19 @@ test('ties an external CLI to an agent whose workspace is set through a symlink'
     rmSync(directory, { recursive: true, force: true });
   }
 });
+
+test('snapshot exposes original repository paths for restoring worktree attachments (#245-1)', () => {
+  const db = openOfficeDb(':memory:');
+  try {
+    const task = db.createTask({ title: '調査', prompt: '調査', agentId: 'agent-demo' });
+    db.saveWorktrees(task.id, [
+      { top: '/repo', target: '/old/tree', branch: 'task/test', original: 'main', base: 'abc' },
+    ]);
+    expect(db.snapshot().tasks.find(({ id }) => id === task.id)).toMatchObject({
+      worktreeTargets: ['/old/tree'],
+      worktreeSources: [{ top: '/repo', target: '/old/tree' }],
+    });
+  } finally {
+    db.close();
+  }
+});

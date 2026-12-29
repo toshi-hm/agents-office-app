@@ -16,9 +16,9 @@
 
 スナップショットの `git`（`GitVersionStatus`、古いサーバーでは省略）には、サーバー起動時に `git --version` で確認した結果 `{ version: string | null, requiredVersion: string, supported: boolean }` を含める。`supported` が `false` の場合、設定画面に更新またはインストールの案内を表示する。
 
-「内容を変えて依頼」は、完了・失敗・停止した親のない依頼を新規フォームに読み込むクライアント操作。アーカイブ済み・担当退職済みでも利用できる。送信時だけ既存の `POST /api/tasks` を呼び、元の依頼は更新しない。題名・依頼文・担当・provider/model/effort・projectId・workspacePath を引き継ぐが、リレー・予約日時は引き継がない。担当・プロジェクトの存在とモデルの選択肢を確認し、無効なら送信を止めて選び直す。添付一覧は末尾の定型一覧だけをフォームの添付に分け、送信時に一度だけ付け直す（ファイルはコピーしない）。
+「内容を変えて依頼」は、完了・失敗・停止した親のない依頼を新規フォームに読み込むクライアント操作。アーカイブ済み・担当退職済みでも利用できる。送信時だけ既存の `POST /api/tasks` を呼び、元の依頼は更新しない。題名・依頼文・担当・provider/model/effort・projectId・workspacePath を引き継ぐ。自動生成された題名は空欄に戻す。担当変更時は workspacePath を維持し、provider/model/effort は新しい担当の既定値に合わせる。リレー・予約日時は引き継がない。担当・プロジェクトの存在とモデルの選択肢を確認し、無効なら送信を止めて選び直す。添付一覧は末尾の定型一覧のすべての項目が絶対パスの場合だけフォームの添付に分け、送信時に一度だけ付け直す（ファイルはコピーしない）。引き継いだ添付があれば元ファイルの確認を促す。通常フォームで担当未選択の場合には、再選択を求めるエラーを表示しない。
 
-worktree を使う `POST /api/tasks` は、プロジェクトの先頭フォルダを実際の worktree に差し替えて `workspacePath` に保存し、作成した worktree の `target` 一覧をスナップショットの `Task.worktreeTargets` に返す。「内容を変えて依頼」はこの一覧が空でなければ `workspacePath` を空にし、`projectId` だけを引き継ぐ。削除済み worktree のパスを新規依頼の作業フォルダに再使用しない。
+worktree を使う `POST /api/tasks` は、プロジェクトの先頭フォルダを実際の worktree に差し替えて `workspacePath` に保存し、作成した worktree の `target` 一覧をスナップショットの `Task.worktreeTargets` に返す。元のリポジトリの `top` と worktree の `target` の組も `Task.worktreeSources` として返す（旧サーバーでは省略）。「内容を変えて依頼」は worktree のある依頼の `workspacePath` を空にし、`projectId` だけを引き継ぐ。旧形式の `/.agents-office/worktrees/` を含む作業フォルダも `taskWorktreeTarget` で判定して空にする。添付が `target` 配下なら `top` の同じ相対パスへ戻し、元の場所が不明な worktree 添付は外して画面に表示する。削除済み worktree のパスを新規依頼の作業フォルダや添付に再使用しない。
 
 ### Endpoints
 

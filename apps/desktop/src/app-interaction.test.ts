@@ -443,6 +443,73 @@ describe('editing a past request (#243)', () => {
     expect(app.field('件名（省略可）').value).toBe('');
   });
 
+  test('shows inherited attachment checks and omitted worktree attachment paths (#245-1,3)', async () => {
+    await open(
+      snapshot({
+        tasks: [
+          task('t1', {
+            status: 'succeeded',
+            projectId: 'p1',
+            worktreeTargets: ['/old/tree'],
+            prompt: '調べて\n\n添付ファイル:\n- /old/tree/a.txt\n- /files/missing.png',
+          }),
+        ],
+      }),
+    );
+    await app.click('社員a1', '.sidebar');
+    await app.click('内容を変えて依頼');
+    const dialog = document.querySelector('[role=dialog]')!;
+    expect(dialog.textContent).toContain('元のファイルが残っているか確認してください');
+    expect(dialog.textContent).toContain('元の場所を確認できないため、次の添付を外しました');
+    expect(dialog.textContent).toContain('/old/tree/a.txt');
+    expect(dialog.querySelector('button[aria-label="a.txtを外す"]')).toBeNull();
+    expect(dialog.querySelector('button[aria-label="missing.pngを外す"]')).not.toBeNull();
+  });
+
+  test('changing the assignee keeps a reasked workspace but adopts the new agent settings (#245-4)', async () => {
+    await open(
+      snapshot({
+        tasks: [
+          task('t1', {
+            status: 'succeeded',
+            workspacePath: '/work/original',
+            provider: 'codex',
+            effort: 'high',
+          }),
+        ],
+      }),
+      {
+        'POST /api/tasks': () => ({ task: task('new') }),
+      },
+    );
+    await app.click('社員a1', '.sidebar');
+    await app.click('内容を変えて依頼');
+    await select('担当する社員', 'p1');
+    expect(app.field('作業フォルダ').value).toBe('/work/original');
+    await app.click('依頼する', '[role=dialog]');
+    expect(sent('POST /api/tasks')).toEqual([
+      expect.objectContaining({
+        agentId: 'p1',
+        workspacePath: '/work/original',
+        provider: 'demo',
+        model: '',
+        effort: 'medium',
+      }),
+    ]);
+    await app.click('仕事を依頼', '.titlebar');
+    await select('担当する社員', 'a1');
+    expect(app.field('作業フォルダ').value).toBe('/Users/someone/work');
+  });
+
+  test('a fresh dialog with no agents shows no reselect error (#245-8)', async () => {
+    await open(snapshot({ agents: [] }));
+    await app.click('仕事を依頼', '.titlebar');
+    expect(document.querySelector('[role=dialog]')?.textContent).not.toContain(
+      '担当する社員を選び直してください',
+    );
+    expect(submit().disabled).toBe(true);
+  });
+
   test('an unavailable model blocks submission until a model is selected', async () => {
     await open(snapshot({ tasks: [task('t1', { status: 'cancelled', model: 'removed-model' })] }));
     await app.click('社員a1', '.sidebar');

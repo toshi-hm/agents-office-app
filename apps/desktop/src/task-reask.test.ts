@@ -77,3 +77,61 @@ describe('past request form (#243)', () => {
     }
   });
 });
+
+test('restores worktree attachments to their original repository and drops unknown origins (#245-1)', () => {
+  const original = task('t1', {
+    projectId: 'p1',
+    worktreeTargets: ['/old/tree', '/unknown/tree'],
+    worktreeSources: [
+      { top: '/repo', target: '/old/tree' },
+      { top: '/nested-repo', target: '/old/tree/nested' },
+    ],
+    prompt: appendAttachments('調べて', [
+      '/old/tree/src/a.ts',
+      '/old/tree/nested/b.ts',
+      '/unknown/tree/c.ts',
+      '/files/image.png',
+      '/old/tree-other/d.ts',
+    ]),
+  });
+  const form = taskFormFromTask(original);
+  expect(splitAttachments(form.prompt).paths).toEqual([
+    '/repo/src/a.ts',
+    '/nested-repo/b.ts',
+    '/files/image.png',
+    '/old/tree-other/d.ts',
+  ]);
+  expect(form.omittedAttachments).toEqual(['/unknown/tree/c.ts']);
+});
+
+test('leaves an automatically derived title empty so edited text supplies the new title (#245-5)', () => {
+  expect(taskFormFromTask(task('t1', { title: '古い本文', prompt: '古い本文\n続き' })).title).toBe(
+    '',
+  );
+  expect(taskFormFromTask(task('t1', { title: '独自の件名', prompt: '古い本文' })).title).toBe(
+    '独自の件名',
+  );
+});
+
+test('keeps a written attachment list in editable text unless every item is an absolute path (#245-6)', () => {
+  for (const prompt of [
+    'まとめて\n\n添付ファイル:\n- 請求書の一覧',
+    'まとめて\n\n添付ファイル:\n- /files/a.txt\n- 相対パス',
+  ]) {
+    expect(splitAttachments(prompt)).toEqual({ prompt, paths: [] });
+  }
+});
+
+test('never reuses legacy worktree folders or attachments without known origins (#245-7)', () => {
+  const path = '/Users/test/.agents-office/worktrees/old';
+  const form = taskFormFromTask(
+    task('t1', {
+      projectId: 'p1',
+      workspacePath: path,
+      prompt: appendAttachments('調べて', [path + '/a.txt']),
+    }),
+  );
+  expect(form.workspacePath).toBe('');
+  expect(form.prompt).toBe('調べて');
+  expect(form.omittedAttachments).toEqual([path + '/a.txt']);
+});

@@ -39,6 +39,8 @@ export type Task = Readonly<{
   projectId?: string | null;
   /** Worktree directories created for this task; absent when the task has no worktrees. */
   worktreeTargets?: readonly string[];
+  /** Original repository and worktree pairs, used to restore attached paths when reasking. */
+  worktreeSources?: readonly Readonly<{ top: string; target: string }>[];
   archivedAt?: string | null;
   /** The requests to make after this one succeeds; `nextTaskId` is set once the next is made. */
   relay?: Readonly<{ steps: readonly RelayStep[]; nextTaskId: string | null }> | null;
