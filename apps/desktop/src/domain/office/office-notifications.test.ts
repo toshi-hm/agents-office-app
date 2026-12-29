@@ -105,7 +105,8 @@ describe('skipped weekly requests (#192)', () => {
       failed('3', { lastScheduledAt: null }),
     ];
     const next = office(minute(11), schedules);
-    expect(news(office(minute(9)), next)).toEqual([
+    // The previous snapshot was made in the same millisecond, just before the failure.
+    expect(news(office(minute(10)), next)).toEqual([
       {
         kind: 'schedule',
         title: '定期依頼を送れませんでした',

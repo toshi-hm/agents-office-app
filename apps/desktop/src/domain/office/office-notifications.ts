@@ -70,15 +70,20 @@ const MISSED_NEWS_MS = 5 * 60_000;
 const newsSince = (previous: OfficeSnapshot | null, { observedAt }: OfficeSnapshot): string =>
   previous?.observedAt ?? new Date(Date.parse(observedAt) - MISSED_NEWS_MS).toISOString();
 
-/** Requests that failed at their time. One sent by hand has already told the user why. */
+/**
+ * Requests that failed at their time. One sent by hand has already told the user why. Compared with
+ * the previous snapshot, not its time: a run can fail in the very millisecond that one was made.
+ */
 const failedSchedules = (
   previous: OfficeSnapshot | null,
   snapshot: OfficeSnapshot,
 ): readonly (readonly [key: string, notification: OfficeNotification])[] => {
-  const since = newsSince(previous, snapshot);
+  const lastRuns = new Map(previous?.schedules?.map(({ id, lastRunAt }) => [id, lastRunAt]));
+  const isNews = (id: string, failedAt: string) =>
+    previous ? lastRuns.get(id) !== failedAt : failedAt > newsSince(null, snapshot);
   return (snapshot.schedules ?? []).flatMap(
     ({ id, title, runAt, lastError, lastRunAt, lastScheduledAt }) =>
-      lastError && lastRunAt && lastRunAt === lastScheduledAt && lastRunAt > since
+      lastError && lastRunAt && lastRunAt === lastScheduledAt && isNews(id, lastRunAt)
         ? [
             [
               `failed:${id}@${lastRunAt}`,
