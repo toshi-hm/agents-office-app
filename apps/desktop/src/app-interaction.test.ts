@@ -400,6 +400,219 @@ test('the request of a deleted agent opens to be read, and closes again (#221)',
   expect(app.text()).not.toContain('担当の社員が退職しているため');
 });
 
+describe('editing a past request (#243)', () => {
+  const select = async (label: string, value: string) => {
+    const field = [...document.querySelectorAll<HTMLSelectElement>('[role=dialog] select')].find(
+      (element) => element.closest('label')?.textContent?.includes(label),
+    )!;
+    await app.step(() => {
+      field.value = value;
+      field.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+  };
+  const submit = () =>
+    document.querySelector<HTMLButtonElement>('[role=dialog] button[type=submit]')!;
+
+  test('opens without creating anything, edits, and sends once with saved settings and attachments', async () => {
+    const original = task('t1', {
+      status: 'succeeded',
+      title: '調査の件',
+      prompt: '調べて\n\n添付ファイル:\n- /files/a.txt',
+      provider: 'codex',
+      model: '',
+      effort: 'high',
+      workspacePath: '/work/original',
+      relay: { steps: [{ agentId: 'p1', prompt: '続き' }], nextTaskId: null },
+    });
+    await open(snapshot({ tasks: [original] }), {
+      'POST /api/tasks': () => ({ task: task('new') }),
+    });
+    await app.click('社員a1', '.sidebar');
+    await app.click('内容を変えて依頼');
+    expect(app.field('依頼内容').value).toBe('調べて');
+    expect(app.field('件名（省略可）').value).toBe('調査の件');
+    expect(app.field('作業フォルダ').value).toBe('/work/original');
+    expect(app.text()).toContain('a.txt');
+    expect(sent('POST /api/tasks')).toEqual([]);
+    await app.type('依頼内容', '。短く');
+    await app.click('依頼する', '[role=dialog]');
+    expect(sent('POST /api/tasks')).toEqual([
+      {
+        title: '調査の件',
+        prompt: '調べて。短く\n\n添付ファイル:\n- /files/a.txt',
+        agentId: 'a1',
+        kind: 'task',
+        provider: 'codex',
+        model: '',
+        effort: 'high',
+        workspacePath: '/work/original',
+      },
+    ]);
+    expect(office.tasks[0]).toEqual(original);
+    expect(sent('POST /api/schedules')).toEqual([]);
+  });
+
+  test('an archived request of a retired agent requires new selections before sending', async () => {
+    const original = task('t1', {
+      status: 'failed',
+      archivedAt: '2026-12-01T00:00:00Z',
+      agentId: 'retired',
+      projectId: 'deleted',
+      model: 'old-model',
+      workspacePath: '/removed/tree',
+      worktreeTargets: ['/removed/tree'],
+    });
+    await open(snapshot({ tasks: [original] }));
+    await app.click('仕事', '.sidebar [role=tablist]');
+    await app.click('アーカイブ', '.sidebar');
+    await app.click('仕事t1', '.sidebar');
+    await app.click('内容を変えて依頼');
+    expect(app.field('作業フォルダ').value).toBe('');
+    expect(submit().disabled).toBe(true);
+    expect(app.text()).toContain('担当する社員を選び直してください');
+    await select('担当する社員', 'a1');
+    expect(submit().disabled).toBe(true);
+    expect(app.text()).toContain('プロジェクトが削除されています');
+    await select('プロジェクト', '');
+    expect(submit().disabled).toBe(false);
+    expect(sent('POST /api/tasks')).toEqual([]);
+    await press('Escape');
+    await app.click('仕事を依頼', '.titlebar');
+    expect(app.field('依頼内容').value).toBe('');
+    expect(app.field('件名（省略可）').value).toBe('');
+  });
+
+  test('shows inherited attachment checks and omitted worktree attachment paths (#245-1,3)', async () => {
+    await open(
+      snapshot({
+        tasks: [
+          task('t1', {
+            status: 'succeeded',
+            projectId: 'p1',
+            worktreeTargets: ['/old/tree'],
+            prompt: '調べて\n\n添付ファイル:\n- /old/tree/a.txt\n- /files/missing.png',
+          }),
+        ],
+      }),
+    );
+    await app.click('社員a1', '.sidebar');
+    await app.click('内容を変えて依頼');
+    const dialog = document.querySelector('[role=dialog]')!;
+    expect(dialog.textContent).toContain('元のファイルが残っているか確認してください');
+    expect(dialog.textContent).toContain('元の場所を確認できないため、次の添付を外しました');
+    expect(dialog.textContent).toContain('/old/tree/a.txt');
+    expect(dialog.querySelector('button[aria-label="a.txtを外す"]')).toBeNull();
+    expect(dialog.querySelector('button[aria-label="missing.pngを外す"]')).not.toBeNull();
+  });
+
+  test('changing the assignee keeps a reasked workspace but adopts the new agent settings (#245-4)', async () => {
+    await open(
+      snapshot({
+        tasks: [
+          task('t1', {
+            status: 'succeeded',
+            workspacePath: '/work/original',
+            provider: 'codex',
+            effort: 'high',
+          }),
+        ],
+      }),
+      {
+        'POST /api/tasks': () => ({ task: task('new') }),
+      },
+    );
+    await app.click('社員a1', '.sidebar');
+    await app.click('内容を変えて依頼');
+    await select('担当する社員', 'p1');
+    expect(app.field('作業フォルダ').value).toBe('/work/original');
+    await app.click('依頼する', '[role=dialog]');
+    expect(sent('POST /api/tasks')).toEqual([
+      expect.objectContaining({
+        agentId: 'p1',
+        workspacePath: '/work/original',
+        provider: 'demo',
+        model: '',
+        effort: 'medium',
+      }),
+    ]);
+    await app.click('仕事を依頼', '.titlebar');
+    await select('担当する社員', 'a1');
+    expect(app.field('作業フォルダ').value).toBe('/Users/someone/work');
+  });
+
+  test('a fresh dialog with no agents shows no reselect error (#245-8)', async () => {
+    await open(snapshot({ agents: [] }));
+    await app.click('仕事を依頼', '.titlebar');
+    expect(document.querySelector('[role=dialog]')?.textContent).not.toContain(
+      '担当する社員を選び直してください',
+    );
+    expect(submit().disabled).toBe(true);
+  });
+
+  test('an unavailable model blocks submission until a model is selected', async () => {
+    await open(snapshot({ tasks: [task('t1', { status: 'cancelled', model: 'removed-model' })] }));
+    await app.click('社員a1', '.sidebar');
+    await app.click('内容を変えて依頼');
+    expect(submit().disabled).toBe(true);
+    expect(app.text()).toContain('モデルが選択肢にありません');
+    await select('モデル', '');
+    expect(submit().disabled).toBe(false);
+    await press('Escape');
+    expect(sent('POST /api/tasks')).toEqual([]);
+  });
+});
+
+test('reasking a worktree request retains its project and respects composing submit keys (#243)', async () => {
+  const original = task('t1', {
+    status: 'succeeded',
+    projectId: 'p1',
+    worktreeTargets: ['/gone/worktree'],
+    workspacePath: '/gone/worktree',
+  });
+  await open(
+    snapshot({
+      tasks: [original],
+      projects: [
+        {
+          id: 'p1',
+          name: 'プロジェクト1',
+          directories: [{ path: '/repo', git: true, github: false }],
+          useWorktree: true,
+          createdAt: original.createdAt,
+          updatedAt: original.updatedAt,
+        },
+      ],
+    }),
+    { 'POST /api/tasks': () => ({ task: task('new') }) },
+  );
+  await app.click('社員a1', '.sidebar');
+  await app.click('内容を変えて依頼');
+  expect(app.text()).toContain('プロジェクト1');
+  expect(app.text()).not.toContain('/gone/worktree');
+  await app.step(() =>
+    app.field('依頼内容').dispatchEvent(
+      new KeyboardEvent('keydown', {
+        key: 'Enter',
+        metaKey: true,
+        isComposing: true,
+        bubbles: true,
+      }),
+    ),
+  );
+  expect(sent('POST /api/tasks')).toEqual([]);
+  await app.step(() =>
+    app.field('依頼内容').dispatchEvent(
+      new KeyboardEvent('keydown', {
+        key: 'Enter',
+        metaKey: true,
+        bubbles: true,
+      }),
+    ),
+  );
+  expect(sent('POST /api/tasks')).toEqual([expect.objectContaining({ projectId: 'p1' })]);
+  expect(sent('POST /api/tasks')[0]).not.toHaveProperty('workspacePath');
+});
+
 describe('choosing a project for later requests (#238)', () => {
   const AT = '2026-12-01T00:00:00.000Z';
   const projects = [

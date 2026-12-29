@@ -7,15 +7,19 @@ import type {
   ProviderKind,
   ReasoningEffort,
   RelayStep,
+  Task,
 } from '@agents-office-app/domain';
 import { getModelForProvider } from '../agent/provider-models.ts';
-import { promptLengthWithAttachments } from './attachments.ts';
+import { taskWorktreeTarget } from '../project/worktree-format.ts';
+import { promptLengthWithAttachments, restoreTaskAttachments } from './attachments.ts';
 
 // Shared with the server, which titles relay steps the same way (#157).
 export { TITLE_LIMIT, deriveTaskTitle } from '@agents-office-app/domain';
 
 export type TaskForm = Readonly<{
   title: string;
+  /** Attachments removed from a past request because their original location is unknown. */
+  omittedAttachments?: readonly string[];
   prompt: string;
   agentId: string;
   provider: ProviderKind;
@@ -39,6 +43,20 @@ export const createTaskForm = (agent: Agent | undefined): TaskForm => ({
   effort: agent?.effort ?? 'medium',
   workspacePath: agent?.workspacePath ?? '',
   projectId: '',
+  runAt: null,
+  relay: [],
+});
+
+/** A new request keeps the saved settings, never the old worktree's temporary folder. */
+export const taskFormFromTask = (task: Task): TaskForm => ({
+  title: task.title === deriveTaskTitle(task.prompt) ? '' : task.title,
+  ...restoreTaskAttachments(task),
+  agentId: task.agentId,
+  provider: task.provider,
+  model: task.model,
+  effort: task.effort,
+  workspacePath: task.worktreeTargets?.length || taskWorktreeTarget(task) ? '' : task.workspacePath,
+  projectId: task.projectId ?? '',
   runAt: null,
   relay: [],
 });

@@ -44,7 +44,7 @@ export const TaskFormFields = ({
   hasAttachments?: boolean;
 }) => {
   const patch = (next: Partial<TaskForm>) => onUpdate((current) => ({ ...current, ...next }));
-  const { project, value: projectId } = resolveProjectSelection(projects, form.projectId);
+  const { project } = resolveProjectSelection(projects, form.projectId);
   const effectiveLength = promptLength ?? form.prompt.length;
   const overLimit = promptLimit !== undefined && effectiveLength > promptLimit;
   return (
@@ -95,7 +95,7 @@ export const TaskFormFields = ({
       />
       <ProjectSelectField
         projects={projects}
-        value={projectId}
+        value={form.projectId}
         onChange={(projectId) => patch({ projectId })}
       />
       {project?.directories.length ? (

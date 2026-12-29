@@ -88,14 +88,17 @@ export const buildOfficeSnapshot = (
     .all()
     .map(({ worktrees, ...task }) => {
       const thread = messages.get(task.id);
-      const parsed = worktrees
-        ? (JSON.parse(worktrees) as { target: string }[]).map((tree) => tree.target)
-        : [];
+      const parsed = worktrees ? (JSON.parse(worktrees) as { top: string; target: string }[]) : [];
       const relay = relays.get(task.id);
       const from = relayedFrom.get(task.id);
       return {
         ...task,
-        ...(parsed.length ? { worktreeTargets: parsed } : {}),
+        ...(parsed.length
+          ? {
+              worktreeTargets: parsed.map(({ target }) => target),
+              worktreeSources: parsed.map(({ top, target }) => ({ top, target })),
+            }
+          : {}),
         ...(thread ? { messages: thread } : {}),
         ...(relay ? { relay } : {}),
         ...(from ? { relayFromTaskId: from } : {}),

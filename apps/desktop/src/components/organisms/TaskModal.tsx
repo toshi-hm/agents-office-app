@@ -6,9 +6,14 @@ import type {
   CreateTaskInput,
   OfficeSnapshot,
 } from '@agents-office-app/domain';
+import { getModelOptions } from '../../domain/agent/provider-models.ts';
 import { useDialogForm } from '../../application/hooks/useDialogForm.ts';
 import { useNow } from '../../application/hooks/useNow.ts';
-import { appendAttachments, promptLengthWithAttachments } from '../../domain/task/attachments.ts';
+import {
+  appendAttachments,
+  promptLengthWithAttachments,
+  splitAttachments,
+} from '../../domain/task/attachments.ts';
 import {
   applyTemplateToTaskForm,
   buildReservationInput,
@@ -45,7 +50,7 @@ export const TaskModal = ({
   onSubmit: (input: CreateTaskInput) => Promise<void>;
   onReserve: (input: CreateReservationInput) => Promise<void>;
   onClose: () => void;
-  /** For tests; starts as a fresh form in the app. */
+  /** Saved request settings; omitted for the usual fresh form. */
   initialForm?: Partial<TaskForm>;
   /** For tests; starts empty in the app. */
   initialAttachments?: readonly string[];
@@ -54,15 +59,41 @@ export const TaskModal = ({
   const [templateVersion, setTemplateVersion] = useState(0);
   const find = (id: string) => snapshot.agents.find((agent) => agent.id === id);
   // Captured once: snapshot refreshes must never overwrite what is being typed.
-  const [form, setForm] = useState(() => ({ ...createTaskForm(find(agentId)), ...initialForm }));
+  const [initial] = useState(() => splitAttachments(initialForm?.prompt ?? ''));
+  const [form, setForm] = useState(() => ({
+    ...createTaskForm(find(agentId)),
+    ...initialForm,
+    ...(initialForm ? { prompt: initial.prompt } : {}),
+  }));
   const { busy, error, submit, browse } = useDialogForm(onPickDirectory);
   const [speaking, setSpeaking] = useState(false);
-  const [attachments, setAttachments] = useState<readonly string[]>(initialAttachments);
+  const [attachments, setAttachments] = useState<readonly string[]>([
+    ...initial.paths,
+    ...initialAttachments,
+  ]);
   const [attaching, setAttaching] = useState(false);
   const project = snapshot.projects?.find(({ id }) => id === form.projectId);
   const agent = find(form.agentId);
   const reserving = form.runAt !== null;
-  const problem = reservationProblem(form, new Date(useNow(reserving, 15_000)), attachments);
+  const reservationError = reservationProblem(
+    form,
+    new Date(useNow(reserving, 15_000)),
+    attachments,
+  );
+  const selectionProblem =
+    !agent && (initialForm || form.agentId)
+      ? '担当する社員を選び直してください'
+      : form.projectId && !project
+        ? 'プロジェクトが削除されています。選び直してください'
+        : initialForm &&
+            agent &&
+            !getModelOptions(
+              form.provider,
+              agent.provider === form.provider ? agent.model : '',
+            ).some(({ value }) => value === form.model)
+          ? 'モデルが選択肢にありません。選び直してください'
+          : null;
+  const problem = selectionProblem ?? reservationError;
   const relayReady = isRelayComplete(form.relay);
   const saveWorkflow = templateContext
     ? async (name: string) => {
@@ -90,7 +121,7 @@ export const TaskModal = ({
         !problem
       }
       busy={busy}
-      error={error}
+      error={error ?? selectionProblem}
       onSubmit={() =>
         void submit(() => {
           const request = { ...form, prompt: appendAttachments(form.prompt, attachments) };
@@ -104,17 +135,36 @@ export const TaskModal = ({
       <TaskAssigneeField
         teams={snapshot.teams}
         agents={snapshot.agents}
-        value={form.agentId}
-        onChange={(id) => setForm((current) => retargetTaskForm(current, find(id)))}
+        value={agent ? form.agentId : ''}
+        placeholder="担当する社員を選んでください"
+        onChange={(id) =>
+          setForm((current) => ({
+            ...retargetTaskForm(current, find(id)),
+            ...(initialForm ? { workspacePath: current.workspacePath } : {}),
+          }))
+        }
       />
+      {initialForm?.omittedAttachments?.length ? (
+        <p className="notice" role="status">
+          元の場所を確認できないため、次の添付を外しました。必要なファイルを添付し直してください。
+          {'\n'}
+          {initialForm.omittedAttachments.join('\n')}
+        </p>
+      ) : null}
+      {initial.paths.some((path) => attachments.includes(path)) && (
+        <p className="notice" role="status">
+          引き継いだ添付の元のファイルが残っているか確認してください。削除されている場合は添付し直してください。
+        </p>
+      )}
       <TaskFormFields
         templates={
           <TemplatePicker
             refreshKey={templateVersion}
             onInsert={(text, id, relay) =>
-              setForm((current) =>
-                applyTemplateToTaskForm(current, snapshot.agents, text, id, relay),
-              )
+              setForm((current) => ({
+                ...applyTemplateToTaskForm(current, snapshot.agents, text, id, relay),
+                ...(initialForm ? { workspacePath: current.workspacePath } : {}),
+              }))
             }
           />
         }
@@ -155,7 +205,7 @@ export const TaskModal = ({
       />
       <TaskReservationField
         runAt={form.runAt}
-        problem={problem}
+        problem={reservationError}
         onChange={(runAt) => setForm((current) => ({ ...current, runAt }))}
       />
     </ModalDialog>

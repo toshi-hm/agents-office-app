@@ -19,7 +19,11 @@ export const ProjectSelectField = ({
   return projects.length === 0 && !deleted ? null : (
     <SelectField label="プロジェクト" value={value} onChange={onChange}>
       <option value="">なし</option>
-      {deleted && <option value={value}>削除されたプロジェクト</option>}
+      {deleted && (
+        <option value={value} disabled>
+          削除されたプロジェクト（選び直してください）
+        </option>
+      )}
       {projects.map((project) => (
         <option key={project.id} value={project.id}>
           {project.name}

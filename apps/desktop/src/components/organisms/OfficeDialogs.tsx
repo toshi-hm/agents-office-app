@@ -51,6 +51,7 @@ export const OfficeDialogs = ({
         snapshot={snapshot}
         // Merely looking at an agent does not address it: only an explicit choice does.
         agentId={getDefaultTargetAgentId(snapshot.agents, modal.agentId ?? null)}
+        initialForm={modal.initialForm}
         canBrowse={bridge.isNative}
         onPickDirectory={pickDirectory}
         onClose={context.close}
