@@ -68,13 +68,14 @@ export const buildOfficeSnapshot = (
   const relays = new Map<string, NonNullable<Task['relay']>>();
   const relayedFrom = new Map<string, string>();
   for (const row of sql
-    .query<{ taskId: string; steps: string; nextTaskId: string | null }, []>(
-      'SELECT taskId, steps, nextTaskId FROM task_relays',
+    .query<{ taskId: string; steps: string; nextTaskId: string | null; rejected: number }, []>(
+      'SELECT taskId, steps, nextTaskId, rejected FROM task_relays',
     )
     .all()) {
     relays.set(row.taskId, {
       steps: JSON.parse(row.steps) as RelayStep[],
       nextTaskId: row.nextTaskId,
+      ...(row.rejected ? { rejected: true } : {}),
     });
     if (row.nextTaskId) relayedFrom.set(row.nextTaskId, row.taskId);
   }

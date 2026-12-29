@@ -41,7 +41,12 @@ export type Task = Readonly<{
   worktreeTargets?: readonly string[];
   archivedAt?: string | null;
   /** The requests to make after this one succeeds; `nextTaskId` is set once the next is made. */
-  relay?: Readonly<{ steps: readonly RelayStep[]; nextTaskId: string | null }> | null;
+  relay?: Readonly<{
+    steps: readonly RelayStep[];
+    nextTaskId: string | null;
+    /** A refused plan or office change pauses the relay until a later success. */
+    rejected?: boolean;
+  }> | null;
   /** The request whose success made this one. */
   relayFromTaskId?: string | null;
   messages?: readonly TaskMessage[];

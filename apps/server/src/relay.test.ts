@@ -35,6 +35,9 @@ test('starts only after a success, and only once', () => {
     false,
   );
   expect(shouldStartRelay({ status: 'succeeded', relay: null })).toBe(false);
+  expect(shouldStartRelay({ status: 'succeeded', relay: { ...relay, rejected: true } })).toBe(
+    false,
+  );
 });
 
 test('passes the previous result after the next request', () => {
@@ -145,6 +148,8 @@ test('keeps the lined-up request across a restart', () => {
       prompt: '調べてください',
       relay: [{ agentId: 'agent-dev-claude', prompt: '書いてください' }],
     });
+    // Simulate a database from before the refusal flag was added.
+    db.sql.run('ALTER TABLE task_relays DROP COLUMN rejected');
     db.close();
     const reopened = openOfficeDb(path);
     expect(reopened.snapshot().tasks[0]?.relay).toEqual({
@@ -173,6 +178,44 @@ test('refuses a relay to someone who does not exist', () => {
     ).toThrow('社員が見つかりません');
   } finally {
     db.close();
+  }
+});
+
+test('persists a rejected relay across restarts and resumes it only on a later success (#236)', () => {
+  const directory = mkdtempSync(join(tmpdir(), 'agents-office-relay-rejected-'));
+  const path = join(directory, 'office.db');
+  let db = openOfficeDb(path);
+  try {
+    const task = db.createTask({
+      agentId: 'agent-demo',
+      title: '調査',
+      prompt: '調べる',
+      relay: [{ agentId: 'agent-demo', prompt: '書く' }],
+    });
+    db.setRelayRejected(task.id, true);
+    db.finishTask(task.id, 'succeeded', '計画を却下しました');
+    db.close();
+    db = openOfficeDb(path);
+    const snapshot = db.snapshot().tasks[0]!;
+    expect(snapshot.relay).toEqual({
+      steps: [{ agentId: 'agent-demo', prompt: '書く' }],
+      nextTaskId: null,
+      rejected: true,
+    });
+    expect(db.getRelay(task.id)).toEqual(snapshot.relay);
+    expect(db.startRelay(snapshot)).toBeNull();
+    db.addTaskInstruction(task.id, '別の方法で調べる');
+    expect(db.startRelay(db.finishTask(task.id, 'succeeded', '新しい結果'))).toBeNull();
+    db.setRelayRejected(task.id, false);
+    const next = db.startRelay(db.requireTask(task.id))!;
+    expect(next.prompt).toContain('新しい結果');
+    db.setRelayRejected(task.id, true);
+    expect(db.getRelay(task.id)?.rejected).toBeUndefined();
+    expect(db.getRelay(task.id)?.nextTaskId).toBe(next.id);
+    expect(db.snapshot().tasks).toHaveLength(2);
+  } finally {
+    db.close();
+    rmSync(directory, { recursive: true, force: true });
   }
 });
 

@@ -101,6 +101,7 @@ export const initializeSchema = (sql: Database) => {
   addColumn(sql, 'schedules', 'missedNoticedAt', 'TEXT');
   // Relay steps saved with a prompt template, as a JSON array of `{ agentId, prompt }`.
   addColumn(sql, 'prompt_templates', 'relay', 'TEXT');
+  addColumn(sql, 'task_relays', 'rejected', 'INTEGER NOT NULL DEFAULT 0');
   detachPresident(sql);
   createTaskCompletions(sql);
   sql.exec(`

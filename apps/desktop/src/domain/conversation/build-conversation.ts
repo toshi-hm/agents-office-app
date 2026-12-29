@@ -51,13 +51,18 @@ const RUNNING_EXECUTIONS = new Set<Execution['status']>([
 ]);
 
 const describePendingRelay = (
-  status: Task['status'],
+  task: Task,
   name: string | undefined,
   nextAgentDeleted: boolean,
 ): string => {
+  const { status } = task;
   if (status === 'failed') return '失敗したため、次の仕事は依頼しません';
   if (status === 'cancelled') return '停止したため、次の仕事は依頼しません';
-  if (status === 'succeeded') return '次の仕事を依頼できませんでした';
+  if (status === 'succeeded') {
+    return task.relay?.rejected
+      ? '却下したため、次の仕事は依頼していません'
+      : '次の仕事を依頼できませんでした';
+  }
   if (!name) return '次に頼む社員は全員退職しています。次の仕事は依頼しません';
   const warning = nextAgentDeleted ? '次に頼む社員が退職しているため、その工程を飛ばします。' : '';
   return `${warning}完了したら、結果を付けて ${name} に次の仕事を依頼します`;
@@ -303,7 +308,7 @@ export const buildConversation = ({
       kind: 'notice',
       key: `relay:${task.id}`,
       tone: warning ? 'error' : 'info',
-      text: describePendingRelay(task.status, relay.nextAgentName, relay.nextAgentDeleted ?? false),
+      text: describePendingRelay(task, relay.nextAgentName, relay.nextAgentDeleted ?? false),
       at: task.completedAt,
     });
   }

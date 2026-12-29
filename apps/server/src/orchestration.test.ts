@@ -25,13 +25,23 @@ const prompt = process.argv.at(-1).replace(/^--print=/, '');
 const request = prompt.split('【依頼内容】').at(-1).replace(/^\\s*依頼元:.*$/m, '');
 const reply = (text, body) =>
   console.log(text + (body ? '\\n\\n\`\`\`agents-office\\n' + JSON.stringify(body) + '\\n\`\`\`' : ''));
-if (request.includes('EVERYVENDOR') && !require('node:fs').existsSync(process.argv[1] + '.reset')) {
+if (request.includes('FOLLOWUP_OK')) {
+  reply('追加指示を完了しました。');
+} else if (request.includes('EVERYVENDOR') && !require('node:fs').existsSync(process.argv[1] + '.reset')) {
   console.error("ERROR: You've hit your usage limit.");
   process.exit(1);
 } else if (request.includes('## 部下の報告')) {
   reply('FINAL ' + (request.match(/done by \\w+/g) ?? []).join(' / '), {
     notes: [{ file: 'memory/knowledge.md', text: '- 統合の学び' }],
   });
+} else if (request.includes('CHILDPLAN_ROOT')) {
+  reply('開発部に頼みます。', { delegate: [
+    { to: 'agent-dev-lead', title: '開発の調査', instructions: 'CHILDPLAN' },
+  ] });
+} else if (request.includes('CHILDPLAN')) {
+  reply('担当に頼みます。', { delegate: [
+    { to: 'agent-dev-claude', title: '調査', instructions: '調べる' },
+  ] });
 } else if (request.includes('EXAMPLE')) {
   const block = ['\`\`\`agents-office', JSON.stringify({ delegate: [
     { to: 'agent-note-lead', title: '例', instructions: '例' }] }), '\`\`\`'];
@@ -136,6 +146,108 @@ const logText = (id: string) =>
     .join('');
 
 describe('orchestration', () => {
+  test.each(['DELEGATE', 'HIRE'])(
+    'rejecting %s stops the relay until a follow-up succeeds (#236)',
+    async (prompt) => {
+      const restart = async () => {
+        await runner.close();
+        db.close();
+        db = openOfficeDb(join(directory, 'office.db'));
+        runner = createRunner(
+          db,
+          (event) => events.push(event),
+          () => {},
+          1,
+          profiles,
+        );
+      };
+      await restart();
+      db.updateSettings({ planApproval: true });
+      const [root] = runner.enqueue([
+        {
+          agentId: 'agent-president',
+          title: prompt,
+          prompt,
+          workspacePath: directory,
+          relay: [{ agentId: 'agent-demo', prompt: '次の仕事' }],
+        },
+      ]);
+      await waitUntil(() => pendingApproval(root!.id) !== undefined);
+      runner.decide(pendingApproval(root!.id)!.id, 'deny');
+      await waitUntil(() => ended(root!.id));
+      expect(db.snapshot().tasks).toHaveLength(1);
+      expect(db.listChildren(root!.id)).toEqual([]);
+      expect(db.getSettings().commonPrompt).toBe('');
+      expect(db.snapshot().agents.some((agent) => agent.displayName === '新人')).toBe(false);
+      expect(db.startRelay(db.requireTask(root!.id))).toBeNull();
+      expect(db.getRelay(root!.id)?.rejected).toBe(true);
+      expect(db.snapshot().tasks[0]?.relay?.rejected).toBe(true);
+
+      await restart();
+      expect(db.getRelay(root!.id)?.rejected).toBe(true);
+      expect(db.snapshot().tasks[0]?.relay?.rejected).toBe(true);
+      expect(db.startRelay(db.requireTask(root!.id))).toBeNull();
+
+      runner.instruct(root!.id, 'FOLLOWUP_OK');
+      await waitUntil(
+        () =>
+          db.snapshot().tasks.length === 2 && db.snapshot().tasks.every((task) => ended(task.id)),
+      );
+      const next = db.snapshot().tasks.find((task) => task.relayFromTaskId === root!.id)!;
+      expect(next.prompt).toContain('追加指示を完了しました。');
+      expect(db.getRelay(root!.id)?.rejected).toBeUndefined();
+      expect(db.startRelay(db.requireTask(root!.id))).toBeNull();
+    },
+  );
+
+  test('a rejected subordinate plan still lets its parent finish and hand on its own result (#236)', async () => {
+    db.updateSettings({ planApproval: true });
+    const [root] = runner.enqueue([
+      {
+        agentId: 'agent-president',
+        title: '調査',
+        prompt: 'CHILDPLAN_ROOT',
+        workspacePath: directory,
+        relay: [{ agentId: 'agent-demo', prompt: '次の仕事' }],
+      },
+    ]);
+    await waitUntil(() => pendingApproval(root!.id) !== undefined);
+    runner.decide(pendingApproval(root!.id)!.id, 'allow');
+    await waitUntil(() =>
+      db
+        .snapshot()
+        .approvals.some(
+          (approval) => approval.taskId !== root!.id && approval.status === 'pending',
+        ),
+    );
+    const approval = db
+      .snapshot()
+      .approvals.find((approval) => approval.taskId !== root!.id && approval.status === 'pending')!;
+    runner.decide(approval.id, 'deny');
+    await waitUntil(() => db.snapshot().tasks.some((task) => task.relayFromTaskId === root!.id));
+    expect(db.listChildren(approval.taskId)).toEqual([]);
+    expect(db.getRelay(root!.id)?.rejected).toBeUndefined();
+    expect(db.snapshot().tasks.filter((task) => task.relayFromTaskId === root!.id)).toHaveLength(1);
+    expect(db.getResult(root!.id)).toContain('FINAL');
+  });
+
+  test.each(['DELEGATE', 'HIRE'])('approving %s still starts the relay (#236)', async (prompt) => {
+    db.updateSettings({ planApproval: true });
+    const [root] = runner.enqueue([
+      {
+        agentId: 'agent-president',
+        title: prompt,
+        prompt,
+        workspacePath: directory,
+        relay: [{ agentId: 'agent-demo', prompt: '次の仕事' }],
+      },
+    ]);
+    await waitUntil(() => pendingApproval(root!.id) !== undefined);
+    runner.decide(pendingApproval(root!.id)!.id, 'allow');
+    await waitUntil(() => db.snapshot().tasks.some((task) => task.relayFromTaskId === root!.id));
+    expect(db.snapshot().tasks.filter((task) => task.relayFromTaskId === root!.id)).toHaveLength(1);
+  });
+
   test('hands work to departments and lets the president report on their results', async () => {
     const root = ask('DELEGATE してください');
     await waitUntil(() => ended(root.id));
