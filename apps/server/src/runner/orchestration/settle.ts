@@ -28,7 +28,12 @@ const DELEGATED_TITLE_LIMIT = 80;
 
 /** Whether the task ended with this run, or goes on in a later one. */
 export type Settlement =
-  | Readonly<{ done: true; status: ExecutionResult['status']; summary: string | null }>
+  | Readonly<{
+      done: true;
+      status: ExecutionResult['status'];
+      summary: string | null;
+      relayRejected?: boolean;
+    }>
   | Readonly<{
       done: false;
       status: 'succeeded' | 'failed';
@@ -245,7 +250,12 @@ export const settleRun = (
       db.saveResult(task.id, answer);
       db.addOutcome(task.id, refused);
       journal(profiles, context, execution, task, '設定の変更は却下');
-      return { done: true, status: 'succeeded', summary: tailText(answer, SUMMARY_LIMIT) };
+      return {
+        done: true,
+        status: 'succeeded',
+        summary: tailText(answer, SUMMARY_LIMIT),
+        relayRejected: true,
+      };
     }
   }
   for (const line of applied) log(execution, 'system', `◆ ${line}\n`);
@@ -265,7 +275,12 @@ export const settleRun = (
     db.saveResult(task.id, answer);
     db.addOutcome(task.id, outcome.filter(Boolean).join('\n\n'));
     journal(profiles, context, execution, task, '割り当て計画は却下');
-    return { done: true, status: 'succeeded', summary: tailText(answer, SUMMARY_LIMIT) };
+    return {
+      done: true,
+      status: 'succeeded',
+      summary: tailText(answer, SUMMARY_LIMIT),
+      relayRejected: true,
+    };
   }
 
   const delegations =

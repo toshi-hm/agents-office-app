@@ -93,6 +93,9 @@ export const createRunner = (
   ) => {
     const settled = settleRun(context, profiles, execution, task, result, decisions);
     if (settled.done) {
+      if (settled.status === 'succeeded') {
+        db.setRelayRejected(task.id, settled.relayRejected ?? false);
+      }
       const finished = db.finishExecution(
         execution,
         settled.status,

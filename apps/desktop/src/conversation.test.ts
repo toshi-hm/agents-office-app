@@ -259,6 +259,32 @@ describe('buildConversation', () => {
 });
 
 describe('relay recipients in TaskConversation (#156)', () => {
+  test.each([
+    ['succeeded', '却下したため、次の仕事は依頼していません'],
+    // A follow-up that succeeds hands on, so the notice says so while it runs.
+    ['running', '完了したら、結果を付けて 社員a1 に次の仕事を依頼します'],
+    ['failed', '失敗したため、次の仕事は依頼しません'],
+  ] as const)('a refused relay says what happens next while %s (#236)', (status, notice) => {
+    const html = renderToStaticMarkup(
+      createElement(TaskConversation, {
+        task: task('t1', {
+          status,
+          relay: { steps: [{ agentId: 'a1', prompt: '書く' }], nextTaskId: null, rejected: true },
+        }),
+        allTasks: [],
+        executions: [],
+        logs: [],
+        agents: [agent('a1')],
+        live: false,
+        onOpenTask: () => {},
+        onSelectAgent: () => {},
+      }),
+    );
+    expect(html).toContain(notice);
+    expect(html.match(/次の仕事/g)).toHaveLength(1);
+    expect(html).not.toContain('data-tone="error"');
+  });
+
   test.each(['queued', 'running'] as const)(
     'warns and names the surviving recipient while %s',
     (status) => {

@@ -6,7 +6,7 @@ import type { createTaskQueries } from './tasks.ts';
 
 type TaskQueries = ReturnType<typeof createTaskQueries>;
 
-type RelayRow = { taskId: string; steps: string; nextTaskId: string | null };
+type RelayRow = { taskId: string; steps: string; nextTaskId: string | null; rejected: number };
 
 /** The requests to make after a request succeeds, kept so a restart does not lose them. */
 export const createRelayQueries = (
@@ -24,7 +24,13 @@ export const createRelayQueries = (
     const row = sql
       .query<RelayRow, [string]>('SELECT * FROM task_relays WHERE taskId = ?')
       .get(taskId);
-    return row ? { steps: JSON.parse(row.steps) as RelayStep[], nextTaskId: row.nextTaskId } : null;
+    return row
+      ? {
+          steps: JSON.parse(row.steps) as RelayStep[],
+          nextTaskId: row.nextTaskId,
+          ...(row.rejected ? { rejected: true } : {}),
+        }
+      : null;
   };
 
   /**
@@ -93,7 +99,15 @@ export const createRelayQueries = (
     }
   };
 
-  return { getRelay, startRelay, transferRelay };
+  /** Keep started relays as history; only an unstarted one can be paused or resumed. */
+  const setRelayRejected = (taskId: string, rejected: boolean) => {
+    sql.run('UPDATE task_relays SET rejected = ? WHERE taskId = ? AND nextTaskId IS NULL', [
+      Number(rejected),
+      taskId,
+    ]);
+  };
+
+  return { getRelay, startRelay, transferRelay, setRelayRejected };
 };
 
 /** Saves what to hand on once the task succeeds. Called from `createTask`. */

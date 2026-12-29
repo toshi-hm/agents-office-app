@@ -81,6 +81,12 @@ Tasks handed over by another task carry `parentTaskId` (clients cannot set it). 
 `delegated` waits for those subtasks and holds no slot; stopping it stops them. Agents carry
 `profilePath`. See [orchestration.md](orchestration.md).
 
+`Task.relay` in snapshots includes `steps`, `nextTaskId`, and optional `rejected: true` when a
+delegation plan or office change was refused. The task still finishes as `succeeded`, but its
+unstarted relay stays paused across restarts. A later successful completion after a follow-up
+instruction clears `rejected` and starts the next request once. A refusal in a subtask does not
+pause its parent's relay, and an already-started relay keeps its history.
+
 Projects (`OfficeSnapshot.projects`) group folders. Saving one checks each folder and records
 whether it is in a git repository (`git`) with a GitHub remote (`github`). A task created with
 `projectId` works in the project's first folder and passes the others to the CLI with `--add-dir`,

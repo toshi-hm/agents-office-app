@@ -71,6 +71,45 @@ describe('approving a plan', () => {
     detail: serializeDelegationPlan([plan]),
   });
 
+  test('rejecting a plan replaces the pending relay notice and keeps it after reloading (#236)', async () => {
+    const waiting = task('t1', {
+      agentId: 'p1',
+      status: 'waiting_approval',
+      relay: { steps: [{ agentId: 'a1', prompt: '次の仕事' }], nextTaskId: null },
+    });
+    await open(snapshot({ tasks: [waiting], approvals: [pending] }), {
+      'POST /api/approvals/ap1/decide': () => {
+        const rejected = { ...pending, status: 'rejected' as const, decision: 'deny' as const };
+        office = {
+          ...office,
+          approvals: [rejected],
+          tasks: [
+            {
+              ...waiting,
+              status: 'succeeded',
+              completedAt: waiting.updatedAt,
+              relay: { ...waiting.relay!, rejected: true },
+            },
+          ],
+        };
+        return { approval: rejected };
+      },
+    });
+    await app.click('社長さん', '.sidebar');
+    expect(app.text()).toContain('完了したら、結果を付けて 社員a1 に次の仕事を依頼します');
+    await app.click('却下');
+    expect(sent('POST /api/approvals/ap1/decide')).toEqual([{ decision: 'deny' }]);
+    expect(app.text()).toContain('却下したため、次の仕事は依頼していません');
+    expect(app.text()).not.toContain('完了したら');
+
+    const persisted = office;
+    await app.unmount();
+    await open(persisted);
+    await app.click('社長さん', '.sidebar');
+    expect(app.text()).toContain('却下したため、次の仕事は依頼していません');
+    expect(app.text()).not.toContain('完了したら');
+  });
+
   test('every key typed reaches the approved plan (#175)', async () => {
     await open(snapshot({ approvals: [pending] }), {
       'POST /api/approvals/ap1/decide': () => {
