@@ -79,6 +79,7 @@ export const pickGitHubRemote = (stdout: string): string | null => {
 const readAheadBehind = async (
   target: string,
   original: string,
+  head = 'HEAD',
 ): Promise<{ ahead: number | null; behind: number | null }> => {
   if (!original) return { ahead: null, behind: null };
   const result = await gitAsync([
@@ -87,7 +88,7 @@ const readAheadBehind = async (
     'rev-list',
     '--left-right',
     '--count',
-    `refs/heads/${original}...HEAD`,
+    `refs/heads/${original}...${head}`,
   ]);
   if (!result.success) return { ahead: null, behind: null };
   const [behindRaw, aheadRaw] = result.stdout.trim().split(/\s+/);
@@ -478,8 +479,8 @@ const findProjectWorktree = async (
 export const countUnreachableCommits = async (
   top: string,
   branch: string,
+  ref = `refs/heads/${branch}`,
 ): Promise<number | null> => {
-  const ref = `refs/heads/${branch}`;
   const result = await gitAsync([
     '-C',
     top,
@@ -556,12 +557,52 @@ export const deleteProjectWorktree = async (
     ) {
       throw new OfficeError(409, '作業ツリーが変更されています');
     }
+    // A different editor/process can change the tree while we are waiting for the earlier list.
+    // Recheck the current branch and any unmerged or ignored work immediately before removal.
+    const branch = await gitAsync(['-C', found.target, 'branch', '--show-current']);
+    if (!branch.success || branch.stdout.trim() !== found.branch) {
+      throw new OfficeError(409, '作業ツリーが変更されています');
+    }
+    if (!force && found.resolved === 'merge' && found.mergedCommit) {
+      // A squash-merged snapshot can look dirty to git even when it is safe. Use the existing
+      // merged cleanup, which verifies the current snapshot/index/branch and deletes its ref by CAS.
+      await cleanupMergedWorktree({ ...found, base: '' });
+      onRemoved(found.target, found.mergedCommit);
+      return;
+    }
+    let expectedHead: string | undefined;
+    if (!force) {
+      const head = await gitAsync(['-C', found.target, 'rev-parse', 'HEAD']);
+      expectedHead = head.success ? head.stdout.trim() : undefined;
+      if (!expectedHead) throw new OfficeError(409, '作業ツリーが変更されています');
+      const [dirty, ignored, divergence] = await Promise.all([
+        readDirty(found.target),
+        listIgnoredEntries(found.target).catch(() => null),
+        readAheadBehind(found.target, found.original, expectedHead),
+      ]);
+      const unreachable =
+        divergence.ahead === null && found.branch.startsWith(AGENTS_OFFICE_BRANCH_PREFIX)
+          ? await countUnreachableCommits(found.top, found.branch, expectedHead)
+          : 0;
+      if (dirty || ignored === null || (divergence.ahead ?? 0) > 0 || unreachable !== 0) {
+        throw new OfficeError(
+          409,
+          'この worktree には未コミットの変更か未マージのコミットがあります。失われてもよいことを確認してから削除してください',
+        );
+      }
+      if (ignored.length) {
+        throw new OfficeError(
+          409,
+          'この worktree には Git の管理対象外のファイルがあります。失われてもよいことを確認してから削除してください',
+        );
+      }
+    }
     const removed = await gitAsync([
       '-C',
       found.top,
       'worktree',
       'remove',
-      '--force',
+      ...(force ? ['--force'] : []),
       found.target,
     ]);
     if (!removed.success) {
@@ -579,7 +620,11 @@ export const deleteProjectWorktree = async (
         `refs/heads/${found.branch}`,
       ]);
       if (exists.success) {
-        const deleted = await gitAsync(['-C', found.top, 'branch', '-D', found.branch]);
+        const deleted = await gitAsync(
+          expectedHead
+            ? ['-C', found.top, 'update-ref', '-d', `refs/heads/${found.branch}`, expectedHead]
+            : ['-C', found.top, 'branch', '-D', found.branch],
+        );
         if (!deleted.success) {
           throw new OfficeError(409, deleted.stderr || 'ブランチを削除できませんでした');
         }

@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, test } from 'bun:test';
-import { existsSync } from 'node:fs';
+import { existsSync, writeFileSync } from 'node:fs';
 import { mkdir, mkdtemp, realpath, rm, symlink, utimes, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -384,6 +384,67 @@ describe('project worktree management', () => {
       db.close();
     }
   });
+
+  test.each(['untracked', 'ignored', 'committed'] as const)(
+    'protects a %s change after the initial worktree deletion check',
+    async (kind) => {
+      const db = openOfficeDb();
+      try {
+        const { repo, treesDir } = await initRepo();
+        if (kind === 'ignored') {
+          await writeFile(join(repo, '.gitignore'), 'late-edit.txt\n');
+          await git(repo, 'add', '.gitignore');
+          await git(repo, 'commit', '-m', 'ignore fixture');
+        }
+        const project = await db.createProject({
+          name: 'race',
+          directories: [repo],
+          useWorktree: true,
+        });
+        const { worktrees } = await checkoutWorktrees([repo], treesDir);
+        const tree = worktrees[0]!;
+        const task = db.createTask({
+          title: '作業',
+          prompt: 'p',
+          agentId: 'agent-demo',
+          projectId: project.id,
+          workspacePath: tree.target,
+        });
+        db.saveWorktrees(task.id, [tree]);
+        db.finishTask(task.id, 'succeeded', 'ok');
+        const edited = join(tree.target, 'late-edit.txt');
+        let calls = 0;
+        const isInUse = (target: string) => {
+          // The first call is while listing the tree; the second follows the completed safety check.
+          if (++calls === 2) {
+            writeFileSync(edited, 'do not lose this file');
+            if (kind === 'committed') {
+              expect(
+                Bun.spawnSync(['git', '-C', tree.target, 'add', 'late-edit.txt']).exitCode,
+              ).toBe(0);
+              expect(
+                Bun.spawnSync(['git', '-C', tree.target, 'commit', '-m', 'late commit']).exitCode,
+              ).toBe(0);
+            }
+          }
+          return db.worktreesInUse(target);
+        };
+        await expect(
+          deleteProjectWorktree(
+            project,
+            tree.target,
+            db.listTasksForWorktrees(),
+            isInUse,
+            db.markWorktreeDiscarded,
+          ),
+        ).rejects.toThrow(kind === 'ignored' ? 'Git の管理対象外' : '未コミットの変更');
+        expect(existsSync(edited)).toBe(true);
+        expect((await git(repo, 'branch', '--list', tree.branch)).trim()).not.toBe('');
+      } finally {
+        db.close();
+      }
+    },
+  );
 
   test('blocks deleting in-use worktrees and removes unused worktree + branch', async () => {
     const db = openOfficeDb();
