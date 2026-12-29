@@ -58,7 +58,14 @@ export type ChangeSummary = {
   deletions: number;
   /** Present only in the response to `preview`; bound to this summary's version. */
   preview?: {
-    files: { file: string; patch: string; binary: boolean; truncated: boolean }[];
+    files: {
+      file: string;
+      patch: string;
+      binary: boolean;
+      truncated: boolean;
+      /** The diff holds bytes that are not UTF-8, so `patch` shows replacement characters. */
+      undecodable: boolean;
+    }[];
     truncated: boolean;
   };
   resolved?: 'merge' | 'discard';

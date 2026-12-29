@@ -1,6 +1,6 @@
 import { test, expect, afterAll } from 'bun:test';
 import { existsSync } from 'node:fs';
-import { mkdtemp, realpath, rm, writeFile, readFile, mkdir } from 'node:fs/promises';
+import { chmod, mkdtemp, realpath, rm, writeFile, readFile, mkdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { ChangeAction, Task } from '@agents-office-app/domain';
@@ -113,7 +113,7 @@ test('preview bounds patch bytes without splitting UTF-8 and limits the number o
   expect(result.preview?.truncated).toBe(true);
   expect(result.preview?.files[0]?.truncated).toBe(true);
   const patch = result.preview!.files[0]!.patch;
-  expect(Buffer.byteLength(patch, 'utf8')).toBeLessThanOrEqual(256 * 1024);
+  expect(Buffer.byteLength(patch, 'utf8')).toBeLessThanOrEqual(32 * 1024);
   expect(patch).not.toContain('\ufffd');
   await writeFile(join(tree.target, 'a'), 'before\n');
   await Promise.all(
@@ -122,6 +122,99 @@ test('preview bounds patch bytes without splitting UTF-8 and limits the number o
   const many = await reviewChanges(tree, { ...(await reviewChanges(tree)), action: 'preview' });
   expect(many.preview?.files).toHaveLength(100);
   expect(many.preview?.truncated).toBe(true);
+});
+
+const previewOf = async (tree: Awaited<ReturnType<typeof setup>>) =>
+  (await reviewChanges(tree, { ...(await reviewChanges(tree)), action: 'preview' })).preview!;
+
+test('preview keeps showing files after a large one and names those past the total limit', async () => {
+  const tree = await setup();
+  const large = 'x'.repeat(99).concat('\n').repeat(4000);
+  await writeFile(join(tree.target, 'a'), large);
+  await writeFile(join(tree.target, 'z'), 'small\n');
+  const one = await previewOf(tree);
+  expect(one.files.map(({ file, truncated }) => [file, truncated])).toEqual([
+    ['a', true],
+    ['z', false],
+  ]);
+  expect(one.files[1]?.patch).toContain('+small');
+  expect(one.truncated).toBe(true);
+
+  await Promise.all(
+    Array.from({ length: 8 }, (_, index) => writeFile(join(tree.target, `b${index}`), large)),
+  );
+  await writeFile(join(tree.target, 'y'), Buffer.from([0, 1]));
+  const many = await previewOf(tree);
+  expect(many.files).toHaveLength(11);
+  expect(many.files.at(-1)).toMatchObject({ file: 'z', patch: '', truncated: true });
+  expect(many.files.at(-2)).toMatchObject({ file: 'y', binary: true, truncated: false });
+  const total = many.files.reduce((sum, { patch }) => sum + Buffer.byteLength(patch), 0);
+  expect(total).toBeLessThanOrEqual(256 * 1024);
+});
+
+test('preview shows each file once when a file is replaced by a folder of the same name', async () => {
+  const tree = await setup();
+  await rm(join(tree.target, 'a'));
+  await mkdir(join(tree.target, 'a'));
+  await writeFile(join(tree.target, 'a', 'b'), 'inside\n');
+  const { files } = await previewOf(tree);
+  expect(files.map(({ file }) => file)).toEqual(['a', 'a/b']);
+  expect(files[0]?.patch).toContain('-before');
+  expect(files[0]?.patch).not.toContain('inside');
+  expect(files[1]?.patch).toContain('+inside');
+});
+
+test('preview finds a deleted NFD name even when git composes arguments', async () => {
+  const tree = await setup();
+  const name = 'が.txt'.normalize('NFD');
+  // Built through the index, so the stored name is NFD on every file system.
+  await writeFile(join(tree.top, 'blob'), 'nfd\n');
+  const blob = (await git(tree.top, 'hash-object', '-w', 'blob')).trim();
+  await git(
+    tree.target,
+    '-c',
+    'core.precomposeunicode=false',
+    'update-index',
+    '--add',
+    '--cacheinfo',
+    `100644,${blob},${name}`,
+  );
+  await git(tree.target, 'commit', '-m', 'nfd');
+  tree.base = (await git(tree.target, 'rev-parse', 'HEAD')).trim();
+  await git(tree.target, 'config', 'core.precomposeunicode', 'true');
+  const { files } = await previewOf(tree);
+  expect(files.map(({ file }) => file)).toEqual([name]);
+  expect(files[0]?.patch).toContain('-nfd');
+});
+
+test('preview does not escape Japanese names in the patch header', async () => {
+  const tree = await setup();
+  await writeFile(join(tree.target, '日本.txt'), 'text\n');
+  expect((await previewOf(tree)).files[0]?.patch).toContain('+++ b/日本.txt');
+});
+
+test('preview reports text that is not UTF-8, and the editor gets its original bytes', async () => {
+  const tree = await setup();
+  const shiftJis = Buffer.from([0x93, 0xfa, 0x96, 0x7b, 0x0a]);
+  await writeFile(join(tree.target, 'sjis'), shiftJis);
+  await writeFile(join(tree.target, 'utf8'), '日本\ufffd\n');
+  const { files } = await previewOf(tree);
+  expect(files.map(({ file, undecodable }) => [file, undecodable])).toEqual([
+    ['sjis', true],
+    ['utf8', false],
+  ]);
+
+  const bin = await mkdtemp(join(root, 'bin-'));
+  await writeFile(join(bin, 'open'), `#!/bin/sh\ncp "$2" '${bin}/opened'\n`);
+  await chmod(join(bin, 'open'), 0o755);
+  const oldPath = process.env.PATH;
+  process.env.PATH = `${bin}:${oldPath}`;
+  try {
+    await reviewChanges(tree, { ...(await reviewChanges(tree)), action: 'diff' });
+  } finally {
+    process.env.PATH = oldPath;
+  }
+  expect((await readFile(join(bin, 'opened'))).includes(shiftJis)).toBe(true);
 });
 
 test('preview route requires an idle succeeded task and rejects stale versions with 409', async () => {

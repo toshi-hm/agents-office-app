@@ -348,7 +348,7 @@
   border-radius: 6px;
 }
 .change-preview__added {
-  color: var(--accent);
+  color: var(--text);
   background: var(--accent-soft);
 }
 .change-preview__deleted {

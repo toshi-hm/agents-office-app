@@ -79,10 +79,12 @@ CLI 自身の出力や未知の診断文は翻訳せず、調査用のログに�
 
 `preview` は `diff` と同じ worktree・branch・version の検証を通し、前回のマージ
 （なければ作成時の base）と現在のスナップショットを比較します。古い version は `409` です。
-返す `ChangeSummary` の `preview` は `{ files: [{ file, patch, binary, truncated }], truncated }`
-です。最大 100 ファイル・`patch` の UTF-8 合計 256 KiB まで返し、文字の途中では切りません。
+返す `ChangeSummary` の `preview` は `{ files: [{ file, patch, binary, truncated, undecodable }], truncated }`
+です。最大 100 ファイル、`patch` は UTF-8 で 1 ファイル 32 KiB・合計 256 KiB まで返し、文字の途中では切りません。
+合計を使い切った後のファイルも `patch: "", truncated: true` で名前を返します。
 ファイル単位の `truncated` は本文の省略、全体の `truncated` は本文またはファイルの省略を示します。
-バイナリは `binary: true, patch: ""` です。ファイル名を literal pathspec として渡し、
+バイナリは `binary: true, patch: ""` です。UTF-8 として読めないバイトを含む差分は `undecodable: true` で、
+`patch` の該当箇所は置換文字になります。ファイル名を literal pathspec として渡し、
 `--no-ext-diff --no-textconv --no-color --no-renames` で取得します。既存の `diff` は外部エディタを開きます。
 `preview` は取得時の version にだけ対応する表示用データで、ほかの操作や GET には付けません。
 クライアントは再取得・操作開始・取得失敗・version 更新時に古い表示を消します。

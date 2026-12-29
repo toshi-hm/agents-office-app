@@ -5,6 +5,24 @@ import { describeIgnored } from '../../domain/project/worktree-format.ts';
 import { describeError } from '../../domain/shared/error-utils.ts';
 import { ConfirmButton } from '../atoms/ConfirmButton.tsx';
 
+/** Colours added and deleted lines, but not the `---` / `+++` header above the first hunk. */
+const patchLines = (patch: string) => {
+  let inHunk = false;
+  return patch.split('\n').map((line) => {
+    // One patch can hold two headers: a file that became a symlink is deleted, then added.
+    if (line.startsWith('diff --git ')) inHunk = false;
+    else if (line.startsWith('@@')) inHunk = true;
+    const className = !inHunk
+      ? undefined
+      : line.startsWith('+')
+        ? 'change-preview__added'
+        : line.startsWith('-')
+          ? 'change-preview__deleted'
+          : undefined;
+    return { line, className };
+  });
+};
+
 export const ChangeCards = ({
   id,
   request,
@@ -166,29 +184,28 @@ export const ChangeCards = ({
                     <p>追加行は +、削除行は - で表示します。</p>
                     {card.preview.truncated && (
                       <p role="status">
-                        差分の表示上限（100 ファイル・256
+                        差分の表示上限（100 ファイル・1 ファイル 32 KiB・合計 256
                         KiB）で省略しました。続きは「差分をエディタで開く」で確認してください。
                       </p>
                     )}
-                    {card.preview.files.map(({ file, patch, binary, truncated }) => (
+                    {card.preview.files.map(({ file, patch, binary, truncated, undecodable }) => (
                       <details key={file}>
                         <summary>{file}</summary>
+                        {undecodable && (
+                          <p>
+                            UTF-8
+                            として読めない文字を含むため、正しく表示できません。「差分をエディタで開く」で確認してください。
+                          </p>
+                        )}
                         {binary ? (
                           <p>バイナリファイルの差分は表示できません。</p>
+                        ) : patch === '' && truncated ? (
+                          <p>合計の表示上限に達したため、このファイルの差分は省略しました。</p>
                         ) : (
                           <pre tabIndex={0} aria-label={`${file} の差分`}>
                             <code>
-                              {patch.split('\n').map((line, lineIndex) => (
-                                <span
-                                  key={lineIndex}
-                                  className={
-                                    line.startsWith('+')
-                                      ? 'change-preview__added'
-                                      : line.startsWith('-')
-                                        ? 'change-preview__deleted'
-                                        : undefined
-                                  }
-                                >
+                              {patchLines(patch).map(({ line, className }, lineIndex) => (
+                                <span key={lineIndex} className={className}>
                                   {line}
                                   {'\n'}
                                 </span>
@@ -196,7 +213,9 @@ export const ChangeCards = ({
                             </code>
                           </pre>
                         )}
-                        {truncated && <p>このファイルの差分は途中で省略しました。</p>}
+                        {truncated && patch !== '' && (
+                          <p>このファイルの差分は途中で省略しました。</p>
+                        )}
                       </details>
                     ))}
                   </div>

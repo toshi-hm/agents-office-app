@@ -25,8 +25,9 @@ const preview: ChangeSummary = {
         patch: '@@ -1 +1 @@\n-before\n+<img src=x onerror=alert(1)>',
         binary: false,
         truncated: true,
+        undecodable: false,
       },
-      { file: 'binary', patch: '', binary: true, truncated: false },
+      { file: 'binary', patch: '', binary: true, truncated: false, undecodable: false },
     ],
   },
 };
@@ -59,7 +60,7 @@ test('shows a collapsible text patch per file, with symbols, limits and binary n
   expect(document.querySelector('.change-preview img')).toBeNull();
   expect(document.querySelector('.change-preview pre')?.getAttribute('tabindex')).toBe('0');
   expect(app.text()).toContain('バイナリファイルの差分は表示できません');
-  expect(app.text()).toContain('100 ファイル・256 KiB');
+  expect(app.text()).toContain('100 ファイル・1 ファイル 32 KiB・合計 256 KiB');
   expect(app.text()).toContain('このファイルの差分は途中で省略しました');
   await app.click('差分を閉じる');
   expect(document.querySelector('.change-preview')).toBeNull();
@@ -67,6 +68,31 @@ test('shows a collapsible text patch per file, with symbols, limits and binary n
   expect(app.requests.at(-1)?.body).toMatchObject({ action: 'diff' });
   await app.click('日本語 空白.txt', '.change-card');
   expect(app.requests.at(-1)?.body).toMatchObject({ action: 'open', file: card.files[0] });
+});
+
+test('colours only changed lines and explains omitted and undecodable files', async () => {
+  const file = { binary: false, truncated: false, undecodable: false };
+  const header = 'diff --git a/x b/x\n--- a/x\n+++ b/x\n@@ -1 +1 @@\n';
+  const files = [
+    { ...file, file: 'x', patch: `${header}--- old\n+++ new\n${header}+last` },
+    { ...file, file: 'omitted', patch: '', truncated: true },
+    { ...file, file: 'sjis', patch: '@@ -0,0 +1 @@\n+\ufffd', undecodable: true },
+  ];
+  await open((body) => [
+    Reflect.get(body as object, 'action') === 'preview'
+      ? { ...card, preview: { files, truncated: true } }
+      : card,
+  ]);
+  await app.click('差分を見る');
+  const [changed, omitted, sjis] = document.querySelectorAll('.change-preview details');
+  const lines = (name: string) =>
+    [...changed!.querySelectorAll(`.change-preview__${name}`)].map((el) => el.textContent?.trim());
+  expect(lines('added')).toEqual(['+++ new', '+last']);
+  expect(lines('deleted')).toEqual(['--- old']);
+  expect(omitted!.querySelector('pre')).toBeNull();
+  expect(omitted!.textContent).toContain('合計の表示上限に達したため');
+  expect(sjis!.textContent).toContain('UTF-8 として読めない');
+  expect(sjis!.textContent).toContain('差分をエディタで開く');
 });
 
 test('hides stale patches while a new action is pending and after a version conflict', async () => {

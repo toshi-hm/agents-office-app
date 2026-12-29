@@ -55,12 +55,13 @@ export const inspectDirectory = async (path: string): Promise<ProjectDirectory> 
 /** Runs git without holding up the server; a checkout that hangs (a hook, LFS) is stopped. */
 export const gitAsync = async (args: readonly string[], timeout = 120_000, env = process.env) => {
   const child = Bun.spawn(['git', ...args], { env, stdout: 'pipe', stderr: 'pipe', timeout });
-  const [code, stdout, stderr] = await Promise.all([
+  const [code, bytes, stderr] = await Promise.all([
     child.exited,
-    new Response(child.stdout).text(),
+    new Response(child.stdout).bytes(),
     new Response(child.stderr).text(),
   ]);
-  return { stdout, success: code === 0, stderr: stderr.trim() };
+  const stdout = new TextDecoder().decode(bytes);
+  return { stdout, bytes, success: code === 0, stderr: stderr.trim() };
 };
 
 /** Retire the verified ref only if it has not been checked out elsewhere in the meantime. */
