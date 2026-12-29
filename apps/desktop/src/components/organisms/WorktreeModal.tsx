@@ -5,7 +5,11 @@ import type {
   Project,
   ProjectWorktree,
 } from '@agents-office-app/domain';
-import { staleMergedWorktrees, worktreeDeleteLoss } from '../../domain/project/worktree-format.ts';
+import {
+  formatWorktreeTime,
+  staleMergedWorktrees,
+  worktreeDeleteLoss,
+} from '../../domain/project/worktree-format.ts';
 import type { OfficeRepository } from '../../domain/ports/office-repository.ts';
 import { describeError } from '../../domain/shared/error-utils.ts';
 import { ConfirmButton } from '../atoms/ConfirmButton.tsx';
@@ -28,6 +32,7 @@ export const WorktreeModal = ({
   focusTarget,
   api,
   onRefreshSnapshot,
+  onOpenPr,
   onOpenTask,
   onNotify,
   onClose,
@@ -37,6 +42,8 @@ export const WorktreeModal = ({
   focusTarget?: string | undefined;
   api: WorktreeApi;
   onRefreshSnapshot: () => Promise<void>;
+  /** Opens a PR in the browser; left out where links work by themselves. */
+  onOpenPr?: ((url: string) => Promise<unknown>) | undefined;
   onOpenTask: (taskId: string) => void;
   onNotify: (title: string, body?: string) => void;
   onClose: () => void;
@@ -250,7 +257,7 @@ export const WorktreeModal = ({
                 <li key={worktree.target} className="worktree-item">
                   <code className="worktree-item__branch">{worktree.branch}</code>{' '}
                   <span className="worktree-item__time">
-                    最終活動: {worktree.lastActivityAt ?? '不明'}
+                    最終活動: {formatWorktreeTime(worktree.lastActivityAt)}
                   </span>
                 </li>
               ))}
@@ -276,6 +283,9 @@ export const WorktreeModal = ({
               prUrl={prUrls[worktree.target]}
               onOpen={(app) => handleOpen(worktree.target, app)}
               onCreatePr={(input) => handleCreatePr(worktree.target, input)}
+              onOpenPr={
+                onOpenPr && ((url) => void runOnTarget(worktree.target, () => onOpenPr(url)))
+              }
               onDelete={() => void handleDelete(worktree)}
               onOpenTask={(taskId) => {
                 onClose();

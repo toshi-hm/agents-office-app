@@ -3,13 +3,13 @@ import { createProcessObserver, parseProcessList } from './observer.ts';
 import { parseCwdList } from './observer/read-processes.ts';
 
 const processes = [
-  ' 113 /Users/user/.loc /Users/user/.local/bin/agy --print hello',
-  ' 100 /usr/local/bin/claude claude -p hello',
-  ' 101 /usr/local/bin/codex codex exec hello',
-  ' 104 /opt/bin/node node /opt/lib/claude.js --print hello',
-  ' 105 /Users/user/.loc /Users/user/.local/share/claude/versions/2.1.330 --print hello',
-  ' 999 /bin/sh sh -c "run claude"',
-  ' 998 /usr/bin/grep grep codex',
+  ' 113 113 /Users/user/.loc /Users/user/.local/bin/agy --print hello',
+  ' 100 100 /usr/local/bin/claude claude -p hello',
+  ' 101 101 /usr/local/bin/codex codex exec hello',
+  ' 104 104 /opt/bin/node node /opt/lib/claude.js --print hello',
+  ' 105 105 /Users/user/.loc /Users/user/.local/share/claude/versions/2.1.330 --print hello',
+  ' 999 999 /bin/sh sh -c "run claude"',
+  ' 998 998 /usr/bin/grep grep codex',
   ' invalid',
 ].join('\n');
 
@@ -25,6 +25,16 @@ test('parses actual executables, including truncated macOS comm and JS entrypoin
   expect(
     sessions.every((session) => session.observedAt === observedAt && session.cwd === null),
   ).toBe(true);
+});
+
+test('leaves out the processes a managed CLI started itself', () => {
+  // npm's codex is a node launcher; the native binary runs as its child, in the same group.
+  const output = [
+    ' 200 200 /opt/bin/node node /opt/bin/codex exec hello',
+    ' 201 200 /opt/lib/codex /opt/lib/codex exec hello',
+    ' 300 300 /opt/lib/codex /opt/lib/codex',
+  ].join('\n');
+  expect(parseProcessList(output, new Set([200])).map(({ pid }) => pid)).toEqual([300]);
 });
 
 test('observer refreshes with injectable process listings and managed PIDs', async () => {
@@ -74,7 +84,7 @@ test('observer fills in each session directory and reports a directory change', 
   let cwd = '/Users/user/work/app';
   let changes = 0;
   const observer = createProcessObserver({
-    readProcesses: async () => ' 100 /usr/local/bin/claude claude',
+    readProcesses: async () => ' 100 100 /usr/local/bin/claude claude',
     readCwds: async (pids) => new Map(pids.map((pid) => [pid, cwd])),
     onChange: () => {
       changes++;

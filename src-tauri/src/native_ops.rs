@@ -48,6 +48,34 @@ pub fn open_path_in_terminal(path: String) -> Result<(), String> {
     Ok(())
 }
 
+/// Only web pages: `open` would also launch files and other apps.
+fn is_web_url(url: &str) -> bool {
+    url.len() > "https://".len()
+        && url.starts_with("https://")
+        && !url.chars().any(|c| c.is_whitespace() || c.is_control())
+}
+
+/// Opens a pull request in the default browser. The app window itself follows no links.
+#[tauri::command]
+pub async fn open_pull_request(url: String) -> Result<(), String> {
+    if !is_web_url(&url) {
+        return Err(format!("not a web address: {url}"));
+    }
+    tauri::async_runtime::spawn_blocking(move || {
+        let status = Command::new(MACOS_OPEN_BIN)
+            .arg(&url)
+            .status()
+            .map_err(|e| e.to_string())?;
+        if status.success() {
+            Ok(())
+        } else {
+            Err(format!("open exited with {status}"))
+        }
+    })
+    .await
+    .map_err(|e| format!("opening the pull request failed: {e}"))?
+}
+
 /// Opens the System Settings pane where the user grants Full Disk Access. The app cannot grant it.
 #[tauri::command]
 pub async fn open_full_disk_access_settings() -> Result<(), String> {
@@ -99,4 +127,24 @@ pub async fn pick_attachment_files(app: AppHandle) -> Result<Vec<String>, String
     })
     .await
     .map_err(|e| format!("file picker task failed: {e}"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::is_web_url;
+
+    #[test]
+    fn opens_only_web_addresses() {
+        assert!(is_web_url("https://github.com/org/repo/pull/1"));
+        for url in [
+            "https://",
+            "http://example.com",
+            "file:///etc/passwd",
+            "/Applications",
+            "-a Terminal",
+            "https://a b",
+        ] {
+            assert!(!is_web_url(url), "{url}");
+        }
+    }
 }

@@ -30,6 +30,7 @@ test('launches each CLI in the task workspace, captures both streams, and escala
           "if (args.join(' ') === 'mcp list --json') { console.log('[]'); process.exit(0); }",
           "if (args.includes('silent')) process.exit(0);",
           "if (args.includes('report-fail')) { console.log(JSON.stringify({type:'result',is_error:true,result:'custom failure'})); process.exit(0); }",
+          "if (args.includes('empty-result')) { console.log(JSON.stringify({type:'assistant',message:{content:[{type:'text',text:'直しました'}]}})); console.log(JSON.stringify({type:'result',subtype:'success',is_error:false,result:''})); process.exit(0); }",
           "if (args.includes('block')) process.on('SIGTERM', () => console.error('ignored SIGTERM'));",
           'console.log(JSON.stringify({ args, cwd: process.cwd() }));',
           "if (args.includes('--json')) console.log(JSON.stringify({type:'turn.completed',usage:{input_tokens:32,output_tokens:0}}));",
@@ -150,6 +151,9 @@ test('launches each CLI in the task workspace, captures both streams, and escala
     const silent = enqueue('claude', 'silent');
     await waitUntil(() => db.requireTask(silent.id).status === 'succeeded');
     expect(db.requireTask(silent.id).resultSummary).toBe('作業が完了しました。');
+    const unreported = enqueue('claude', 'empty-result');
+    await waitUntil(() => db.requireTask(unreported.id).status === 'succeeded');
+    expect(db.requireTask(unreported.id).resultSummary).toBe('直しました');
     const reported = enqueue('claude', 'report-fail');
     await waitUntil(() => db.requireTask(reported.id).status === 'failed');
     expect(db.requireTask(reported.id).errorMessage).toBe(

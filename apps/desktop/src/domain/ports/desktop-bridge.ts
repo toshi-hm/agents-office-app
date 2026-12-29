@@ -27,6 +27,8 @@ export type BridgeCommands = {
   /** Resolves false when the host cannot open Finder (browser preview). */
   openPathInFinder(path: string): Promise<boolean>;
   openPathInTerminal(path: string): Promise<boolean>;
+  /** Opens a pull request on GitHub in the default browser. */
+  openPullRequest(url: string): Promise<boolean>;
   pickWorkspaceDirectory(defaultPath?: string): Promise<string | null>;
   /** Full paths of the picked files; null when the host gives no paths (browser preview). */
   pickAttachmentFiles(): Promise<string[] | null>;

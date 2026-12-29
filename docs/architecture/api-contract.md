@@ -166,6 +166,7 @@ needs the user only while `lastRunAt` is earlier or `lastTaskId` is null.
 | `send_native_notification` | `{ title: string, body: string }` | `void` |
 | `open_path_in_finder` | `{ path: string }` | `void` |
 | `open_path_in_terminal` | `{ path: string }` | `void` |
+| `open_pull_request` | `{ url: string }` | `void`（既定のブラウザで開く。`https://` のアドレスだけ） |
 | `pick_workspace_directory` | `{ defaultPath?: string }` | `string \| null` |
 | `pick_attachment_files` | `{}` | `string[]`（キャンセルで空） |
 | `update_tray_state` | `{ state: TrayState }` | `void` |

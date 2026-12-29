@@ -13,6 +13,19 @@ export const formatAheadBehind = (
   return `${original} 比: +${ahead} / -${behind}`;
 };
 
+/** Local date and time a worktree was made or last touched. */
+export const formatWorktreeTime = (iso: string | null | undefined): string => {
+  const date = new Date(iso ?? '');
+  if (Number.isNaN(date.getTime()) || date.getTime() === 0) return '不明';
+  return date.toLocaleString('ja-JP', {
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+};
+
 /** Returns the primary worktree path linked to a task, or null when it has none. */
 export const taskWorktreeTarget = (task: Task): string | null => {
   if (!task.projectId) return null;

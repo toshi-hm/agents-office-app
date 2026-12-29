@@ -43,6 +43,7 @@ if (cli === 'claude') {
       delegate: [
         { to: 'agent-note-lead', title: '完了する調査', instructions: 'SUB_DONE_MARKER' },
         { to: 'agent-dev-lead', title: '止まる調査', instructions: 'SUB_HANG' },
+        ...(prompt.includes('UNKNOWN_ASSIGNEE') ? [{ to: 'nobody', title: '不明', instructions: 'x' }] : []),
       ]
     }) + '\\n\`\`\`';
     console.log(JSON.stringify({ type: 'result', subtype: 'success', is_error: false, result: text, session_id: sid }));
@@ -259,6 +260,26 @@ describe('CLI session resume (#138)', () => {
     const followUp = readCalls().at(-1)!.args.at(-1)!;
     expect(followUp).toContain('AFTER_REPORTS');
     expect(followUp).not.toContain('## 部下の報告');
+  });
+
+  test('tells a resumed session what its stopped round could not do', async () => {
+    const [task] = runner.enqueue([
+      {
+        agentId: 'agent-president',
+        title: '一部だけ依頼できた委譲',
+        prompt: 'DELEGATE_TWO UNKNOWN_ASSIGNEE',
+        provider: 'claude',
+        model: 'test-model',
+        workspacePath: directory,
+      },
+    ]);
+    await waitUntil(() => db.requireTask(task!.id).status === 'delegated');
+    await runner.stop(task!.id);
+    runner.resume(task!.id);
+    await waitUntil(() => db.requireTask(task!.id).status === 'succeeded');
+    const resumed = readCalls().at(-1)!.args;
+    expect(resumed).toContain('--resume');
+    expect(resumed.at(-1)).toContain('反映できなかったこと:\nnobody には依頼できません');
   });
 
   test('counts only its own tokens for each run of a resumed codex thread (#190)', async () => {

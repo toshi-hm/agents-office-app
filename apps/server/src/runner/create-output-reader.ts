@@ -163,7 +163,9 @@ export const createOutputReader = (
           ? event.errors.map((e) => (typeof e === 'string' ? e : JSON.stringify(e))).join('; ')
           : '';
       finish(
-        [asText(event.result), reasons].filter(Boolean).join('; ') || asText(event.subtype),
+        [asText(event.result), reasons].filter(Boolean).join('; ') ||
+          // Without an error the subtype is only the word "success", which is no answer.
+          (failed ? asText(event.subtype) : ''),
         failed,
       );
     }
