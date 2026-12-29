@@ -64,6 +64,7 @@ export const FullOfficePage = (props: {
           snapshot={snapshot}
           avatarUrls={avatarUrls}
           selectedId={selectedId}
+          shownTaskId={selection.shownTaskId}
           tab={tab}
           onTabChange={setTab}
           actions={actions}

@@ -23,6 +23,7 @@ export const Sidebar = ({
   snapshot,
   avatarUrls,
   selectedId,
+  shownTaskId = null,
   tab,
   onTabChange,
   actions,
@@ -30,6 +31,8 @@ export const Sidebar = ({
   snapshot: OfficeSnapshot | null;
   avatarUrls?: Readonly<Record<string, string>> | undefined;
   selectedId: string | null;
+  /** The request whose conversation the inspector holds. */
+  shownTaskId?: string | null;
   tab: SidebarTab;
   onTabChange: (tab: SidebarTab) => void;
   actions: OfficeActions;
@@ -57,7 +60,7 @@ export const Sidebar = ({
             actions={actions}
           />
         ) : (
-          <TaskListPanel snapshot={snapshot} actions={actions} />
+          <TaskListPanel snapshot={snapshot} shownTaskId={shownTaskId} actions={actions} />
         )}
         {snapshot && snapshot.externalSessions.length > 0 && (
           <ExternalSessionList

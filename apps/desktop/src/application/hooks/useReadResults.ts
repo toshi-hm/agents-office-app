@@ -8,8 +8,11 @@ import {
 
 const NO_TASKS: readonly Task[] = [];
 
-/** Which results the user has not opened yet, remembered on this Mac. */
-export const useReadResults = (tasks: readonly Task[] | undefined) => {
+/**
+ * Which results the user has not opened yet, remembered on this Mac. `covered` tells that a dialog
+ * lies over the page, so a conversation behind it is not being read.
+ */
+export const useReadResults = (tasks: readonly Task[] | undefined, covered: boolean) => {
   const [stored, setRead] = useState(loadReadResults);
   // Until the first snapshot arrives there is nothing to compare with, so the record stays as it is.
   const read = useMemo(() => (tasks ? syncReadResults(stored, tasks) : stored), [stored, tasks]);
@@ -34,5 +37,8 @@ export const useReadResults = (tasks: readonly Task[] | undefined) => {
     () => setRead((current) => current && markResultsRead(current, tasks ?? [])),
     [tasks],
   );
-  return useMemo(() => ({ unreadIds, markRead, markAllRead }), [unreadIds, markRead, markAllRead]);
+  return useMemo(
+    () => ({ unreadIds, covered, markRead, markAllRead }),
+    [unreadIds, covered, markRead, markAllRead],
+  );
 };

@@ -36,9 +36,9 @@ export const TaskConversation = ({
   onOpenTask: (taskId: string) => void;
   onSelectAgent: (agentId: string) => void;
 }) => {
-  const { unreadIds, markRead } = useContext(ReadResultsContext);
-  const unread = visible && unreadIds.has(task.id);
-  // A result that arrives while the window is hidden is read once the window shows it.
+  const { unreadIds, covered, markRead } = useContext(ReadResultsContext);
+  const unread = visible && !covered && unreadIds.has(task.id);
+  // A result that arrives behind a dialog or in a hidden window is read once it can be seen.
   useEffect(() => {
     if (!unread) return;
     const readIfShown = () => {

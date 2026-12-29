@@ -13,15 +13,18 @@ import { ReadResultsContext } from './read-results.ts';
 
 export const TaskListPanel = ({
   snapshot,
+  shownTaskId = null,
   actions,
 }: {
   snapshot: OfficeSnapshot;
+  /** The request whose conversation the inspector holds, however it was opened. */
+  shownTaskId?: string | null;
   actions: OfficeActions;
 }) => {
-  const [openId, setOpenId] = useState<string | null>(null);
   const { unreadIds, markAllRead } = useContext(ReadResultsContext);
-  /** Opening a result reads it; its row stays in the unread list until the next one, with the focus. */
+  /** Opening a result reads it; its row keeps its place, and the focus, while it is shown. */
   const [justOpenedId, setJustOpenedId] = useState<string | null>(null);
+  if (justOpenedId && justOpenedId !== shownTaskId) setJustOpenedId(null);
   const [filter, setFilter] = useState<TaskFilter>('all');
   const [query, setQuery] = useState('');
   const names = new Map(snapshot.agents.map((agent) => [agent.id, agent.displayName]));
@@ -58,14 +61,13 @@ export const TaskListPanel = ({
         <TaskListItem
           task={task}
           agentName={names.get(task.agentId) ?? '退職した社員'}
-          selected={openId === task.id}
+          selected={shownTaskId === task.id}
           unread={unreadIds.has(task.id)}
           stopBusy={actions.isBusy(`stop:${task.id}`)}
           archiveBusy={actions.isBusy(`archive:${task.id}`)}
           inArchive={filter === 'archived'}
           onOpen={() => {
             // The conversation opens in the inspector, next to the office.
-            setOpenId(task.id);
             setJustOpenedId(task.id);
             actions.openTask(task.id);
           }}

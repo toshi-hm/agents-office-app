@@ -69,6 +69,12 @@ describe('unread results on screen', () => {
       .filter((row) => row.textContent?.includes('未確認'))
       .map((row) => row.querySelector('.row__title')?.textContent);
   const stored = () => JSON.parse(localStorage.getItem(KEY) ?? 'null') as unknown;
+  const press = (key: string, modifiers: KeyboardEventInit = {}) =>
+    app.step(() => {
+      document.body.dispatchEvent(
+        new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...modifiers }),
+      );
+    });
   const setVisibility = (state: DocumentVisibilityState) =>
     app.step(() => {
       vi.spyOn(document, 'visibilityState', 'get').mockReturnValue(state);
@@ -144,6 +150,53 @@ describe('unread results on screen', () => {
     expect(marked()).toEqual(['仕事t1']);
     await setVisibility('visible');
     expect(marked()).toEqual([]);
+  });
+
+  test.each([
+    ['settings', () => app.click('設定', '.titlebar')],
+    ['the task form', () => app.click('仕事を依頼', '.titlebar')],
+    ['the command palette', () => press('k', { metaKey: true })],
+  ])('ending behind %s stays unread until it closes', async (_name, cover) => {
+    await open(snapshot({ tasks: [task('t1')] }));
+    await app.click('社員a1', '.sidebar');
+    await showTasks();
+    await cover();
+    expect(document.querySelector('[aria-modal=true]')).not.toBeNull();
+    await finish(done('t1'));
+    expect(marked()).toEqual(['仕事t1']);
+    expect(stored()).toEqual({});
+
+    await press('Escape');
+    expect(document.querySelector('[aria-modal=true]')).toBeNull();
+    expect(marked()).toEqual([]);
+    expect(stored()).toEqual({ t1: T1 });
+  });
+
+  test('the row kept in the unread list goes once another request is shown', async () => {
+    localStorage.setItem(KEY, '{}');
+    await open(snapshot({ tasks: [done('t1'), done('t2'), done('t3')] }));
+    await showTasks();
+    await app.click('未確認3', '.filter');
+    await app.click('仕事t1', '.sidebar');
+    const show = (id: string) =>
+      app.step(() => {
+        const picker = document.querySelector<HTMLSelectElement>('.conversation-picker')!;
+        picker.value = id;
+        picker.dispatchEvent(new Event('change', { bubbles: true }));
+      });
+    const rows = () =>
+      [...document.querySelectorAll('.task-row .row__title')].map((title) => title.textContent);
+    expect(rows()).toEqual(['仕事t1', '仕事t2', '仕事t3']);
+    await show('t2');
+    expect(rows()).toEqual(['仕事t3']);
+    // Going back does not bring the row back either.
+    await show('t1');
+    expect(rows()).toEqual(['仕事t3']);
+
+    await app.click('すべて', '.filter');
+    expect(document.querySelector('.task-row[aria-expanded=true]')?.textContent).toContain(
+      '仕事t1',
+    );
   });
 
   test('the unread filter counts, keeps the row just opened, and marks all as read', async () => {

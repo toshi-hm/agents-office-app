@@ -57,7 +57,6 @@ export const OfficePage = ({ bridge }: { bridge: TauriBridge }) => {
   useEffect(() => {
     if (snapshot) dropSettledDrafts(planDrafts, snapshot.approvals);
   }, [planDrafts, snapshot]);
-  const readResults = useReadResults(snapshot?.tasks);
   const speeches = useSpeeches(snapshot, state.logs);
   const { busy, run, fail } = useActionRunner(push);
   const {
@@ -73,6 +72,7 @@ export const OfficePage = ({ bridge }: { bridge: TauriBridge }) => {
     openPalette,
     closeModal,
   } = useModal(snapshot);
+  const readResults = useReadResults(snapshot?.tasks, modal !== null);
   const shortcuts = useShortcutBindings();
   const { mode, pinned, togglePin, changeMode } = useWindowMode({
     bridge,
