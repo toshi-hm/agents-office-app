@@ -1,9 +1,11 @@
+import { isUtf8 } from 'node:buffer';
 import { existsSync } from 'node:fs';
 import { mkdtemp, realpath, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, sep } from 'node:path';
 import type { ChangeAction, ChangeSummary } from '@agents-office-app/domain';
 import { OfficeError } from '../db/error.ts';
+import { byteLength, headBytes } from '../text-bytes.ts';
 import { deleteUnattachedBranch, detectGitVersion, gitAsync, type TaskWorktree } from './git.ts';
 
 /** Whether a merge is already in progress in `cwd` (a `MERGE_HEAD` exists). */
@@ -12,15 +14,18 @@ const hasMergeHead = async (cwd: string) =>
 
 const AGENTS_OFFICE_BRANCH_PREFIX = 'agents-office/';
 
-const run = async (cwd: string, args: string[], index?: string) => {
+const runRaw = async (cwd: string, args: string[], index?: string) => {
   const result = await gitAsync(
     ['-C', cwd, ...args],
     120000,
     index ? { ...process.env, GIT_INDEX_FILE: index } : process.env,
   );
   if (!result.success) throw new OfficeError(409, result.stderr || 'Git の操作に失敗しました');
-  return result.stdout.replace(/\n$/, '');
+  return result;
 };
+
+const run = async (cwd: string, args: string[], index?: string) =>
+  (await runRaw(cwd, args, index)).stdout.replace(/\n$/, '');
 
 // Build a snapshot without staging anything in the user's index.
 export const snapshotWorktree = async (target: string) => {
@@ -36,7 +41,11 @@ export const snapshotWorktree = async (target: string) => {
 };
 
 const openText = async (path: string) => {
-  const child = Bun.spawn(['open', '-t', path], { stderr: 'pipe', timeout: 15000 });
+  const child = Bun.spawn(['open', '-t', path], {
+    env: process.env,
+    stderr: 'pipe',
+    timeout: 15000,
+  });
   const [code, message] = await Promise.all([child.exited, new Response(child.stderr).text()]);
   if (code !== 0) throw new OfficeError(409, message || 'エディタを開けませんでした');
 };
@@ -271,17 +280,58 @@ export const reviewChanges = async (
   const hash = await snapshotWorktree(target);
   summary.version = [head, hash, await git('write-tree')].join(':');
   const stats = await git('diff', '--numstat', '-z', '--no-renames', reviewed, hash, '--');
+  const binaryFiles = new Set<string>();
   for (const row of stats.split('\0')) {
     if (!row) continue;
     const [added, deleted, ...name] = row.split('\t');
     summary.files.push(name.join('\t'));
+    if (added === '-' || deleted === '-') binaryFiles.add(name.join('\t'));
     summary.additions += Number(added) || 0;
     summary.deletions += Number(deleted) || 0;
   }
   if (!command) return summary;
   if (command.version !== summary.version || command.branch !== branch)
     throw new OfficeError(409, '変更内容が更新されました。もう一度確認してください');
-  if (command.action === 'open') {
+  if (command.action === 'preview') {
+    const preview: NonNullable<ChangeSummary['preview']> = { files: [], truncated: false };
+    let remaining = 256 * 1024;
+    // shortcut: git output is read whole before it is cut, so a text file of several hundred MB
+    // uses a lot of memory; stop git at the limit if such files are ever tracked.
+    for (const file of summary.files.slice(0, 100)) {
+      const binary = binaryFiles.has(file);
+      if (binary || remaining <= 0) {
+        preview.files.push({ file, patch: '', binary, truncated: !binary, undecodable: false });
+        preview.truncated ||= !binary;
+        continue;
+      }
+      const { stdout, bytes } = await runRaw(target, [
+        // Keep names as git stores them: macOS would turn an NFD argument into NFC.
+        '-c',
+        'core.precomposeunicode=false',
+        '-c',
+        'core.quotePath=false',
+        'diff',
+        '--no-ext-diff',
+        '--no-textconv',
+        '--no-color',
+        '--no-renames',
+        reviewed,
+        hash,
+        '--',
+        `:(top,literal)${file}`,
+        // A file replaced by a folder of the same name must not include the folder's files.
+        `:(top,exclude,literal)${file}/`,
+      ]);
+      const patch = stdout.replace(/\n$/, '');
+      const text = headBytes(patch, Math.min(remaining, 32 * 1024));
+      const truncated = text !== patch;
+      preview.files.push({ file, patch: text, binary, truncated, undecodable: !isUtf8(bytes) });
+      preview.truncated ||= truncated;
+      remaining -= byteLength(text);
+    }
+    preview.truncated ||= preview.files.length < summary.files.length;
+    summary.preview = preview;
+  } else if (command.action === 'open') {
     const file = command.file;
     if (!file || !summary.files.includes(file)) throw new OfficeError(400, '対象外のファイルです');
     const path = await realpath(join(target, file)).catch(() => null);
@@ -289,10 +339,18 @@ export const reviewChanges = async (
       throw new OfficeError(409, '削除済みか作業ツリー外のファイルです');
     await openText(path);
   } else if (command.action === 'diff') {
-    const patch = await git('diff', '--no-ext-diff', '--no-textconv', reviewed, hash, '--');
+    // Written as bytes, so the editor can still read files that are not UTF-8.
+    const { bytes } = await runRaw(target, [
+      'diff',
+      '--no-ext-diff',
+      '--no-textconv',
+      reviewed,
+      hash,
+      '--',
+    ]);
     const dir = await mkdtemp(join(tmpdir(), 'office-diff-'));
     const path = join(dir, 'changes.diff');
-    await writeFile(path, patch + '\n', { mode: 0o600 });
+    await writeFile(path, bytes, { mode: 0o600 });
     try {
       await openText(path);
     } finally {

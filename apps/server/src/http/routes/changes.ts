@@ -38,7 +38,7 @@ export const taskChanges = async (
       ? await readJsonBody<ChangeAction>(
           request,
           {
-            action: oneOf('merge', 'discard', 'open', 'diff', 'cleanup'),
+            action: oneOf('merge', 'discard', 'open', 'diff', 'preview', 'cleanup'),
             branch: text,
             version: text,
             file: text,
