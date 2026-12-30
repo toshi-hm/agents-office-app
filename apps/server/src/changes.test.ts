@@ -1035,5 +1035,12 @@ test('work held only by a submodule keeps its merged worktree (#249)', async () 
   await git(sub, 'switch', '--detach', start);
   expect(await git(tree.target, 'status', '--porcelain')).toBe('');
   expect(await reviewChanges(tree)).toMatchObject({ canCleanup: false });
+  await git(sub, 'branch', '-D', 'local');
+  expect(await reviewChanges(tree)).toMatchObject({ canCleanup: true });
+  // A stash is on no branch and leaves the status unchanged too.
+  await writeFile(join(sub, 'a'), 'stashed\n');
+  await git(sub, 'stash');
+  expect(await git(sub, 'status', '--porcelain')).toBe('');
+  expect(await reviewChanges(tree)).toMatchObject({ canCleanup: false });
   expect(existsSync(sub)).toBe(true);
 });

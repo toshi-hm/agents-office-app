@@ -76,7 +76,8 @@ export const hasUnsavedWork = async (repository: string): Promise<boolean> => {
       '--count',
       'HEAD',
       '--branches',
-      '--glob=refs/stash',
+      // Without a wildcard git appends `/*`, which would never match the stash ref itself.
+      '--glob=refs/stas[h]',
       '--not',
       '--remotes',
     ]),
