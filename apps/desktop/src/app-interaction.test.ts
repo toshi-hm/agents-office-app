@@ -141,6 +141,67 @@ describe('approving a plan', () => {
   });
 });
 
+test('a plan whose agent has left says so and must be reassigned (#254)', async () => {
+  const pending = approval('ap1', {
+    agentId: 'p1',
+    toolName: PLAN_APPROVAL_TOOL,
+    detail: serializeDelegationPlan([{ to: 'gone', title: '調査', instructions: '調べる' }]),
+  });
+  const agents = [...snapshot().agents, agent('m1', { role: 'dept_manager', provider: 'claude' })];
+  await open(snapshot({ agents, approvals: [pending] }), {
+    'POST /api/approvals/ap1/decide': () => ({ approval: { ...pending, status: 'approved' } }),
+  });
+  const select = document.querySelector<HTMLSelectElement>('[aria-label="担当社員"]')!;
+  expect(select.selectedOptions[0]?.textContent).toContain('退職した社員');
+  await expect(app.click('許可')).rejects.toThrow('disabled');
+
+  await app.step(() => {
+    select.value = 'm1';
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  expect(select.textContent).not.toContain('退職した社員');
+  await app.click('許可');
+  expect(sent('POST /api/approvals/ap1/decide')).toEqual([
+    { decision: 'allow', delegations: [{ to: 'm1', title: '調査', instructions: '調べる' }] },
+  ]);
+});
+
+test('what is written to the president survives looking at an agent, until it is sent (#255)', async () => {
+  const label = '社長さんへの依頼内容';
+  const created = task('t1', { agentId: 'p1' });
+  await open(snapshot(), {
+    'POST /api/tasks': () => {
+      office = { ...office, tasks: [created] };
+      return { task: created };
+    },
+  });
+  await app.type(label, '長い依頼');
+  await app.click('社員a1', '.sidebar');
+  await press('Escape');
+  expect(app.field(label).value).toBe('長い依頼');
+
+  await app.click('依頼する');
+  await press('Escape');
+  expect(app.field(label).value).toBe('');
+});
+
+test('the palette keeps the chosen item when a new request pushes it down (#257)', async () => {
+  const found = (id: string) => task(id, { agentId: 'a1', title: `資料 ${id}` });
+  await open(snapshot({ tasks: [found('t2'), found('t1')] }));
+  await press('k', true);
+  const input = document.querySelector<HTMLInputElement>('.palette__input')!;
+  await write(input, '資料');
+  await app.step(() =>
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true })),
+  );
+  const chosen = () => document.querySelector('.palette [aria-selected=true]')?.textContent;
+  expect(chosen()).toContain('資料 t1');
+  office = { ...office, tasks: [found('t3'), ...office.tasks] };
+  await app.push({ type: 'snapshot', snapshot: office });
+  expect(document.querySelectorAll('.palette__item')).toHaveLength(3);
+  expect(chosen()).toContain('資料 t1');
+});
+
 describe('sending a follow-up instruction', () => {
   const working = () => snapshot({ tasks: [task('t1')] });
 
@@ -235,18 +296,15 @@ describe('managing worktrees', () => {
 
 /** The text box of the open dialog; its label is not an aria-label. */
 const dialogText = () => document.querySelector<HTMLTextAreaElement>('[role=dialog] textarea')!;
-const press = (key: string) =>
+const press = (key: string, metaKey = false) =>
   app.step(() => {
     document.body.dispatchEvent(
-      new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }),
+      new KeyboardEvent('keydown', { key, metaKey, bubbles: true, cancelable: true }),
     );
   });
-const write = (field: HTMLTextAreaElement, value: string) =>
+const write = (field: HTMLTextAreaElement | HTMLInputElement, value: string) =>
   app.step(() => {
-    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(
-      field,
-      value,
-    );
+    Object.getOwnPropertyDescriptor(Object.getPrototypeOf(field), 'value')!.set!.call(field, value);
     field.dispatchEvent(new InputEvent('input', { bubbles: true }));
   });
 

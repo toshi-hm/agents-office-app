@@ -1,4 +1,5 @@
 import {
+  SCHEDULE_GRACE_MS,
   isReservationOverdue,
   isScheduleDue,
   newlyMissedRun,
@@ -153,7 +154,20 @@ export const createScheduler = ({
     for (const schedule of db.listSchedules()) {
       if (sending.has(schedule.id)) continue;
       if (isReservationOverdue(schedule, at, startedAt)) {
-        db.markScheduleMissed(schedule.id, at.toISOString());
+        if (Date.parse(schedule.runAt!) < startedAt.getTime()) {
+          db.markScheduleMissed(schedule.id, at.toISOString());
+        } else {
+          // It passed while the office was open, so the user is told why, like a failed send (#252).
+          const error =
+            db.getBudgetBlockReason(schedule.agentId, at) ??
+            `予定の時刻から${SCHEDULE_GRACE_MS / 60_000}分以上たったため`;
+          db.markScheduleRun(
+            schedule.id,
+            at.toISOString(),
+            { error: truncateText(error, ERROR_LIMIT) },
+            true,
+          );
+        }
         missed++;
         continue;
       }

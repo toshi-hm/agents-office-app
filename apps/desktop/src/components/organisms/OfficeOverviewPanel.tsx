@@ -11,6 +11,7 @@ import { OfficeStats } from '../molecules/OfficeStats.tsx';
 import { QuickTaskForm } from '../molecules/QuickTaskForm.tsx';
 import { renderAttachments } from './AttachmentBar.tsx';
 import { PlanDraftsContext } from './plan-drafts.ts';
+import { PresidentDraftContext } from './PresidentDraft.tsx';
 import { renderVoice } from './VoiceButton.tsx';
 
 /** Shown in the inspector while no agent is selected. */
@@ -22,6 +23,7 @@ export const OfficeOverviewPanel = ({
   actions: OfficeActions;
 }) => {
   const drafts = useContext(PlanDraftsContext);
+  const presidentDraft = useContext(PresidentDraftContext);
   const approvals = getPendingApprovals(snapshot.approvals);
   const counts = countByActivity(snapshot);
   const president = snapshot.agents.find((agent) => agent.role === 'president');
@@ -47,6 +49,7 @@ export const OfficeOverviewPanel = ({
           templates={(insert) => <TemplatePicker onInsert={insert} />}
           attachments={renderAttachments}
           title="社長に依頼"
+          keptDraft={presidentDraft}
         />
       )}
       <OfficeStats

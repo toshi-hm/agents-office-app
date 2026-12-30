@@ -7,6 +7,12 @@ import type { ChangeAction, ChangeSummary } from '@agents-office-app/domain';
 import { OfficeError } from '../db/error.ts';
 import { byteLength, headBytes } from '../text-bytes.ts';
 import { deleteUnattachedBranch, detectGitVersion, gitAsync, type TaskWorktree } from './git.ts';
+import {
+  hasUnsavedNestedWork,
+  listGitlinks,
+  listNestedRepositories,
+  listUnregisteredRepositories,
+} from './nested-repositories.ts';
 
 /** Whether a merge is already in progress in `cwd` (a `MERGE_HEAD` exists). */
 const hasMergeHead = async (cwd: string) =>
@@ -145,6 +151,8 @@ const inspectMergedCleanupState = async (tree: TaskWorktree): Promise<MergedClea
     if (!aheadRes.success) return { safe: false };
     const ahead = Number.parseInt(aheadRes.stdout.trim(), 10);
     if (!Number.isFinite(ahead) || ahead !== 0) return { safe: false };
+    // Trees hold only a pointer to a nested repository, so its own work needs its own check (#249).
+    if (await hasUnsavedNestedWork(target)) return { safe: false };
     const version = [head, hash, indexTree];
     if (ignored.length) version.push(Bun.hash(ignored.join('\0')).toString(16));
     return { safe: true, head, version: version.join(':'), ignored };
@@ -195,10 +203,12 @@ export const cleanupMergedWorktree = async (
   if (ignored.length && !discardIgnored) {
     throw new OfficeError(409, 'Git の管理対象外のファイルが残っているため削除できません');
   }
+  // Git never removes a worktree holding a checked-out submodule without --force (#250).
+  const nested = await listNestedRepositories(tree.target);
   await run(tree.top, [
     'worktree',
     'remove',
-    ...(status || ignored.length ? ['--force'] : []),
+    ...(status || ignored.length || nested.length ? ['--force'] : []),
     tree.target,
   ]);
   if (tree.branch.startsWith(AGENTS_OFFICE_BRANCH_PREFIX)) {
@@ -295,6 +305,10 @@ export const reviewChanges = async (
   if (command.action === 'preview') {
     const preview: NonNullable<ChangeSummary['preview']> = { files: [], truncated: false };
     let remaining = 256 * 1024;
+    const gitlinks = new Set([
+      ...(await listGitlinks(target, reviewed)),
+      ...(await listGitlinks(target, hash)),
+    ]);
     // shortcut: git output is read whole before it is cut, so a text file of several hundred MB
     // uses a lot of memory; stop git at the limit if such files are ever tracked.
     for (const file of summary.files.slice(0, 100)) {
@@ -320,7 +334,8 @@ export const reviewChanges = async (
         '--',
         `:(top,literal)${file}`,
         // A file replaced by a folder of the same name must not include the folder's files.
-        `:(top,exclude,literal)${file}/`,
+        // A nested repository matches that too, so it would lose its own patch.
+        ...(gitlinks.has(file) ? [] : [`:(top,exclude,literal)${file}/`]),
       ]);
       const patch = stdout.replace(/\n$/, '');
       const text = headBytes(patch, Math.min(remaining, 32 * 1024));
@@ -368,6 +383,12 @@ export const reviewChanges = async (
     )
       throw new OfficeError(409, '元のブランチに戻り、未コミットの変更を片付けてください');
     await git('merge-base', '--is-ancestor', base, head);
+    const [unregistered] = await listUnregisteredRepositories(target, hash, reviewed);
+    if (unregistered)
+      throw new OfficeError(
+        409,
+        `${unregistered} は別の Git リポジトリのため、中身をマージできません。中の .git を取り除くか、サブモジュールとして登録してから、もう一度マージしてください`,
+      );
     // A previous uncommitted snapshot may already be in the original branch.
     const previous = tree.mergedCommit;
     const parents = previous && previous !== head ? ['-p', previous] : [];

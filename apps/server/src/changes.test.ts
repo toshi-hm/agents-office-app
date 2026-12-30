@@ -967,3 +967,80 @@ test.each(['commit-msg', 'pre-merge-commit'])(
     expect((await merge()).resolved).toBe('merge');
   },
 );
+
+const commitFile = async (repo: string, name: string, text: string) => {
+  await git(repo, 'config', 'user.name', 'tester');
+  await git(repo, 'config', 'user.email', 'test@example.com');
+  await writeFile(join(repo, name), text);
+  await git(repo, 'add', name);
+  await git(repo, 'commit', '-m', name);
+};
+
+test('a repository made inside the worktree is shown and refuses the merge (#249)', async () => {
+  const tree = await setup();
+  const tool = join(tree.target, 'tool');
+  await mkdir(tool);
+  await git(tool, 'init', '-b', 'main');
+  await commitFile(tool, 'code.ts', 'export {};\n');
+  const card = await reviewChanges(tree);
+  expect(card.files).toEqual(['tool']);
+  const shown = await reviewChanges(tree, { ...card, action: 'preview' });
+  expect(shown.preview?.files[0]?.patch).toContain('+Subproject commit');
+  await expect(
+    reviewChanges(tree, { ...card, action: 'merge' }, { autoDelete: true }),
+  ).rejects.toThrow('tool は別の Git リポジトリ');
+  expect(existsSync(join(tool, 'code.ts'))).toBe(true);
+  expect(await git(tree.top, 'ls-files')).toBe('a\n');
+  // Its files belong to the worktree once it is no longer a repository of its own.
+  await rm(join(tool, '.git'), { recursive: true });
+  const plain = await reviewChanges(tree);
+  await reviewChanges(tree, { ...plain, action: 'merge' });
+  expect(await readFile(join(tree.top, 'tool', 'code.ts'), 'utf8')).toBe('export {};\n');
+});
+
+/** A merged worktree with its submodule `lib` checked out. */
+const setupSubmodule = async () => {
+  const lib = await initRepo();
+  const repo = await initRepo();
+  const allowFile = ['-c', 'protocol.file.allow=always'];
+  await git(repo, ...allowFile, 'submodule', 'add', lib, 'lib');
+  await git(repo, 'commit', '-m', 'lib');
+  const { worktrees } = await checkoutWorktrees([repo], join(root, 'trees'));
+  const tree = worktrees[0]!;
+  await git(tree.target, ...allowFile, 'submodule', 'update', '--init');
+  await commitFile(tree.target, 'a', 'merged\n');
+  const card = await reviewChanges(tree);
+  const merge = (autoDelete: boolean) =>
+    reviewChanges(tree, { ...card, action: 'merge' }, { autoDelete });
+  return { tree, merge, sub: join(tree.target, 'lib') };
+};
+
+test('a merged worktree with a checked-out submodule can be deleted (#250)', async () => {
+  const { tree, merge } = await setupSubmodule();
+  expect(await merge(true)).toMatchObject({ resolved: 'merge', worktreeDeleted: true });
+  expect(existsSync(tree.target)).toBe(false);
+});
+
+test('work held only by a submodule keeps its merged worktree (#249)', async () => {
+  const { tree, merge, sub } = await setupSubmodule();
+  await writeFile(join(sub, 'draft'), 'x');
+  expect(await merge(true)).toMatchObject({ canCleanup: false, worktreeDeleted: false });
+  tree.resolved = 'merge';
+  await rm(join(sub, 'draft'));
+  expect(await reviewChanges(tree)).toMatchObject({ canCleanup: true });
+  // A commit on a branch the submodule is not on leaves its pointer and its status unchanged.
+  const start = (await git(sub, 'rev-parse', 'HEAD')).trim();
+  await git(sub, 'switch', '-c', 'local');
+  await commitFile(sub, 'kept', 'x');
+  await git(sub, 'switch', '--detach', start);
+  expect(await git(tree.target, 'status', '--porcelain')).toBe('');
+  expect(await reviewChanges(tree)).toMatchObject({ canCleanup: false });
+  await git(sub, 'branch', '-D', 'local');
+  expect(await reviewChanges(tree)).toMatchObject({ canCleanup: true });
+  // A stash is on no branch and leaves the status unchanged too.
+  await writeFile(join(sub, 'a'), 'stashed\n');
+  await git(sub, 'stash');
+  expect(await git(sub, 'status', '--porcelain')).toBe('');
+  expect(await reviewChanges(tree)).toMatchObject({ canCleanup: false });
+  expect(existsSync(sub)).toBe(true);
+});

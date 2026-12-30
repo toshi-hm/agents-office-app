@@ -39,6 +39,10 @@ export const isValidDelegationRow = (row: DelegationPlanItem): boolean =>
 export const canApproveDelegationRows = (rows: readonly DelegationPlanItem[]): boolean =>
   rows.length > 0 && rows.length <= MAX_DELEGATIONS && rows.every(isValidDelegationRow);
 
+/** Whether the row's agent has left the office since the plan was made. */
+export const isRowAgentGone = (row: DelegationPlanItem, agents: readonly Agent[]): boolean =>
+  !agents.some((agent) => agent.id === row.to);
+
 export const toDelegationPlan = (
   rows: readonly DelegationPlanItem[],
 ): readonly DelegationPlanItem[] =>

@@ -283,8 +283,17 @@ export const settleRun = (
     };
   }
 
-  const delegations =
-    decisions?.planDecision === 'allow' && decisions.planDelegations
+  // The changes just applied can make a plan possible that nobody was asked about (#251). Without
+  // an answer it is not carried out: the agent hands it over again, and that is asked about.
+  const unapproved = !decisions?.planDecision && getPlanApproval(context, execution, task, result);
+  if (unapproved) {
+    errors.push(
+      '割り当ては利用者の承認が必要なため、まだ依頼していません。同じ割り当てをもう一度出力してください',
+    );
+  }
+  const delegations = unapproved
+    ? []
+    : decisions?.planDecision === 'allow' && decisions.planDelegations
       ? decisions.planDelegations
       : report.delegate;
   const handed = delegate(context, execution, task, delegations);
