@@ -61,6 +61,12 @@ if (request.includes('FOLLOWUP_OK')) {
     { to: 'agent-note-lead', title: 'note調査', instructions: '調べる' },
     { to: 'agent-yt-analyst', title: 'YouTube調査', instructions: '調べる' },
   ] });
+} else if (request.includes('PROMOTE')) {
+  const delegate = [{ to: 'agent-dev-claude', title: '新部長の仕事', instructions: '調べる' }];
+  reply('任せます。', request.includes('これまでの経過') ? { delegate } : {
+    office: [{ type: 'update_agent', agentId: 'agent-dev-claude', role: 'dept_manager' }],
+    delegate,
+  });
 } else if (request.includes('LONGTITLE')) {
   reply('頼みます。', { delegate: [
     { to: 'agent-note-lead', title: 'あ'.repeat(78) + '😀😀😀', instructions: '調べる' },
@@ -618,6 +624,21 @@ describe('orchestration', () => {
     // No error re-ran the parent and asked for the same plan a second time.
     expect(db.snapshot().approvals).toHaveLength(1);
     expect(logText(root.id)).not.toContain('には依頼できません');
+  });
+
+  test('asks about a plan that only the changes in the same answer made possible (#251)', async () => {
+    db.updateSettings({ planApproval: true });
+    const root = ask('PROMOTE してください');
+    await waitUntil(() => pendingApproval(root.id) !== undefined);
+    expect(pendingApproval(root.id)?.toolName).toBe('office.update');
+    runner.decide(pendingApproval(root.id)!.id, 'allow');
+    await waitUntil(() => pendingApproval(root.id)?.toolName === PLAN_APPROVAL_TOOL);
+    expect(db.listChildren(root.id)).toEqual([]);
+    runner.decide(pendingApproval(root.id)!.id, 'allow');
+    await waitUntil(() => ended(root.id));
+    expect(db.listChildren(root.id).map((c) => [c.agentId, c.title])).toEqual([
+      ['agent-dev-claude', '新部長の仕事'],
+    ]);
   });
 
   test('creates no subtasks and finishes cleanly when the delegation plan is rejected', async () => {

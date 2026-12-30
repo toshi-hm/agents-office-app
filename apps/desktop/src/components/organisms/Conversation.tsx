@@ -72,6 +72,10 @@ export const Conversation = ({
         role="log"
         aria-label="会話履歴"
         tabIndex={0}
+        // What the reader opens stays where it was clicked instead of being scrolled past (#253).
+        onClickCapture={(event) => {
+          if ((event.target as Element).closest('summary, .change-card')) setFollowing(false);
+        }}
         onScroll={(event) => {
           const element = event.currentTarget;
           setFollowing(

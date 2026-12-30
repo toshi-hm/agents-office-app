@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import { Send } from 'lucide-react';
 import type { Agent, Project, RelayStep, Team } from '@agents-office-app/domain';
@@ -11,6 +11,8 @@ import { replaceSpeech } from '../../domain/task/append-speech.ts';
 import { appendAttachments } from '../../domain/task/attachments.ts';
 import { applyTemplateToQuickTask, isRelayComplete } from '../../domain/task/task-form.ts';
 import type { AttachmentSlot } from './attachment-slot.ts';
+import { EMPTY_QUICK_DRAFT } from './quick-draft.ts';
+import type { QuickDraft, QuickDraftState } from './quick-draft.ts';
 import { ProjectSelectField } from './ProjectSelectField.tsx';
 import { RelayStepsField } from './RelayStepsField.tsx';
 import type { VoiceSlot } from './voice-slot.ts';
@@ -28,6 +30,7 @@ export const QuickTaskForm = ({
   agents,
   teams,
   title = 'かんたん依頼',
+  keptDraft,
 }: {
   agent: Agent;
   projects?: readonly Project[];
@@ -49,18 +52,21 @@ export const QuickTaskForm = ({
   agents?: readonly Agent[];
   teams?: readonly Team[];
   title?: string;
+  /** Where the draft lives when it must outlast this form; without it, the form holds it. */
+  keptDraft?: QuickDraftState | undefined;
 }) => {
-  const [draft, setDraft] = useState<{ prompt: string; relay: readonly RelayStep[] }>({
-    prompt: '',
-    relay: [],
-  });
-  const { prompt, relay } = draft;
+  const ownDraft = useState<QuickDraft>(EMPTY_QUICK_DRAFT);
+  const [draft, setDraft] = keptDraft ?? ownDraft;
+  const { prompt, relay, projectId, attached } = draft;
   const setPrompt = (prompt: string) => setDraft((current) => ({ ...current, prompt }));
   const setRelay = (relay: readonly RelayStep[]) => setDraft((current) => ({ ...current, relay }));
   const [speaking, setSpeaking] = useState(false);
-  // Kept after sending: the next request usually belongs to the same project.
-  const [projectId, setProjectId] = useState('');
-  const [attached, setAttached] = useState<readonly string[]>([]);
+  const setProjectId = (projectId: string) => setDraft((current) => ({ ...current, projectId }));
+  const setAttached = useCallback(
+    (update: (current: readonly string[]) => readonly string[]) =>
+      setDraft((current) => ({ ...current, attached: update(current.attached) })),
+    [setDraft],
+  );
   const [attaching, setAttaching] = useState(false);
   const { project, value: selectedProjectId } = resolveProjectSelection(projects, projectId);
   const submit = async (event?: FormEvent) => {
@@ -75,8 +81,12 @@ export const QuickTaskForm = ({
       )
     ) {
       // Only what was sent: anything added meanwhile is for the next request.
-      setDraft((current) => (current === draft ? { prompt: '', relay: [] } : current));
-      setAttached((current) => (current === attached ? [] : current));
+      // The project stays: the next request usually belongs to the same one.
+      setDraft((current) => ({
+        ...current,
+        ...(current.prompt === prompt && current.relay === relay ? { prompt: '', relay: [] } : {}),
+        ...(current.attached === attached ? { attached: [] } : {}),
+      }));
     }
   };
   return (
@@ -99,7 +109,10 @@ export const QuickTaskForm = ({
       {templates?.((text, _agentId, insertedRelay) => {
         // The form stays bound to its agent, so a template's default assignee does not apply here;
         // its body and relay do.
-        setDraft((current) => applyTemplateToQuickTask(current, text, insertedRelay, agents));
+        setDraft((current) => ({
+          ...current,
+          ...applyTemplateToQuickTask(current, text, insertedRelay, agents),
+        }));
       })}
       {agents && teams && relay.length > 0 && (
         <RelayStepsField teams={teams} agents={agents} steps={relay} onChange={setRelay} />

@@ -91,7 +91,8 @@ CLI 自身の出力や未知の診断文は翻訳せず、調査用のログに�
 `patch` の該当箇所は置換文字になります。ファイル名を literal pathspec として渡し、
 `--no-ext-diff --no-textconv --no-color --no-renames` で取得します。既存の `diff` は外部エディタを開きます。
 `preview` は取得時の version にだけ対応する表示用データで、ほかの操作や GET には付けません。
-クライアントは再取得・操作開始・取得失敗・version 更新時に古い表示を消します。
+クライアントは再取得・取得失敗・version 更新時と、マージ・破棄の開始時に古い表示を消します。
+`open` と `diff` は、version が同じなら表示を残します。
 
 Tasks handed over by another task carry `parentTaskId` (clients cannot set it). A task in status
 `delegated` waits for those subtasks and holds no slot; stopping it stops them. Agents carry
@@ -151,6 +152,12 @@ successful `merge` deletes the worktree and its `agents-office/*` branch immedia
 worktree, excluding `.git`) so the project screen can list
 merged worktrees untouched for N days and delete them in bulk via `{ action: "cleanup" }`; in-use,
 dirty, other-project, or otherwise unverified worktrees are never bulk-deleted.
+
+Git stores only a pointer to a repository nested in a worktree. `merge` returns `409` while the
+changes add one that is not registered in `.gitmodules`. A nested repository or checked-out
+submodule with uncommitted or ignored files, or with commits or stashes on none of its remotes,
+makes the worktree unsafe to clean up and counts as `dirty` in `ProjectWorktree`. When nothing
+would be lost, a worktree with checked-out submodules is deleted like any other.
 
 Retry creates a task with a new ID and copies the original title, prompt, kind, assignee, project and
 workspace path. The original task stays unchanged. Only root tasks in `failed` or `cancelled`

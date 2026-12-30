@@ -16,6 +16,8 @@ const KIND_LABELS: Readonly<Record<PaletteItem['kind'], string>> = {
   task: '仕事',
 };
 
+const keyOf = (item: PaletteItem) => `${item.kind}:${item.id}`;
+
 /** One input that finds a command, an agent or a task. Escape is handled by the app. */
 export const CommandPalette = ({
   agents,
@@ -33,15 +35,17 @@ export const CommandPalette = ({
   const list = useRef<HTMLUListElement>(null);
   useAutoFocus(panel);
   const [query, setQuery] = useState('');
-  const [active, setActive] = useState(0);
+  /** The highlighted item itself: new tasks push the others down the list (#257). */
+  const [active, setActive] = useState<string | null>(null);
   const items = useMemo(() => buildPaletteItems(agents, tasks), [agents, tasks]);
   const shown = useMemo(() => filterPaletteItems(items, query).slice(0, MAX_SHOWN), [items, query]);
-  const current = Math.min(active, shown.length - 1);
+  const found = shown.findIndex((item) => keyOf(item) === active);
+  const current = found >= 0 ? found : shown.length ? 0 : -1;
 
   const move = (step: 1 | -1) => {
     if (shown.length === 0) return;
     const next = (current + step + shown.length) % shown.length;
-    setActive(next);
+    setActive(keyOf(shown[next]!));
     document.getElementById(`${listId}-${next}`)?.scrollIntoView({ block: 'nearest' });
   };
 
@@ -67,7 +71,7 @@ export const CommandPalette = ({
           data-autofocus
           onChange={(event) => {
             setQuery(event.target.value);
-            setActive(0);
+            setActive(null);
             // The first match is the one Enter runs, so it must be in view.
             list.current?.scrollTo({ top: 0 });
           }}
@@ -87,12 +91,12 @@ export const CommandPalette = ({
         <ul ref={list} id={listId} className="palette__list" role="listbox" aria-label="候補">
           {shown.map((item, index) => (
             <li
-              key={`${item.kind}:${item.id}`}
+              key={keyOf(item)}
               id={`${listId}-${index}`}
               className="palette__item"
               role="option"
               aria-selected={index === current}
-              onMouseMove={() => setActive(index)}
+              onMouseMove={() => setActive(keyOf(item))}
               onClick={() => onRun(item)}
             >
               <span className="palette__kind">{KIND_LABELS[item.kind]}</span>

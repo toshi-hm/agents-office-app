@@ -102,7 +102,8 @@ test('hides stale patches while a new action is pending and after a version conf
   );
   await app.click('差分を見る');
   expect(document.querySelector('.change-preview')).not.toBeNull();
-  await app.click('差分をエディタで開く');
+  await app.click('破棄');
+  await app.click('作業ツリーと専用ブランチを削除しますか？');
   expect(document.querySelector('.change-preview')).toBeNull();
   await app.step(() =>
     response.resolve(Response.json({ error: '変更内容が更新されました' }, { status: 409 })),
@@ -112,6 +113,41 @@ test('hides stale patches while a new action is pending and after a version conf
   await app.click('再読み込み');
   expect(document.querySelector('.change-preview')).toBeNull();
   expect(app.text()).toContain('差分を見る');
+});
+
+test('opening a file or the editor keeps the diff being read, until it fails (#256)', async () => {
+  let failing = false;
+  await open((body) => {
+    if (failing) return Response.json({ error: '変更内容が更新されました' }, { status: 409 });
+    return [Reflect.get(body as object, 'action') === 'preview' ? preview : card];
+  });
+  await app.click('差分を見る');
+  const details = document.querySelector<HTMLDetailsElement>('.change-preview details')!;
+  await app.step(() => details.querySelector('summary')!.click());
+  await app.click('差分をエディタで開く');
+  await app.click('日本語 空白.txt', '.change-card');
+  expect(document.querySelector('.change-preview details')).toBe(details);
+  expect(details.open).toBe(true);
+
+  failing = true;
+  await app.click('差分をエディタで開く');
+  expect(document.querySelector('.change-preview')).toBeNull();
+});
+
+test('opening a diff at the end of the conversation does not scroll past it (#253)', async () => {
+  await open((body) => [Reflect.get(body as object, 'action') === 'preview' ? preview : card]);
+  const log = document.querySelector<HTMLElement>('.chat__scroll')!;
+  Object.defineProperty(log, 'scrollHeight', { configurable: true, value: 500 });
+  // Following jumps to the end again when the conversation changes; reading a diff ends that.
+  await app.click('差分を見る');
+  log.scrollTop = 120;
+  await app.push({
+    type: 'snapshot',
+    snapshot: snapshot({
+      tasks: [task('t1', { status: 'succeeded', projectId: 'project', resultSummary: '長い追記' })],
+    }),
+  });
+  expect(log.scrollTop).toBe(120);
 });
 
 test('a successful action with another version never keeps the previous preview', async () => {

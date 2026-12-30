@@ -22,6 +22,7 @@ import {
   snapshotWorktree,
 } from './changes.ts';
 import { deleteUnattachedBranch, gitAsync, isInsideDirectory } from './git.ts';
+import { hasUnsavedNestedWork, listNestedRepositories } from './nested-repositories.ts';
 
 const AGENTS_OFFICE_BRANCH_PREFIX = 'agents-office/';
 const GITHUB_REMOTE_PATTERN = /github\.com[:/]/;
@@ -345,7 +346,11 @@ export const listProjectWorktrees = async (
         candidate.resolved ?? (!inUse && (await isStillMerged(candidate)) ? 'merge' : undefined);
       const mergedCommit = resolved === 'merge' ? candidate.mergedCommit : undefined;
       const [dirty, ignored, divergence, fallbackCreatedAt, lastActivityAt] = await Promise.all([
-        readDirty(candidate.target, mergedCommit),
+        // Work held only by a nested repository is lost with the worktree too (#249).
+        Promise.all([
+          readDirty(candidate.target, mergedCommit),
+          hasUnsavedNestedWork(candidate.target).catch(() => true),
+        ]).then((found) => found.includes(true)),
         // Null when git cannot tell, which counts as unsafe to delete.
         listIgnoredEntries(candidate.target).catch(() => null),
         readAheadBehind(candidate.target, candidate.original),
@@ -583,7 +588,8 @@ export const deleteProjectWorktree = async (
         divergence.ahead === null && found.branch.startsWith(AGENTS_OFFICE_BRANCH_PREFIX)
           ? await countUnreachableCommits(found.top, found.branch, expectedHead)
           : 0;
-      if (dirty || (divergence.ahead ?? 0) > 0 || unreachable !== 0) {
+      const unsaved = await hasUnsavedNestedWork(found.target).catch(() => true);
+      if (dirty || unsaved || (divergence.ahead ?? 0) > 0 || unreachable !== 0) {
         throw new OfficeError(
           409,
           'この worktree には未コミットの変更か未マージのコミットがあります。失われてもよいことを確認してから削除してください',
@@ -598,12 +604,14 @@ export const deleteProjectWorktree = async (
         );
       }
     }
+    // Git never removes a worktree holding a checked-out submodule without --force (#250).
+    const nested = force ? [] : await listNestedRepositories(found.target);
     const removed = await gitAsync([
       '-C',
       found.top,
       'worktree',
       'remove',
-      ...(force ? ['--force'] : []),
+      ...(force || nested.length ? ['--force'] : []),
       found.target,
     ]);
     if (!removed.success) {

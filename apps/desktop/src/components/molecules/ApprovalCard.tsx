@@ -11,6 +11,7 @@ import {
   canApproveDelegationRows,
   createDelegationRows,
   getPlanDelegateOptions,
+  isRowAgentGone,
   removeDelegationRow,
   toDelegationPlan,
   updateDelegationRow,
@@ -52,7 +53,10 @@ export const ApprovalCard = ({
     setRows(next);
   };
   const isPlan = rows !== null;
-  const canAllow = !busy && (!isPlan || canApproveDelegationRows(rows));
+  const canAllow =
+    !busy &&
+    (!isPlan ||
+      (canApproveDelegationRows(rows) && !rows.some((row) => isRowAgentGone(row, agents))));
 
   return (
     <article
@@ -80,6 +84,7 @@ export const ApprovalCard = ({
           <ul className="approval__plan">
             {rows.map((row) => {
               const options = getPlanDelegateOptions(approval.agentId, agents, row.to);
+              const isGone = isRowAgentGone(row, agents);
               return (
                 <li key={row.key} className="approval__plan-row">
                   <div className="approval__plan-row-header">
@@ -88,21 +93,23 @@ export const ApprovalCard = ({
                       aria-label="担当社員"
                       value={row.to}
                       disabled={busy}
+                      aria-invalid={isGone}
                       onChange={(event) =>
                         saveRows(
                           updateDelegationRow(rows, row.key, { to: event.currentTarget.value }),
                         )
                       }
                     >
-                      {options.length > 0 ? (
-                        options.map((candidate) => (
-                          <option key={candidate.id} value={candidate.id}>
-                            {candidate.displayName}
-                          </option>
-                        ))
-                      ) : (
-                        <option value={row.to}>{row.to}</option>
+                      {isGone && (
+                        <option value={row.to} disabled>
+                          退職した社員（選び直してください）
+                        </option>
                       )}
+                      {options.map((candidate) => (
+                        <option key={candidate.id} value={candidate.id}>
+                          {candidate.displayName}
+                        </option>
+                      ))}
                     </select>
                     <button
                       type="button"

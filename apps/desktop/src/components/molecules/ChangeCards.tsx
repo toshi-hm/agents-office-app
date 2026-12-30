@@ -58,10 +58,13 @@ export const ChangeCards = ({
   ) => {
     setBusy(true);
     setError('');
-    // A failed version check must not leave an old preview on screen.
-    setCards((items) =>
-      items.map((item) => (item.branch === branch ? { ...item, preview: undefined } : item)),
-    );
+    const dropPreview = () =>
+      setCards((items) =>
+        items.map((item) => (item.branch === branch ? { ...item, preview: undefined } : item)),
+      );
+    // Opening a file or the editor changes nothing, so the diff being read stays (#256).
+    const keepsPreview = action === 'open' || action === 'diff';
+    if (!keepsPreview) dropPreview();
     try {
       const [updated] = await request(id, {
         branch,
@@ -72,8 +75,17 @@ export const ChangeCards = ({
         ...(action === 'cleanup' && ignored?.length ? { discardIgnored: true } : {}),
       });
       if (updated)
-        setCards((items) => items.map((item) => (item.branch === branch ? updated : item)));
+        setCards((items) =>
+          items.map((item) => {
+            if (item.branch !== branch) return item;
+            return keepsPreview && updated.version === version
+              ? { ...updated, preview: item.preview }
+              : updated;
+          }),
+        );
     } catch (reason) {
+      // A failed version check must not leave an old preview on screen.
+      dropPreview();
       setError(describeError(reason));
     } finally {
       setBusy(false);

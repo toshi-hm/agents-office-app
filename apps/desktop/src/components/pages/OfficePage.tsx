@@ -38,6 +38,7 @@ import { CommandPalette } from '../organisms/CommandPalette.tsx';
 import { AttachmentContext } from '../organisms/AttachmentBar.tsx';
 import { OfficeDialogs } from '../organisms/OfficeDialogs.tsx';
 import { PlanDraftsContext } from '../organisms/plan-drafts.ts';
+import { PresidentDraftProvider } from '../organisms/PresidentDraft.tsx';
 import { ReadResultsContext } from '../organisms/read-results.ts';
 import { ShortcutsModal } from '../organisms/ShortcutsModal.tsx';
 import { VoiceContext } from '../organisms/VoiceButton.tsx';
@@ -278,7 +279,9 @@ export const OfficePage = ({ bridge }: { bridge: TauriBridge }) => {
     <TemplateContext value={{ api, agents: snapshot?.agents ?? [], teams: snapshot?.teams ?? [] }}>
       <AttachmentContext value={attachments}>
         <PlanDraftsContext value={planDrafts}>
-          <ReadResultsContext value={readResults}>{page}</ReadResultsContext>
+          <ReadResultsContext value={readResults}>
+            <PresidentDraftProvider>{page}</PresidentDraftProvider>
+          </ReadResultsContext>
         </PlanDraftsContext>
       </AttachmentContext>
     </TemplateContext>

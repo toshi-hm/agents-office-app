@@ -428,6 +428,7 @@ test('a reservation missed while closed survives restart and waits for an explic
     try {
       expect(await office.scheduler.tick()).toBe(0);
       expect(office.db.requireSchedule(id).lastScheduledAt).toBe(at(1, 9, 1).toISOString());
+      expect(office.db.requireSchedule(id).lastError).toBeNull();
       expect(await office.scheduler.tick()).toBe(0);
       expect(office.sent).toHaveLength(0);
       await office.scheduler.runNow(id);
@@ -447,6 +448,33 @@ test('a reservation missed while closed survives restart and waits for an explic
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test.each([
+  { cause: 'sleep', blocked: null, reason: '予定の時刻から15分以上たったため' },
+  { cause: 'the cost limit', blocked: '費用の上限です。', reason: '費用の上限です。' },
+])(
+  'a reservation missed while open because of $cause is told with the reason (#252)',
+  async ({ blocked, reason }) => {
+    const db = openOfficeDb();
+    const office = setupScheduler(at(1, 8), { ...db, getBudgetBlockReason: () => blocked });
+    try {
+      const { id } = db.createReservation(reservation);
+      office.setClock(at(1, 9, 16));
+      expect(await office.scheduler.tick()).toBe(0);
+      const missedAt = at(1, 9, 16).toISOString();
+      expect(db.requireSchedule(id)).toMatchObject({
+        lastError: reason,
+        lastRunAt: missedAt,
+        lastScheduledAt: missedAt,
+      });
+      expect(await office.scheduler.tick()).toBe(0);
+      expect(office.sent).toHaveLength(0);
+    } finally {
+      office.scheduler.close();
+      db.close();
+    }
+  },
+);
 
 test('a reservation whose relay agent has left is still sent without that step (#155)', async () => {
   const office = setupScheduler(at(1, 8));
