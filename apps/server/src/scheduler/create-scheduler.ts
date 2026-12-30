@@ -97,10 +97,11 @@ export const createScheduler = ({
     db.listSchedules().some((current) => current.id === id && current.updatedAt === updatedAt);
 
   const deliver = async (schedule: TaskSchedule, at: Date, onTime: boolean): Promise<Task> => {
-    const reason = db.getBudgetBlockReason(schedule.agentId, at);
-    if (reason) throw new OfficeError(409, reason);
     let undo = async () => {};
     try {
+      // Manual sends rejected by the budget must record their reason like other send failures.
+      const reason = db.getBudgetBlockReason(schedule.agentId, at);
+      if (reason) throw new OfficeError(409, reason);
       const prepared = await prepareInTurn({
         ...schedule.settings,
         title: schedule.title,

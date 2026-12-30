@@ -1,4 +1,9 @@
 import { describe, expect, test } from 'bun:test';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import type { OfficeSnapshot } from '@agents-office-app/domain';
+import { createOfficeServer } from './server.ts';
 import { openOfficeDb } from './db/open-db.ts';
 import { updateSettings } from './http/routes/update-settings.ts';
 import { createRunner } from './runner/create-runner.ts';
@@ -161,6 +166,78 @@ describe('cost budget', () => {
       }
     } finally {
       db.close();
+    }
+  });
+
+  test('failed manual sends over budget record their reason through the HTTP API', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'budget-scheduler-'));
+    const dbPath = join(dir, 'office.sqlite');
+    const at = new Date();
+    const db = openOfficeDb(dbPath);
+    recordExecution(db, 'agent-demo', 4, at);
+    db.updateSettings({
+      costLimits: { dailyUsd: null, monthlyUsd: null, agentDailyUsd: { 'agent-demo': 4 } },
+    });
+    const weekly = db.createSchedule({
+      title: '定期',
+      prompt: '確認する',
+      agentId: 'agent-demo',
+      time: '09:00',
+      weekdays: [1],
+    });
+    const reservation = db.createReservation({
+      title: '予約',
+      prompt: '確認する',
+      agentId: 'agent-demo',
+      runAt: new Date(at.getTime() + 60_000).toISOString(),
+    });
+    db.close();
+    const server = createOfficeServer({
+      port: 0,
+      token: 'test',
+      dbPath,
+      demoStepMs: 5,
+      observer: { readProcesses: async () => '' },
+      schedules: { intervalMs: 0, now: () => at },
+    });
+    const api = (path: string, method = 'GET', body?: unknown) =>
+      fetch(server.baseUrl + '/api' + path, {
+        method,
+        headers: { Authorization: 'Bearer test', 'Content-Type': 'application/json' },
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      });
+    try {
+      for (const schedule of [weekly, reservation]) {
+        const blocked = await api(`/schedules/${schedule.id}/run`, 'POST');
+        expect(blocked.status).toBe(409);
+        const { error } = (await blocked.json()) as { error: string };
+        expect(error).toContain('社員の 1 日の費用上限 $4');
+        const snapshot = (await (await api('/snapshot')).json()) as OfficeSnapshot;
+        expect(snapshot.schedules?.find(({ id }) => id === schedule.id)).toMatchObject({
+          lastError: error,
+          lastRunAt: at.toISOString(),
+          lastScheduledAt: null,
+          lastTaskId: null,
+        });
+        expect(snapshot.tasks).toHaveLength(1);
+      }
+      expect(
+        (
+          await api('/settings', 'PATCH', {
+            costLimits: { dailyUsd: null, monthlyUsd: null, agentDailyUsd: { 'agent-demo': 10 } },
+          })
+        ).status,
+      ).toBe(200);
+      expect((await api(`/schedules/${weekly.id}/run`, 'POST')).status).toBe(201);
+      expect((await api(`/schedules/${reservation.id}/run`, 'POST')).status).toBe(201);
+      const snapshot = (await (await api('/snapshot')).json()) as OfficeSnapshot;
+      expect(snapshot.schedules).toMatchObject([
+        { id: weekly.id, lastError: null, lastScheduledAt: null },
+      ]);
+      expect(snapshot.tasks).toHaveLength(3);
+    } finally {
+      await server.close();
+      rmSync(dir, { recursive: true, force: true });
     }
   });
 
