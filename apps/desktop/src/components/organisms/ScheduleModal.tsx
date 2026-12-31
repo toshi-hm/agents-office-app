@@ -74,14 +74,18 @@ export const ScheduleModal = ({
   const project = projects.find(({ id }) => id === form.projectId);
   const update = (patch: Partial<ScheduleForm>) => setForm((current) => ({ ...current, ...patch }));
 
+  /** A new schedule being written, kept while an existing one is edited. */
+  const newDraft = useRef<ScheduleForm | null>(null);
   const startEditing = (schedule: TaskSchedule) => {
     if (editingId === schedule.id) return stopEditing();
+    if (editingId === null) newDraft.current = form;
     setEditingId(schedule.id);
     setForm(createScheduleForm(defaultAgentId, schedule, agentIds));
   };
   const stopEditing = () => {
     setEditingId(null);
-    setForm(createScheduleForm(defaultAgentId));
+    setForm(newDraft.current ?? createScheduleForm(defaultAgentId));
+    newDraft.current = null;
   };
 
   /** Row actions share the dialog's error line; the form stays as typed. Each row waits for its own. */

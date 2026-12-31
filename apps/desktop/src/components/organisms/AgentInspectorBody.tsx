@@ -132,7 +132,7 @@ export const AgentInspectorBody = ({
           agent={agent}
           busy={actions.isBusy(`assign:${agent.id}`)}
           onAssign={actions.assign}
-          onOpenTaskModal={actions.openTaskModal}
+          onOpenTaskModal={(agentId, quick) => actions.openTaskModal(agentId, undefined, quick)}
           voice={voiceOn('quick')}
           attachments={renderAttachments}
         />

@@ -160,3 +160,22 @@ test('a successful action with another version never keeps the previous preview'
   await app.click('差分を見る');
   expect(app.requests.at(-1)?.body).toMatchObject({ action: 'preview', version: 'v2' });
 });
+
+test('a worktree that cannot be read says why and leaves the others usable', async () => {
+  const broken = {
+    ...card,
+    branch: 'agents-office/moved',
+    files: [],
+    error: 'feature/x に切り替わっています',
+  };
+  app = await mountApp({
+    'GET /api/snapshot': () =>
+      snapshot({ tasks: [task('t1', { status: 'succeeded', projectId: 'project' })] }),
+    'GET /api/tasks/t1/changes': () => [broken, card],
+  });
+  await app.click('社員a1', '.sidebar');
+  const [first, second] = document.querySelectorAll('.change-card');
+  expect(first?.querySelector('[role=alert]')?.textContent).toContain('feature/x');
+  expect(first?.textContent).not.toContain('破棄');
+  expect(second?.textContent).toContain('元のブランチへマージ');
+});

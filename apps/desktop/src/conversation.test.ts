@@ -356,6 +356,15 @@ describe('speech bubbles', () => {
     expect(latestSpeech([log(1, { stream: 'stderr' })], 'working')).toBeNull();
   });
 
+  test.each([
+    ['user_id と task_id を直します', 'user_id と task_id を直します'],
+    ['MAX_SPEECH_CHARS は 2 * 3 * 4', 'MAX_SPEECH_CHARS は 2 * 3 * 4'],
+    ['9:00~10:00 と 11:00~12:00', '9:00~10:00 と 11:00~12:00'],
+    ['**user_id**を_強調_して~~消す~~', 'user_idを強調して消す'],
+  ])('drop emphasis marks but keep them inside names: %s', (text, expected) => {
+    expect(latestSpeech([log(1, { text })], 'working')?.text).toBe(expected);
+  });
+
   test('stay up longer for longer remarks, within limits', () => {
     expect(speechDurationMs('はい')).toBe(4000);
     expect(speechDurationMs('あ'.repeat(100))).toBe(10_000);

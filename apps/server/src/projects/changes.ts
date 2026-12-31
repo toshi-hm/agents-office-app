@@ -1,8 +1,8 @@
 import { isUtf8 } from 'node:buffer';
 import { existsSync } from 'node:fs';
-import { mkdtemp, realpath, rm, stat, writeFile } from 'node:fs/promises';
+import { copyFile, mkdtemp, realpath, rm, stat, utimes, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join, sep } from 'node:path';
+import { join, relative, sep } from 'node:path';
 import type { ChangeAction, ChangeSummary } from '@agents-office-app/domain';
 import { OfficeError } from '../db/error.ts';
 import { byteLength, headBytes } from '../text-bytes.ts';
@@ -33,13 +33,46 @@ const runRaw = async (cwd: string, args: string[], index?: string) => {
 const run = async (cwd: string, args: string[], index?: string) =>
   (await runRaw(cwd, args, index)).stdout.replace(/\n$/, '');
 
-// Build a snapshot without staging anything in the user's index.
+/** `git add` stops at a repository without a commit; say which one, and what to do about it. */
+const describeAddFailure = async (target: string, error: unknown): Promise<unknown> => {
+  for (const repository of await listNestedRepositories(target).catch(() => [])) {
+    const head = await gitAsync(['-C', repository, 'rev-parse', '-q', '--verify', 'HEAD']);
+    if (!head.success)
+      return new OfficeError(
+        409,
+        `${relative(target, repository)} は、まだコミットのない Git リポジトリのため、変更を確認できません。中の .git を取り除いてから、もう一度開いてください`,
+      );
+  }
+  return error;
+};
+
+/**
+ * Copies the worktree's index as a file. `write-tree` would lock it, and so fail, or make another
+ * git fail, whenever two run at once. Git trusts files older than the index without reading them,
+ * so the copy must not look newer than the original.
+ */
+const copyIndex = async (target: string, copy: string) => {
+  const path = await run(target, ['rev-parse', '--path-format=absolute', '--git-path', 'index']);
+  const { mtimeMs } = await stat(path);
+  await copyFile(path, copy);
+  const seconds = Math.floor(mtimeMs / 1000);
+  await utimes(copy, seconds, seconds);
+};
+
+/**
+ * Build a snapshot without staging anything in the user's index. It starts from what is staged
+ * there, not from HEAD: `git rm --cached` and `git add -f` leave no trace in the files themselves.
+ */
 export const snapshotWorktree = async (target: string) => {
   const dir = await mkdtemp(join(tmpdir(), 'office-index-'));
   try {
     const index = join(dir, 'index');
-    await run(target, ['read-tree', 'HEAD'], index);
-    await run(target, ['add', '-A'], index);
+    await copyIndex(target, index);
+    try {
+      await run(target, ['add', '-A'], index);
+    } catch (error) {
+      throw await describeAddFailure(target, error);
+    }
     return await run(target, ['write-tree'], index);
   } finally {
     await rm(dir, { recursive: true, force: true });
@@ -184,7 +217,7 @@ export const cleanupMergedWorktree = async (
 ): Promise<boolean> => {
   if (!existsSync(tree.target)) return true;
   // When Git sees a clean tree, let its normal remove operation guard late changes too.
-  const status = await run(tree.target, ['status', '--porcelain']);
+  const status = await run(tree.target, ['status', '--porcelain', '--untracked-files=normal']);
   const state = await inspectMergedCleanupState(tree);
   if (!state.safe) {
     throw new OfficeError(409, '作業ツリーに未マージの変更があるため削除できません');
@@ -233,6 +266,27 @@ export type ReviewChangesOptions = Readonly<{
   useMergeTreeCheck?: boolean;
 }>;
 
+/**
+ * Where the changes to review begin. Once the agent has merged a newer original branch into its
+ * own, what came from there is not the agent's work.
+ */
+const reviewBase = async (
+  { target, original, base, mergedCommit }: TaskWorktree,
+  head: string,
+  tree: string,
+) => {
+  // Changes up to the last merge are already in the original branch.
+  const reviewed = mergedCommit ?? base;
+  if (!original) return reviewed;
+  const shared = await gitAsync(['-C', target, 'merge-base', `refs/heads/${original}`, head]);
+  const newer = shared.stdout.trim();
+  if (!shared.success || !newer) return reviewed;
+  // With every commit in the original branch and nothing on top, what was done stays listed.
+  if (newer === head && tree === (await run(target, ['rev-parse', 'HEAD^{tree}']))) return reviewed;
+  const follows = await gitAsync(['-C', target, 'merge-base', '--is-ancestor', reviewed, newer]);
+  return follows.success ? newer : reviewed;
+};
+
 export const reviewChanges = async (
   tree: TaskWorktree,
   command?: ChangeAction,
@@ -241,8 +295,6 @@ export const reviewChanges = async (
   const { top, target, branch, original, base } = tree;
   const resolved =
     tree.resolved ?? (!options?.inUse && (await isStillMerged(tree)) ? 'merge' : undefined);
-  // Changes up to the last merge are already in the original branch.
-  const reviewed = tree.mergedCommit ?? base;
   const summary: ChangeSummary = {
     branch,
     original,
@@ -279,8 +331,13 @@ export const reviewChanges = async (
   }
   const git = (...args: string[]) => run(target, args);
   const source = (...args: string[]) => run(top, args);
+  const current = await git('branch', '--show-current');
+  if (current !== branch)
+    throw new OfficeError(
+      409,
+      `作業ツリーが ${current ? `ブランチ ${current}` : '特定のコミット'} に切り替わっているため、変更を確認できません。${branch} に戻してから、もう一度開いてください`,
+    );
   if (
-    (await git('branch', '--show-current')) !== branch ||
     (await realpath(await git('rev-parse', '--show-toplevel'))) !== (await realpath(target)) ||
     (await git('rev-parse', '--path-format=absolute', '--git-common-dir')) !==
       (await source('rev-parse', '--path-format=absolute', '--git-common-dir'))
@@ -288,6 +345,7 @@ export const reviewChanges = async (
     throw new OfficeError(409, '作業ツリーが変更されています');
   const head = await git('rev-parse', 'HEAD');
   const hash = await snapshotWorktree(target);
+  const reviewed = await reviewBase(tree, head, hash);
   summary.version = [head, hash, await git('write-tree')].join(':');
   const stats = await git('diff', '--numstat', '-z', '--no-renames', reviewed, hash, '--');
   const binaryFiles = new Set<string>();

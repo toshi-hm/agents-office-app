@@ -68,7 +68,7 @@ export const listNestedRepositories = async (target: string): Promise<string[]> 
  */
 export const hasUnsavedWork = async (repository: string): Promise<boolean> => {
   const [status, unpublished] = await Promise.all([
-    gitAsync(['-C', repository, 'status', '--porcelain', '--ignored']),
+    gitAsync(['-C', repository, 'status', '--porcelain', '--untracked-files=normal', '--ignored']),
     gitAsync([
       '-C',
       repository,

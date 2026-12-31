@@ -793,3 +793,66 @@ describe('choosing a project for later requests (#238)', () => {
     expect(app.text()).toContain('・企画');
   });
 });
+
+describe('what was already written survives a change of form', () => {
+  test('specifying a quick request in detail carries it over, and sending it empties the quick form', async () => {
+    const created = task('t9', { agentId: 'p1', title: '資料を作る', prompt: '資料を作る' });
+    await open(snapshot(), { 'POST /api/tasks': () => ({ task: created }) });
+    await app.type('社長さんへの依頼内容', '資料を作る');
+    await app.click('詳しく指定する');
+    expect(dialogText().value).toBe('資料を作る');
+
+    // Going back without sending keeps it where it was.
+    await press('Escape');
+    expect(app.field('社長さんへの依頼内容').value).toBe('資料を作る');
+
+    await app.click('詳しく指定する');
+    await app.click('依頼する', '[role=dialog]');
+    expect(sent('POST /api/tasks')).toMatchObject([{ prompt: '資料を作る', agentId: 'p1' }]);
+    await press('Escape');
+    expect(app.field('社長さんへの依頼内容').value).toBe('');
+  });
+
+  test('editing a schedule or a project keeps the new one being written', async () => {
+    const project = { id: 'j1', name: '既存', directories: [], useWorktree: false };
+    await open(
+      snapshot({
+        schedules: [
+          {
+            id: 's1',
+            title: '朝の確認',
+            prompt: '朝の確認をする',
+            agentId: 'a1',
+            time: '09:00',
+            weekdays: [1],
+            enabled: true,
+            runAt: null,
+            lastRunAt: null,
+            lastTaskId: null,
+            missedNoticedAt: null,
+          } as unknown as TaskSchedule,
+        ],
+        projects: [project] as unknown as OfficeSnapshot['projects'],
+      }),
+    );
+    await app.click('定期依頼', '.titlebar');
+    await write(dialogText(), '書きかけの依頼');
+    const edit = (name: string) =>
+      app.step(() =>
+        document.querySelector<HTMLButtonElement>(`[aria-label="「${name}」を編集"]`)!.click(),
+      );
+    await edit('朝の確認');
+    expect(dialogText().value).toBe('朝の確認をする');
+    await app.click('編集をやめる', '[role=dialog]');
+    expect(dialogText().value).toBe('書きかけの依頼');
+    await press('Escape');
+
+    await app.click('プロジェクト', '.titlebar');
+    const name = () => document.querySelector<HTMLInputElement>('[role=dialog] [data-autofocus]')!;
+    await write(name(), '書きかけの名前');
+    await edit('既存');
+    expect(name().value).toBe('既存');
+    await app.click('編集をやめる', '[role=dialog]');
+    expect(name().value).toBe('書きかけの名前');
+  });
+});

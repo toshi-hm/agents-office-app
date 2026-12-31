@@ -16,6 +16,7 @@ import type { QuickDraft, QuickDraftState } from './quick-draft.ts';
 import { ProjectSelectField } from './ProjectSelectField.tsx';
 import { RelayStepsField } from './RelayStepsField.tsx';
 import type { VoiceSlot } from './voice-slot.ts';
+import type { QuickRequest } from '../../domain/shell/ui-state.ts';
 
 /** One text box that hands the agent a task with its default settings. */
 export const QuickTaskForm = ({
@@ -41,7 +42,7 @@ export const QuickTaskForm = ({
     projectId?: string,
     relay?: readonly RelayStep[],
   ) => Promise<boolean>;
-  onOpenTaskModal: (agentId: string) => void;
+  onOpenTaskModal: (agentId: string, quick: QuickRequest) => void;
   voice: VoiceSlot;
   templates?: (
     insert: (text: string, agentId: string | null, relay: readonly RelayStep[]) => void,
@@ -69,6 +70,16 @@ export const QuickTaskForm = ({
   );
   const [attaching, setAttaching] = useState(false);
   const { project, value: selectedProjectId } = resolveProjectSelection(projects, projectId);
+  /**
+   * Only what was sent: anything added meanwhile is for the next request.
+   * The project stays: the next request usually belongs to the same one.
+   */
+  const dropSent = () =>
+    setDraft((current) => ({
+      ...current,
+      ...(current.prompt === prompt && current.relay === relay ? { prompt: '', relay: [] } : {}),
+      ...(current.attached === attached ? { attached: [] } : {}),
+    }));
   const submit = async (event?: FormEvent) => {
     event?.preventDefault();
     if (!prompt.trim() || busy || speaking || attaching || !isRelayComplete(relay)) return;
@@ -80,13 +91,7 @@ export const QuickTaskForm = ({
         relay.length ? relay : undefined,
       )
     ) {
-      // Only what was sent: anything added meanwhile is for the next request.
-      // The project stays: the next request usually belongs to the same one.
-      setDraft((current) => ({
-        ...current,
-        ...(current.prompt === prompt && current.relay === relay ? { prompt: '', relay: [] } : {}),
-        ...(current.attached === attached ? { attached: [] } : {}),
-      }));
+      dropSent();
     }
   };
   return (
@@ -127,7 +132,20 @@ export const QuickTaskForm = ({
       )}
       <ProjectSelectField projects={projects} value={selectedProjectId} onChange={setProjectId} />
       <div className="button-row button-row--between">
-        <button type="button" className="link" onClick={() => onOpenTaskModal(agent.id)}>
+        <button
+          type="button"
+          className="link"
+          disabled={busy || speaking || attaching}
+          onClick={() =>
+            onOpenTaskModal(agent.id, {
+              prompt,
+              relay,
+              projectId: project?.id ?? '',
+              attached,
+              onSent: dropSent,
+            })
+          }
+        >
           詳しく指定する
         </button>
         <div className="button-row">

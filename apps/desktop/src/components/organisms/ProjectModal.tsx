@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { FolderSearch, GitBranch, Pencil, Plus, Trash2, X } from 'lucide-react';
 import type { CreateProjectInput, Project, UpdateProjectInput } from '@agents-office-app/domain';
 import { useDialogForm } from '../../application/hooks/useDialogForm.ts';
@@ -53,8 +53,11 @@ export const ProjectModal = ({
     );
     setDraft('');
   };
+  /** A new project being written, kept while an existing one is edited. */
+  const newDraft = useRef({ form: EMPTY, directory: '' });
   const startEditing = (project: Project) => {
     if (editingId === project.id) return stopEditing();
+    if (editingId === null) newDraft.current = { form, directory: draft };
     setEditingId(project.id);
     // A path typed for another project must not end up in this one.
     setDraft('');
@@ -66,8 +69,9 @@ export const ProjectModal = ({
   };
   const stopEditing = () => {
     setEditingId(null);
-    setForm(EMPTY);
-    setDraft('');
+    setForm(newDraft.current.form);
+    setDraft(newDraft.current.directory);
+    newDraft.current = { form: EMPTY, directory: '' };
   };
   const save = () =>
     run(async () => {

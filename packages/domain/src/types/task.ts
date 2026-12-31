@@ -85,6 +85,8 @@ export type ChangeSummary = {
   ignored?: string[];
   /** True when a merged worktree and its dedicated branch have been removed from disk. */
   worktreeDeleted?: boolean;
+  /** Why this worktree could not be read; nothing else but the branches is set then. */
+  error?: string;
 };
 
 export type ChangeAction = {
