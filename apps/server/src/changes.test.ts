@@ -1044,3 +1044,78 @@ test('work held only by a submodule keeps its merged worktree (#249)', async () 
   expect(await reviewChanges(tree)).toMatchObject({ canCleanup: false });
   expect(existsSync(sub)).toBe(true);
 });
+
+test('one repository on another branch does not hide the others, and says where it is', async () => {
+  const db = openOfficeDb();
+  try {
+    const repos = [await initRepo(), await initRepo()];
+    const [moved, kept] = (await checkoutWorktrees(repos, join(root, 'trees'))).worktrees;
+    const { id } = db.createTask({ title: 't', prompt: 'p', agentId: 'agent-demo' });
+    db.saveWorktrees(id, [moved!, kept!]);
+    await git(moved!.target, 'switch', '-c', 'feature/x');
+    await writeFile(join(kept!.target, 'a'), 'changed\n');
+    db.finishTask(id, 'succeeded', 'done');
+    const cards = await taskChanges(id, new Request('http://localhost'), {
+      db,
+      requireOpen: () => {},
+    });
+    const cardOf = (branch: string) => cards.find((card) => card.branch === branch);
+    expect(cardOf(moved!.branch)).toMatchObject({ files: [], version: '' });
+    expect(cardOf(moved!.branch)?.error).toContain('feature/x');
+    expect(cardOf(kept!.branch)?.files).toEqual(['a']);
+    expect(cardOf(kept!.branch)?.error).toBeUndefined();
+  } finally {
+    db.close();
+  }
+});
+
+test('what is only staged is reviewed and merged: untracking a file and adding an ignored one', async () => {
+  const repo = await initRepo();
+  await writeFile(join(repo, 'built.js'), 'built\n');
+  await git(repo, 'add', 'built.js');
+  await git(repo, 'commit', '-m', 'built');
+  const tree = (await checkoutWorktrees([repo], join(root, 'trees'))).worktrees[0]!;
+  await writeFile(join(tree.target, '.gitignore'), 'built.js\nforced.js\n');
+  await git(tree.target, 'rm', '--cached', 'built.js');
+  await writeFile(join(tree.target, 'forced.js'), 'forced\n');
+  await git(tree.target, 'add', '-f', 'forced.js');
+  const before = await git(tree.target, 'status', '--porcelain');
+
+  const card = await reviewChanges(tree);
+  expect(card.files).toEqual(['.gitignore', 'built.js', 'forced.js']);
+  expect(await git(tree.target, 'status', '--porcelain')).toBe(before);
+  const merged = await reviewChanges(tree, { ...card, action: 'merge' });
+  expect((await git(repo, 'ls-files')).trim().split('\n')).toEqual([
+    '.gitignore',
+    'a',
+    'forced.js',
+  ]);
+  // The untracked file is ignored now, so deleting asks about it.
+  expect(merged.ignored).toEqual(['built.js']);
+});
+
+test('changes merged in from a newer original branch are not shown as the agent work', async () => {
+  const tree = await setup();
+  await writeFile(join(tree.top, 'upstream'), 'theirs\n');
+  await git(tree.top, 'add', '.');
+  await git(tree.top, 'commit', '-m', 'upstream');
+  await git(tree.target, 'merge', 'main');
+  await writeFile(join(tree.target, 'mine'), 'mine\n');
+  expect((await reviewChanges(tree)).files).toEqual(['mine']);
+  await git(tree.target, 'add', '.');
+  await git(tree.target, 'commit', '-m', 'mine');
+  const card = await reviewChanges(tree);
+  expect(card).toMatchObject({ files: ['mine'], additions: 1 });
+  const { preview } = await reviewChanges(tree, { ...card, action: 'preview' });
+  expect(preview?.files.map(({ file }) => file)).toEqual(['mine']);
+  await reviewChanges(tree, { ...card, action: 'merge' });
+  expect((await git(tree.top, 'ls-files')).trim().split('\n')).toEqual(['a', 'mine', 'upstream']);
+});
+
+test('a repository without a commit is named, with what to do about it', async () => {
+  const tree = await setup();
+  await mkdir(join(tree.target, 'app'));
+  await git(join(tree.target, 'app'), 'init');
+  await writeFile(join(tree.target, 'app', 'index.js'), 'x\n');
+  await expectOfficeError(reviewChanges(tree), 409, 'app は、まだコミットのない Git リポジトリ');
+});

@@ -114,7 +114,14 @@ const readDirty = async (target: string, mergedCommit?: string): Promise<boolean
       return true;
     }
   }
-  const status = await gitAsync(['-C', target, 'status', '--porcelain']);
+  // Said outright: with `status.showUntrackedFiles=no` new files would count as nothing to lose.
+  const status = await gitAsync([
+    '-C',
+    target,
+    'status',
+    '--porcelain',
+    '--untracked-files=normal',
+  ]);
   return !status.success || status.stdout.trim().length > 0;
 };
 
@@ -565,10 +572,11 @@ export const deleteProjectWorktree = async (
     // A different editor/process can change the tree while we are waiting for the earlier list.
     // Recheck the current branch and any unmerged or ignored work immediately before removal.
     const branch = await gitAsync(['-C', found.target, 'branch', '--show-current']);
-    if (!branch.success || branch.stdout.trim() !== found.branch) {
-      throw new OfficeError(409, '作業ツリーが変更されています');
-    }
-    if (!force && found.resolved === 'merge' && found.mergedCommit) {
+    if (!branch.success) throw new OfficeError(409, '作業ツリーが変更されています');
+    // An agent may have moved on to a branch of its own. That branch stays in the repository, and
+    // commits on none are counted in `ahead`, so the worktree can go like any other.
+    const switched = branch.stdout.trim() !== found.branch;
+    if (!force && !switched && found.resolved === 'merge' && found.mergedCommit) {
       // A squash-merged snapshot can look dirty to git even when it is safe. Use the existing
       // merged cleanup, which verifies the current snapshot/index/branch and deletes its ref by CAS.
       await cleanupMergedWorktree({ ...found, base: '' });
@@ -629,7 +637,12 @@ export const deleteProjectWorktree = async (
         `refs/heads/${found.branch}`,
       ]);
       if (exists.success) {
-        if (expectedHead) {
+        if (switched) {
+          // Nobody was told what the dedicated branch holds, so it goes only when that is nothing.
+          if ((await countUnreachableCommits(found.top, found.branch)) === 0) {
+            await deleteUnattachedBranch(found.top, found.branch, exists.stdout.trim());
+          }
+        } else if (expectedHead) {
           await deleteUnattachedBranch(found.top, found.branch, expectedHead);
         } else {
           const deleted = await gitAsync(['-C', found.top, 'branch', '-D', found.branch]);

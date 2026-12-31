@@ -24,6 +24,7 @@ import {
   retargetTaskForm,
 } from '../../domain/task/task-form.ts';
 import type { TaskForm } from '../../domain/task/task-form.ts';
+import type { QuickRequest } from '../../domain/shell/ui-state.ts';
 import { RelayStepsField } from '../molecules/RelayStepsField.tsx';
 import { TaskReservationField } from '../molecules/TaskReservationField.tsx';
 import { TaskAssigneeField } from '../molecules/TaskAssigneeField.tsx';
@@ -41,7 +42,8 @@ export const TaskModal = ({
   onReserve,
   onClose,
   initialForm,
-  initialAttachments = [],
+  quick,
+  initialAttachments = quick?.attached ?? [],
 }: {
   snapshot: OfficeSnapshot;
   agentId: string;
@@ -52,7 +54,9 @@ export const TaskModal = ({
   onClose: () => void;
   /** Saved request settings; omitted for the usual fresh form. */
   initialForm?: Partial<TaskForm>;
-  /** For tests; starts empty in the app. */
+  /** What was already written in a quick form. */
+  quick?: Omit<QuickRequest, 'onSent'> | undefined;
+  /** For tests; otherwise what the quick form had. */
   initialAttachments?: readonly string[];
 }) => {
   const templateContext = useContext(TemplateContext);
@@ -62,6 +66,7 @@ export const TaskModal = ({
   const [initial] = useState(() => splitAttachments(initialForm?.prompt ?? ''));
   const [form, setForm] = useState(() => ({
     ...createTaskForm(find(agentId)),
+    ...(quick ? { prompt: quick.prompt, relay: quick.relay, projectId: quick.projectId } : {}),
     ...initialForm,
     ...(initialForm ? { prompt: initial.prompt } : {}),
   }));

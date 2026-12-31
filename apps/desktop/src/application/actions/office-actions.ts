@@ -5,6 +5,7 @@ import type {
   Task,
 } from '@agents-office-app/domain';
 import type { DemoKind, OfficeRepository } from '../../domain/ports/office-repository.ts';
+import type { QuickRequest } from '../../domain/shell/ui-state.ts';
 
 /** User intents shared across full and mini office pages/organisms. `isBusy` guards double submission. */
 export type OfficeActions = Readonly<{
@@ -31,7 +32,8 @@ export type OfficeActions = Readonly<{
     projectId?: string,
     relay?: readonly RelayStep[],
   ) => Promise<boolean>;
-  openTaskModal: (agentId?: string, source?: Task) => void;
+  /** `quick` carries over what was written in a quick form. */
+  openTaskModal: (agentId?: string, source?: Task, quick?: QuickRequest) => void;
   openAgentModal: (agentId?: string) => void;
   openSettingsModal: () => void;
   openWorktreesModal: (projectId: string, focusTarget?: string) => void;

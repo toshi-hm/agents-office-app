@@ -4,6 +4,7 @@ import {
   mkdirSync,
   readFileSync,
   readdirSync,
+  statSync,
   writeFileSync,
 } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -94,12 +95,23 @@ export const createProfileStore = (root: string) => {
     return [...new Set(changed)];
   };
 
-  const listFiles = (folder: string, directory: string): readonly string[] =>
-    readdirSync(join(folder, directory))
+  /**
+   * With more files than fit, those every profile starts with come first (lessons and the user's
+   * feedback among them), then the ones written last.
+   */
+  const listFiles = (agent: Agent, folder: string, directory: string): readonly string[] => {
+    const initial = initialProfile(agent);
+    return readdirSync(join(folder, directory))
       .filter((name) => name.endsWith('.md'))
-      .sort()
+      .map((name) => {
+        const file = `${directory}/${name}`;
+        return { file, rank: file in initial ? Infinity : statSync(join(folder, file)).mtimeMs };
+      })
+      .sort((a, b) => (a.rank === b.rank ? 0 : b.rank - a.rank))
       .slice(0, FILES_PER_DIRECTORY)
-      .map((name) => `${directory}/${name}`);
+      .map(({ file }) => file)
+      .sort();
+  };
 
   /**
    * The profile as it is put in front of a session, within about `maxBytes`. AGENTS.md gets up to
@@ -107,8 +119,8 @@ export const createProfileStore = (root: string) => {
    */
   const read = (agent: Agent, maxBytes = PROFILE_BYTES): string => {
     const folder = ensure(agent);
-    const soul = listFiles(folder, 'soul');
-    const memory = listFiles(folder, 'memory');
+    const soul = listFiles(agent, folder, 'soul');
+    const memory = listFiles(agent, folder, 'memory');
     const budget = Math.max(
       0,
       maxBytes - ROLE_BYTES - HEADING_BYTES * (soul.length + memory.length + 3),

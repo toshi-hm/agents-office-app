@@ -270,6 +270,83 @@ describe('project worktree management', () => {
     }
   });
 
+  const withTree = async (
+    check: (context: {
+      repo: string;
+      tree: Awaited<ReturnType<typeof checkoutWorktrees>>['worktrees'][number];
+      list: () => ReturnType<typeof listProjectWorktrees>;
+      remove: (force?: boolean) => Promise<void>;
+    }) => Promise<void>,
+  ) => {
+    const db = openOfficeDb();
+    try {
+      const { repo, treesDir } = await initRepo();
+      const project = await db.createProject({ name: 'p', directories: [repo], useWorktree: true });
+      const tree = (await checkoutWorktrees([repo], treesDir)).worktrees[0]!;
+      const { id } = db.createTask({
+        title: 't',
+        prompt: 'p',
+        agentId: 'agent-demo',
+        projectId: project.id,
+        workspacePath: tree.target,
+      });
+      db.saveWorktrees(id, [tree]);
+      db.finishTask(id, 'succeeded', 'done');
+      await check({
+        repo,
+        tree,
+        list: () => listProjectWorktrees(project, db.listTasksForWorktrees(), db.worktreesInUse),
+        remove: (force = false) =>
+          deleteProjectWorktree(
+            project,
+            tree.target,
+            db.listTasksForWorktrees(),
+            db.worktreesInUse,
+            db.markWorktreeDiscarded,
+            force,
+          ),
+      });
+    } finally {
+      db.close();
+    }
+  };
+
+  test('counts new files as work to lose even when git is set not to show them', () =>
+    withTree(async ({ tree, list, remove }) => {
+      await git(tree.target, 'config', 'status.showUntrackedFiles', 'no');
+      await writeFile(join(tree.target, 'new.txt'), 'only here');
+      expect((await list())[0]!.dirty).toBe(true);
+      await expect(remove()).rejects.toThrow('未コミットの変更');
+      expect(existsSync(join(tree.target, 'new.txt'))).toBe(true);
+      await remove(true);
+      expect(existsSync(tree.target)).toBe(false);
+    }));
+
+  test('deletes a worktree the agent moved to a branch of its own, keeping that branch', () =>
+    withTree(async ({ repo, tree, list, remove }) => {
+      await git(tree.target, 'switch', '-c', 'feature/x');
+      await writeFile(join(tree.target, 'new.txt'), 'x');
+      await git(tree.target, 'add', '.');
+      await git(tree.target, 'commit', '-m', 'work');
+      expect((await list())[0]!.ahead).toBe(1);
+      await expect(remove()).rejects.toThrow('未マージのコミット');
+      await remove(true);
+      expect(existsSync(tree.target)).toBe(false);
+      expect(await git(repo, 'branch', '--list', 'feature/x')).toContain('feature/x');
+      expect((await git(repo, 'branch', '--list', tree.branch)).trim()).toBe('');
+    }));
+
+  test('keeps the dedicated branch when only it holds commits and another one is checked out', () =>
+    withTree(async ({ repo, tree, remove }) => {
+      await writeFile(join(tree.target, 'new.txt'), 'x');
+      await git(tree.target, 'add', '.');
+      await git(tree.target, 'commit', '-m', 'work nobody was told about');
+      await git(tree.target, 'switch', '-c', 'other', 'main');
+      await remove();
+      expect(existsSync(tree.target)).toBe(false);
+      expect(await git(repo, 'branch', '--list', tree.branch)).toContain(tree.branch);
+    }));
+
   test('deletes a worktree with an unknown original branch when every commit is on another branch (#133)', async () => {
     const db = openOfficeDb();
     try {

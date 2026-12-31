@@ -52,11 +52,18 @@ export const OfficeDialogs = ({
         // Merely looking at an agent does not address it: only an explicit choice does.
         agentId={getDefaultTargetAgentId(snapshot.agents, modal.agentId ?? null)}
         initialForm={modal.initialForm}
+        quick={modal.quick}
         canBrowse={bridge.isNative}
         onPickDirectory={pickDirectory}
         onClose={context.close}
-        onSubmit={submitTask}
-        onReserve={reserveTask}
+        onSubmit={async (input) => {
+          await submitTask(input);
+          modal.quick?.onSent();
+        }}
+        onReserve={async (input) => {
+          await reserveTask(input);
+          modal.quick?.onSent();
+        }}
       />
     );
   }

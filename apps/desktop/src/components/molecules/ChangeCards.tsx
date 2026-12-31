@@ -96,7 +96,14 @@ export const ChangeCards = ({
       {cards.map((card, index) => (
         <section className="change-card" key={card.branch}>
           <strong>{card.branch}</strong>
-          {card.resolved ? (
+          {card.error ? (
+            <div role="alert">
+              {card.error}{' '}
+              <button type="button" className="button" onClick={() => reload((n) => n + 1)}>
+                再読み込み
+              </button>
+            </div>
+          ) : card.resolved ? (
             <>
               <p>
                 {card.resolved === 'merge'

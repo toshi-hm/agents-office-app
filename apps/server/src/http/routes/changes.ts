@@ -1,4 +1,4 @@
-import type { ChangeAction } from '@agents-office-app/domain';
+import type { ChangeAction, ChangeSummary } from '@agents-office-app/domain';
 import { OfficeError } from '../../db/error.ts';
 import { canonicalPath } from '../../db/tasks.ts';
 import { reviewChanges } from '../../projects/changes.ts';
@@ -54,7 +54,21 @@ export const taskChanges = async (
   if (!command)
     return Promise.all(
       trees.map((tree) =>
-        reviewChanges(tree, undefined, { inUse: db.worktreesInUse(tree.target) }),
+        // One repository that cannot be read must not hide the others of the same request.
+        reviewChanges(tree, undefined, { inUse: db.worktreesInUse(tree.target) }).catch(
+          (error: unknown): ChangeSummary => {
+            if (!(error instanceof OfficeError)) console.error('[changes]', error);
+            return {
+              branch: tree.branch,
+              original: tree.original,
+              version: '',
+              files: [],
+              additions: 0,
+              deletions: 0,
+              error: error instanceof OfficeError ? error.message : '変更を読み込めませんでした',
+            };
+          },
+        ),
       ),
     );
   checkReviewIdle(id, db);

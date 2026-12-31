@@ -42,7 +42,7 @@ export const OfficeOverviewPanel = ({
           agent={president}
           busy={actions.isBusy(`assign:${president.id}`)}
           onAssign={actions.assign}
-          onOpenTaskModal={actions.openTaskModal}
+          onOpenTaskModal={(agentId, quick) => actions.openTaskModal(agentId, undefined, quick)}
           voice={renderVoice}
           agents={snapshot.agents}
           teams={snapshot.teams}
