@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { ChangeAction, Task } from '@agents-office-app/domain';
 import { checkoutWorktrees, gitAsync } from './projects/git.ts';
-import { reviewChanges } from './projects/changes.ts';
+import { reviewChanges, snapshotWorktree } from './projects/changes.ts';
 import { OfficeError } from './db/error.ts';
 import { openOfficeDb } from './db/open-db.ts';
 import { taskChanges } from './http/routes/changes.ts';
@@ -1118,4 +1118,26 @@ test('a repository without a commit is named, with what to do about it', async (
   await git(join(tree.target, 'app'), 'init');
   await writeFile(join(tree.target, 'app', 'index.js'), 'x\n');
   await expectOfficeError(reviewChanges(tree), 409, 'app は、まだコミットのない Git リポジトリ');
+});
+
+test('a snapshot neither waits for nor blocks another git using the same index', async () => {
+  const tree = await setup();
+  const { stdout } = await gitAsync(['-C', tree.target, 'rev-parse', '--git-path', 'index']);
+  const lock = `${stdout.trim()}.lock`;
+  await writeFile(join(tree.target, 'a'), 'after!\n');
+  await writeFile(lock, '');
+  const hash = await snapshotWorktree(tree.target);
+  await rm(lock);
+  expect(await git(tree.target, 'show', `${hash}:a`)).toBe('after!\n');
+});
+
+test('a snapshot sees a change of the same size made right after staging', async () => {
+  const tree = await setup();
+  for (let index = 0; index < 10; index += 1) {
+    await writeFile(join(tree.target, 'a'), `one ${index}\n`);
+    await git(tree.target, 'add', 'a');
+    await writeFile(join(tree.target, 'a'), `two ${index}\n`);
+    const hash = await snapshotWorktree(tree.target);
+    expect(await git(tree.target, 'show', `${hash}:a`)).toBe(`two ${index}\n`);
+  }
 });

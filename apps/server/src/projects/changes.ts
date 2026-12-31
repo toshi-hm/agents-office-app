@@ -1,6 +1,6 @@
 import { isUtf8 } from 'node:buffer';
 import { existsSync } from 'node:fs';
-import { mkdtemp, realpath, rm, stat, writeFile } from 'node:fs/promises';
+import { copyFile, mkdtemp, realpath, rm, stat, utimes, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, relative, sep } from 'node:path';
 import type { ChangeAction, ChangeSummary } from '@agents-office-app/domain';
@@ -47,6 +47,19 @@ const describeAddFailure = async (target: string, error: unknown): Promise<unkno
 };
 
 /**
+ * Copies the worktree's index as a file. `write-tree` would lock it, and so fail, or make another
+ * git fail, whenever two run at once. Git trusts files older than the index without reading them,
+ * so the copy must not look newer than the original.
+ */
+const copyIndex = async (target: string, copy: string) => {
+  const path = await run(target, ['rev-parse', '--path-format=absolute', '--git-path', 'index']);
+  const { mtimeMs } = await stat(path);
+  await copyFile(path, copy);
+  const seconds = Math.floor(mtimeMs / 1000);
+  await utimes(copy, seconds, seconds);
+};
+
+/**
  * Build a snapshot without staging anything in the user's index. It starts from what is staged
  * there, not from HEAD: `git rm --cached` and `git add -f` leave no trace in the files themselves.
  */
@@ -54,7 +67,7 @@ export const snapshotWorktree = async (target: string) => {
   const dir = await mkdtemp(join(tmpdir(), 'office-index-'));
   try {
     const index = join(dir, 'index');
-    await run(target, ['read-tree', await run(target, ['write-tree'])], index);
+    await copyIndex(target, index);
     try {
       await run(target, ['add', '-A'], index);
     } catch (error) {
