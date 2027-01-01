@@ -12,6 +12,7 @@ import { SubtaskList } from '../molecules/SubtaskList.tsx';
 import { TaskSummary } from '../molecules/TaskSummary.tsx';
 import { ChangeCards } from '../molecules/ChangeCards.tsx';
 import { TaskConversation } from './TaskConversation.tsx';
+import { KeptDraft } from './KeptDraft.tsx';
 import { LiveTaskTiming } from './LiveTaskTiming.tsx';
 import { renderAttachments } from './AttachmentBar.tsx';
 import { renderVoice } from './VoiceButton.tsx';
@@ -121,7 +122,7 @@ export const CurrentTaskCard = ({
               <br />
               {formatUsage(runs.filter((run) => run.finishedAt))}
             </p>
-            <SubtaskList subtasks={subtasks} agents={agents} onSelectAgent={actions.select} />
+            <SubtaskList subtasks={subtasks} agents={agents} onOpenTask={actions.openTask} />
           </div>
           {/* Each key resets its own state when another request opens; siblings must not share one. */}
           <TaskConversation
@@ -150,15 +151,19 @@ export const CurrentTaskCard = ({
                   : '社員どうしの依頼には追加の指示を送れません'}
             </p>
           ) : (
-            <ChatComposer
-              key={`composer:${task.id}`}
-              busy={actions.isBusy(`instruct:${task.id}`)}
-              voice={voice}
-              workspacePath={task.workspacePath}
-              attachments={renderAttachments}
-              onSend={(prompt) => actions.instructTask(task.id, prompt)}
-              onDraft={() => onHoldTask?.(task.id)}
-            />
+            <KeptDraft key={`composer:${task.id}`} id={`reply:${task.id}`}>
+              {(draft) => (
+                <ChatComposer
+                  busy={actions.isBusy(`instruct:${task.id}`)}
+                  voice={voice}
+                  workspacePath={task.workspacePath}
+                  attachments={renderAttachments}
+                  onSend={(prompt) => actions.instructTask(task.id, prompt)}
+                  onDraft={() => onHoldTask?.(task.id)}
+                  keptDraft={draft}
+                />
+              )}
+            </KeptDraft>
           )}
         </>
       ) : loading ? (

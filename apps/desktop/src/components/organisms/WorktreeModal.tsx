@@ -58,6 +58,7 @@ export const WorktreeModal = ({
   const [prUrls, setPrUrls] = useState<Readonly<Record<string, string>>>({});
   const [staleDays, setStaleDays] = useState(7);
   const [revision, setRevision] = useState(0);
+  const shownProjectRef = useRef(projectId);
   const listRef = useRef<HTMLUListElement>(null);
 
   const selectedProject = projects.find((project) => project.id === projectId) ?? null;
@@ -139,7 +140,9 @@ export const WorktreeModal = ({
     // The server may refuse because the worktree changed after it was listed (#100). Refresh the
     // rows while keeping the error shown, so the next confirm names what the deletion would lose.
     try {
-      setWorktrees(await api.listProjectWorktrees(projectId));
+      const items = await api.listProjectWorktrees(projectId);
+      // Another project may have been chosen meanwhile (#284).
+      if (shownProjectRef.current === projectId) setWorktrees(items);
     } catch {
       // Keep the delete error; the person can still reload by hand.
     }
@@ -200,6 +203,7 @@ export const WorktreeModal = ({
             disabled={loading || busyTarget !== null}
             onChange={(event) => {
               setProjectId(event.currentTarget.value);
+              shownProjectRef.current = event.currentTarget.value;
               // Another project's rows must not stay under this one's name (#191).
               setWorktrees([]);
             }}

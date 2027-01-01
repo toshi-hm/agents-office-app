@@ -1,10 +1,13 @@
-import { useEffect, useEffectEvent, useState } from 'react';
+import { useCallback, useEffect, useEffectEvent, useState } from 'react';
 import { INSTRUCTION_PROMPT_LIMIT } from '@agents-office-app/domain';
 import { SendHorizontal } from 'lucide-react';
 import { replaceSpeech } from '../../domain/task/append-speech.ts';
 import { appendAttachments, promptLengthWithAttachments } from '../../domain/task/attachments.ts';
+import { EMPTY_QUICK_DRAFT } from '../../domain/task/quick-draft.ts';
+import type { QuickDraft } from '../../domain/task/quick-draft.ts';
 import { PromptLengthHint } from '../atoms/PromptLengthHint.tsx';
 import type { AttachmentSlot } from './attachment-slot.ts';
+import type { QuickDraftState } from './quick-draft.ts';
 import type { VoiceSlot } from './voice-slot.ts';
 
 /** The reply box under a conversation. Enter adds a line (safe with Japanese input); ⌘Enter sends. */
@@ -17,6 +20,7 @@ export const ChatComposer = ({
   workspacePath = '',
   initialPrompt = '',
   initialAttachments = [],
+  keptDraft,
 }: {
   busy: boolean;
   onSend: (prompt: string) => Promise<boolean>;
@@ -31,10 +35,23 @@ export const ChatComposer = ({
   initialPrompt?: string;
   /** For tests; starts empty in the app. */
   initialAttachments?: readonly string[];
+  /** Where the draft lives when it must outlast this box; without it, the box holds it. */
+  keptDraft?: QuickDraftState | undefined;
 }) => {
-  const [prompt, setPrompt] = useState(initialPrompt);
+  const ownDraft = useState<QuickDraft>({
+    ...EMPTY_QUICK_DRAFT,
+    prompt: initialPrompt,
+    attached: initialAttachments,
+  });
+  const [{ prompt, attached }, setDraft] = keptDraft ?? ownDraft;
+  const setPrompt = (update: (current: string) => string) =>
+    setDraft((current) => ({ ...current, prompt: update(current.prompt) }));
+  const setAttached = useCallback(
+    (update: (current: readonly string[]) => readonly string[]) =>
+      setDraft((current) => ({ ...current, attached: update(current.attached) })),
+    [setDraft],
+  );
   const [speaking, setSpeaking] = useState(false);
-  const [attached, setAttached] = useState<readonly string[]>(initialAttachments);
   const [attaching, setAttaching] = useState(false);
   const drafting = prompt !== '' || attached.length > 0 || speaking || attaching;
   const reportDraft = useEffectEvent(() => onDraft?.());
@@ -66,7 +83,10 @@ export const ChatComposer = ({
           aria-label="追加指示"
           aria-invalid={overLimit || undefined}
           placeholder="追加の指示を送る（⌘Enter で送信）"
-          onChange={(event) => setPrompt(event.currentTarget.value)}
+          onChange={(event) => {
+            const { value } = event.currentTarget;
+            setPrompt(() => value);
+          }}
           onKeyDown={(event) => {
             if (
               event.key === 'Enter' &&

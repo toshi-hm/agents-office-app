@@ -69,9 +69,8 @@ export const ConversationEntryItem = memo(
           (entry.speaker.kind === 'user' ? (
             <div className="chat__row chat__row--mine">
               <time className="chat__time">{timeOf(entry.at)}</time>
-              <div className="chat__bubble chat__bubble--mine">
-                <Markdown text={entry.text} />
-              </div>
+              {/* As typed: Markdown would join the lines and drop characters such as * (#281). */}
+              <div className="chat__bubble chat__bubble--mine">{entry.text}</div>
             </div>
           ) : (
             <div className="chat__row">

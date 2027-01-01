@@ -26,6 +26,22 @@ pub fn send_native_notification(app: AppHandle, title: String, body: String) -> 
         .map_err(|e| e.to_string())
 }
 
+/// Says why the app cannot start. The app is about to exit, so another process shows the alert;
+/// the text is passed as an argument, never as script.
+pub fn show_startup_error(message: &str) {
+    let _ = Command::new("/usr/bin/osascript")
+        .args([
+            "-e",
+            "on run argv",
+            "-e",
+            "display alert \"Agents Office を起動できませんでした\" message (item 1 of argv)",
+            "-e",
+            "end run",
+            message,
+        ])
+        .spawn();
+}
+
 #[tauri::command]
 pub fn open_path_in_finder(path: String) -> Result<(), String> {
     let target = require_directory(&path)?;

@@ -67,6 +67,15 @@ describe('schedule helpers', () => {
     });
   });
 
+  test('a title taken from the first line follows a changed request (#283)', () => {
+    const saved = schedule('s1', { title: '朝のニュース', prompt: '朝のニュース\n短く' });
+    const form = createScheduleForm('a1', saved);
+    expect(buildScheduleInput(form).title).toBe('朝のニュース');
+    expect(buildScheduleInput({ ...form, prompt: '週次の売上' }).title).toBe('週次の売上');
+    const named = createScheduleForm('a1', { ...saved, title: '朝会' });
+    expect(buildScheduleInput({ ...named, prompt: '週次の売上' }).title).toBe('朝会');
+  });
+
   test('an assignee who has left must be chosen again', () => {
     const known = new Set(['a1']);
     const form = createScheduleForm('a1', schedule('s1', { agentId: 'gone' }), known);

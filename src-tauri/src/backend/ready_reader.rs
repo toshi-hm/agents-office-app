@@ -12,6 +12,7 @@ struct BackendLine {
     #[serde(rename = "type")]
     kind: String,
     base_url: Option<String>,
+    message: Option<String>,
 }
 
 pub fn spawn_ready_reader(stdout: ChildStdout) -> Receiver<Result<String, String>> {
@@ -36,6 +37,10 @@ fn read_stdout(reader: impl BufRead, tx: mpsc::Sender<Result<String, String>>, r
                                 announced = true;
                                 let _ = tx.send(Ok(url));
                             }
+                        }
+                        "fatal" if !announced => {
+                            announced = true;
+                            let _ = tx.send(Err(parsed.message.unwrap_or_default()));
                         }
                         "widget-reload" if announced => {
                             reload();
@@ -75,6 +80,15 @@ mod tests {
         assert_eq!(rx.recv().unwrap().unwrap(), "http://localhost:1234");
         assert!(rx.try_recv().is_err());
         assert_eq!(reloads.get(), 2);
+    }
+
+    #[test]
+    fn passes_on_why_the_backend_refused_to_start() {
+        let stdout = "{\"type\":\"fatal\",\"message\":\"使用中です\"}\n".as_bytes();
+        let (tx, rx) = mpsc::channel();
+        read_stdout(stdout, tx, || {});
+        assert_eq!(rx.recv().unwrap().unwrap_err(), "使用中です");
+        assert!(rx.recv().is_err());
     }
 }
 

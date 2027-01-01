@@ -24,7 +24,8 @@ export const createScheduleForm = (
 ): ScheduleForm =>
   schedule
     ? {
-        title: schedule.title,
+        // A title taken from the first line follows a changed request (#283).
+        title: schedule.title === deriveTaskTitle(schedule.prompt) ? '' : schedule.title,
         prompt: schedule.prompt,
         agentId: !agentIds || agentIds.has(schedule.agentId) ? schedule.agentId : '',
         projectId: schedule.projectId ?? '',

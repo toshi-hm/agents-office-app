@@ -8,6 +8,7 @@
 - Auth: `Authorization: Bearer <token>` (or `?token=<token>` for `EventSource` on `/api/events`)
 - Startup stdout handshake (JSON line):
   `{"type":"ready","port":4318,"baseUrl":"http://127.0.0.1:4318","pid":12345}`
+  or, when another copy already uses the same data folder, `{"type":"fatal","message":"…"}` and exit code 1. The copy in use holds `office.lock` in the data folder; the OS releases it when the process ends (#274)
 - Widget reload (stdout, after the handshake): `{"type":"widget-reload"}` when the data in `widget-feed.json` changed; the Tauri host asks WidgetKit to redraw (shape: `WidgetFeed` in `packages/domain`)
 - CORS: allow `http://localhost:*`, `http://127.0.0.1:*`, `tauri://localhost`, `http://tauri.localhost`
 
@@ -127,6 +128,9 @@ unchanged. Equal trees are shown as merged and can be deleted without a loss war
 unmerged commits remain.
 A follow-up instruction reopens a merged worktree: afterwards only changes since the last merge are
 listed, and a worktree the follow-up left unchanged is still reported as merged (#220).
+A merge that the original branch no longer holds (e.g. after `git reset --hard`) makes the worktree
+unmerged again, and it can be merged once more (#273). A rebased merge still counts when the branch
+holds the same changes, which needs git 2.38 or later.
 Later edits, missing merge objects, or a failed comparison remain unsafe to delete without force.
 PR creation still requires commits ahead of the original branch; an already merged snapshot is not
 reported as an uncommitted-change blocker.

@@ -1,5 +1,5 @@
 import { TemplateContext } from '../organisms/TemplatePicker.tsx';
-import type { Task } from '@agents-office-app/domain';
+import type { OfficeSnapshot } from '@agents-office-app/domain';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useAppUpdate } from '../../application/hooks/useAppUpdate.ts';
 import { useActionRunner } from '../../application/hooks/useActionRunner.ts';
@@ -18,6 +18,7 @@ import { useToasts } from '../../application/hooks/useToasts.ts';
 import { useTraySync } from '../../application/hooks/useTraySync.ts';
 import { useVoiceSetup } from '../../application/hooks/useVoiceSetup.ts';
 import { useWindowMode } from '../../application/hooks/useWindowMode.ts';
+import { createDraftStore } from '../../application/store/draft-store.ts';
 import { stepAgentId } from '../../domain/agent/group-agents.ts';
 import { dropSettledDrafts } from '../../domain/approval/delegation-plan.ts';
 import type { PlanDrafts } from '../../domain/approval/delegation-plan.ts';
@@ -27,6 +28,7 @@ import type { PaletteItem } from '../../domain/shell/command-palette.ts';
 import { runCommand } from '../../domain/shell/commands.ts';
 import type { CommandContext } from '../../domain/shell/commands.ts';
 import { nextTheme } from '../../domain/shell/theme.ts';
+import { isDraftReachable } from '../../domain/task/quick-draft.ts';
 import type { Toast } from '../../domain/shell/toast.ts';
 import { createAvatarSource } from '../../infrastructure/avatar/avatar-cache.ts';
 import { focusTaskSearch, isSidebarVisible } from '../../infrastructure/dom/focus-trap.ts';
@@ -38,7 +40,7 @@ import { CommandPalette } from '../organisms/CommandPalette.tsx';
 import { AttachmentContext } from '../organisms/AttachmentBar.tsx';
 import { OfficeDialogs } from '../organisms/OfficeDialogs.tsx';
 import { PlanDraftsContext } from '../organisms/plan-drafts.ts';
-import { PresidentDraftProvider } from '../organisms/PresidentDraft.tsx';
+import { DraftsContext } from '../organisms/KeptDraft.tsx';
 import { ReadResultsContext } from '../organisms/read-results.ts';
 import { ShortcutsModal } from '../organisms/ShortcutsModal.tsx';
 import { VoiceContext } from '../organisms/VoiceButton.tsx';
@@ -54,6 +56,7 @@ export const OfficePage = ({ bridge }: { bridge: TauriBridge }) => {
   const notify = useNotifications(bridge, push);
   const { api, store, state } = useOffice(bridge, notify);
   const { snapshot, connection, error } = state;
+  const [drafts] = useState(createDraftStore);
   const [planDrafts] = useState<PlanDrafts>(() => new Map());
   useEffect(() => {
     if (snapshot) dropSettledDrafts(planDrafts, snapshot.approvals);
@@ -191,12 +194,15 @@ export const OfficePage = ({ bridge }: { bridge: TauriBridge }) => {
   // Restarting stops running work and drops what is being written. The backend is asked afresh, so
   // only a task started in the moment before it closes can still be caught.
   const canRestart = useCallback(async () => {
-    const isBusy = (tasks: readonly Task[]) =>
+    const isBusy = (office: OfficeSnapshot) =>
       hasUnsentInput() ||
-      tasks.some(({ status: task }) => task === 'running' || task === 'waiting_approval');
-    if (modal !== null || isBusy(store.getState().snapshot?.tasks ?? [])) return false;
-    return !isBusy((await api.getSnapshot()).tasks);
-  }, [api, store, modal]);
+      // Written in a form that is not on screen now (#280).
+      drafts.unsentKeys().some((key) => isDraftReachable(key, office)) ||
+      office.tasks.some(({ status: task }) => task === 'running' || task === 'waiting_approval');
+    const shown = store.getState().snapshot;
+    if (modal !== null || (shown && isBusy(shown))) return false;
+    return !isBusy(await api.getSnapshot());
+  }, [api, store, modal, drafts]);
   const appUpdate = useAppUpdate(bridge, canRestart, fail);
   const office = { snapshot, connection, error, theme, pinned, actions, speeches, avatarUrls };
 
@@ -280,7 +286,7 @@ export const OfficePage = ({ bridge }: { bridge: TauriBridge }) => {
       <AttachmentContext value={attachments}>
         <PlanDraftsContext value={planDrafts}>
           <ReadResultsContext value={readResults}>
-            <PresidentDraftProvider>{page}</PresidentDraftProvider>
+            <DraftsContext value={drafts}>{page}</DraftsContext>
           </ReadResultsContext>
         </PlanDraftsContext>
       </AttachmentContext>

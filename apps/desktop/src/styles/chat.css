@@ -124,6 +124,7 @@
   border-radius: 14px 4px 14px 14px;
   background: var(--chat-mine);
   color: var(--chat-mine-text);
+  white-space: pre-wrap;
 }
 .chat__bubble .markdown > :first-child {
   margin-top: 0;
