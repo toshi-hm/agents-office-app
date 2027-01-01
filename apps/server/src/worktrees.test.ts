@@ -818,6 +818,21 @@ describe('project worktree management', () => {
         url: 'https://github.com/org/repo/pull/42',
         branch: tree.branch,
       });
+      // Follow-up work is pushed to the PR that is already open (#277).
+      await git(tree.target, 'commit', '--allow-empty', '-m', 'follow-up');
+      const again = await createProjectWorktreePr(
+        project,
+        { target: tree.target },
+        db.listTasksForWorktrees(),
+        db.worktreesInUse,
+        async () => ({
+          success: false,
+          stdout: '',
+          stderr: `a pull request for branch "${tree.branch}" into branch "main" already exists:\nhttps://github.com/org/repo/pull/42`,
+        }),
+      );
+      expect(again).toEqual(result);
+      expect(await git(remoteBare!, 'log', '-1', '--format=%s', tree.branch)).toBe('follow-up\n');
       // Verify the branch was genuinely pushed to the bare remote
       const remoteBranch = await git(remoteBare!, 'branch', '--list', tree.branch);
       expect(remoteBranch.trim()).toBe(tree.branch);
@@ -1007,6 +1022,14 @@ describe('project worktree management', () => {
         ).rejects.toThrow('未コミットの変更');
         expect(existsSync(tree.target)).toBe(true);
       };
+      // Undoing the merge leaves this worktree with the only copy (#273).
+      await git(tree.top, 'update-ref', 'refs/tags/merged', 'HEAD');
+      await git(tree.top, 'reset', '--hard', 'HEAD~1');
+      expect((await list())[0]?.resolved).toBeUndefined();
+      await rejectsDeletion();
+      await git(tree.top, 'merge', '--ff-only', 'refs/tags/merged');
+      await git(tree.top, 'tag', '-d', 'merged');
+      expect((await list())[0]).toMatchObject({ resolved: 'merge', dirty: false });
       // Both tracked edits and newly untracked files after the merge must remain protected.
       await writeFile(join(tree.target, 'README.md'), 'later edit\n');
       await rejectsDeletion();
@@ -1054,7 +1077,9 @@ describe('project worktree management', () => {
         tree.target,
         db.listTasksForWorktrees(),
         db.worktreesInUse,
-        db.markWorktreeDiscarded,
+        // As the route does: told of a merge, it records that instead.
+        (target, commit) =>
+          commit ? db.markWorktreeMerged(target, commit) : db.markWorktreeDiscarded(target),
       );
 
       expect(existsSync(tree.target)).toBe(false);

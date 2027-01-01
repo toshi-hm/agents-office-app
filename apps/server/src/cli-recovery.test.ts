@@ -12,6 +12,7 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { OfficeSnapshot, Task } from '@agents-office-app/domain';
+import { DATA_IN_USE_MESSAGE } from './data-lock.ts';
 
 const waitFor = async <T>(read: () => T | undefined | Promise<T | undefined>): Promise<T> => {
   const deadline = performance.now() + 5_000;
@@ -37,7 +38,7 @@ const killRemainingPid = (pid: number) => {
   }
 };
 
-test.each(['restart', 'identity mismatch', 'stop'] as const)(
+test.each(['restart', 'renamed process', 'identity mismatch', 'stop'] as const)(
   'handles CLI descendants on %s',
   async (scenario) => {
     const root = mkdtempSync(join(tmpdir(), 'agents-office-orphan-'));
@@ -125,18 +126,32 @@ test.each(['restart', 'identity mismatch', 'stop'] as const)(
       });
       expect(pids.map(isRunning)).toEqual([true, true]);
       if (scenario === 'stop') {
+        // A second copy on the same data would take this run for a leftover and kill it (#274).
+        const second = Bun.spawn([process.execPath, join(import.meta.dir, 'index.ts')], {
+          env,
+          stdout: 'pipe',
+          stderr: 'ignore',
+        });
+        servers.push(second);
+        expect(JSON.parse(await new Response(second.stdout).text())).toEqual({
+          type: 'fatal',
+          message: DATA_IN_USE_MESSAGE,
+        });
+        expect(await second.exited).toBe(1);
+        expect(pids.map(isRunning)).toEqual([true, true]);
+
         const { task: stopped } = await api<{ task: Task }>('tasks/' + task.id + '/stop', 'POST');
         expect(stopped.status).toBe('cancelled');
       } else {
         server.kill('SIGKILL');
         await server.exited;
         expect(pids.map(isRunning)).toEqual([true, true]);
-        if (scenario === 'identity mismatch') {
+        if (scenario === 'identity mismatch' || scenario === 'renamed process') {
           const db = new Database(join(dataDir, 'office.sqlite'));
           try {
-            db.run("UPDATE executions SET pidStartedAt = 'different start time' WHERE taskId = ?", [
-              task.id,
-            ]);
+            // A CLI that sets its title has another command than the one noted at its start (#275).
+            const column = scenario === 'renamed process' ? 'pidCommand' : 'pidStartedAt';
+            db.run(`UPDATE executions SET ${column} = 'different' WHERE taskId = ?`, [task.id]);
           } finally {
             db.close();
           }

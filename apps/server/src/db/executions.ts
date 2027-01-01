@@ -107,18 +107,18 @@ export const createExecutionQueries = (
       .query<
         Execution & {
           instructionRevision: number;
-          pidCommand: string | null;
           pidStartedAt: string | null;
         },
         []
       >(`SELECT * FROM executions WHERE status IN (${activeStatuses})`)
       .all();
     for (const execution of stale) {
-      const { pid, pidCommand, pidStartedAt } = execution;
-      if (pid && pidCommand && pidStartedAt && execution.provider !== 'demo') {
+      const { pid, pidStartedAt } = execution;
+      if (pid && pidStartedAt && execution.provider !== 'demo') {
         try {
           const identity = readCliProcessIdentity(pid);
-          if (identity?.command === pidCommand && identity.startedAt === pidStartedAt) {
+          // Not by command: a CLI may rename its process after it starts (#275).
+          if (identity?.startedAt === pidStartedAt) {
             signalCliGroup(pid, 'SIGKILL');
           }
         } catch (error) {

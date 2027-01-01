@@ -2,6 +2,7 @@
 import { afterEach, describe, expect, test } from 'bun:test';
 import { PLAN_APPROVAL_TOOL, serializeDelegationPlan } from '@agents-office-app/domain';
 import type { OfficeSnapshot, TaskSchedule } from '@agents-office-app/domain';
+import { createTauriBridge } from './infrastructure/tauri/create-bridge.ts';
 import { mountApp } from './test-app.ts';
 import { agent, approval, snapshot, task } from './test-fixtures.ts';
 
@@ -10,9 +11,13 @@ type Backend = Parameters<typeof mountApp>[0];
 let app: Awaited<ReturnType<typeof mountApp>>;
 let office: OfficeSnapshot;
 
-const open = async (initial: OfficeSnapshot, backend: Backend = {}) => {
+const open = async (
+  initial: OfficeSnapshot,
+  backend: Backend = {},
+  props?: Parameters<typeof mountApp>[1],
+) => {
   office = initial;
-  app = await mountApp({ 'GET /api/snapshot': () => office, ...backend });
+  app = await mountApp({ 'GET /api/snapshot': () => office, ...backend }, props);
 };
 const sent = (route: string) =>
   app.requests.filter((request) => request.route === route).map(({ body }) => body);
@@ -253,7 +258,142 @@ describe('switching agents', () => {
   });
 });
 
+describe('unsent drafts outlast their form', () => {
+  const withReply = () =>
+    snapshot({ tasks: [task('t1', { status: 'succeeded', completedAt: '2026-11-26T10:00:00Z' })] });
+
+  test('a reply and a quick request survive another agent and the mini office (#279)', async () => {
+    await open(withReply());
+    await app.click('社員a1', '.sidebar');
+    await app.type('追加指示', '返事の下書き');
+    await app.click('かんたん依頼', '[role=tablist]');
+    await app.type('社員a1への依頼内容', '次の仕事');
+
+    await app.click('社長さん', '.sidebar');
+    await app.click('社員a1', '.sidebar');
+    await press('m', true, true);
+    expect(document.querySelector('.app')?.getAttribute('data-mode')).toBe('mini');
+    await press('m', true, true);
+
+    const value = (label: string) =>
+      document.querySelector<HTMLTextAreaElement>(`textarea[aria-label="${label}"]`)?.value;
+    expect(value('追加指示')).toBe('返事の下書き');
+    expect(value('社員a1への依頼内容')).toBe('次の仕事');
+  });
+
+  test('a reply sent while another agent is shown does not come back', async () => {
+    const reply = Promise.withResolvers<{ ok: true }>();
+    await open(withReply(), { 'POST /api/tasks/t1/instruct': () => reply.promise });
+    await app.click('社員a1', '.sidebar');
+    await app.type('追加指示', '表も');
+    await app.click('送信');
+    await app.click('社長さん', '.sidebar');
+    await app.step(() => reply.resolve({ ok: true }));
+    await app.click('社員a1', '.sidebar');
+    expect(app.field('追加指示').value).toBe('');
+  });
+
+  test.each([
+    ['社長さんへの依頼内容', null, 0],
+    ['追加指示', '社員a1', 0],
+    [null, null, 1],
+  ] as const)(
+    'an update waits for %s written in a form not on screen (#280)',
+    async (label, from, restarts) => {
+      let restarted = 0;
+      const bridge = {
+        ...createTauriBridge(),
+        checkForUpdate: async () => '9.9.9',
+        installUpdate: async () => {},
+        restartApp: async () => void restarted++,
+      };
+      await open(withReply(), {}, { bridge });
+      if (from) await app.click(from, '.sidebar');
+      if (label) await app.type(label, '書きかけ');
+      await app.click(from ? '社長さん' : '社員a1', '.sidebar');
+      await app.click('アップデート');
+      await app.step(() => {});
+      expect(restarted).toBe(restarts);
+    },
+  );
+});
+
+describe('the requests handed to subordinates (#278)', () => {
+  const parent = task('r', { agentId: 'p1', title: '親の依頼', status: 'succeeded' });
+  const child = (agentId: string) =>
+    task('s1', { agentId, title: '調査', status: 'succeeded', parentTaskId: 'r' });
+  const openChild = async (office: OfficeSnapshot) => {
+    await open(office);
+    await app.click('社長さん', '.sidebar');
+    await app.click('調査', '.inspector .subtasks');
+    return document.querySelector('.inspector')!;
+  };
+
+  test('open that request, not what the agent does now', async () => {
+    const now = task('s2', { agentId: 'a1', title: '別の仕事', status: 'running' });
+    const inspector = await openChild(snapshot({ tasks: [now, child('a1'), parent] }));
+    expect(inspector.querySelector<HTMLSelectElement>('.conversation-picker')?.value).toBe('s1');
+  });
+
+  test('open to be read after the agent was deleted', async () => {
+    const inspector = await openChild(snapshot({ tasks: [child('gone'), parent] }));
+    expect(inspector.getAttribute('aria-label')).toBe('退職した社員の依頼');
+    expect(inspector.textContent).toContain('調査');
+  });
+});
+
 describe('managing worktrees', () => {
+  test('a list asked for after a failed deletion never lands under another project (#284)', async () => {
+    const project = (id: string) => ({
+      id,
+      name: `企画${id}`,
+      directories: [{ path: `/repo/${id}`, git: true, github: false }],
+      useWorktree: true,
+      createdAt: '2026-12-01T00:00:00.000Z',
+      updatedAt: '2026-12-01T00:00:00.000Z',
+    });
+    const worktrees = [
+      {
+        target: '/worktrees/one',
+        top: '/repo/1',
+        branch: 'agents-office/one',
+        original: 'main',
+        createdAt: '2026-12-01T00:00:00.000Z',
+        dirty: false,
+        ahead: 1,
+        behind: 0,
+        github: false,
+        inUse: false,
+        tasks: [],
+      },
+    ];
+    const late = Promise.withResolvers<object>();
+    let asked = 0;
+    await open(snapshot({ projects: [project('1'), project('2')] }), {
+      'GET /api/projects/1/worktrees': () => (asked++ ? late.promise : { worktrees }),
+      'GET /api/projects/2/worktrees': () => ({ worktrees: [] }),
+      'DELETE /api/projects/1/worktrees': serverError,
+    });
+    await app.click('プロジェクト');
+    await app.click('「企画1」の worktree を管理');
+    const remove = () =>
+      app.step(() =>
+        [...document.querySelectorAll<HTMLButtonElement>('.worktree-item__actions button')]
+          .at(-1)!
+          .click(),
+      );
+    await remove();
+    await remove();
+    expect(asked).toBe(2);
+    const select = document.querySelector<HTMLSelectElement>('#worktree-project-select')!;
+    await app.step(() => {
+      select.value = '2';
+      select.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    await app.step(() => late.resolve({ worktrees }));
+    expect(app.text()).not.toContain('agents-office/one');
+  });
+
   test("switching projects never shows the other project's rows (#191)", async () => {
     const project = (id: string) => ({
       id,
@@ -296,10 +436,10 @@ describe('managing worktrees', () => {
 
 /** The text box of the open dialog; its label is not an aria-label. */
 const dialogText = () => document.querySelector<HTMLTextAreaElement>('[role=dialog] textarea')!;
-const press = (key: string, metaKey = false) =>
+const press = (key: string, metaKey = false, shiftKey = false) =>
   app.step(() => {
     document.body.dispatchEvent(
-      new KeyboardEvent('keydown', { key, metaKey, bubbles: true, cancelable: true }),
+      new KeyboardEvent('keydown', { key, metaKey, shiftKey, bubbles: true, cancelable: true }),
     );
   });
 const write = (field: HTMLTextAreaElement | HTMLInputElement, value: string) =>

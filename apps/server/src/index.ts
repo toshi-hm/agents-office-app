@@ -1,6 +1,7 @@
 import { mkdirSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
+import { DATA_IN_USE_MESSAGE, lockDataDir } from './data-lock.ts';
 import { createOfficeServer } from './server.ts';
 import { logServerError } from './log-server-error.ts';
 import { watchParent } from './parent-watch.ts';
@@ -14,6 +15,13 @@ const dir =
   Bun.env.AGENTS_OFFICE_DATA_DIR ||
   join(homedir(), 'Library', 'Application Support', 'AgentsOffice');
 mkdirSync(dir, { recursive: true, mode: 0o700 });
+// Held until the process ends.
+const unlockDataDir = lockDataDir(dir);
+if (!unlockDataDir) {
+  console.error(DATA_IN_USE_MESSAGE);
+  console.log(JSON.stringify({ type: 'fatal', message: DATA_IN_USE_MESSAGE }));
+  process.exit(1);
+}
 const rawDemoStepMs = Bun.env.AGENTS_OFFICE_DEMO_STEP_MS;
 const demoStepMs = rawDemoStepMs && /^\d+$/.test(rawDemoStepMs) ? Number(rawDemoStepMs) : 2200;
 const office = createOfficeServer({
@@ -39,6 +47,7 @@ const shutdown = () => {
       process.exitCode = 1;
     })
     .finally(() => {
+      unlockDataDir();
       process.exit();
     });
 };

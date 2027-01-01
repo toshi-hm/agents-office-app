@@ -4,7 +4,7 @@ import { chmod, mkdtemp, realpath, rm, writeFile, readFile, mkdir } from 'node:f
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { ChangeAction, Task } from '@agents-office-app/domain';
-import { checkoutWorktrees, gitAsync } from './projects/git.ts';
+import { checkoutWorktrees, detectGitVersion, gitAsync } from './projects/git.ts';
 import { reviewChanges, snapshotWorktree } from './projects/changes.ts';
 import { OfficeError } from './db/error.ts';
 import { openOfficeDb } from './db/open-db.ts';
@@ -1140,4 +1140,74 @@ test('a snapshot sees a change of the same size made right after staging', async
     const hash = await snapshotWorktree(tree.target);
     expect(await git(tree.target, 'show', `${hash}:a`)).toBe(`two ${index}\n`);
   }
+});
+
+const mergedTree = async () => {
+  const tree = await setup();
+  await writeFile(join(tree.target, 'b'), 'work\n');
+  await reviewChanges(tree, { ...(await reviewChanges(tree)), action: 'merge' });
+  tree.resolved = 'merge'; // The route persists this via markWorktreeMerged.
+  return tree;
+};
+
+test('work whose merge was undone is unmerged again: kept, listed and mergeable (#273)', async () => {
+  const tree = await mergedTree();
+  await git(tree.top, 'reset', '--hard', 'HEAD~1');
+
+  await expect(
+    reviewChanges({ ...tree }, { branch: tree.branch, version: '', action: 'cleanup' }),
+  ).rejects.toThrow('マージ済みの worktree だけ');
+  expect(existsSync(tree.target)).toBe(true);
+
+  const card = await reviewChanges(tree);
+  expect(card.resolved).toBeUndefined();
+  expect(card.files).toEqual(['b']);
+  await reviewChanges(tree, { ...card, action: 'merge' });
+  expect(await readFile(join(tree.top, 'b'), 'utf8')).toBe('work\n');
+});
+
+test('discarding work whose merge was undone is recorded as discarded (#273)', async () => {
+  const db = openOfficeDb();
+  try {
+    const tree = await setup();
+    await writeFile(join(tree.target, 'b'), 'work\n');
+    const task = db.createTask({ title: 'A', prompt: 'p', agentId: 'agent-demo' });
+    db.saveWorktrees(task.id, [tree]);
+    db.finishTask(task.id, 'succeeded', 'done');
+    const services = { db, requireOpen: () => {} };
+    const read = async () =>
+      (await taskChanges(task.id, new Request('http://localhost'), services))[0]!;
+    const { branch, version } = await read();
+    await postChange(task.id, { action: 'merge', branch, version }, services);
+    expect((await read()).resolved).toBe('merge');
+
+    await git(tree.top, 'reset', '--hard', 'HEAD~1');
+    const undone = await read();
+    await postChange(task.id, { action: 'discard', branch, version: undone.version }, services);
+    expect((await read()).resolved).toBe('discard');
+  } finally {
+    db.close();
+  }
+});
+
+test('a merge rewritten by a rebase still counts when the branch holds its changes (#273)', async () => {
+  const tree = await mergedTree();
+  await git(tree.top, 'commit', '--amend', '-m', 'rewritten');
+  const canTell = (await detectGitVersion()).supported;
+  expect((await reviewChanges(tree)).resolved).toBe(canTell ? 'merge' : undefined);
+});
+
+test.each([
+  ['merge.ff', 'only'],
+  ['branch.main.mergeoptions', '--squash'],
+  ['branch.main.mergeoptions', '--no-commit --no-ff'],
+])('a merge is committed whatever %s=%s says (#276)', async (key, value) => {
+  const tree = await setup();
+  await writeFile(join(tree.target, 'b'), 'work\n');
+  await git(tree.top, 'commit', '--allow-empty', '-m', 'main moved on');
+  await git(tree.top, 'config', key, value);
+  const merged = await reviewChanges(tree, { ...(await reviewChanges(tree)), action: 'merge' });
+  expect(merged).toMatchObject({ resolved: 'merge', canCleanup: true });
+  expect(await git(tree.top, 'show', 'HEAD:b')).toBe('work\n');
+  expect(await git(tree.top, 'status', '--porcelain')).toBe('');
 });

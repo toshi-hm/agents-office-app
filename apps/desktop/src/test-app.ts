@@ -1,5 +1,6 @@
 import { vi } from 'bun:test';
 import { act, createElement } from 'react';
+import type { ComponentProps } from 'react';
 import { App } from './App.tsx';
 
 type Backend = Readonly<Record<string, (body: unknown) => unknown>>;
@@ -51,7 +52,7 @@ const setValue = (field: HTMLInputElement | HTMLTextAreaElement, value: string) 
  * click and type. A reply may be a promise, to look at the screen while a request is on its way.
  * The test file needs a `// @vitest-environment happy-dom` comment, and `unmount` after each test.
  */
-export const mountApp = async (backend: Backend) => {
+export const mountApp = async (backend: Backend, props: ComponentProps<typeof App> = {}) => {
   const requests: { route: string; body: unknown }[] = [];
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   vi.stubGlobal('EventSource', QuietEventSource);
@@ -77,7 +78,7 @@ export const mountApp = async (backend: Backend) => {
 
   const container = document.body.appendChild(document.createElement('div'));
   const root = createRoot(container);
-  await step(() => root.render(createElement(App)));
+  await step(() => root.render(createElement(App, props)));
 
   /** The one match the user can see; hidden tab panels stay mounted. */
   const only = <T extends Element>(what: string, found: Iterable<T>): T => {

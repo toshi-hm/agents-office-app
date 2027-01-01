@@ -136,6 +136,27 @@ export const hasUnmergedStagedChanges = async (
 };
 
 /**
+ * Whether the original branch no longer holds the recorded merge, e.g. after `git reset --hard`.
+ * The agent's work is then only in the worktree, so it counts as unmerged again (#273). A rebase
+ * rewrites the commit but keeps its changes, so what the branch holds is checked too (git >= 2.38;
+ * older versions err on the side of asking).
+ */
+export const isMergeUndone = async ({
+  target,
+  original,
+  mergedCommit,
+}: Pick<TaskWorktree, 'target' | 'original' | 'mergedCommit'>): Promise<boolean> => {
+  if (!mergedCommit || !original || !existsSync(target)) return false;
+  const git = (...args: string[]) => gitAsync(['-C', target, ...args]);
+  const branch = `refs/heads/${original}`;
+  const branchTree = await git('rev-parse', '-q', '--verify', `${branch}^{tree}`);
+  if (!branchTree.success) return false;
+  if ((await git('merge-base', '--is-ancestor', mergedCommit, branch)).success) return false;
+  const merged = await git('merge-tree', '--write-tree', branch, mergedCommit);
+  return !merged.success || merged.stdout.trim() !== branchTree.stdout.trim();
+};
+
+/**
  * Verifies that a merged worktree still matches its recorded `mergedCommit` tree, has zero
  * unmerged commits ahead of `original`, contains no staged index changes, and points to the
  * expected repo/branch (#144, #146). Ignored entries are returned, and are part of `version`, so
@@ -181,7 +202,7 @@ const inspectMergedCleanupState = async (tree: TaskWorktree): Promise<MergedClea
     if (!mergedTreeRes.success || hash !== mergedTreeRes.stdout.trim()) {
       return { safe: false };
     }
-    if (!aheadRes.success) return { safe: false };
+    if (!aheadRes.success || (await isMergeUndone(tree))) return { safe: false };
     const ahead = Number.parseInt(aheadRes.stdout.trim(), 10);
     if (!Number.isFinite(ahead) || ahead !== 0) return { safe: false };
     // Trees hold only a pointer to a nested repository, so its own work needs its own check (#249).
@@ -293,6 +314,10 @@ export const reviewChanges = async (
   options?: ReviewChangesOptions,
 ): Promise<ChangeSummary> => {
   const { top, target, branch, original, base } = tree;
+  if (tree.resolved !== 'discard' && (await isMergeUndone(tree))) {
+    delete tree.resolved;
+    delete tree.mergedCommit;
+  }
   const resolved =
     tree.resolved ?? (!options?.inUse && (await isStillMerged(tree)) ? 'merge' : undefined);
   const summary: ChangeSummary = {
@@ -472,6 +497,10 @@ export const reviewChanges = async (
       '-C',
       top,
       'merge',
+      // The person's own merge settings could refuse the merge or leave it uncommitted (#276).
+      '--ff',
+      '--commit',
+      '--no-squash',
       '--no-edit',
       '--no-overwrite-ignore',
       commit,

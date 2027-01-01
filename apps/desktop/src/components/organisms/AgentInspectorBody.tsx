@@ -14,6 +14,7 @@ import { InspectorTabs, inspectorPanelId, inspectorTabId } from '../molecules/In
 import { QuickTaskForm } from '../molecules/QuickTaskForm.tsx';
 import type { VoiceSlot } from '../molecules/voice-slot.ts';
 import { renderAttachments } from './AttachmentBar.tsx';
+import { KeptDraft } from './KeptDraft.tsx';
 import { PlanDraftsContext } from './plan-drafts.ts';
 import { renderVoice } from './VoiceButton.tsx';
 import { CurrentTaskCard } from './CurrentTaskCard.tsx';
@@ -127,15 +128,20 @@ export const AgentInspectorBody = ({
       )}
       <InspectorTabs tab={tab} live={task ? isTaskActive(task.status) : false} onChange={choose} />
       <Panel id="quick" active={tab === 'quick'}>
-        <QuickTaskForm
-          projects={snapshot.projects}
-          agent={agent}
-          busy={actions.isBusy(`assign:${agent.id}`)}
-          onAssign={actions.assign}
-          onOpenTaskModal={(agentId, quick) => actions.openTaskModal(agentId, undefined, quick)}
-          voice={voiceOn('quick')}
-          attachments={renderAttachments}
-        />
+        <KeptDraft id={`quick:${agent.id}`}>
+          {(draft) => (
+            <QuickTaskForm
+              projects={snapshot.projects}
+              agent={agent}
+              busy={actions.isBusy(`assign:${agent.id}`)}
+              onAssign={actions.assign}
+              onOpenTaskModal={(agentId, quick) => actions.openTaskModal(agentId, undefined, quick)}
+              voice={voiceOn('quick')}
+              attachments={renderAttachments}
+              keptDraft={draft}
+            />
+          )}
+        </KeptDraft>
       </Panel>
       <Panel id="conversation" active={tab === 'conversation'}>
         <CurrentTaskCard

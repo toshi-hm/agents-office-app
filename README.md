@@ -164,7 +164,7 @@ bun run tauri:dev
 
 > `cargo` / `rustc` が PATH にない場合でも、`scripts/tauri.ts` が Nix 経由で自動提供します。`nix develop` でシェルに入って実行することも可能です。
 
-Tauri アプリの起動時に `AGENTS_OFFICE_DATA_DIR` を指定すると、Bun バックエンドはそのフォルダにデータを保存します。
+Tauri アプリの起動時に `AGENTS_OFFICE_DATA_DIR` を指定すると、Bun バックエンドはそのフォルダにデータを保存します。同じフォルダを使うアプリは同時に 1 つしか起動できないため、インストール済みのアプリを動かしたまま `tauri:dev` を使うときは、別のフォルダを指定してください。
 
 ### バックエンドのログ
 

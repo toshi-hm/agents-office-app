@@ -17,6 +17,7 @@ import { withWorktreeLock } from '../http/routes/changes.ts';
 import {
   cleanupMergedWorktree,
   hasUnmergedStagedChanges,
+  isMergeUndone,
   isStillMerged,
   listIgnoredEntries,
   snapshotWorktree,
@@ -347,7 +348,11 @@ export const listProjectWorktrees = async (
 ): Promise<ProjectWorktree[]> => {
   const { candidates, repoGithub } = await collectCandidates(project, tasks);
   const items = await Promise.all(
-    [...candidates.values()].map(async (candidate): Promise<ProjectWorktree> => {
+    [...candidates.values()].map(async (listed): Promise<ProjectWorktree> => {
+      // Undone in the original branch: what the worktree holds is unmerged work again (#273).
+      const candidate = (await isMergeUndone(listed))
+        ? { ...listed, resolved: undefined, mergedCommit: undefined }
+        : listed;
       const inUse = isTargetInUse(candidate.target);
       const resolved =
         candidate.resolved ?? (!inUse && (await isStillMerged(candidate)) ? 'merge' : undefined);
@@ -800,6 +805,9 @@ export const createProjectWorktreePr = async (
     ];
     const created = await ghRunner(found.target, args);
     if (!created.success) {
+      // The push above already updated it (#277).
+      const existing = /already exists:?\s+(https?:\/\/\S+)/.exec(created.stderr)?.[1];
+      if (existing) return { url: existing, branch: found.branch };
       throw new OfficeError(
         409,
         'PR の作成に失敗しました: ' + (created.stderr || created.stdout.trim() || 'gh error'),

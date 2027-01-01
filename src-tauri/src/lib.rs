@@ -11,7 +11,7 @@ use tauri_plugin_autostart::MacosLauncher;
 use backend::{get_backend_config, reload_widgets, ManagedBackend};
 use native_ops::{
     open_full_disk_access_settings, open_path_in_finder, open_path_in_terminal, open_pull_request,
-    pick_attachment_files, pick_workspace_directory, send_native_notification,
+    pick_attachment_files, pick_workspace_directory, send_native_notification, show_startup_error,
 };
 use tray::{
     enter_background_mode, focus_main_window, hide_main_window, setup_tray, update_tray_state,
@@ -46,7 +46,10 @@ pub fn run() {
             let handle = app.handle().clone();
             app_menu::setup_app_menu(&handle, &Default::default())?;
             setup_tray(&handle)?;
-            let backend = ManagedBackend::start(&handle).map_err(std::io::Error::other)?;
+            let backend = ManagedBackend::start(&handle).map_err(|error| {
+                show_startup_error(&error);
+                std::io::Error::other(error)
+            })?;
             app.manage(backend);
             // The window starts hidden (tauri.conf.json) so a login launch stays in the menu bar
             // without appearing in the Dock.

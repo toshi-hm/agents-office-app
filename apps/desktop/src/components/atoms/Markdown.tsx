@@ -1,6 +1,14 @@
 import ReactMarkdown from 'react-markdown';
-import type { Components } from 'react-markdown';
+import type { Components, Options } from 'react-markdown';
+import remarkCjkFriendly from 'remark-cjk-friendly';
 import remarkGfm from 'remark-gfm';
+
+const PLUGINS: Options['remarkPlugins'] = [
+  // Japanese writes ranges as 3~5, which a single tilde would strike through (#282).
+  [remarkGfm, { singleTilde: false }],
+  // Plain CommonMark leaves **「強調」** as it is next to Japanese punctuation.
+  remarkCjkFriendly,
+];
 
 /**
  * Agent output is untrusted: raw HTML is not rendered, images are never fetched and links do not
@@ -35,7 +43,7 @@ const COMPONENTS: Components = {
 
 export const Markdown = ({ text }: { text: string }) => (
   <div className="markdown">
-    <ReactMarkdown remarkPlugins={[remarkGfm]} components={COMPONENTS}>
+    <ReactMarkdown remarkPlugins={PLUGINS} components={COMPONENTS}>
       {text}
     </ReactMarkdown>
   </div>
