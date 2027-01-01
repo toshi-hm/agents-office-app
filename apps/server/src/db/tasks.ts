@@ -185,7 +185,8 @@ export const createTaskQueries = (sql: Database, requireAgent: (id: string) => A
 
   const markWorktreeDiscarded = (target: string) => {
     updateWorktreesByTarget(target, (tree) => {
-      if (tree.resolved) return false;
+      // A recorded merge can be undone and its work then discarded (#273).
+      if (tree.resolved === 'discard' || (tree.resolved && !tree.mergedCommit)) return false;
       tree.resolved = 'discard';
       return true;
     });

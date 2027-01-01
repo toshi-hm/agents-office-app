@@ -1077,7 +1077,9 @@ describe('project worktree management', () => {
         tree.target,
         db.listTasksForWorktrees(),
         db.worktreesInUse,
-        db.markWorktreeDiscarded,
+        // As the route does: told of a merge, it records that instead.
+        (target, commit) =>
+          commit ? db.markWorktreeMerged(target, commit) : db.markWorktreeDiscarded(target),
       );
 
       expect(existsSync(tree.target)).toBe(false);

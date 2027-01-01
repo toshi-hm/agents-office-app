@@ -1166,6 +1166,30 @@ test('work whose merge was undone is unmerged again: kept, listed and mergeable 
   expect(await readFile(join(tree.top, 'b'), 'utf8')).toBe('work\n');
 });
 
+test('discarding work whose merge was undone is recorded as discarded (#273)', async () => {
+  const db = openOfficeDb();
+  try {
+    const tree = await setup();
+    await writeFile(join(tree.target, 'b'), 'work\n');
+    const task = db.createTask({ title: 'A', prompt: 'p', agentId: 'agent-demo' });
+    db.saveWorktrees(task.id, [tree]);
+    db.finishTask(task.id, 'succeeded', 'done');
+    const services = { db, requireOpen: () => {} };
+    const read = async () =>
+      (await taskChanges(task.id, new Request('http://localhost'), services))[0]!;
+    const { branch, version } = await read();
+    await postChange(task.id, { action: 'merge', branch, version }, services);
+    expect((await read()).resolved).toBe('merge');
+
+    await git(tree.top, 'reset', '--hard', 'HEAD~1');
+    const undone = await read();
+    await postChange(task.id, { action: 'discard', branch, version: undone.version }, services);
+    expect((await read()).resolved).toBe('discard');
+  } finally {
+    db.close();
+  }
+});
+
 test('a merge rewritten by a rebase still counts when the branch holds its changes (#273)', async () => {
   const tree = await mergedTree();
   await git(tree.top, 'commit', '--amend', '-m', 'rewritten');
