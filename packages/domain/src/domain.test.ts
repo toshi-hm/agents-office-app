@@ -72,6 +72,17 @@ describe('SlotLedger', () => {
   });
 });
 
+test('the error state follows the request run last, not the one made last', () => {
+  const agent = { id: 'a1', provider: 'demo' } as Agent;
+  const at = (minutesAgo: number) => new Date(Date.now() - minutesAgo * 60_000).toISOString();
+  const run = (status: Task['status'], minutesAgo: number) =>
+    ({ agentId: 'a1', status, updatedAt: at(minutesAgo) }) as Task;
+  // Newest request first, as the snapshot lists them.
+  const activity = (...tasks: Task[]) => deriveAgentActivities([agent], [], [], tasks, [])['a1'];
+  expect(activity(run('succeeded', 30), run('failed', 1))).toBe('error');
+  expect(activity(run('failed', 2), run('succeeded', 1))).toBe('idle');
+});
+
 describe('deriveAgentActivities & deriveOfficeHealth', () => {
   const agent: Agent = {
     id: 'agent-1',

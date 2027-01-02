@@ -79,8 +79,9 @@ export type ChangeSummary = {
   /** True when a merged worktree still exists and matches the merged commit with no unmerged commits. */
   canCleanup?: boolean;
   /**
-   * Untracked entries that Git ignores and that alone keep `canCleanup` false. `cleanup` deletes
-   * them too when sent with `discardIgnored`.
+   * Untracked entries that Git ignores. No diff shows them, and on a merged worktree they alone
+   * keep `canCleanup` false. `cleanup` and `discard` delete them too, when sent with
+   * `discardIgnored`.
    */
   ignored?: string[];
   /** True when a merged worktree and its dedicated branch have been removed from disk. */
@@ -94,6 +95,6 @@ export type ChangeAction = {
   version: string;
   action: 'open' | 'diff' | 'preview' | 'merge' | 'discard' | 'cleanup';
   file?: string;
-  /** `cleanup` only: the person agreed to lose the listed `ignored` entries. */
+  /** `cleanup` and `discard` only: the person agreed to lose the listed `ignored` entries. */
   discardIgnored?: boolean;
 };

@@ -389,6 +389,27 @@ test('only a completed request with its own unchanged snapshot can discard a wor
   }
 });
 
+test('discarding names the files Git ignores and needs consent to lose them', async () => {
+  const tree = await setup();
+  await writeFile(join(tree.top, '.git', 'info', 'exclude'), '*.csv\n');
+  const before = await reviewChanges(tree);
+  expect(before).not.toHaveProperty('ignored');
+  await writeFile(join(tree.target, 'result.csv'), 'only copy\n');
+  const discard = { branch: tree.branch, action: 'discard' } as const;
+  // What the person saw did not include the file.
+  await expect(
+    reviewChanges(tree, { ...discard, version: before.version, discardIgnored: true }),
+  ).rejects.toThrow('変更内容が更新されました');
+  const card = await reviewChanges(tree);
+  expect(card).toMatchObject({ files: [], ignored: ['result.csv'] });
+  await expect(reviewChanges(tree, { ...discard, version: card.version })).rejects.toThrow(
+    '管理対象外のファイル',
+  );
+  expect(existsSync(join(tree.target, 'result.csv'))).toBe(true);
+  await reviewChanges(tree, { ...discard, version: card.version, discardIgnored: true });
+  expect(existsSync(tree.target)).toBe(false);
+});
+
 test('relay tasks sync merge state and block duplicate merge or discard on sibling', async () => {
   const db = openOfficeDb();
   try {

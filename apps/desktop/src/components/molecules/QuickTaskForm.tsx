@@ -81,9 +81,10 @@ export const QuickTaskForm = ({
       ...(current.prompt === prompt && current.relay === relay ? { prompt: '', relay: [] } : {}),
       ...(current.attached === attached ? { attached: [] } : {}),
     }));
+  const relayReady = relay.length === 0 || isRelayComplete(relay, agents ?? []);
   const submit = async (event?: FormEvent) => {
     event?.preventDefault();
-    if (!prompt.trim() || busy || speaking || attaching || !isRelayComplete(relay)) return;
+    if (!prompt.trim() || busy || speaking || attaching || !relayReady) return;
     if (
       await onAssign(
         agent.id,
@@ -161,7 +162,7 @@ export const QuickTaskForm = ({
           <button
             type="submit"
             className="button button--primary"
-            disabled={!prompt.trim() || busy || speaking || attaching || !isRelayComplete(relay)}
+            disabled={!prompt.trim() || busy || speaking || attaching || !relayReady}
             aria-busy={busy || undefined}
           >
             <Send size={13} aria-hidden="true" />

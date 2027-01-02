@@ -31,13 +31,23 @@ export const AgentModal = ({
   const [form, setForm] = useState(() => createAgentForm(agent, teams));
   const { busy, error, submit, browse } = useDialogForm(onPickDirectory);
   const created = useRef<Agent | null>(null);
+  /** Pictures still being made smaller; saving before they are done would leave them out. */
+  const [resizing, setResizing] = useState(0);
+  const resize = async (file: File) => {
+    setResizing((count) => count + 1);
+    try {
+      return await onResizeAvatar(file);
+    } finally {
+      setResizing((count) => count - 1);
+    }
+  };
   const patch = (next: Partial<AgentForm>) => setForm((current) => ({ ...current, ...next }));
 
   return (
     <ModalDialog
       title={agent ? '社員を編集' : '社員を追加'}
-      submitLabel={busy ? '保存中…' : agent ? '保存する' : '追加する'}
-      canSubmit={!busy && validateAgentForm(form) === null}
+      submitLabel={busy ? '保存中…' : resizing ? '画像を準備中…' : agent ? '保存する' : '追加する'}
+      canSubmit={!busy && !resizing && validateAgentForm(form) === null}
       busy={busy}
       error={error}
       onSubmit={() => void submit(() => onSubmit(form, created))}
@@ -49,7 +59,7 @@ export const AgentModal = ({
         savedAvatarUrl={savedAvatarUrl}
         teams={teams}
         canBrowse={canBrowse}
-        onResizeAvatar={onResizeAvatar}
+        onResizeAvatar={resize}
         onPatch={patch}
         onBrowse={() => browse(form.workspacePath, (workspacePath) => patch({ workspacePath }))}
       />

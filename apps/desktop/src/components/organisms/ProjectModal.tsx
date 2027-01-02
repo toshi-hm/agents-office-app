@@ -12,6 +12,17 @@ type ProjectForm = Readonly<{ name: string; directories: readonly string[]; useW
 
 const EMPTY: ProjectForm = { name: '', directories: [], useWorktree: false };
 
+const formFromProject = (project: Project): ProjectForm => ({
+  name: project.name,
+  directories: project.directories.map(({ path }) => path),
+  useWorktree: project.useWorktree,
+});
+
+const isSameForm = (a: ProjectForm, b: ProjectForm): boolean =>
+  a.name === b.name &&
+  a.useWorktree === b.useWorktree &&
+  a.directories.join('\0') === b.directories.join('\0');
+
 /** Lists the projects and adds or edits one: a name and the folders requests may change. */
 export const ProjectModal = ({
   projects,
@@ -61,12 +72,14 @@ export const ProjectModal = ({
     setEditingId(project.id);
     // A path typed for another project must not end up in this one.
     setDraft('');
-    setForm({
-      name: project.name,
-      directories: project.directories.map(({ path }) => path),
-      useWorktree: project.useWorktree,
-    });
+    setForm(formFromProject(project));
   };
+  const edited = projects.find(({ id }) => id === editingId);
+  /** Opening the worktrees replaces this dialog, and with it everything typed here. */
+  const hasDraft =
+    Boolean(draft.trim() || newDraft.current.directory.trim()) ||
+    !isSameForm(newDraft.current.form, EMPTY) ||
+    !isSameForm(form, edited ? formFromProject(edited) : EMPTY);
   const stopEditing = () => {
     setEditingId(null);
     setForm(newDraft.current.form);
@@ -120,16 +133,31 @@ export const ProjectModal = ({
                 )}
               </div>
               <div className="schedule-item__actions">
-                {onOpenWorktrees && project.directories.some((directory) => directory.git) && (
-                  <IconButton
-                    aria-label={`「${project.name}」の worktree を管理`}
-                    title="worktree 管理"
-                    disabled={busy}
-                    onClick={() => onOpenWorktrees(project.id)}
-                  >
-                    <GitBranch size={13} aria-hidden="true" />
-                  </IconButton>
-                )}
+                {onOpenWorktrees &&
+                  project.directories.some((directory) => directory.git) &&
+                  (hasDraft ? (
+                    <ConfirmButton
+                      confirmLabel="書きかけを破棄して開く"
+                      disabled={busy}
+                      className="icon-button"
+                      onConfirm={() => onOpenWorktrees(project.id)}
+                    >
+                      <GitBranch
+                        size={13}
+                        role="img"
+                        aria-label={`「${project.name}」の worktree を管理`}
+                      />
+                    </ConfirmButton>
+                  ) : (
+                    <IconButton
+                      aria-label={`「${project.name}」の worktree を管理`}
+                      title="worktree 管理"
+                      disabled={busy}
+                      onClick={() => onOpenWorktrees(project.id)}
+                    >
+                      <GitBranch size={13} aria-hidden="true" />
+                    </IconButton>
+                  ))}
                 <IconButton
                   aria-label={`「${project.name}」を編集`}
                   title="編集"

@@ -995,4 +995,135 @@ describe('what was already written survives a change of form', () => {
     await app.click('編集をやめる', '[role=dialog]');
     expect(name().value).toBe('書きかけの名前');
   });
+
+  test('the worktree button asks before dropping a project being written', async () => {
+    const project = {
+      id: 'j1',
+      name: '既存',
+      directories: [{ path: '/r', git: true, github: false }],
+      useWorktree: true,
+    };
+    await open(snapshot({ projects: [project] as unknown as OfficeSnapshot['projects'] }), {
+      'GET /api/projects/j1/worktrees': () => ({ worktrees: [] }),
+    });
+    const title = () => document.querySelector('[role=dialog] h2')?.textContent;
+    const worktrees = () =>
+      app.step(() =>
+        document
+          .querySelector('[aria-label="「既存」の worktree を管理"]')!
+          .closest('button')!
+          .click(),
+      );
+    const name = () => document.querySelector<HTMLInputElement>('[role=dialog] [data-autofocus]')!;
+    await app.click('プロジェクト', '.titlebar');
+    await write(name(), '書きかけの名前');
+    await worktrees();
+    expect(title()).toBe('プロジェクト');
+    expect(name().value).toBe('書きかけの名前');
+    await app.click('書きかけを破棄して開く', '[role=dialog]');
+    expect(title()).toContain('worktree');
+
+    await press('Escape');
+    await app.click('プロジェクト', '.titlebar');
+    await worktrees();
+    expect(title()).toContain('worktree');
+  });
+});
+
+test('a dialog without a field takes the focus, so keys never reach the form behind it', async () => {
+  await open(snapshot({ tasks: [task('t1', { status: 'succeeded' })] }), {
+    'POST /api/tasks/t1/instruct': () => ({ ok: true }),
+  });
+  const key = (name: string, init: KeyboardEventInit = {}) =>
+    app.step(() =>
+      document.activeElement!.dispatchEvent(
+        new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true, ...init }),
+      ),
+    );
+  await app.click('社員a1', '.sidebar');
+  await app.type('追加指示', '書きかけ');
+  await app.step(() => app.field('追加指示').focus());
+  await key('k', { metaKey: true });
+  await write(document.querySelector<HTMLInputElement>('.palette__input')!, '日報');
+  await key('Enter');
+
+  const dialog = document.querySelector('[role=dialog]')!;
+  expect(dialog.querySelector('h2')?.textContent).toBe('日報');
+  expect(document.activeElement).toBe(dialog);
+  await key('Tab', { shiftKey: true });
+  expect(document.activeElement).not.toBe(dialog);
+  expect(dialog.contains(document.activeElement)).toBe(true);
+  await key('Enter', { metaKey: true });
+  expect(sent('POST /api/tasks/t1/instruct')).toEqual([]);
+  await key('Escape');
+  expect(document.querySelector('[role=dialog]')).toBeNull();
+  expect(app.field('追加指示').value).toBe('書きかけ');
+});
+
+test('a lined-up request whose employee was deleted has to be given to someone else', async () => {
+  const president = agent('p1', { role: 'president', teamId: null, displayName: '社長さん' });
+  await open(snapshot({ agents: [agent('a1'), agent('b1'), president] }), {
+    'GET /api/templates': () => ({
+      templates: [
+        {
+          id: 'x',
+          name: '調べて書く',
+          prompt: '調べる',
+          agentId: null,
+          relay: [{ agentId: 'b1', prompt: '書く' }],
+        },
+      ],
+    }),
+  });
+  const choose = (selector: string, value: string) =>
+    app.step(() => {
+      const select = document.querySelector<HTMLSelectElement>(selector)!;
+      select.value = value;
+      select.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+  const assignee = () =>
+    document.querySelector<HTMLSelectElement>('.relay-steps select')!.selectedOptions[0]
+      ?.textContent;
+  const submit = () =>
+    document.querySelector<HTMLButtonElement>('.quick-assign button[type=submit]')!;
+  await app.click('依頼テンプレート');
+  await choose('.template-picker select', 'x');
+  await app.click('依頼欄に差し込む');
+  expect(assignee()).toContain('社員b1');
+  expect(submit().disabled).toBe(false);
+
+  office = { ...office, agents: office.agents.filter(({ id }) => id !== 'b1') };
+  await app.push({ type: 'snapshot', snapshot: office });
+  expect(assignee()).toBe('選び直してください');
+  expect(submit().disabled).toBe(true);
+  await choose('.relay-steps select', 'a1');
+  expect(submit().disabled).toBe(false);
+});
+
+test('an employee is not saved before the chosen picture is ready', async () => {
+  const original = globalThis.createImageBitmap;
+  const decoded = Promise.withResolvers<ImageBitmap>();
+  globalThis.createImageBitmap = (() => decoded.promise) as typeof createImageBitmap;
+  try {
+    await open(snapshot(), { 'POST /api/agents': () => ({ agent: agent('n1') }) });
+    await app.step(() =>
+      window.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'n', metaKey: true, shiftKey: true, bubbles: true }),
+      ),
+    );
+    await app.type('名前', '佐藤');
+    const input = document.querySelector<HTMLInputElement>('.avatar-field__input')!;
+    Object.defineProperty(input, 'files', { value: [new File(['x'], 'a.png')] });
+    await app.step(() => input.dispatchEvent(new Event('change', { bubbles: true })));
+    const save = () =>
+      document.querySelector<HTMLButtonElement>('[role=dialog] button[type=submit]')!;
+    expect(save().textContent).toContain('画像を準備中');
+    expect(save().disabled).toBe(true);
+
+    await app.step(() => decoded.reject(new Error('unreadable')));
+    expect(app.text()).toContain('この画像は読み込めませんでした');
+    expect(save().disabled).toBe(false);
+  } finally {
+    globalThis.createImageBitmap = original;
+  }
 });

@@ -72,7 +72,9 @@ export const ChangeCards = ({
         action,
         ...(file ? { file } : {}),
         // The confirm button named them, so the server may delete them too.
-        ...(action === 'cleanup' && ignored?.length ? { discardIgnored: true } : {}),
+        ...((action === 'cleanup' || action === 'discard') && ignored?.length
+          ? { discardIgnored: true }
+          : {}),
       });
       if (updated)
         setCards((items) =>
@@ -191,7 +193,11 @@ export const ChangeCards = ({
                 )}
                 <ConfirmButton
                   disabled={busy}
-                  confirmLabel="作業ツリーと専用ブランチを削除しますか？"
+                  confirmLabel={
+                    card.ignored?.length
+                      ? `${describeIgnored(card.ignored)}も失われます。破棄する`
+                      : '作業ツリーと専用ブランチを削除しますか？'
+                  }
                   onConfirm={() => void act(card, 'discard')}
                 >
                   破棄
