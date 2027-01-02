@@ -170,9 +170,12 @@ describe('task form', () => {
     expect(buildTaskInput(form)).not.toHaveProperty('relay');
     const relay = [{ agentId: 'd', prompt: ' 書いて ' }];
     expect(buildTaskInput({ ...form, relay }).relay).toEqual([{ agentId: 'd', prompt: '書いて' }]);
-    expect(isRelayComplete(relay)).toBe(true);
-    expect(isRelayComplete([{ agentId: '', prompt: '書いて' }])).toBe(false);
-    expect(isRelayComplete([{ agentId: 'd', prompt: ' ' }])).toBe(false);
+    const agents = [{ id: 'd' }];
+    expect(isRelayComplete(relay, agents)).toBe(true);
+    // Deleted while the form was being written.
+    expect(isRelayComplete(relay, [])).toBe(false);
+    expect(isRelayComplete([{ agentId: '', prompt: '書いて' }], agents)).toBe(false);
+    expect(isRelayComplete([{ agentId: 'd', prompt: ' ' }], agents)).toBe(false);
   });
 
   test('omits an empty workspace but sends an empty model', () => {

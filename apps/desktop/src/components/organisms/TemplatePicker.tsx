@@ -135,7 +135,9 @@ export const TemplatePicker = ({
                 type="button"
                 className="button"
                 disabled={
-                  !draft.name.trim() || !draft.prompt.trim() || !isRelayComplete(draft.relay)
+                  !draft.name.trim() ||
+                  !draft.prompt.trim() ||
+                  !isRelayComplete(draft.relay, agents)
                 }
                 onClick={() =>
                   void run(async () => {

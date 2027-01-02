@@ -389,6 +389,27 @@ test('only a completed request with its own unchanged snapshot can discard a wor
   }
 });
 
+test('discarding names the files Git ignores and needs consent to lose them', async () => {
+  const tree = await setup();
+  await writeFile(join(tree.top, '.git', 'info', 'exclude'), '*.csv\n');
+  const before = await reviewChanges(tree);
+  expect(before).not.toHaveProperty('ignored');
+  await writeFile(join(tree.target, 'result.csv'), 'only copy\n');
+  const discard = { branch: tree.branch, action: 'discard' } as const;
+  // What the person saw did not include the file.
+  await expect(
+    reviewChanges(tree, { ...discard, version: before.version, discardIgnored: true }),
+  ).rejects.toThrow('変更内容が更新されました');
+  const card = await reviewChanges(tree);
+  expect(card).toMatchObject({ files: [], ignored: ['result.csv'] });
+  await expect(reviewChanges(tree, { ...discard, version: card.version })).rejects.toThrow(
+    '管理対象外のファイル',
+  );
+  expect(existsSync(join(tree.target, 'result.csv'))).toBe(true);
+  await reviewChanges(tree, { ...discard, version: card.version, discardIgnored: true });
+  expect(existsSync(tree.target)).toBe(false);
+});
+
 test('relay tasks sync merge state and block duplicate merge or discard on sibling', async () => {
   const db = openOfficeDb();
   try {
@@ -919,6 +940,26 @@ test('staged-only index changes block merged cleanup even when the worktree matc
   });
   expect(deleted).toMatchObject({ resolved: 'merge', worktreeDeleted: true, canCleanup: false });
   expect(existsSync(tree.target)).toBe(false);
+});
+
+test('a merge that leaves the worktree unsafe to delete does not offer it for ignored files', async () => {
+  const tree = await setup();
+  await writeFile(join(tree.top, '.git', 'info', 'exclude'), '*.csv\n');
+  await writeFile(join(tree.target, 'result.csv'), 'only copy\n');
+  await writeFile(join(tree.target, 'a'), 'merged\n');
+  await git(tree.target, 'commit', '-am', 'edit');
+  await writeFile(join(tree.target, 'a'), 'staged\n');
+  await git(tree.target, 'add', 'a');
+  await git(tree.target, 'restore', '--source=HEAD', '--worktree', 'a');
+  const card = await reviewChanges(tree);
+  expect(card.ignored).toEqual(['result.csv']);
+  const merged = await reviewChanges(tree, {
+    branch: tree.branch,
+    version: card.version,
+    action: 'merge',
+  });
+  expect(merged).toMatchObject({ resolved: 'merge', canCleanup: false });
+  expect(merged).not.toHaveProperty('ignored');
 });
 
 test('autoDelete setting removes a merged worktree right after merge, dirty trees stay (#146)', async () => {

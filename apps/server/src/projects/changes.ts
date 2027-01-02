@@ -156,6 +156,10 @@ export const isMergeUndone = async ({
   return !merged.success || merged.stdout.trim() !== branchTree.stdout.trim();
 };
 
+/** The part of a version that changes when the ignored entries do; none without any. */
+const ignoredVersion = (ignored: readonly string[]): string[] =>
+  ignored.length ? [Bun.hash(ignored.join('\0')).toString(16)] : [];
+
 /**
  * Verifies that a merged worktree still matches its recorded `mergedCommit` tree, has zero
  * unmerged commits ahead of `original`, contains no staged index changes, and points to the
@@ -208,7 +212,7 @@ const inspectMergedCleanupState = async (tree: TaskWorktree): Promise<MergedClea
     // Trees hold only a pointer to a nested repository, so its own work needs its own check (#249).
     if (await hasUnsavedNestedWork(target)) return { safe: false };
     const version = [head, hash, indexTree];
-    if (ignored.length) version.push(Bun.hash(ignored.join('\0')).toString(16));
+    version.push(...ignoredVersion(ignored));
     return { safe: true, head, version: version.join(':'), ignored };
   } catch {
     return { safe: false };
@@ -371,7 +375,10 @@ export const reviewChanges = async (
   const head = await git('rev-parse', 'HEAD');
   const hash = await snapshotWorktree(target);
   const reviewed = await reviewBase(tree, head, hash);
-  summary.version = [head, hash, await git('write-tree')].join(':');
+  // Discarding deletes these too, though no diff shows them, so the person has to agree to it.
+  const ignored = await listIgnoredEntries(target);
+  if (ignored.length) summary.ignored = ignored;
+  summary.version = [head, hash, await git('write-tree'), ...ignoredVersion(ignored)].join(':');
   const stats = await git('diff', '--numstat', '-z', '--no-renames', reviewed, hash, '--');
   const binaryFiles = new Set<string>();
   for (const row of stats.split('\0')) {
@@ -455,6 +462,8 @@ export const reviewChanges = async (
       setTimeout(() => void rm(dir, { recursive: true, force: true }), 3600000).unref();
     }
   } else if (command.action === 'discard') {
+    if (ignored.length && !command.discardIgnored)
+      throw new OfficeError(409, 'Git の管理対象外のファイルが残っているため破棄できません');
     await source('worktree', 'remove', '--force', target);
     await source('update-ref', '-d', 'refs/heads/' + branch, head);
     summary.resolved = 'discard';
@@ -525,6 +534,8 @@ export const reviewChanges = async (
     tree.mergedCommit = commit;
     summary.resolved = 'merge';
     summary.worktreeDeleted = false;
+    // Listed for discarding; only what blocks the cleanup below may offer to delete them now.
+    delete summary.ignored;
     if (options?.inUse) {
       summary.canCleanup = false;
     } else {

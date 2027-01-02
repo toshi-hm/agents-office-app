@@ -55,9 +55,11 @@ git(top, 'config', 'status.showUntrackedFiles', 'no');
 rmSync(join(target, 'missing.md'));
 rmSync(join(top, 'deleted.md'));
 
+const commitOf = (repo: string) =>
+  Bun.spawnSync(['git', '-C', repo, 'rev-parse', 'HEAD']).stdout.toString().trim();
 const trees = [
-  { top, target },
-  { top: nested, target: nestedTarget },
+  { top, target, base: commitOf(top) },
+  { top: nested, target: nestedTarget, base: commitOf(nested) },
 ];
 const withFiles = (...paths: string[]) =>
   `直して\n\n${ATTACHMENTS_HEADING}\n${paths.map((path) => `- ${path}`).join('\n')}`;
@@ -108,7 +110,9 @@ test('a failed Git status check retains the original path', async () => {
   writeFileSync(join(original, 'src.md'), 'notes');
   writeFileSync(join(target, 'src.md'), 'old notes');
   const prompt = withFiles(join(original, 'src.md'));
-  expect(await attachmentsInWorktrees(prompt, [{ top: original, target }])).toBe(prompt);
+  expect(await attachmentsInWorktrees(prompt, [{ top: original, target, base: 'HEAD' }])).toBe(
+    prompt,
+  );
 });
 
 test('a folder whose name only begins like the repository is not inside it', async () => {
@@ -119,4 +123,36 @@ test('a folder whose name only begins like the repository is not inside it', asy
 test('without worktrees the request is left as it is', async () => {
   const prompt = withFiles(join(top, 'src', 'a.ts'));
   expect(await attachmentsInWorktrees(prompt, [])).toBe(prompt);
+});
+
+test('a file committed again since the worktree was made keeps its original path', async () => {
+  const repo = join(root, 'later');
+  const worktree = join(root, 'wt-later');
+  init(repo, worktree, ['spec.md', 'kept.md']);
+  const tree = { top: repo, target: worktree, base: commitOf(repo) };
+  const commit = (cwd: string, content: string) => {
+    writeFileSync(join(cwd, 'spec.md'), content);
+    git(cwd, '-c', 'user.name=T', '-c', 'user.email=t@example.com', 'commit', '-qam', content);
+  };
+  const spec = withFiles(join(repo, 'spec.md'));
+  const inWorktree = withFiles(join(worktree, 'spec.md'));
+
+  // The agent's own edits still count as the attached file (#101).
+  writeFileSync(join(worktree, 'spec.md'), 'agent edits');
+  expect(await attachmentsInWorktrees(spec, [tree])).toBe(inWorktree);
+
+  commit(repo, 'v2');
+  expect(await attachmentsInWorktrees(spec, [tree])).toBe(spec);
+  expect(await attachmentsInWorktrees(withFiles(join(repo, 'kept.md')), [tree])).toBe(
+    withFiles(join(worktree, 'kept.md')),
+  );
+  // A folder is a place to work in, so it stays in the worktree.
+  expect(await attachmentsInWorktrees(withFiles(repo), [tree])).toBe(withFiles(worktree));
+
+  // Once merged, both sides hold the same version again.
+  expect(await attachmentsInWorktrees(spec, [{ ...tree, mergedCommit: commitOf(repo) }])).toBe(
+    inWorktree,
+  );
+  commit(worktree, 'v2');
+  expect(await attachmentsInWorktrees(spec, [tree])).toBe(inWorktree);
 });

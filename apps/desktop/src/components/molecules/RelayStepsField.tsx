@@ -63,8 +63,9 @@ export const RelayStepsField = ({
           <TaskAssigneeField
             teams={teams}
             agents={agents}
-            value={step.agentId}
-            placeholder="社員を選んでください"
+            // Without this the browser shows the first employee in place of a deleted one.
+            value={agents.some(({ id }) => id === step.agentId) ? step.agentId : ''}
+            placeholder={step.agentId ? '選び直してください' : '社員を選んでください'}
             onChange={(agentId) => update(index, { agentId })}
           />
           <TextAreaField

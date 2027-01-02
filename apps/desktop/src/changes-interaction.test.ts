@@ -179,3 +179,23 @@ test('a worktree that cannot be read says why and leaves the others usable', asy
   expect(first?.textContent).not.toContain('破棄');
   expect(second?.textContent).toContain('元のブランチへマージ');
 });
+
+test('discarding names the files Git ignores before they are lost', async () => {
+  app = await mountApp({
+    'GET /api/snapshot': () =>
+      snapshot({ tasks: [task('t1', { status: 'succeeded', projectId: 'project' })] }),
+    'GET /api/tasks/t1/changes': () => [{ ...card, files: [], ignored: ['result.csv'] }],
+    'POST /api/tasks/t1/changes': () => [{ ...card, resolved: 'discard' }],
+  });
+  await app.click('社員a1', '.sidebar');
+  await app.click('破棄', '.change-card');
+  const confirm = document.querySelector<HTMLButtonElement>('.change-card .button--danger')!;
+  expect(confirm.textContent).toContain('result.csv');
+  await app.step(() => confirm.click());
+  expect(app.requests.at(-1)?.body).toEqual({
+    branch: card.branch,
+    version: 'v1',
+    action: 'discard',
+    discardIgnored: true,
+  });
+});

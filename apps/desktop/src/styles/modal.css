@@ -20,6 +20,10 @@
   background: var(--surface);
   box-shadow: 0 22px 60px rgba(30, 20, 10, 0.32);
 }
+/* Focused only by the app, when the dialog opens without a field to type in. */
+.modal__panel:focus {
+  outline: none;
+}
 .modal__header,
 .modal__footer {
   display: flex;

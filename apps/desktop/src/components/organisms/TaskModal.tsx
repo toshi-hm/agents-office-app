@@ -99,7 +99,7 @@ export const TaskModal = ({
           ? 'モデルが選択肢にありません。選び直してください'
           : null;
   const problem = selectionProblem ?? reservationError;
-  const relayReady = isRelayComplete(form.relay);
+  const relayReady = isRelayComplete(form.relay, snapshot.agents);
   const saveWorkflow = templateContext
     ? async (name: string) => {
         await templateContext.api.saveTemplate({

@@ -135,9 +135,15 @@ export const buildReservationInput = (
   ...buildTaskInput(form, projects),
   runAt: new Date(form.runAt ?? '').toISOString(),
 });
-/** Every lined-up request needs someone and something to do before the form may be sent. */
-export const isRelayComplete = (relay: readonly RelayStep[]): boolean =>
-  relay.every(({ agentId, prompt }) => agentId && prompt.trim());
+/**
+ * Every lined-up request needs someone and something to do before the form may be sent. Someone
+ * deleted while the form was being written no longer counts.
+ */
+export const isRelayComplete = (
+  relay: readonly RelayStep[],
+  agents: readonly Pick<Agent, 'id'>[],
+): boolean =>
+  relay.every(({ agentId, prompt }) => agents.some(({ id }) => id === agentId) && prompt.trim());
 
 /** The prompt and relay a quick form keeps; a template insert appends text and replaces a non-empty relay. */
 export const applyTemplateToQuickTask = (

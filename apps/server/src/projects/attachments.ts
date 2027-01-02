@@ -1,4 +1,4 @@
-import { existsSync, realpathSync } from 'node:fs';
+import { existsSync, realpathSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { mapAttachmentPaths } from '@agents-office-app/domain';
 import { gitAsync, type TaskWorktree } from './git.ts';
@@ -12,13 +12,40 @@ const resolve = (path: string) => {
 };
 
 /**
+ * Whether the worktree has, or had before its agent worked on it, the file as the original branch
+ * has it now. A newer version committed there since then is not in the worktree.
+ */
+const isKnownVersion = async (
+  { top, target, base, mergedCommit }: AttachmentWorktree,
+  file: string,
+): Promise<boolean> => {
+  const blob = async (cwd: string, commit: string) => {
+    const result = await gitAsync(
+      ['-C', cwd, 'rev-parse', '-q', '--verify', `${commit}:${file}`],
+      15_000,
+    );
+    return result.success ? result.stdout.trim() : null;
+  };
+  const current = await blob(top, 'HEAD');
+  // Not found under this name although Git reported it clean: keep using the worktree.
+  if (!current) return true;
+  for (const commit of [base, mergedCommit, 'HEAD']) {
+    if (commit && (await blob(target, commit)) === current) return true;
+  }
+  return false;
+};
+
+type AttachmentWorktree = Pick<TaskWorktree, 'top' | 'target' | 'base' | 'mergedCommit'>;
+
+/**
  * Attached files are picked in the project's own checkout, but a request with worktrees works in
- * those. Clean attached files use the worktree (#101); changed or missing files keep their original
+ * those. Clean attached files use the worktree (#101); changed or missing files, and files with a newer
+ * version committed since the worktree was made, keep their original
  * paths so the agent reads the attached content rather than an old checkout (#142).
  */
 export const attachmentsInWorktrees = async (
   prompt: string,
-  worktrees: readonly Pick<TaskWorktree, 'top' | 'target'>[],
+  worktrees: readonly AttachmentWorktree[],
 ): Promise<string> => {
   if (worktrees.length === 0) return prompt;
   // The deepest repository first: a nested repository has its own worktree.
@@ -50,7 +77,10 @@ export const attachmentsInWorktrees = async (
         ],
         15_000,
       );
-      if (status.success && !status.stdout.trim()) paths.set(path, target);
+      if (!status.success || status.stdout.trim()) continue;
+      // A folder names where to work rather than what to read, so it stays in the worktree.
+      if (statSync(real).isFile() && !(await isKnownVersion(tree, file))) continue;
+      paths.set(path, target);
     } catch {
       // If git cannot inspect the file, retain the original attachment.
     }

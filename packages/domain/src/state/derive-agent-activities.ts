@@ -46,7 +46,13 @@ export const deriveAgentStates = (
       continue;
     }
 
-    const latestTask = tasks.find((t) => t.agentId === agent.id);
+    // A follow-up runs an older request again, so the newest request is not always the last one run.
+    const latestTask = tasks
+      .filter((t) => t.agentId === agent.id)
+      .reduce<Task | undefined>(
+        (latest, t) => (latest && latest.updatedAt >= t.updatedAt ? latest : t),
+        undefined,
+      );
     if (latestTask?.status === 'failed') {
       const failedAt = Date.parse(latestTask.updatedAt);
       if (Number.isFinite(failedAt) && Date.now() - failedAt < RECENT_ERROR_WINDOW_MS) {

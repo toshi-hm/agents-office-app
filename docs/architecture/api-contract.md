@@ -116,8 +116,9 @@ in snapshots so the UI can jump directly to their worktree. A project without fo
 workspace and lets agy work outside it. Subtasks and retries keep the same folders.
 
 Attached paths inside a repository are redirected to its task worktree only when the original
-path has no changes reported by Git and the target exists. Uncommitted or untracked attachments,
-missing worktree files, and files whose Git status cannot be checked keep their original paths,
+path has no changes reported by Git and the target exists. A file must also be the version the
+worktree started from, last merged, or has committed; one committed to the original branch since then
+keeps its original path. Uncommitted or untracked attachments, missing worktree files, and files whose Git status cannot be checked keep their original paths,
 so the agent can read the attached content. These fallback paths refer to the original checkout;
 edits to them affect that checkout.
 
@@ -147,8 +148,8 @@ working tree (including untracked files) still match the recorded `mergedCommit`
 zero commits ahead of the original branch. Untracked files that Git ignores (`node_modules/`, `.env`)
 are not part of the merge, so they are listed in `ignored` (on `ChangeSummary` and `ProjectWorktree`,
 a wholly ignored folder as one entry) instead of counting as uncommitted changes: automatic and bulk
-cleanup skip such a worktree, `cleanup` needs `discardIgnored: true` with a `version` that covers the
-listed entries, and `DELETE` needs `force=1`. A merged `ChangeSummary` carries `canCleanup` (and a fresh `version`) only in that
+cleanup skip such a worktree, `cleanup` and `discard` need `discardIgnored: true` with a `version` that
+covers the listed entries, and `DELETE` needs `force=1`. A merged `ChangeSummary` carries `canCleanup` (and a fresh `version`) only in that
 state, so the UI offers one-click `cleanup`; when `settings.autoDeleteMergedWorktree` is on, a
 successful `merge` deletes the worktree and its `agents-office/*` branch immediately if it is safe
 (a failed auto-delete leaves the merge and the one-click option intact). `ProjectWorktree` carries

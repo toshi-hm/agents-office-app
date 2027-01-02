@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { ImagePlus, X } from 'lucide-react';
 import type { AvatarChange } from '../../domain/agent/agent-form.ts';
 import { Avatar } from '../atoms/Avatar.tsx';
@@ -38,13 +38,18 @@ export const AvatarField = ({
   const shownUrl = value.kind === 'set' ? preview : value.kind === 'remove' ? null : savedAvatarUrl;
   const hasPicture = value.kind === 'set' || (value.kind === 'keep' && hasSavedAvatar);
 
+  /** Counts choices, so a slow picture never replaces what was chosen after it. */
+  const latest = useRef(0);
   const choose = async (file: File | undefined) => {
     if (!file) return;
+    const choice = ++latest.current;
     setError(null);
     try {
-      onChange({ kind: 'set', image: await onResizeAvatar(file) });
+      const image = await onResizeAvatar(file);
+      if (choice === latest.current) onChange({ kind: 'set', image });
     } catch {
-      setError('この画像は読み込めませんでした。PNG か JPEG を選んでください');
+      if (choice === latest.current)
+        setError('この画像は読み込めませんでした。PNG か JPEG を選んでください');
     }
   };
 
@@ -72,7 +77,10 @@ export const AvatarField = ({
             <button
               type="button"
               className="button"
-              onClick={() => onChange(hasSavedAvatar ? { kind: 'remove' } : { kind: 'keep' })}
+              onClick={() => {
+                latest.current += 1;
+                onChange(hasSavedAvatar ? { kind: 'remove' } : { kind: 'keep' });
+              }}
             >
               <X size={14} aria-hidden="true" />
               外す

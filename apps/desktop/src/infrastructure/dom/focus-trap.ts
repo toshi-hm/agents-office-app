@@ -8,10 +8,11 @@ export const trapTabFocus = (event: TabEvent, container: HTMLElement | null): vo
   const items = [...(container?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? [])];
   const first = items[0];
   const last = items.at(-1);
-  if (event.shiftKey && document.activeElement === first) {
+  const active = document.activeElement;
+  if (event.shiftKey && (active === first || active === container)) {
     event.preventDefault();
     last?.focus();
-  } else if (!event.shiftKey && document.activeElement === last) {
+  } else if (!event.shiftKey && active === last) {
     event.preventDefault();
     first?.focus();
   }

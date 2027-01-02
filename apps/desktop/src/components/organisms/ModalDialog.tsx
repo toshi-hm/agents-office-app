@@ -55,6 +55,7 @@ export const ModalDialog = ({
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
+        tabIndex={-1}
         onSubmit={submit}
         onKeyDown={(event) => {
           if (isSubmitKey(event.nativeEvent)) {
