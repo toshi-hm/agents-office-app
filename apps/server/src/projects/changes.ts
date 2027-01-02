@@ -534,6 +534,8 @@ export const reviewChanges = async (
     tree.mergedCommit = commit;
     summary.resolved = 'merge';
     summary.worktreeDeleted = false;
+    // Listed for discarding; only what blocks the cleanup below may offer to delete them now.
+    delete summary.ignored;
     if (options?.inUse) {
       summary.canCleanup = false;
     } else {

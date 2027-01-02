@@ -942,6 +942,26 @@ test('staged-only index changes block merged cleanup even when the worktree matc
   expect(existsSync(tree.target)).toBe(false);
 });
 
+test('a merge that leaves the worktree unsafe to delete does not offer it for ignored files', async () => {
+  const tree = await setup();
+  await writeFile(join(tree.top, '.git', 'info', 'exclude'), '*.csv\n');
+  await writeFile(join(tree.target, 'result.csv'), 'only copy\n');
+  await writeFile(join(tree.target, 'a'), 'merged\n');
+  await git(tree.target, 'commit', '-am', 'edit');
+  await writeFile(join(tree.target, 'a'), 'staged\n');
+  await git(tree.target, 'add', 'a');
+  await git(tree.target, 'restore', '--source=HEAD', '--worktree', 'a');
+  const card = await reviewChanges(tree);
+  expect(card.ignored).toEqual(['result.csv']);
+  const merged = await reviewChanges(tree, {
+    branch: tree.branch,
+    version: card.version,
+    action: 'merge',
+  });
+  expect(merged).toMatchObject({ resolved: 'merge', canCleanup: false });
+  expect(merged).not.toHaveProperty('ignored');
+});
+
 test('autoDelete setting removes a merged worktree right after merge, dirty trees stay (#146)', async () => {
   const db = openOfficeDb();
   try {
